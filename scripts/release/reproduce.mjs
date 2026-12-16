@@ -53,7 +53,8 @@ function build(name, check) {
     const digest = file => hash(readFileSync(join(cwd, file)));
     const before = contracts.map(digest);
     run('run', 'api:generate');
-    assert.deepEqual(contracts.map(digest), before, 'Generated API contracts changed');
+    contracts.forEach((path, i) => assert.equal(digest(path), before[i],
+      path + ' is stale. Run npm run api:generate and commit the generated files.'));
   }
   return result;
 }

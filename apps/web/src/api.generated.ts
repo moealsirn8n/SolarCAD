@@ -1453,13 +1453,13 @@ export interface components {
             /** Format: uuid */
             site?: string;
             equipment?: {
-                module: {
+                module?: {
                     /** Format: uuid */
                     id: string;
                     version: number;
                     label: string;
                 };
-                inverter: {
+                inverter?: {
                     /** Format: uuid */
                     id: string;
                     version: number;

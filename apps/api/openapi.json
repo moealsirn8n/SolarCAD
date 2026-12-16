@@ -6437,8 +6437,6 @@
               }
             },
             "required": [
-              "module",
-              "inverter",
               "trackers"
             ]
           },
