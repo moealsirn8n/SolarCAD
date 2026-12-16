@@ -2,6 +2,8 @@
 
 See the [repository structure](docs/structure.md) for the architecture review and the [file guide](docs/file-guide.md) for the purpose, location and former path of each file.
 
+**Phase 15A.** The [source and build guide](docs/phase-15a.md) covers the release branch, staged file checks, recovery and two clean builds with `npm run release:reproduce`.
+
 **Phase 15B.** The [Visual Designer guide](docs/phase-15b.md) covers the compact toolbar, cable editing, multi-input MPPTs and independent row tilt. Choose **All tools** for the full CAD ribbon used in the earlier walkthroughs.
 
 **Phase 15.** The [private beta plan](docs/roadmap.md#phase-15--private-beta-preparation) keeps UI and workflow improvements active through pilot testing. It covers 15A, 15B, 15C, 15D, 15F, 15I and 15J. Public registration and commercial launch are separate future decisions.
