@@ -8,3 +8,26 @@ apps/web/public/reference/
 playwright-report/
 test-results/
 *.tsbuildinfo
+
+# Local credentials, data and generated artifacts
+.npmrc
+.pypirc
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.bak
+*.backup
+*.sqlite
+*.sqlite3
+*.bundle
+*.tgz
+*.tar
+*.tar.gz
+*.zip
+*.log
+__pycache__/
+coverage/
+backups/
+uploads/

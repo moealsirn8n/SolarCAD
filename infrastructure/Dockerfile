@@ -1,4 +1,4 @@
-FROM node:22.22.0-alpine AS manifests
+FROM node:22.22.0-alpine@sha256:e4bf2a82ad0a4037d28035ae71529873c069b13eb0455466ae0bc13363826e34 AS manifests
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/web/package.json apps/web/
@@ -16,7 +16,7 @@ COPY apps ./apps
 FROM build AS web-build
 RUN npm run build -w @solarcad/web
 
-FROM nginx:1.28-alpine AS web
+FROM nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236 AS web
 COPY infrastructure/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=web-build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 80
@@ -42,7 +42,7 @@ COPY apps/worker/src ./apps/worker/src
 USER node
 CMD ["node", "apps/worker/src/main.mjs"]
 
-FROM node:22.22.0-alpine AS smoke
+FROM node:22.22.0-alpine@sha256:e4bf2a82ad0a4037d28035ae71529873c069b13eb0455466ae0bc13363826e34 AS smoke
 WORKDIR /app
 COPY tests/services.mjs ./services.mjs
 USER node

@@ -14,26 +14,29 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
       SOLARCAD_IMAGES: sc14-candidate
       SOLARCAD_BUILD_ID: ${{ github.sha }}
       SOLARCAD_CROSS_BROWSER: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22.22.0
+          node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm run source:check
+      - run: node --test tests/source.test.mjs
+      - run: npm run release:reproduce
+      - name: Record the reproducible build
+        run: |
+          node -e "const r=require('./.local/reproduce-'+process.env.GITHUB_SHA+'.json'); console.log('Matched',Object.keys(r.files).length,'files for',r.revision,'with SHA-256',r.sha256)" >> "$GITHUB_STEP_SUMMARY"
+      - run: npm ci --no-audit --no-fund
       - run: npm run setup
-      - run: npm test
-      - run: npm run build
       - run: npm run api:generate && git diff --exit-code -- apps/api/openapi.json apps/web/src/api.generated.ts
-      - run: npm run test:release
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:smoke
       - run: npm run release:build
@@ -43,7 +46,7 @@ jobs:
         run: npm run test:foundation -- --browser --benchmark
       - name: Load the previous source into a separate directory
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.previous }}
           path: previous
