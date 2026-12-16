@@ -229,11 +229,11 @@ export function EngineeringDesk(props:Props){
         {field('Hot module (°C)','hotC',d.climate?.hotC,25,120)}{field('AC line voltage (V)','acV',e.acV)}
         {select('Phases','phases',e.phases??'',[['','Unknown'],[1,'Single phase'],[3,'Three phase']])}{field('Power factor','pf',e.pf,.01,1)}</>)}
       <details className="eng-pair"><summary>Primary module and inverter</summary>
-        <p>Choose a module, an inverter or both. Positions, string order and additional module types are preserved. Review engineering findings before saving.</p>
+        <p>Choose a module, an inverter or both. Check the layout and engineering findings before saving.</p>
         {libraryError?<p>Equipment library unavailable.</p>:form('primary','Apply equipment',f=>{
           try{
             const selected=(k:string)=>catalog.find(m=>keyOf(m)===value(f,k));
-            apply({},replacePrimary(d,selected('module'),selected('inverter')));
+            apply({},replacePrimary(d,selected('module'),selected('inverter'),{arrange:f.has('arrange'),expand:f.has('expand')}));
           }catch(error){fail((error as Error).message);}
         },<PrimaryEquipment catalog={catalog} d={d}/>)}
       </details>

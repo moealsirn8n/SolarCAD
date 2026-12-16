@@ -1,42 +1,22 @@
-import {SpatialIndex,panelLimit} from '../../../../api/src/drawings/spatial';
+import {panelLimit} from '../../../../api/src/drawings/spatial';
 import {useMemo,useState} from 'react';
 import {dimensions,equipmentName,uid,type Drawing,type Point,type Panel} from '../model';
-import {bounds,equipment,size} from '../cad/cad';
+import {bounds} from '../cad/cad';
 import {frame,mount} from './structures';
-import {placementIssue} from '../../../../api/src/drawings/geometry';
+import {roofBox} from '../cad/roofGeometry';
 import {kw} from '../sizing';
 import {StudioIcon} from '../workspace/StudioIcon';
 import type {Tool} from '../cad/Plan';
 
-export type Box=Point & {w:number;h:number};
-export const defaults={rows:2,columns:4,gapX:10,gapY:10,landscape:false,flipped:false,mount:true,alternate:false};
-type Options=typeof defaults;
-type Slot=Box & {invalid:boolean;flipped:boolean;landscape:boolean};
-export function grid(d:Drawing,o:Options,area:Box,fill:boolean,region?:string){
-  if(fill&&(area.w<=0||area.h<=0))return [];
-  const {w,h}=dimensions({...o,footprint:d.footprint});
-  const dx=w+o.gapX,dy=h+o.gapY;
-  const cols=fill?Math.floor((area.w+o.gapX+1e-7)/dx):o.columns;
-  const rows=fill?Math.floor((area.h+o.gapY+1e-7)/dy):o.rows;
-  const slots:Slot[]=[];
-  const occupied=new SpatialIndex(equipment(d).map(p=>({...p,...size(p)})));
-  const face=d.roof.regions?.find(f=>f.id===region);
-  if(cols*rows>10000)return [];
-  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
-    const x=area.x+c*dx,y=area.y+r*dy;
-    const rect={x,y,w,h};
-    const invalid=!!placementIssue(d.roof,rect)||!!(face&&placementIssue({...d.roof,boundary:face.points,setback:face.margin},rect))||
-      occupied.some(rect,p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
-    if(!fill||!invalid)slots.push({...rect,invalid,landscape:o.landscape,flipped:o.flipped!==(o.alternate&&r%2===1)});
-    if(slots.length>panelLimit) return slots;
-  }
-  return slots;
-}
+import {defaults,previewGrid,roofDimensions} from './gridFit';
+import type {Box} from './gridFit';
+export {grid,defaults,type Box} from './gridFit';
 
 
 export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>void,select:(ids:string[])=>void,focus:()=>void,compact=false){
   const [o,set]=useState(defaults);
   const [area,mark]=useState<Box>();
+  const [autoGrow,setAutoGrow]=useState(true);
   const [region,target]=useState('');
   const zone=d.roof.regions?.find(f=>f.id===region);
   const outline=zone?.points??d.roof.boundary??[{x:0,y:0},{x:d.roof.width,y:d.roof.height}];
@@ -48,13 +28,17 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
     choose(fill?'Fill area':'Place grid');mark(fill?full:{...full,w:0,h:0});focus();
   }
   const fill=!!area&&(area.w!==0||area.h!==0);
-  const slots=useMemo(()=>area?grid(d,o,area,fill,region):[],[d,o,area,fill,region]);
+  const canGrow=!fill&&!zone&&roofBox(d.roof).rectangle;
+  const {slots,fits,roof,issue}=useMemo(()=>area?previewGrid(d,o,area,fill,zone?.id??'',autoGrow):
+    {slots:[],fits:0,roof:d.roof,issue:''},[d,o,area,fill,zone,autoGrow]);
+  const expanded=roof!==d.roof;
+  const fitInfo=expanded?fits+' of '+slots.length+' fit now · Roof → '+roofDimensions(roof):'';
   const count=slots.filter(s=>!s.invalid).length;
-  const problem=!count?'No panels fit here':count!==slots.length?'Red panels are blocked':count+d.panels.length>panelLimit?panelLimit+' panel limit':null;
+  const problem=issue||(slots.length+d.panels.length>panelLimit?panelLimit+' panel limit':!count?'No panels fit here':count!==slots.length?'Red panels are blocked':null);
   function commit(){
     if(problem)return;
     const items=slots.map(({x,y,landscape,flipped})=>({id:uid(),x,y,landscape,flipped,footprint:d.footprint}));
-    let next:Drawing={...d,panels:[...d.panels,...items]};
+    let next:Drawing={...d,roof,panels:[...d.panels,...items]};
     if(o.mount){
       const f=frame(d,bounds(items));
       next=mount(next,{...f,landscape:o.landscape,gapX:o.gapX,gapY:o.gapY,columns:Math.min(100,new Set(items.map(p=>p.x)).size),
@@ -81,6 +65,8 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
     <label><input type="checkbox" checked={o.mount} onChange={()=>set({...o,mount:!o.mount})}/> Create structure</label>
     <select aria-label="Placement surface" value={zone?.id??''} onChange={e=>{target(e.target.value);choose('Select');}}><option value="">Whole roof</option>
     {d.roof.regions?.filter(f=>['Roof face','Mounting area'].includes(f.kind)).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>
+    {canGrow&&<label><input type="checkbox" checked={autoGrow} onChange={e=>setAutoGrow(e.target.checked)}/> Auto-expand roof</label>}
+    {preview&&expanded&&<small className="array-fit" role="status">{fitInfo}</small>}
     {preview?<><div className="studio-fact">Total modules <b>{count}</b></div>
       <div className="studio-fact">DC capacity <b>{kw(count,d).toFixed(2)} kWp</b></div>
       {problem&&<small role="status" className="array-warning">{problem}</small>}
@@ -89,9 +75,9 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
     <div className="pair"><button onClick={()=>start(!fill)}>{preview&&fill?'By grid':'By area'}</button><button draggable onDragStart={e=>e.dataTransfer.setData('text/plain','sc-panel')} onClick={()=>start(false,true)}>+ Panel / drag</button></div>
   </div>;
   const review=area&&<div className="array-review"><strong>{count} panels · {kw(count,d).toFixed(2)} kWp</strong>
-    <span>{problem??(fill?'Drag a rectangle to change area':'Click or drag to move grid')}</span>
+    <span>{problem||(fitInfo||(fill?'Drag a rectangle to change area':'Click or drag to move grid'))}</span>
     <button disabled={!!problem} onClick={commit}>Place panels</button><button onClick={()=>choose('Select')}>Cancel placement</button></div>;
-  return {o,start,controls,review,slots,area,mark,rotate:()=>set(o=>({...o,landscape:!o.landscape})),flip:()=>set(o=>({...o,flipped:!o.flipped})),clear:()=>mark(undefined),drop:(at:Point)=>{start(false,true);mark({...at,w:0,h:0});}};
+  return {o,start,controls,review,slots,area,mark,previewRoof:expanded?roof:undefined,rotate:()=>set(o=>({...o,landscape:!o.landscape})),flip:()=>set(o=>({...o,flipped:!o.flipped})),clear:()=>mark(undefined),drop:(at:Point)=>{start(false,true);mark({...at,w:0,h:0});}};
 }
 
 export function reorient(d:Drawing,items:Panel[],landscape:boolean){

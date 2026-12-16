@@ -10,6 +10,8 @@ import {Datasheet,Thumbnail} from '../../projects/EquipmentMedia';
 import {scopedFetch} from '../../session';
 import {StudioIcon} from '../workspace/StudioIcon';
 import {equipmentName,type Drawing} from '../model';
+import {useModulePreview} from '../layout/ModuleFitPreview';
+import type {Spacing} from '../layout/moduleFit';
 import {primaryKeys,replacePrimary} from './PrimaryEquipment';
 import './project-equipment.css';
 
@@ -113,7 +115,8 @@ function Browser({kind,models,selected,choose,current}:{
   </>;
 }
 
-export function EquipmentPicker({drawing,initial,disabled,change,close}:{
+export function EquipmentPicker({drawing,initial,disabled,change,close,spacing}:{
+  spacing:Spacing;
   drawing:Drawing;initial:PrimaryKind;disabled:boolean;change:(d:Drawing)=>boolean;close:()=>void;
 }){
   const ref=useRef<HTMLDialogElement>(null);
@@ -128,7 +131,8 @@ export function EquipmentPicker({drawing,initial,disabled,change,close}:{
   const panelChanged=choice.module!==current.module,inverterChanged=choice.inverter!==current.inverter;
   const changed=panelChanged||inverterChanged;
   const unavailable=!!models&&((panelChanged&&!module)||(inverterChanged&&!inverter));
-  const ready=!!models&&changed&&!unavailable&&!disabled;
+  const {fit,preview}=useModulePreview(drawing,panelChanged?module:undefined,spacing);
+  const ready=!!models&&changed&&!unavailable&&!disabled&&!fit?.problem;
   const ratings=drawing.ratings??reference;
   useEffect(()=>{
     const el=ref.current!;
@@ -150,7 +154,8 @@ export function EquipmentPicker({drawing,initial,disabled,change,close}:{
   function apply(){
     if(!ready)return;
     try{
-      const next=replacePrimary(drawing,panelChanged?module:undefined,inverterChanged?inverter:undefined);
+      const next=replacePrimary(drawing,panelChanged?module:undefined,inverterChanged?inverter:undefined,
+        {spacing,arrange:fit?.arrange,expand:!!fit?.proposed&&fit.proposed.roof!==drawing.roof});
       next.engineering??=newEngineering();
       const issue=networkError(next);
       if(issue)return report(issue);
@@ -183,6 +188,7 @@ export function EquipmentPicker({drawing,initial,disabled,change,close}:{
     {models?<Browser key={kind} models={models} kind={kind} current={current[kind]} selected={choice[kind]}
       choose={m=>{pick({...choice,[kind]:keyOf(m)});report('');}}/>:
       failed?<p role="alert">Equipment library unavailable. Refresh to try again.</p>:<p role="status">Loading equipment…</p>}
+    {preview}
     <footer>
       <div aria-live="polite">{disabled?<span role="alert">Editing is paused. Close the picker and check the drawing status.</span>:
         error?<span role="alert">{error}</span>:unavailable?<span role="alert">Selection unavailable. Choose another model or keep the current one.</span>:

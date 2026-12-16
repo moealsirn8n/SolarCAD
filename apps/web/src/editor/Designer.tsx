@@ -479,8 +479,12 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       undo={undo} redo={redo}
       validate={()=>switchMode('Validation')} canvas={canvasMode} only={only} toggle={()=>setOnly(!only)}
       commands={()=>setCommands(true)} message={setMessage} recent={recent}/>
-    {equipmentKind&&<EquipmentPicker drawing={drawing} initial={equipmentKind} disabled={equipmentDisabled}
-      change={change} close={()=>pickEquipment(undefined)}/>}
+    {equipmentKind&&<EquipmentPicker drawing={drawing} initial={equipmentKind} disabled={equipmentDisabled} spacing={arrays.o}
+      change={next=>{
+        if(!change(next))return false;
+        if(next.roof!==drawing.roof)requestAnimationFrame(()=>controls.current?.fit());
+        return true;
+      }} close={()=>pickEquipment(undefined)}/>}
     {engineering&&<EngineeringDesk save={revision=>void save(false,revision)} saving={saving} message={message} d={drawing} report={screening} readOnly={readOnly}
       change={change} close={()=>{showEngineering(false);
         if(location.search==='?view=engineering')window.history.replaceState(null,'',location.pathname);}} inspect={inspectString} id={documentId} version={version} dirty={dirty}/>}

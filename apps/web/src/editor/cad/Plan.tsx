@@ -1,3 +1,4 @@
+import {roofBox} from './roofGeometry';
 import {RoofEditor} from './RoofEditor';
 import {Dimensions,Regions,reference,hidden,outline as roofOutline,measures} from './Site';
 import {kinds} from '../../../../api/src/drawings/geometry';
@@ -68,6 +69,13 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     return free?p:{x:x+align(p.x-x),y:y+align(p.y-y)};
   };
   const extent=useMemo(()=>fit(drawing,studio),[drawing,studio]);
+  const previewDrawing=useMemo(()=>arrays.previewRoof?{...drawing,roof:arrays.previewRoof}:drawing,[drawing,arrays.previewRoof]);
+  useEffect(()=>{
+    if(previewDrawing===drawing)return;
+    const proposed=fit(previewDrawing,studio);
+    setCamera(c=>proposed.x<c.x||proposed.y<c.y||proposed.x+proposed.width>c.x+c.width||
+      proposed.y+proposed.height>c.y+c.height?proposed:c);
+  },[previewDrawing,drawing,studio]);
   const [viewport,resize]=useState({width:0,height:0});
   const aspect=viewport.height?viewport.width/viewport.height:0;
   const unitsPerPixel=viewport.width&&viewport.height?Math.max(camera.width/viewport.width,camera.height/viewport.height):1;
@@ -269,7 +277,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
   const violations=useMemo(()=>new Map(drawing.panels.map(p=>[p,placementIssue(drawing.roof,{...p,...dimensions(p)})])),[drawing.roof,drawing.panels]);
   const tracing=useMemo(()=>new Set(wire.trace),[wire.trace]);
   const coords=(points:Point[])=>points.map(p=>p.x+','+p.y).join(' ');
-  const {boundary,exclusions=[],setback,clearance=0}=drawing.roof;
+  const {boundary,exclusions=[],setback,clearance=0,width:roofW,height:roofH}=previewDrawing.roof;
   const outline=boundary?coords(boundary):'';
   const picking=marquee&&tool!=='Fill area'&&tool!=='Draw structure';
   const windowing=picking&&directional&&marquee.a.x<=marquee.b.x;
@@ -308,9 +316,10 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
       <polygon points={outline} fill="none" stroke={visible('Setbacks')?'#e5b16e':'none'} strokeOpacity=".32" strokeWidth={2*setback} strokeLinejoin="round" clipPath="url(#roof-mask)"/>
       <polygon points={outline} stroke={visible('Roof boundary')?'#d1e4ea':'none'} strokeWidth="2.5" fill="none"/>
     </g> : <>
-    <rect width={drawing.roof.width} height={drawing.roof.height} fill="#1c303d" fillOpacity=".42" stroke={visible('Roof boundary')?'#d1e4ea':'none'} strokeWidth="2.5"/>
-    <rect x={drawing.roof.setback} y={drawing.roof.setback} width={Math.max(0,drawing.roof.width-2*drawing.roof.setback)} height={Math.max(0,drawing.roof.height-2*drawing.roof.setback)} stroke={visible('Setbacks')?'#deb16d':'none'} strokeDasharray="10 8" fill="none" strokeWidth="2"/>
+    <rect width={roofW} height={roofH} fill="#1c303d" fillOpacity=".42" stroke={visible('Roof boundary')?'#d1e4ea':'none'} strokeWidth="2.5"/>
+    <rect x={setback} y={setback} width={Math.max(0,roofW-2*setback)} height={Math.max(0,roofH-2*setback)} stroke={visible('Setbacks')?'#deb16d':'none'} strokeDasharray="10 8" fill="none" strokeWidth="2"/>
     </>}
+    {arrays.previewRoof&&<polygon aria-label="Original roof before expansion" points={coords(roofBox(drawing.roof).points)} stroke="#62deb9" strokeDasharray="8 5" strokeWidth={2} fill="none" pointerEvents="none"/>}
     <Regions d={scene}/>
     {visible('Mounting frames')&&scene.structures?.map(s=>{
       const active=selection.has(s.id)||selectedFrames.has(s.id);
@@ -379,7 +388,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     {marquee && <rect x={Math.min(marquee.a.x,marquee.b.x)} y={Math.min(marquee.a.y,marquee.b.y)}
       width={Math.abs(marquee.a.x-marquee.b.x)} height={Math.abs(marquee.a.y-marquee.b.y)}
       stroke={windowing?'#67c4ff':'#60e4bb'} fill={windowing?'#3493de':'#37a496'} fillOpacity=".2" strokeDasharray={windowing?undefined:'6 4'} vectorEffect="non-scaling-stroke"/>}
-    <RoofEditor d={drawing} dimensions={visible('Dimensions')} editable={tool==='Select'&&resizeRoof}
+    <RoofEditor d={previewDrawing} dimensions={visible('Dimensions')} editable={tool==='Select'&&resizeRoof}
       handles={visible('Roof boundary')&&tool==='Select'&&resizeRoof&&!electrical} step={snap?step:0} pixel={unitsPerPixel}
       message={message} commit={change} fit={next=>setCamera(fit(next,studio))}/>
     {vertices.length>0 && <g pointerEvents="none">
