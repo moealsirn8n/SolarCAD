@@ -1,0 +1,54 @@
+/* Keep the plan, electrical and 3D views within a two-row header. */
+@media screen {
+  .studio-compact.workbench .design-mast{height:36px;min-height:36px;padding-inline:12px;gap:10px}
+  .studio-compact.workbench .design-mast .brand-cad{font-size:17px}
+  .studio-compact.workbench .design-mast .brand-cad svg{width:25px;height:25px}
+  .studio-compact.workbench .design-mast .design-buttons :is(button,a){padding:4px 8px;font-size:12px}
+  .studio-compact .studio-toolbar{padding:4px 7px;height:56px;min-height:56px;gap:0}
+  .studio-compact .studio-toolbar button{height:46px;min-width:57px;gap:3px;padding:2px 8px;font-size:12px}
+  .studio-compact .studio-toolbar button svg{width:20px;height:20px}
+  .studio-compact .studio-toolbar>div{gap:3px;padding:0 9px}
+  .workbench .study .sun-bar{padding:6px 10px;background:#192433;border-color:#34445a;gap:6px}
+  .workbench .study .sun-bar .sun-circuit{width:130px;flex:none;border-radius:5px}
+  .workbench .study .sun-bar button{font-size:12px;border-radius:5px;background:#213042}
+  .workbench .study .sun-bar button:hover,.workbench .study .sun-bar button[aria-pressed=true]{background:#244665;border-color:#437dab;color:#c5e7ff}
+  .editor .cable-spacing{display:grid;gap:4px;margin:6px 0 10px;padding:9px;background:#192c3e;border:1px solid #37526a;border-radius:5px}
+  .editor.workbench .cable-spacing label{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:0;color:#d4e9fa;font-size:12px}
+  .editor.workbench .cable-spacing input[type=number]{width:68px;min-width:0;padding:4px 6px;margin:0}
+  .editor .cable-spacing small{font:11px/1.4 "Segoe UI",sans-serif;color:#a8c8d7}
+  .editor.workbench .cable-spacing button{margin:1px 0 0;background:#215578;overflow:hidden;text-overflow:ellipsis}
+  .editor .cable-section{display:grid;gap:6px;margin-bottom:9px}
+  .editor .cable-section>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px}
+  .editor.studio-compact.workbench .ed-side .studio-tool-info .cable-section :is(label,select,button){width:100%;margin:0;min-width:0}
+  .editor.studio-compact.workbench .ed-side .studio-tool-info .cable-section input{width:100%;min-width:0;height:35px}
+  .editor.studio-compact.workbench .ed-side .studio-tool-info .cable-section{margin-top:6px}
+  .editor.studio-compact.workbench .ed-side .studio-tool-info .cable-spacing label{margin:0}
+  .editor .cable-section select{max-width:100%}
+  .editor.workbench .cable-section label{display:grid;gap:3px;min-width:0;margin:0}
+  .editor.workbench .cable-section :is(input,button,select){margin:0;min-width:0;width:100%;padding:5px 6px}
+  .editor.workbench .cable-section button{width:auto;flex:none}
+  .sun-stage{position:relative}
+  .sun-stage.selecting canvas{cursor:crosshair}
+  .sun-marquee{position:absolute;pointer-events:none;border:1px solid #76c6ff;background:#59affd35;box-shadow:0 0 0 1px #0f2446aa}
+  .editor.workbench .row-tilt button.tilt-row-choice{display:grid;gap:0;padding:3px}
+  .editor .batch-tilt{display:grid;gap:5px;padding:9px 0;border-block:1px solid #37495e}
+  .editor .batch-tilt>div,.editor .batch-tilt form{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .editor .batch-tilt fieldset{display:grid;gap:5px;border:none;padding:0;margin:0;min-width:0}
+  .editor.workbench .batch-tilt button{flex:none;padding:4px 7px;font-size:12px;white-space:nowrap;width:auto;margin:0}
+  .editor.workbench .batch-tilt input{width:100%;min-width:0;margin:0}
+  .editor .batch-tilt .panel-set-buttons{display:flex;gap:4px;flex-wrap:wrap}
+  .editor.workbench .batch-tilt .panel-set-buttons button{flex:1 1 auto}
+  .editor.workbench .batch-tilt .facing button[aria-pressed=true],.editor.workbench .batch-tilt button.panel-group-action{background:#205b82;color:#e6f7ff;border:1px solid #5da6ce}
+  .editor.workbench .batch-tilt .panel-set-buttons input{flex:1 1 68px;min-width:0;padding:5px}
+  .editor.workbench .batch-tilt .panel-set-buttons input+button{flex:0 0 auto}
+  .editor.workbench .panel-group-picker select{max-width:100%;min-width:0}
+  .editor .batch-tilt .partial-frame{display:grid;gap:4px}
+  .editor .batch-tilt small{color:#abc8df;line-height:1.4}
+  .editor.workbench .batch-tilt fieldset>input{padding:5px 7px}
+  .workbench .study .batch-tilt{position:sticky;top:0;z-index:2;background:#273341}
+  @media(max-height:630px){.workbench .study .batch-tilt{position:static}}
+  @media(max-width:1150px){
+    .studio-compact .studio-toolbar button{min-width:47px;padding-inline:5px;font-size:11px}
+    .studio-compact .studio-toolbar>div{gap:1px;padding:0 5px}
+  }
+}

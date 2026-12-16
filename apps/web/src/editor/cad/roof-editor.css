@@ -1,0 +1,13 @@
+.plan .roof-grip:hover rect{fill:#8bdaff;stroke:white}
+.plan .roof-grip:hover line{stroke:#6ebeff;stroke-opacity:.28}
+.plan .roof-dimension text{user-select:none}
+.plan .roof-dimension text:hover{fill:#63ceff;text-decoration:underline}
+.roof-exact{padding:18px;width:min(335px,90vw);background:#1c2b3b;color:#edf6ff;border:1px solid #48627b;border-radius:9px;color-scheme:dark;box-shadow:0 12px 42px #08122088}
+.roof-exact::backdrop{background:#07142266}
+.roof-exact form,.roof-exact label{display:grid;gap:10px;font:600 14px "Segoe UI",sans-serif}
+.roof-exact small{color:#b6cbe0;font-weight:400}
+.roof-exact input,.roof-exact button{padding:9px 12px;color:white;background:#14212f;border:1px solid #456884;border-radius:5px}
+.roof-exact form>div:last-child{display:flex;justify-content:flex-end;gap:7px}
+.roof-exact button[type=submit]{background:#186ba8}
+.roof-exact [role=alert]{color:#ffb09e}
+@media print{[data-roof-handles]{display:none}}

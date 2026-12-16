@@ -1,0 +1,14 @@
+.workspace{max-width:1100px}
+.workspace a{color:var(--forest);text-decoration:none}
+.workspace .new-draft{background:var(--forest);color:#fff;border-radius:6px;padding:11px 16px;font-weight:600;font-size:14px}
+.workspace .card{padding:0;overflow:hidden}
+.workspace p:not(.kicker){margin:20px;color:var(--muted);font-size:14px}
+.drawing-filter,.drawing-pages,.workspace .drawing-record{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 22px;font-size:14px}
+.workspace .drawing-record{border-block-start:1px solid var(--line);overflow-wrap:anywhere}
+.workspace .drawing-record:hover{background:#f3f8f3}
+.drawing-record small{display:block;margin-top:4px;font:11px var(--mono);color:var(--muted)}
+.drawing-record time{margin-left:auto;color:var(--muted);font-size:13px;text-align:right}
+.workspace input,.workspace button{min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:5px;background:white;font:inherit}
+.workspace button:disabled{cursor:default;opacity:.5}
+.drawing-pages{border-top:1px solid var(--line);background:#fafbf9}
+@media(max-width:540px){.drawing-filter,.workspace .drawing-record,.drawing-pages{padding:12px;gap:8px}.drawing-filter input{width:56%}.workspace .new-draft{padding:9px}}

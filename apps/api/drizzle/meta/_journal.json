@@ -1,0 +1,88 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797279856945,
+      "tag": "0000_local_designer",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797282421521,
+      "tag": "0001_sld_revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797282927969,
+      "tag": "0002_workspace_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797283641191,
+      "tag": "0003_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797346346418,
+      "tag": "0004_project_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797348012712,
+      "tag": "0005_management",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797349047002,
+      "tag": "0006_design_workspace",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797349094757,
+      "tag": "0007_retire_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797355235568,
+      "tag": "0008_yield_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797356666553,
+      "tag": "0009_design_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797358580245,
+      "tag": "0010_engineering_exports",
+      "breakpoints": true
+    },
+    {"idx":11,"version":"7","when":1797368400000,"tag":"0011_platform","breakpoints":true},
+    {"idx":12,"version":"7","when":1797372000000,"tag":"0012_shared_catalog","breakpoints":true},
+    {"idx":13,"version":"7","when":1797375600000,"tag":"0013_equipment_media","breakpoints":true},
+    {"idx":14,"version":"7","when":1797379200000,"tag":"0014_estimates","breakpoints":true},
+    {"idx":15,"version":"7","when":1797382800000,"tag":"0015_release_diagnostics","breakpoints":true}
+  ]
+}

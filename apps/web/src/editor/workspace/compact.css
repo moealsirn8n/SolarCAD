@@ -1,0 +1,270 @@
+/* Compact plan workspace. The full ribbon and document views keep their own layout. */
+@media screen {
+.studio-compact.editor.workbench{
+  --line:#2a394a;--sub:#9baec1;--blue:#61b6ff;--ink:#e7eef6;
+  background:#101821;color:var(--ink);font:13px/1.4 "Segoe UI",Arial,sans-serif;min-width:0;
+}
+.studio-compact :is(button,a,input,select):focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.studio-compact .cable-pick:hover{stroke:#a4e2ff;stroke-opacity:.24}
+.studio-compact .plan [data-grip]{vector-effect:non-scaling-stroke;stroke-width:1.8px}
+.studio-compact .plan [data-grip]:hover{fill:#85d6ff;stroke:#f1fbff;stroke-width:2.6px}
+.studio-compact .plan .port-target:hover{stroke:#91d6ff;stroke-width:2.5px;fill:#88cfff;fill-opacity:.1}
+.studio-compact.workbench .ed-side .studio-actions button[aria-pressed=true]{color:#b1deff;background:#254765;border-color:#5a98c8}
+.studio-compact .studio-icon{flex:none;vertical-align:middle}
+.studio-compact.workbench :is(.rb-track,.rb-tabs,.studio-hidden,.top-hud,.ucs,.pointer-guide){display:none}
+.studio-compact.workbench .design-mast{
+  display:flex;align-items:center;gap:16px;padding:0 17px;background:#101721;
+  height:54px;min-height:54px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin
+}
+.studio-compact.workbench .design-mast .brand-cad{font-size:20px;font-weight:700;letter-spacing:-.8px;gap:9px;color:white;flex:none}
+.studio-compact.workbench .design-mast .brand-cad>span>span{font-weight:500}
+.studio-compact.workbench .design-mast .brand-cad svg{width:32px;height:32px;background:none;padding:0}
+.studio-compact.workbench .design-mast>div.design-identity{order:1;display:flex;gap:12px;padding-left:17px;border-left:1px solid var(--line);min-width:175px;overflow:hidden}
+.studio-compact .design-identity h1{font-size:13px;font-weight:600;min-width:42px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.studio-compact .design-identity small{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:10px;white-space:nowrap;min-width:0}
+.studio-compact .design-identity small:first-child{max-width:40%}
+.studio-compact .design-identity small a{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:1}
+.studio-compact .design-identity small:last-child{flex:none;border-left:1px solid var(--line);padding-left:14px}
+.studio-compact .design-identity small:last-child:before{content:"";width:8px;height:8px;background:#4cd7bf;border-radius:50%}
+.studio-compact .design-identity small.modified:before{background:#f8ba58}
+.studio-compact.workbench .design-mast .design-buttons{display:flex;order:2;align-items:center;gap:6px;flex-wrap:nowrap;flex:none}
+.studio-compact.workbench .design-mast .design-buttons :is(button,a){
+  margin:0;display:inline-flex;gap:7px;border-radius:6px;align-items:center;white-space:nowrap;font-weight:500;
+  font-size:13px;padding:7px 9px;order:1;color:#e7eef6
+}
+.studio-compact.workbench .design-mast .design-buttons button[aria-label="Save drawing"]{background:#1d2b3b;border:1px solid #36465a;order:3}
+.studio-compact.workbench .design-mast .design-buttons :is(button,a):hover{background:#283849}
+.studio-compact .design-list{overflow-x:auto;min-height:39px;scrollbar-width:thin}
+.studio-compact .design-list .manage-design{position:fixed;left:20px;top:155px;z-index:20}
+.studio-compact .studio-toolbar{
+  order:-4;display:flex;flex:none;align-items:stretch;gap:0;overflow-x:auto;overflow-y:hidden;
+  background:#192433;border-bottom:1px solid #34445a;padding:9px 8px;min-height:88px;scrollbar-width:thin;scrollbar-color:#40546b transparent
+}
+.studio-toolbar>div{display:flex;align-items:center;gap:4px;padding:0 13px;border-right:1px solid #344357;--icon:#85c7ff}
+.studio-toolbar>div:nth-child(2){--icon:#97b8ff}
+.studio-toolbar>div:nth-child(3){--icon:#5ee1c7}
+.studio-toolbar button[data-action=connect]{--icon:#ffbd65}
+.studio-toolbar>div:last-of-type{--icon:#a2b7cf;border:0}
+.studio-compact .studio-toolbar button,.studio-compact .studio-views button{
+  cursor:pointer;background:none;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:6px;
+  color:#d8e3ee;border:1px solid transparent;white-space:nowrap;font:500 12px/1.15 "Segoe UI",Arial,sans-serif
+}
+.studio-compact .studio-toolbar button{flex-direction:column;align-self:center;min-width:69px;padding:6px 10px;height:65px}
+.studio-toolbar button svg{color:var(--icon)}
+.studio-compact .studio-toolbar button.studio-more{margin-left:auto;position:sticky;right:-8px;background:#192433;box-shadow:-6px 0 8px #192433}
+.studio-compact :is(.studio-views,.studio-toolbar) button:enabled:hover{background:#27374a;color:white}
+.studio-compact :is(.studio-views,.studio-toolbar) button[aria-pressed=true]{background:#244665;border-color:#437dab;color:#c5e7ff}
+.studio-compact :is(.studio-views,.studio-toolbar) button:disabled{opacity:.42;cursor:default}
+.studio-compact.workbench.in-plan .ed-body,.studio-compact.workbench.in-plan .ed-center,.studio-compact.workbench.in-plan .planboard{background:#0d1620}
+.studio-compact.workbench .planboard .plan{display:block;background:#0d1620;outline:none}
+.studio-compact .plan [data-object]:hover>rect:first-child{stroke:#e2f4ff}
+.studio-compact .studio-compass{position:absolute;right:18px;top:17px;pointer-events:none;transform-origin:50% 57%}
+.studio-compact.workbench :is(.studio-views,.camera,.hint,.confirm-trace){
+  position:absolute;z-index:3;display:flex;align-items:center;background:#172331ef;
+  border:1px solid #34465c;border-radius:7px;box-shadow:0 3px 10px #06101e33
+}
+.studio-compact .studio-views{top:14px;left:14px;padding:3px;gap:2px;max-width:calc(100% - 85px);overflow:auto;scrollbar-width:thin}
+.studio-compact .studio-views button{padding:6px 10px;font-size:12px}
+.studio-compact.workbench .camera{inset:auto 15px 16px auto;gap:0;padding:2px;transform:none;flex-direction:row}
+.studio-compact.workbench .camera span{font:11px/1 Consolas,monospace;min-width:40px;text-align:center}
+.studio-compact.workbench .camera button{padding:5px;min-width:26px;min-height:26px;border:none;line-height:1}
+.studio-compact .camera button[aria-label="Fit drawing"]{order:3}
+.studio-compact.workbench .hint{bottom:16px;left:14px;max-width:calc(100% - 166px);padding:8px 12px;font-size:12px;color:#c6d7e6;gap:10px;text-align:left;pointer-events:none}
+.studio-compact .hint b{color:white;white-space:nowrap;font-weight:600}
+.studio-compact .hint svg{color:#78c8ff}
+.studio-compact .hint span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio-compact.workbench .confirm-trace{inset:auto auto 12px 14px;transform:none;gap:8px;padding:7px 8px 7px 13px;max-width:calc(100% - 168px);background:#172a3b;border-color:#5681a4}
+.studio-compact.workbench .confirm-trace div{color:#e7eef6}
+.studio-compact.workbench .confirm-trace small{color:#b9cfe5}
+.studio-compact.workbench .confirm-trace button{background:none;color:#d5e5f4;white-space:nowrap;border:0;border-radius:6px;padding:6px 9px}
+.studio-compact.workbench .confirm-trace button:first-of-type{order:2;background:#71c4ff;color:#0d2538;font-weight:650}
+.studio-compact.workbench .ed-center:has(.confirm-trace,.cad-command) .hint{display:none}
+.studio-compact .cad-command{border:1px solid #52647b;background:#172331;color:#c8d6e7}
+.studio-compact.workbench .cad-command :is(input:not([type=checkbox]),button){color:#c8d6e7}
+.studio-compact .ed-center:has(.cad-command) .camera{bottom:48px}
+.studio-compact .ed-center:has(.cad-command) .confirm-trace{bottom:50px}
+.studio-compact.workbench .ed-status{min-height:36px;background:#15202d;border-top:1px solid #324256;gap:8px;padding:0 14px;color:#9db3c9;align-items:center;scrollbar-width:thin}
+.studio-compact.workbench .ed-status :is(output,b,span){padding:0;margin:0;color:#b1c8df;font-size:11.5px}
+.studio-compact.workbench .ed-status output{margin-right:auto}
+.studio-compact.workbench .ed-status button{font-size:11.5px;min-height:23px;border-radius:5px;padding:4px 7px;border:1px solid transparent;color:#b6c9dc}
+.studio-compact.workbench .ed-status button[aria-pressed=true]{background:#203f5c;color:#91d0ff;border-color:#376794}
+.studio-compact .studio-pages{display:flex;flex:none;align-items:center;gap:1px}
+.studio-compact .studio-pages button:hover{background:#25394f}
+.studio-compact.workbench .rail-resize{width:4px;background:#151f2b;border-inline:1px solid var(--line)}
+.studio-compact.workbench .rail-resize:hover{background:#558fc7}
+.studio-compact.workbench.in-plan .ed-side{
+  background:#151f2b;scrollbar-color:#34475b transparent;scrollbar-width:thin;color:#e7eef6;font-size:12.5px
+}
+.studio-compact.workbench:not(.canvas-only) .ed-side:not(.props){display:flex;flex-direction:column}
+.studio-compact .ed-side:not(.props)>*{flex:none}
+.studio-compact.workbench.in-plan .ed-side h2,.studio-compact.workbench.in-plan .ed-side h3{
+  display:flex;justify-content:flex-start;align-items:center;gap:9px;padding:0 15px;background:#151f2b;
+  min-height:43px;text-transform:none;font-size:13px;letter-spacing:0;color:#e7eef6;font-weight:600;border-block:1px solid var(--line)
+}
+.studio-compact .ed-side h2 svg{color:#a7bed5}
+.studio-compact.workbench .ed-side :is(.objects,.dark-panel) h2 button:first-of-type{margin-left:auto}
+.studio-compact.workbench .ed-side :is(.objects,.dark-panel) h2 button{margin:0;color:#92a8c0;font-size:15px}
+.studio-compact .ed-side .dark-panel :is(.selection-box,.summary-grid){display:none}
+.studio-compact.workbench .ed-side button{border-radius:5px;font-size:12.5px;background:#1d2b3b;border:1px solid #36465a;padding:6px 9px}
+.studio-compact.workbench .ed-side :is(select,input:not([type=checkbox])){border-radius:5px;background:#101b27;border:1px solid #36485d;color:#ddeaf7;font-size:12.5px;padding:7px}
+.studio-compact.workbench .studio-inputs>a{color:#9bcefa;font-size:12px}
+.studio-compact .cable-moves{display:grid;gap:5px;border-top:1px solid #354b60;margin:8px 0;padding-top:8px}
+.studio-compact.workbench .props .cable-moves label{display:flex;gap:5px;align-items:center;justify-content:space-between;margin:0}
+.studio-compact.workbench .props .cable-moves label select{width:auto}
+.studio-compact .cable-step{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,30px);gap:4px;align-items:center}
+.studio-compact.workbench .props .cable-step button{width:30px;height:29px;font-size:17px;line-height:1;padding:1px;margin:0;color:#bfe2ff}
+.studio-compact .studio-roof{padding:11px 10px 6px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.studio-compact.workbench .ed-side .studio-roof button{width:auto;white-space:nowrap;margin-left:auto;font-size:11px;color:#a5d6ff;padding:4px 6px}
+.studio-compact.workbench.in-plan .ed-side .objects details{padding:0 10px}
+.studio-compact.workbench .ed-side .objects summary{padding:7px;font-weight:600;color:var(--ink);font-size:12.5px}
+.studio-compact.workbench .ed-side .objects summary small{float:right;margin-left:auto;color:var(--sub);font-size:11.5px}
+.studio-compact.workbench .ed-side .objects details:first-of-type summary{margin-left:18px;font-weight:500}
+.studio-compact .ed-side .objects details:first-of-type svg{margin-right:7px;color:#b1c7dd}
+.studio-compact .ed-side .objects details:last-of-type{margin-bottom:12px}
+.studio-compact .ed-side .objects .studio-inverters[open]:has(>button:only-of-type) summary{display:none}
+.studio-compact.workbench.in-plan .ed-side .objects button.tree-row{
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;margin:0 0 0 21px;width:calc(100% - 21px);
+  min-height:33px;font-weight:500;font-size:12.5px;line-height:1.3;border:1px solid transparent;
+  background:none;padding:5px 8px;white-space:normal;text-align:left
+}
+.studio-compact.workbench.in-plan .ed-side .objects button.tree-row:hover{background:#27374a}
+.studio-compact.workbench.in-plan .ed-side .objects button.tree-row.chosen{background:#203f5c;color:#91d0ff;border:1px solid #376794}
+.studio-compact.workbench .ed-side .objects .tree-row small{margin-left:auto;font-size:11.5px;color:var(--sub)}
+.studio-compact .objects button i,.studio-compact .layer-list button i{width:11px;height:11px;border-radius:3px;flex:none;border:1px solid currentColor;background:color-mix(in srgb,currentColor 32%,transparent)}
+.studio-compact.workbench.in-plan .ed-side .layer-list button{
+  display:flex;align-items:center;gap:9px;justify-content:flex-start;padding:6px 15px;
+  min-height:33px;font-size:12.5px;border:none;background:transparent;color:var(--ink);opacity:1
+}
+.studio-compact .layer-list button i{opacity:.85}
+.studio-compact.workbench.in-plan .layer-list button[aria-pressed=false]{opacity:.55}
+.studio-compact.workbench.in-plan .ed-side .layer-list button:not(:disabled):hover{background:#27374a}
+.studio-compact.workbench.in-plan .ed-side .layer-list button svg:first-child{order:2;margin-left:auto;color:#91a5bb}
+.studio-compact .ed-side .layer-list :is(svg:nth-of-type(2),h2:nth-of-type(2),dl){display:none}
+.studio-compact.workbench .ed-side .layer-list{padding-bottom:11px;border-bottom:1px solid var(--line)}
+.studio-compact.workbench .ed-side :is(.array-card,.site-card,.drawing-doc,.structure-form,.cad-labels,.roof-settings){border-color:#2d4054;background:#192635;border-radius:6px}
+.studio-compact.workbench .ed-side :is(.array-card,.site-card,.drawing-doc,.structure-form,.cad-labels,.roof-settings) button{margin:2px 0}
+.studio-compact.workbench .ed-side .array-card .pair{display:flex;gap:8px}
+.studio-compact.workbench .ed-side .array-card .pair>*{flex:1;min-width:0}
+.studio-compact.workbench .ed-side .array-card {padding:13px;display:grid;gap:7px}
+.studio-compact.workbench .ed-side .array-card button[aria-pressed=true]{background:#203f5c;border-color:#376794;color:#91d0ff}
+.studio-compact.workbench .ed-side .array-card b{font-size:15px}
+.studio-compact.workbench.in-plan .ed-side:not(.props){gap:0;padding-bottom:0}
+.studio-compact.workbench.in-plan .ed-side>.studio-total{margin:auto 0 0;border-top:1px solid var(--line);padding:17px}
+.studio-compact .studio-total>span,.studio-compact .studio-shortcuts>b{font-size:10.5px;font-weight:650;letter-spacing:1.15px;color:var(--sub);text-transform:uppercase}
+.studio-compact .studio-total>div{font-size:24px;letter-spacing:-.8px;line-height:1.14;font-weight:550;margin:10px 0 4px}
+.studio-compact .studio-total small{letter-spacing:0;font-weight:400}
+.studio-compact.workbench.in-plan .ed-side .studio-tool-info,.studio-compact.workbench.in-plan .ed-side .studio-inputs{padding:17px;margin:0;max-width:none;border-bottom:1px solid var(--line)}
+.studio-compact .studio-title,.studio-compact .studio-fact,.studio-compact .studio-actions{display:flex;align-items:center;gap:9px}
+.studio-compact .studio-title b{font-size:16px;font-weight:600}
+.studio-compact .studio-title svg{color:#80c9ff}
+.studio-compact .studio-fact{justify-content:space-between;margin:10px 0;color:var(--sub);font-size:12px}
+.studio-compact .studio-fact b{color:#d6eafe;font-weight:500}
+.studio-compact .studio-tool-info kbd{margin-left:auto;color:#a2b6cc;padding:1px 5px;border:1px solid #3b4b5f;border-radius:4px;background:#202c3a;font:12px Consolas,monospace}
+.studio-compact .studio-meter{display:flex;gap:5px;margin:10px 0}
+.studio-compact .studio-meter i{height:5px;flex:1;border-radius:3px;background:#34465b}
+.studio-compact .studio-meter i.filled{background:var(--blue)}
+.studio-compact.workbench.in-plan .ed-side .studio-tool-info p{margin:10px 0 14px;font-size:12.5px;color:#b0c2d4;line-height:1.55}
+.studio-compact.workbench .ed-side .studio-tool-info :is(button,label,select){width:100%;max-width:100%;margin:8px 0 0}
+.studio-compact.workbench .ed-side .studio-tool-info button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:35px}
+.studio-compact.workbench .ed-side button.studio-action,.studio-compact.workbench .array-card button.primary{background:#71c4ff;color:#0d2538;font-weight:650;border-color:#96d3ff}
+.studio-compact.workbench .ed-side .studio-tool-info button:disabled{opacity:.5;cursor:default}
+.studio-compact.workbench .ed-side button.studio-action:enabled:hover{background:#a0dbff;color:#061523}
+.studio-compact.workbench.in-plan .studio-inputs h3{font-size:13px;padding:0;margin:0;border:none;height:auto;min-height:0}
+.studio-compact.workbench.in-plan .studio-inputs .inv-bank{background:none;padding:0;border:none;margin:7px 0}
+.studio-compact .studio-inputs .inv-bank header{display:flex;justify-content:space-between;color:#a9c0d6;font-size:12px}
+.studio-compact .studio-inputs .inv-bank :is(small,.inv-load),.studio-compact .studio-inputs>small{display:none}
+.studio-compact.workbench .ed-side .studio-inputs .port-slot{
+  margin:9px 0 0;width:100%;max-width:100%;min-height:38px;gap:9px;display:flex;
+  justify-content:flex-start;align-items:center;background:#1b2837;border:1px dashed #425c77
+}
+.studio-compact.workbench .ed-side .studio-inputs .occupied{border:1px solid #324154}
+.studio-compact .port-slot::before{content:"";display:block;width:8px;height:8px;flex:none;background:var(--port-color);border-radius:50%}
+.studio-compact .port-slot span:last-child{margin-left:auto;color:var(--port-color);max-width:55%;white-space:normal}
+.studio-compact .port-slot::after{content:"›";color:#90a7bf}
+.studio-compact.workbench .ed-side .studio-inputs .port-slot:hover,.studio-compact.workbench .ed-side .studio-inputs .port-slot[aria-pressed=true]{border-color:var(--port-color);background:#203449}
+.studio-compact .studio-shortcuts .studio-fact:last-child{margin-bottom:0}
+.workbench:not(.studio-compact) .explorer-tools{display:contents}
+.workbench:not(.studio-compact) .explorer-tools>summary{display:none}
+.studio-compact.workbench.in-plan .ed-side>.explorer-tools{padding:0;margin:0;border:none;background:none}
+.studio-compact.workbench.in-plan .explorer-tools>summary{padding:10px 16px;color:var(--sub);font-size:12px;cursor:pointer}
+.studio-compact.workbench.in-plan .ed-side .objects h2{white-space:nowrap;padding:0 10px 0 14px;gap:6px}
+.studio-compact.workbench .ed-side .objects h2 button{padding:3px;min-width:20px}
+.studio-compact.workbench.in-plan .ed-side .objects button.tree-row::before{display:none}
+.studio-compact.workbench.in-plan .ed-side .array-card.studio-tool-info{background:none;border-width:0 0 1px;border-radius:0;gap:8px}
+.studio-compact.workbench.in-plan .ed-side .array-card.studio-tool-info :is(button,select,label,p,.studio-fact){margin:0}
+.studio-compact .array-card .array-warning{color:#ffbe79}
+.studio-compact.workbench.in-plan .ed-side .array-card label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px}
+.studio-compact.workbench.in-plan .ed-side .array-card button.primary{color:#f3faff}
+.studio-compact.workbench .ed-center:has(.selection-actions,.array-review) .hint{display:none}
+.studio-compact.workbench.in-plan .ed-center :is(.selection-actions,.array-review){
+ position:absolute;z-index:6;bottom:15px;left:14px;max-width:calc(100% - 166px);height:auto;min-height:35px;
+ background:#172332;border:1px solid #33475b;border-radius:7px;padding:5px 9px;display:flex;align-items:center;gap:8px;
+ color:#d9e9fa;font-size:12px;white-space:nowrap;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin
+}
+.studio-compact.workbench.in-plan .ed-center:has(.cad-command) :is(.selection-actions,.array-review){bottom:49px}
+.studio-compact.workbench.in-plan .selection-actions::after{display:none}
+.studio-compact.workbench .ed-center :is(.selection-actions,.array-review)>*{flex:none}
+.studio-compact.workbench .ed-center .array-review button{color:#cde8ff;background:#203d59;border:1px solid #4376a1;border-radius:5px;padding:5px 9px}
+.studio-compact.workbench .ed-center .array-review button:first-of-type{background:#76c5ff;color:#082037}
+.studio-compact.workbench .ed-center .array-review button:disabled{opacity:.5}
+.studio-compact.workbench.in-plan .ed-side .studio-shortcuts{display:block}
+.studio-compact .studio-shortcuts kbd{white-space:nowrap}
+@media(max-width:1380px){
+ .studio-compact.workbench .ed-status :is(span,b){white-space:nowrap}
+ .studio-compact.workbench .ed-status button{padding-inline:5px}
+ .studio-compact.workbench .ed-status button svg{display:none}
+}
+@media(max-width:1120px){
+ .studio-compact.workbench .ed-side .objects h2 svg:first-child{display:none}
+ .studio-compact.workbench.in-plan .ed-center :is(.array-review,.selection-actions){max-width:calc(100% - 28px)}
+ .studio-compact.workbench.in-plan .ed-center:has(.array-review,.selection-actions) .camera{bottom:66px}
+}
+@media(max-width:850px){
+ .studio-compact .studio-toolbar button.studio-more{position:static;box-shadow:none}
+ .studio-compact.workbench.in-plan .ed-center .array-review span{display:none}
+ .studio-compact.workbench .ed-center .array-review button{padding:4px}
+}
+@media(min-width:1450px){
+ .studio-toolbar>div{gap:7px;padding:0 17px}
+ .studio-compact .studio-toolbar button{min-width:76px}
+}
+@media(max-width:1280px){
+ .studio-toolbar>div{gap:1px;padding:0 8px}
+ .studio-compact .studio-toolbar button{min-width:56px;padding:5px 8px}
+ .studio-compact.workbench .design-mast{gap:7px}
+ .studio-compact.workbench .ed-side:not(.props){max-width:22vw}
+ .studio-compact.workbench .ed-side.props{max-width:28vw}
+ .studio-compact.workbench .ed-status{gap:3px}
+}
+@media(max-height:800px){
+ .studio-compact.workbench .design-mast{height:46px;min-height:46px}
+ .studio-compact .studio-toolbar{padding:5px;min-height:73px}
+ .studio-compact .studio-toolbar button{height:59px;gap:5px}
+ .studio-compact.workbench.in-plan .ed-side :is(.studio-tool-info,.studio-inputs),.studio-compact .studio-total{padding:12px 15px}
+ .studio-compact.workbench.in-plan .ed-side h2{min-height:36px}
+ .studio-compact.workbench.in-plan .ed-side .objects button.tree-row,.studio-compact.workbench.in-plan .ed-side .layer-list button{min-height:28px;padding-block:4px}
+ .studio-compact.workbench.in-plan .ed-side>.studio-total{padding:9px 15px}
+ .studio-compact .studio-total>div{margin:5px 0 2px;font-size:21px}
+ .studio-compact.workbench .ed-side .objects summary{padding-block:4px}
+ .studio-compact .ed-side .objects details:last-of-type{margin-bottom:5px}
+}
+@media(max-width:1050px){
+ .studio-compact .hint span,.studio-compact .design-identity small:first-child{display:none}
+ .studio-compact.workbench .confirm-trace small{display:none}
+ .studio-compact.workbench .confirm-trace{max-width:calc(100% - 28px)}
+ .studio-compact .planboard:has(.confirm-trace) .camera{bottom:70px}
+ .studio-compact.workbench .ed-side.props{min-width:218px}
+}
+@media(max-width:850px){
+ .studio-compact.workbench :is(.studio-toolbar,.design-mast,.design-list,.ed-status){max-width:100vw}
+ .studio-compact.workbench.in-plan .ed-side:is(.props,:not(.props)){max-width:100%;min-width:0;max-height:55vh}
+ .studio-compact .ed-body .ed-side.props{order:0}
+ .studio-compact .ed-body .ed-side:not(.props){order:1}
+ .studio-compact .studio-compass{display:none}
+ .studio-compact .studio-views{max-width:calc(100% - 28px)}
+ .studio-compact.workbench .confirm-trace{padding:5px;gap:3px;font-size:11px}
+ .studio-compact.workbench .design-mast .brand-cad{font-size:17px}
+ .studio-compact .design-identity small:last-child{display:none}
+}
+}
+@media print{.studio-toolbar,.studio-views,.studio-compass,.studio-pages{display:none!important}}

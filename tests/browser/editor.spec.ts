@@ -1,0 +1,98 @@
+import { test, expect } from './authenticated';
+
+test.use({ribbon:'full'});
+test('draw a roof, exclude an area and reopen the filled plan', async ({page})=>{
+  await page.goto('/designer?blank');
+  const canvas=page.getByLabel('Interactive roof plan');
+  async function draw(tool:string, corners:number[][]) {
+    await page.getByRole('button',{name:tool,exact:true}).click();
+    const box=(await canvas.boundingBox())!;
+    for (const [x,y] of corners) {
+      await canvas.click({position:{x:x*box.width,y:y*box.height}});
+    }
+    await page.getByRole('button',{name:'Finish polygon'}).click();
+  }
+  await page.getByRole('button',{name:'Site',exact:true}).click();
+  await draw('Draw roof',[[.1,.1],[.9,.1],[.9,.65],[.6,.65],[.6,.9],[.1,.9]]);
+  await draw('Exclusion zone',[[.31,.31],[.47,.31],[.47,.47],[.31,.47]]);
+  await page.getByText('Roof and array',{exact:true}).click();
+  await page.getByLabel('Array orientation').selectOption('landscape');
+  await page.getByRole('button',{name:'Fill available roof'}).click();
+  const panels=canvas.locator('[data-object]');
+  const count=await panels.count();
+  expect(count).toBeGreaterThan(0);
+  await page.getByRole('button',{name:'Save drawing'}).click();
+  await expect(page.getByText('Saved · v1')).toBeVisible();
+  await page.reload();
+  await expect(canvas.getByLabel('Roof boundary')).toHaveCount(1);
+  await expect(canvas.getByLabel('Exclusion zone 1')).toHaveCount(1);
+  await expect(panels).toHaveCount(count);
+  await page.getByRole('button',{name:'Validation',exact:true}).click();
+  await expect(page.getByText(/unassigned module/)).toBeVisible();
+  await expect(page.locator('.report li')).toHaveCount(1);
+});
+test('roof fill, drag and stale saves preserve independent drafts', async ({ page, context }) => {
+  await page.goto('/designer?blank');
+  await page.getByText('Roof and array', { exact:true }).click();
+  await page.getByRole('button',{name:'Fill available roof'}).click();
+  const module = page.locator('svg [aria-label="Module 1"]');
+  const original = await module.getAttribute('transform');
+  const box = (await module.boundingBox())!;
+  const x = box.x + box.width/2, y = box.y + box.height/2;
+  await page.mouse.move(x,y); await page.mouse.down(); await page.mouse.move(x+30,y+15,{steps:4}); await page.mouse.up();
+  await expect(page.getByRole('alert')).toContainText('overlap');
+  await expect(module).toHaveAttribute('transform',original!);
+  const edge=await module.boundingBox();
+  const fromX=edge!.x+edge!.width/2, fromY=edge!.y+edge!.height/2;
+  await page.mouse.move(fromX,fromY);
+  await page.mouse.down();
+  await page.mouse.move(fromX-15,fromY,{steps:4});
+  await page.mouse.up();
+  await expect(module).not.toHaveAttribute('transform',original!);
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(module).toHaveAttribute('transform',original!);
+  await page.getByRole('button',{name:'Save drawing'}).click();
+  await expect(page.getByText('Saved · v1')).toBeVisible();
+  const firstUrl=page.url();
+  const other=await context.newPage();
+  await other.goto(firstUrl);
+  await expect(other.getByText('Saved · v1')).toBeVisible();
+  await page.getByLabel('Drawing name').fill('First tab');
+  await page.getByLabel('Drawing name').press('Tab');
+  await page.getByRole('button',{name:'Save drawing'}).click();
+  await expect(page.getByText('Saved · v2')).toBeVisible();
+  await other.getByLabel('Drawing name').fill('Second tab');
+  await other.getByLabel('Drawing name').press('Tab');
+  await other.getByRole('button',{name:'Save drawing'}).click();
+  await other.getByRole('button',{name:'Save a copy'}).click();
+  await expect(other).not.toHaveURL(firstUrl);
+  await other.reload();
+  await expect(other.getByLabel('Drawing name')).toHaveValue('Second tab');
+  await page.reload();
+  await expect(page.getByLabel('Drawing name')).toHaveValue('First tab');
+});
+test('engineer places, edits, wires and reopens a saved drawing',async({page})=>{
+  await page.goto('/designer?blank');
+  await page.getByRole('button',{name:'Panels',exact:true}).click();
+  await page.getByRole('button',{name:'+ Module',exact:true}).click();
+  const plan=page.getByLabel('Interactive roof plan');
+  await plan.click({position:{x:160,y:150}});
+  await expect(page.getByText('1 modules',{exact:true}).last()).toBeVisible();
+  await page.getByRole('button',{name:'Home',exact:true}).click();
+  await page.getByRole('button',{name:'Rotate 90°'}).click();
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await page.getByRole('button',{name:'Redo',exact:true}).click();
+  await page.getByRole('button',{name:'Electrical',exact:true}).click();
+  await page.getByRole('button',{name:'+ Inverter',exact:true}).click();
+  await plan.click({position:{x:270,y:160}});
+  await page.getByRole('button',{name:'Module 1',exact:true}).click();
+  await page.getByLabel('Assign selected modules').selectOption('new');
+  await page.getByLabel('Inverter input').selectOption({label:'INV-1 / MPPT 1'});
+  await page.getByRole('button',{name:'Single-line Diagram',exact:true}).click();
+  await expect(page.locator('[data-wire] text').filter({hasText:/^INV-1 \/ MPPT 1$/})).toBeVisible();
+  await page.getByRole('button',{name:'Save drawing'}).click();
+  await expect(page).toHaveURL(/\/designs\/.+\/layout$/);
+  await page.reload();
+  await expect(page.getByText('Saved · v1')).toBeVisible();
+  await expect(page.getByRole('button',{name:'String 1',exact:true})).toBeVisible();
+});

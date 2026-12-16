@@ -1,0 +1,16 @@
+.studio .array-card,.studio .site-card{display:grid;gap:8px;padding:11px;border:1px solid #c5d6e1;background:white;border-radius:9px;margin-bottom:10px;font-size:12px}
+.studio .array-card b,.studio .site-card summary{font-size:14px;color:#123953;font-weight:700}
+.studio .array-card small{color:#546f83}
+.studio .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.studio .array-card button,.studio .site-card button{padding:6px 4px;margin:0;white-space:normal;font-size:12px;min-height:30px}
+.studio .array-card label,.studio .site-card label{display:block;font-size:12px;margin:0}
+.studio .array-card input,.studio .site-card input,.studio .array-card select,.studio .site-card select{padding:6px;min-width:0;margin:2px 0;font-size:13px}
+.studio .array-card .primary,.studio .array-card [aria-pressed=true],.studio .array-review button:first-of-type{background:#087667;color:white;border-color:#087667}
+.studio .array-review{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#133651;color:white;padding:8px;font-size:13px}
+.array-review span{margin-right:auto;color:#deedfa}
+.studio .site-card[open]>div{display:grid;gap:7px;margin-top:8px}
+.site-item{border-top:1px solid #dae2e9;padding-top:6px;display:grid;gap:5px}
+.studio .site-card summary{cursor:pointer}
+.studio .array-card button.primary:hover:not(:disabled),.studio .array-card button[aria-pressed=true]:hover:not(:disabled),.studio .array-review button:first-of-type:hover:not(:disabled){background:#06584e;color:#fff;border-color:#06584e}
+.studio .array-card button:disabled,.studio .array-review button:disabled{opacity:.55}
+.studio .plan.tool-Place,.studio .plan.tool-Fill{cursor:crosshair}

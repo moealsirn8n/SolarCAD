@@ -1,0 +1,73 @@
+import * as T from 'three';
+import type {Drawing,Point} from '../model';
+import {axes,alignCable} from '../electrical/cableSnap';
+import {slideSection} from '../electrical/cablePaths';
+import type {CableChoice} from '../electrical/CableSection';
+import type {Run} from './siteWiring';
+
+export const matches=(r:Run,c:CableChoice)=>r.id===c.id&&r.pole===c.pole&&r.link?.from===c.from;
+
+export function projectPoint(p:T.Vector3,view:T.Camera,b:DOMRect){
+  const v=p.clone().project(view);
+  return new T.Vector3((1+v.x)*b.width/2,(1-v.y)*b.height/2,v.z);
+}
+
+// Pick the nearest visible line in screen space, even for the translucent behind-panel pass.
+// Leave the final cabinet approach fixed. It has a different shape on the plan.
+export function pickCable(runs:Run[],view:T.Camera,b:DOMRect,e:MouseEvent,choice?:CableChoice){
+  let best=14,hit:{run:Run;index:number;point:T.Vector3}|undefined;
+  const x=e.clientX-b.left,y=e.clientY-b.top;
+  for(const run of runs){
+    const chosen=choice&&matches(run,choice);
+    if(choice?.pinned&&!chosen)continue;
+    const {points,path,link}=run;
+    let a=projectPoint(points[0],view,b);
+    for(let i=0;i<path.length-(link?1:2);i++){
+      const c=projectPoint(points[i+1],view,b);
+      const dx=c.x-a.x,dy=c.y-a.y,length=dx*dx+dy*dy;
+      if(length>9&&Math.abs(a.z)<=1&&Math.abs(c.z)<=1){
+        const t=T.MathUtils.clamp(((x-a.x)*dx+(y-a.y)*dy)/length,0,1);
+        const gap=Math.hypot(x-a.x-t*dx,y-a.y-t*dy)-(chosen&&choice.index===i?2:0);
+        if(gap<best){
+          best=gap;
+          hit={run,index:i,point:points[i].clone().lerp(points[i+1],t)};
+        }
+      }
+      a=c;
+    }
+  }
+  return hit;
+}
+
+export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number){
+  const {link,path,pole,id}=run;
+  const a=path[index],b=path[index+1];
+  const axis=Math.abs(a.x-b.x)>=Math.abs(a.y-b.y)?'y':'x';
+  // Physical approach depth differs from the schematic port. Use the visible span for
+  // comparisons and retain the plan stub when saving the cable.
+  function span(r:Run){
+    if(r.link)return r.path;
+    const visible=r.path.slice(0,-1),k=visible.length-1;
+    visible[k]={x:visible[k].x,y:-r.points[k].y*100};
+    return visible;
+  }
+  const visible=span(run);
+  const targets=axes(runs.filter(r=>(link||!r.link)&&(r.id!==id||r.pole!==pole||r.link?.from!==link?.from)).map(span));
+  const name=d.strings.find(s=>s.id===id)!.name+' '+(link?'jumper':pole==='positive'?'+':'−');
+  function at(delta:Point,tolerance:number,spacing:number){
+    const guide=alignCable(visible,index,delta,targets,tolerance,spacing);
+    const level=guide?.level??((a[axis]+b[axis])/2+delta[axis]);
+    const points=slideSection(path,index,delta,guide?.level);
+    if(points.length>(link?32:64))throw Error('Remove a cable bend before adding another.');
+    if(points.some(p=>!(Math.max(Math.abs(p.x),Math.abs(p.y))<=10000)))throw Error('Keep cable bends within 100 m of the origin.');
+    const strings=d.strings.map(s=>{
+      if(s.id!==id)return s;
+      if(!link)return {...s,[pole]:points};
+      return {...s,jumpers:[...s.jumpers?.filter(j=>j.from!==link.from)??[],{...link,points}]};
+    });
+    const next=level!==a[axis]||a[axis]!==b[axis]?{...d,strings}:d;
+    const snap=guide?{id,pole,link,path,index,targets,guides:[guide],points}:undefined;
+    return {guide,next,level,snap};
+  }
+  return {name,axis,at};
+}

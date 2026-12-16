@@ -1,0 +1,203 @@
+import * as T from 'three';
+import type {Drawing,Point} from '../model';
+import type {Scene} from '../../../../api/src/drawings/solar';
+import {preparePanelMove} from '../cad/panelMove';
+import type {Spacing} from '../electrical/CableSpacing';
+import type {Alignment} from '../electrical/cableSnap';
+import {siteRuns,type Run} from './siteWiring';
+import type {CableChoice} from '../electrical/CableSection';
+import {matches,pickCable,prepareCableMove,projectPoint} from './cableDrag';
+
+export type DragProps={
+  choice?:CableChoice;pick:(choice?:CableChoice)=>void;
+  drawing:Drawing;model:Scene;selected:string[];editCables:boolean;wiring:boolean;circuit:string;
+  readOnly:boolean;spacing:Spacing;step:number;change:(d:Drawing)=>boolean;message:(text:string)=>void;
+};
+
+const mm=(cm:number)=>+(cm*10).toFixed(1)+' mm';
+
+// Intersect at the picked height so the grabbed point tracks the pointer while orbiting or zoomed.
+// At grazing angles a horizontal plane is nearly edge-on. Use plan-relative screen axes there.
+function projector(camera:T.Camera,b:DOMRect,point:T.Vector3,e:MouseEvent){
+  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,0,1),-point.z);
+  function onPlane(x:number,y:number){
+    ray.setFromCamera(new T.Vector2(2*(x-b.left)/b.width-1,1-2*(y-b.top)/b.height),camera);
+    return ray.ray.intersectPlane(plane,new T.Vector3());
+  }
+  const origin=onPlane(e.clientX,e.clientY);
+  const right=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0);
+  const size=Math.abs(projectPoint(point.clone().add(right),camera,b).x-projectPoint(point,camera,b).x);
+  const unit=100/Math.max(.001,size);
+  const flat=!origin||Math.abs(ray.ray.direction.z)<.15;
+  function delta(x:number,y:number):Point{
+    if(!flat&&origin){
+      const p=onPlane(x,y);
+      if(!p)throw Error('Move closer to the site or switch to Top view.');
+      return {x:(p.x-origin.x)*100,y:(origin.y-p.y)*100};
+    }
+    const dx=x-e.clientX,dy=y-e.clientY;
+    return {x:unit*(dx*right.x+dy*right.y),y:unit*(dy*right.x-dx*right.y)};
+  }
+  return {delta,unit};
+}
+
+export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragProps,view:()=>T.Camera,routes:()=>Run[],
+  hit:(e:MouseEvent)=>{id?:string;point?:T.Vector3},preview:(d:Drawing,panels:boolean)=>void,suppress:()=>void){
+  const stop=new AbortController(),options={capture:true,signal:stop.signal};
+  const hud=document.createElement('div'),line=document.createElement('div');
+  hud.className='sun-drag';line.className='sun-snap';
+  hud.hidden=line.hidden=true;host.append(line,hud);
+  const focus=document.createElement('div');
+  focus.className='sun-wire-hover';focus.hidden=true;host.append(focus);
+  function segment(el:HTMLElement,a:T.Vector3,b:T.Vector3){
+    const dx=b.x-a.x,dy=b.y-a.y;
+    Object.assign(el.style,{left:a.x+'px',top:a.y+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'});
+  }
+  const selected=document.createElement('div');
+  selected.className='sun-picked';selected.hidden=true;host.append(selected);
+  function highlight(){
+    const {choice,editCables}=get();
+    const run=editCables&&choice&&routes().find(r=>matches(r,choice));
+    selected.hidden=true;
+    if(!choice||!run||active?.moving)return;
+    const i=Math.min(choice.index,run.path.length-(run.link?2:3));
+    if(i<0)return;
+    const camera=view(),b=canvas.getBoundingClientRect();
+    const a=projectPoint(run.points[i],camera,b),end=projectPoint(run.points[i+1],camera,b);
+    if(Math.abs(a.z)>1||Math.abs(end.z)>1)return;
+    segment(selected,a,end);selected.hidden=false;
+  }
+  let hoverFrame=0;
+  function hide(){
+    cancelAnimationFrame(hoverFrame);hoverFrame=0;
+    focus.hidden=true;
+  }
+  function hover(e:PointerEvent){
+    const p=get();
+    if(active||!p.editCables||!p.wiring||p.readOnly||e.buttons)return hide();
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame=requestAnimationFrame(()=>{
+      const camera=view(),b=canvas.getBoundingClientRect();
+      const pick=pickCable(routes(),camera,b,e,p.choice);
+      if(!pick)return hide();
+      const {run,index}=pick;
+      const a=projectPoint(run.points[index],camera,b),end=projectPoint(run.points[index+1],camera,b);
+      segment(focus,a,end);
+      focus.style.backgroundColor=run.color;
+      focus.hidden=false;
+    });
+  }
+  canvas.addEventListener('pointerleave',hide,options);
+  canvas.addEventListener('pointermove',hover,options);
+  canvas.addEventListener('wheel',hide,options);
+  function start(e:PointerEvent){
+    const p=get(),d=p.drawing;
+    if(p.readOnly||!e.isPrimary||e.button!==0||e.shiftKey||e.metaKey||e.ctrlKey)return;
+    const b=canvas.getBoundingClientRect(),camera=view();
+    camera.updateMatrixWorld();
+    let point:T.Vector3,move:ReturnType<typeof preparePanelMove>|undefined,cable:ReturnType<typeof prepareCableMove>|undefined;
+    if(p.editCables&&p.wiring){
+      const runs=routes();
+      const pick=pickCable(runs,camera,b,e,p.choice);
+      if(!pick){
+        e.stopImmediatePropagation();
+        if(!p.choice?.pinned)p.pick(undefined);
+        return;
+      }
+      p.pick({id:pick.run.id,pole:pick.run.pole,from:pick.run.link?.from,index:pick.index,pinned:p.choice?.pinned});
+      point=pick.point;
+      cable=prepareCableMove(d,p.circuit?siteRuns(d,p.model):runs,pick.run,pick.index);
+    }else{
+      if(!p.selected.length)return;
+      const target=hit(e);
+      if(!target.point||!target.id||!p.selected.includes(target.id)||!p.model.panels.some(q=>q.id===target.id))return;
+      point=target.point;
+      move=preparePanelMove(d,p.selected);
+    }
+    const {delta,unit}=projector(camera,b,point,e);
+    function showGuide(g?:Alignment){
+      line.hidden=!g;
+      if(!g)return;
+      const pos=(q:Point)=>projectPoint(new T.Vector3(q.x/100,-q.y/100,point.z),camera,b);
+      segment(line,pos(g.a),pos(g.b));
+      line.setAttribute('aria-label','Cable aligned on '+g.axis.toUpperCase());
+    }
+    function apply(event:PointerEvent,finish:boolean){
+      const live=get();
+      if(live.drawing!==d||live.readOnly||live.circuit!==p.circuit||live.editCables!==p.editCables||live.model!==p.model||view()!==camera)return false;
+      const raw=delta(event.clientX,event.clientY);
+      const step=event.altKey||cable||!p.step?0.1:p.step;
+      const round=(n:number)=>+(Math.round(n/step)*step).toFixed(4);
+      const by={x:round(raw.x),y:round(raw.y)};
+      let next:Drawing;
+      if(cable){
+        const {guide,next:route,level,snap}=cable.at(by,event.altKey?-1:Math.min(25,8*unit),live.spacing.cm);
+        if(finish&&snap&&route!==d)live.spacing.remember(snap);
+        showGuide(guide);
+        hud.textContent=cable.name+'  ·  '+cable.axis.toUpperCase()+' '+mm(level)+(guide?'  ·  '+guide.spacing+' cm apart':'');
+        next=route;
+      }else{
+        hud.textContent=move!.ids.size+' selected  ·  ΔX '+mm(by.x)+'  ΔY '+mm(by.y);
+        next=finish?move!.finish(by):move!.at(by);
+      }
+      if(finish)return next!==d&&live.change(next);
+      hud.hidden=false;
+      preview(next,!!move);
+      return true;
+    }
+    return {id:e.pointerId,x:e.clientX,y:e.clientY,moving:false,apply,restore(){
+      if(get().drawing===d&&get().model===p.model&&get().circuit===p.circuit)preview(d,!!move);
+    }};
+  }
+
+  let active:ReturnType<typeof start>,frame=0;
+  function clear(restore=true){
+    const drag=active;
+    if(!drag)return;
+    active=undefined;
+    cancelAnimationFrame(frame);frame=0;
+    hud.hidden=line.hidden=true;canvas.style.cursor='';
+    if(drag.moving&&restore){drag.restore();highlight();}
+    if(canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id);
+  }
+  function fail(error:unknown){
+    clear();
+    get().message(error instanceof Error?error.message:'Unable to move selection.');
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    hide();
+    if(active){e.stopImmediatePropagation();return;}
+    try{active=start(e);}catch(error){suppress();fail(error);e.stopImmediatePropagation();return;}
+    if(!active)return;
+    e.stopImmediatePropagation();
+    canvas.focus({preventScroll:true});
+    canvas.setPointerCapture(e.pointerId);
+  },options);
+  function update(e:PointerEvent){
+    if(!active||e.pointerId!==active.id)return;
+    e.stopImmediatePropagation();
+    const finish=e.type==='pointerup';
+    if(!active.moving&&Math.hypot(e.clientX-active.x,e.clientY-active.y)<4){if(finish)clear();return;}
+    active.moving=true;selected.hidden=true;suppress();canvas.style.cursor='grabbing';
+    cancelAnimationFrame(frame);
+    function paint(){
+      try{
+        const ok=active?.apply(e,finish);
+        if(finish||!ok)clear(!ok);
+      }catch(error){fail(error);}
+    }
+    if(finish)paint();else frame=requestAnimationFrame(paint);
+  }
+  canvas.addEventListener('pointermove',update,options);
+  canvas.addEventListener('pointerup',update,options);
+  canvas.addEventListener('wheel',e=>{if(active){e.stopImmediatePropagation();e.preventDefault();}},{...options,passive:false});
+  for(const type of ['pointercancel','lostpointercapture'] as const)
+    canvas.addEventListener(type,e=>{if(e.pointerId===active?.id)clear();},options);
+  window.addEventListener('blur',()=>clear(),{signal:stop.signal});
+  window.addEventListener('keydown',e=>{
+    if(!active)return;
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();suppress();clear();}
+    else if(e.ctrlKey||e.metaKey||e.key==='Delete')clear();
+  },options);
+  return {hide,highlight,dispose(){selected.remove();stop.abort();hide();clear(false);hud.remove();line.remove();focus.remove();}};
+}

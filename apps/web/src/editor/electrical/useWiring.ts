@@ -1,0 +1,123 @@
+import type {CableChoice} from './CableSection';
+import {useCableSpacing} from './CableSpacing';
+import {useFrame} from '../cad/useFrame';
+import { useEffect,useMemo,useState,useRef } from 'react';
+import {crossed} from '../cad/sweep';
+import { type Drawing,type Point,type Circuit } from '../model';
+import { freeEnd,join,newCircuit,owner,wireTools,type Contact,type Pole } from './wiring';
+
+export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit:(d:Drawing)=>boolean,
+  focus:(id:string)=>void,message:(s:string)=>void) {
+  const [section,selectSection]=useState<CableChoice>();
+  const spacing=useCableSpacing(d,commit,message);
+  const [cablePart,selectPart]=useState<'all'|'positive'|'negative'|'jumpers'>('all');
+  const [insertBend,setInsertBend]=useState(false);
+  useEffect(()=>{selectPart('all');setInsertBend(false);},[tool,current?.id]);
+  const [selectedLink,pickLink]=useState('');
+  const link=current?.panels.slice(0,-1).includes(selectedLink)?selectedLink:undefined;
+  const [review,setReview]=useState(false);
+  const seed=useRef<string[]>([]);
+  const [trace,setTrace]=useState<string[]>([]);
+  const [start,setStart]=useState<Contact>();
+  const enabled=wireTools.some(t=>t===tool);
+  const assigned=useMemo(()=>new Set(d.strings.flatMap(s=>s.panels)),[d.strings]);
+  const paint=useFrame();
+  const pendingHits=useRef<string[]>([]);
+  function reset(){paint.clear();pendingHits.current=[];setReview(false);setTrace([]);setStart(undefined);}
+  function preview(ids:string[]){
+    const free=ids.filter(id=>!owner(d,id));
+    if(!free.length)return;
+    if(tool==='Quick connect'){setTrace(free);setReview(true);}
+    else seed.current=free;
+  }
+  useEffect(()=>{
+    reset();
+    if(tool==='Quick connect'&&seed.current.length){
+      setTrace(seed.current);setReview(true);
+    }
+    seed.current=[];
+  },[tool,d]);
+  function save(strings:Circuit[],s:Circuit) {
+    if(strings.length>100)return message('Drawing limit reached (100 strings).');
+    if(commit({...d,strings})) {focus(s.id);reset();}
+  }
+  function patch(s:Circuit,values:Partial<Circuit>) {
+    save(d.strings.map(c=>c===s?{...c,...values}:c),s);
+  }
+  function confirm() {
+    if(!review||!trace.length)return;
+    const s=newCircuit(d.strings,trace);
+    save([...d.strings,s],s);
+  }
+  useEffect(()=>{
+    if(tool!=='Quick connect')return;
+    function key(e:KeyboardEvent) {
+      if((e.target as Element)?.closest('input,select,textarea'))return;
+      if(e.key==='Enter'&&review&&trace.length&&!e.repeat&&!(e.target as Element)?.closest('button')){e.preventDefault();confirm();}
+      if(e.key==='Backspace'){e.preventDefault();setTrace(trace.slice(0,-1));}
+    }
+    window.addEventListener('keydown',key);
+    return ()=>window.removeEventListener('keydown',key);
+  });
+  function visit(pt:Point,from=pt,finish=false){
+    // Capture every segment in traversal order, but publish at most once per frame.
+    for(const id of crossed(d.panels,from,pt))if(!assigned.has(id))pendingHits.current.push(id);
+    if(finish){paint.clear();flush(true);}
+    else paint.paint(()=>flush(false));
+  }
+  function flush(finish:boolean){
+    const hits=pendingHits.current;
+    pendingHits.current=[];
+    setTrace(ids=>{
+      const next=[...ids];
+      for(const id of hits){
+        if(next[next.length-2]===id)next.pop();
+        else if(!next.includes(id))next.push(id);
+      }
+      return next.length===ids.length&&next.every((id,i)=>id===ids[i])?ids:next;
+    });
+    setReview(finish);
+  }
+  function touch(a:Contact) {
+    if(!freeEnd(d,a))return message('That terminal is already linked. Choose a free string end.');
+    message('');
+    if(!start)return setStart(a);
+    if(start.id===a.id&&start.pole===a.pole)return setStart(undefined);
+    try {
+      const {strings,circuit}=join(d,start,a);
+      save(strings,circuit);
+    }catch(error){message((error as Error).message);}
+  }
+  function assign(inverter:string,mppt:number,pole?:Pole,target=current,port=1) {
+    if(trace.length)return message('Confirm or cancel the new string first.');
+    let s=target;
+    if(!s&&inverter&&!start){
+      const loose=d.strings.filter(c=>!c.inverter&&c.panels.length);
+      if(loose.length===1)s=loose[0];
+    }
+    if(start&&pole){
+      if(start.pole!==pole)return message('Choose the matching inverter polarity.');
+      s=owner(d,start.id)??newCircuit(d.strings,[start.id]);
+    }
+    if(!s)return message('Select a string or a free panel terminal first.');
+    if(s.inverter===inverter&&s.mppt===mppt&&(s.port??1)===port){focus(s.id);reset();return;}
+    if(d.strings.some(c=>c!==s&&c.inverter===inverter&&c.mppt===mppt&&(c.port??1)===port))
+      return message('That MPPT input is occupied. Choose a free input.');
+    const next={...s,combiner:undefined,port:inverter&&port>1?port:undefined,inverter:inverter||null,mppt,positive:undefined,negative:undefined};
+    save(d.strings.includes(s)?d.strings.map(c=>c===s?next:c):[...d.strings,next],next);
+  }
+  function jumperRoute(s:Circuit,from:string,to:string,points:Point[]){
+    if(points.length>32||points.some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>10000))
+      return message('Use up to 32 bends within 100 m of the origin.');
+    const other=s.jumpers?.filter(j=>j.from!==from)??[];
+    patch(s,{jumpers:points.length?[...other,{from,to,points}]:other});
+  }
+  function route(pole:Pole,points:Point[],s=current) {
+    if(!s?.inverter||!s.panels.length)return message('Select a string with modules and an inverter input first.');
+    if(points.length>64||points.some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>10000))
+      return message('Use up to 64 bends within 100 m of the origin.');
+    patch(s,{[pole]:points});
+  }
+  return {enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:review&&trace.length>0,preview,start,confirm,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
+}
+export type Wiring=ReturnType<typeof useWiring>;

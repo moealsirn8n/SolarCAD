@@ -1,0 +1,708 @@
+import {SeriesTools} from './electrical/SeriesTools';
+import {PanelLabels} from './cad/PanelLabels';
+import {ModelReference,useModelMedia} from '../projects/EquipmentMedia';
+import {ProjectEquipment,EquipmentPicker,type PrimaryKind} from './electrical/ProjectEquipment';
+import {active as membership,scopedFetch,type Account} from '../session';
+import {InverterInspector} from './electrical/Inverter';
+import {Exports} from './exports/Exports';
+import {Reviews} from './revisions/Reviews';
+import {useEditing} from './cad/useEditing';
+import {SolarStudy,useStudy} from './studies/SolarStudy';
+import { SingleLine } from './sld/SingleLine';
+import { reconcile } from '../../../api/src/drawings/sheet';
+import { Validation,RatingEditor } from './electrical/Validation';
+import { kw,sizing } from './sizing';
+import {CableSpacing} from './electrical/CableSpacing';
+import { useWiring } from './electrical/useWiring';
+import { newCircuit } from './electrical/wiring';
+import { ElectricalControls, InverterInputs, wireHint } from './electrical/ElectricalControls';
+import {focusTilt,GroupPicker,SelectedTilt,FreeRowTilt} from './layout/RowTilt';
+import { StructureControls } from './layout/StructureControls';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { checkEdit, equipment, expand, mergeSelection } from './cad/cad';
+import { CadTools, AxisButtons } from './cad/CadTools';
+import { Plan, type PlanControls, type Tool } from './cad/Plan';
+import { defaultRoof, equipmentName, findings, initialDrawing, moveObjects, removeObjects, uid, type Drawing } from './model';
+import { RoofControls } from './cad/RoofControls';
+import { Site,measures,resolve } from './cad/Site';
+import type { Anchor,Dimension } from './model';
+import { simplePolygon,kinds,type Region } from '../../../api/src/drawings/geometry';
+import './cad/editor.css';
+import './electrical/validation.css';
+import './workspace/studio.css';
+import './cad/advanced.css';
+import {recordEdit} from './revisions/records';
+import {Ribbon} from './workspace/Ribbon';
+import {Group} from './workspace/RibbonTools';
+import {Glyph} from './workspace/Glyph';
+import {LayerList,CommandLine,Inspector,ContextMenu} from './workspace/WorkspaceParts';
+import {EngineeringDesk} from './electrical/EngineeringDesk';
+import {electricalReport} from '../../../api/src/drawings/engineering';
+import {networkError,pruneNetwork} from '../../../api/src/drawings/topology';
+import {Planner} from './layout/Planner';
+import {useRecovery} from './revisions/useRecovery';
+import {useArrays,reorient} from './layout/Arrays';
+import {Commands,DesignBar,Resize} from './workspace/DesignBar';
+import {exportPlan} from './exports/exportPlan';
+import {cleanLabel} from '../names';
+
+import {StudioToolbar} from './workspace/StudioToolbar';
+import {PanelOffset} from './cad/PanelOffset';
+import {StudioInspector,StudioSelection,StudioShortcuts} from './workspace/StudioInspector';
+import {StudioIcon} from './workspace/StudioIcon';
+import {wireColor} from './electrical/wireColors';
+import './workspace/workspace.css';
+import './workspace/compact.css';
+import './workspace/density.css';
+const modes = ['2D Layout','Electrical Design','Single-line Diagram','Validation','3D','Analysis','Revisions','Exports'] as const;
+type Mode = typeof modes[number];
+const drawingUrl = (id:string,mode?:Mode) => '/designs/'+id+'/'+(mode==='3D'?'3d':mode==='Analysis'?'analysis':mode==='Revisions'?'revisions':mode==='Exports'?'exports':'layout');
+
+export default function Designer({existing,user}:{existing?:string;user:Account}) {
+  const [full,setFull]=useState(()=>localStorage.getItem('sc.cad.ribbon')==='full');
+  const [commandLine,toggleLine]=useState(false);
+  const [inputs,showInputs]=useState(false);
+  const [search,showSearch]=useState(false);
+  const inspector=useRef<HTMLElement>(null);
+  function toggleRibbon(){
+    setFull(!full);localStorage.setItem('sc.cad.ribbon',full?'compact':'full');
+  }
+  const [equipmentKind,pickEquipment]=useState<PrimaryKind>();
+  const [engineering,showEngineering]=useState(false);
+  const [planning,plan]=useState(false);
+  const [archived,setArchived]=useState(false);
+  const readOnly=!membership(user).write||archived;
+  const [lineWeight,setWeight]=useState<number>(),[labelStyle,setLabels]=useState<string>(),[showEnds,setEnds]=useState<boolean>();
+  const [commands,setCommands]=useState(false),[only,setOnly]=useState(false),[map,setMap]=useState(false);
+  const [tab,setTab]=useState('Home'),[grid,setGrid]=useState(true),[ortho,setOrtho]=useState(false),[polar,setPolar]=useState(false);
+  const [tracking,setTracking]=useState(true);
+  const [layers,setLayers]=useState<string[]>([]);
+  const [menu,setMenu]=useState<{x:number;y:number}>();
+  const coords=useRef<HTMLOutputElement>(null);
+  const [step,setStep]=useState(5),[edges,setEdges]=useState(false),[auto,setAuto]=useState(false),[sequence,setSequence]=useState(true);
+  const [directional,direction]=useState(()=>localStorage.getItem('sc.directional')==='1');
+  const [display,setDisplay]=useState('physical'),[pole,setPole]=useState<'positive'|'negative'>('positive');
+  const recentKey='solarcad.lastDrawing.'+user.id+'.'+user.active;
+  const [drawing,setDrawing]=useState(()=>initialDrawing(location.search==='?blank'));
+  const [documentId,setDocumentId]=useState(()=>existing??uid());
+  const [version,setVersion]=useState(0);
+  const [saved,setSaved]=useState<Drawing|null>(null);
+  const [loading,setLoading]=useState(!!existing),[blocked,setBlocked]=useState(false),[saving,setSaving]=useState(false);
+  const [message,setMessage]=useState(''),[conflict,setConflict]=useState(false);
+  const [snapshot,setSnapshot]=useState(false);
+  const [mode,setMode]=useState<Mode>(()=>/\/3d\/?$/.test(location.pathname)?'3D':/\/analysis\/?$/.test(location.pathname)?'Analysis':/\/revisions\/?$/.test(location.pathname)?'Revisions':/\/exports\/?$/.test(location.pathname)?'Exports':'2D Layout'),[tool,setTool]=useState<Tool>('Select'),[snap,setSnap]=useState(true);
+  const [exportVersion,requestExport]=useState<number>();
+  const [selected,select]=useState<string[]>([]),[active,setActive]=useState(''),[query,setQuery]=useState('');
+  const [left,showLeft]=useState(true),[right,showRight]=useState(true);
+  const [reviewRows,review]=useState<Drawing>();
+  const [vertices,setVertices]=useState<Anchor[]>([]);
+  const measuring=measures.some(k=>k===tool);
+  const feature=kinds.some(k=>k===tool);
+  const sketching=tool==='Draw roof'||tool==='Exclusion zone'||measuring||feature;
+  const required=tool==='Distance'?2:3;
+  const arrays=useArrays(drawing,edit,chooseTool,select,focusCanvas,!full);
+  function chooseTool(next: Tool) {
+    arrays.clear();review(undefined);showInputs(false);
+    if(['Connect + / −','Quick connect','Route +','Route −','Drag cables'].includes(next))setLayers(prev=>prev.filter(l=>l!=='DC wiring'&&l!=='PV modules'));
+    if(next==='Module'||next==='Place grid'||next==='Fill area')setLayers(prev=>prev.filter(l=>l!=='PV modules'));
+    if(next==='Brush select')setLayers(prev=>prev.filter(l=>l!=='PV modules'));
+    if(next==='Exclusion zone'&&(drawing.roof.exclusions?.length??0)>=20){setMessage('This drawing already has 20 exclusion zones.');return;}
+    if(kinds.some(k=>k===next)&&(drawing.roof.regions?.length??0)>=60){setMessage('This drawing already has 60 site features.');return;}
+    if(measures.some(k=>k===next)&&(drawing.dimensions?.length??0)>=100){setMessage('This drawing already has 100 dimensions.');return;}
+    if(next==='Draw structure')setLayers(prev=>prev.filter(l=>l!=='Mounting frames'));
+    setVertices([]);
+    if(['Connect + / −','Quick connect','Route +','Route −','Drag cables'].includes(next))setDisplay('wiring');
+    setTool(next);
+    if (next==='Draw roof'||next==='Exclusion zone') {
+      select([]);
+      setActive('');
+    }
+  }
+  function finishPolygon() {
+    if(measuring){
+      if(tool==='Area'&&!simplePolygon(vertices)){setMessage('Choose a simple area.');return;}
+      if(vertices.some((p,i)=>i&&p.x===vertices[i-1].x&&p.y===vertices[i-1].y)){setMessage('Choose distinct measurement points.');return;}
+      change({...drawing,dimensions:[...drawing.dimensions??[],{id:uid(),kind:tool as Dimension['kind'],anchors:vertices}]});
+      chooseTool('Select');return;
+    }
+    if (!simplePolygon(vertices)) {
+      setMessage('Use at least three distinct corners and avoid crossing edges.');
+      return;
+    }
+    const roof=drawing.roof;
+    if(feature){
+      const regions=roof.regions??[];
+      const r:Region={id:uid(),points:vertices.map(({x,y})=>({x,y})),name:tool+' '+(regions.length+1),kind:tool as Region['kind'],height:0,margin:0,tilt:0,azimuth:180};
+      change({...drawing,roof:{...roof,regions:[...regions,r]}});
+      chooseTool('Select');return;
+    }
+    const patch=tool==='Draw roof' ? {boundary:vertices} : {exclusions:[...roof.exclusions??[],vertices]};
+    change({...drawing,roof:{...roof,...patch}});
+    chooseTool('Select');
+    setMessage('');
+    showRight(true);
+  }
+  const controls=useRef<PlanControls>(null);
+  const viewingRevision=mode==='Single-line Diagram'&&snapshot;
+  const study=useStudy(drawing);
+  const solar=mode==='3D'||mode==='Analysis';
+  useEffect(()=>{
+    if(version&&/^\/designs\//.test(location.pathname)&&!location.search)
+      window.history.replaceState(null,'',drawingUrl(documentId,mode));
+  },[mode,documentId,version]);
+  const canvasMode=mode===modes[0]||mode===modes[1];
+  const moduleMedia=useModelMedia(drawing.equipment?.module);
+  const inverterMedia=useModelMedia(drawing.equipment?.inverter);
+  const selectedIds=useMemo(()=>new Set(selected),[selected]);
+  const selectedItems=equipment(drawing).filter(p=>selectedIds.has(p.id));
+  const compact=canvasMode&&!full;
+  const weight=lineWeight??(compact?3:5),labels=labelStyle??(compact?'off':'full'),ends=showEnds??!compact;
+  const locked=selectedItems.some(p=>p.locked);
+  const selections=useRef(new WeakMap<Drawing,string[]>());
+  const past=useRef<Drawing[]>([]),future=useRef<Drawing[]>([]);
+  const dirty=saved!==drawing && (saved!==null || past.current.length>0);
+  // Do not start an automatic lock between checking pending requests and submitting the save.
+  const editing=useEditing(documentId,version,!readOnly&&!saving,dirty,setMessage);
+  const panels=drawing.panels.filter(p=>selectedIds.has(p.id)), current=drawing.strings.find(s=>s.id===active);
+  const recovery=useRecovery('sc.recover.'+user.id+'.'+user.active+'.'+(version?documentId:location.search==='?blank'?'blank':'sample'),drawing,version,dirty&&!conflict,!readOnly&&!loading&&!blocked,(draft,stale)=>{
+    if(stale)setConflict(true);
+    change(draft,true);if(stale)setMessage('Recovered an older draft. Save as a copy.');select([]);setActive('');
+  });
+  const rowSets=new Map<number,string[]>();
+  const wired=useMemo(()=>new Set(drawing.strings.flatMap(s=>s.panels)),[drawing.strings]);
+  const available=useMemo(()=>drawing.panels.filter(p=>!wired.has(p.id)),[drawing.panels,wired]);
+  for(const p of [...panels].sort((a,b)=>a.y-b.y||a.x-b.x)){
+    if(wired.has(p.id))continue;
+    if(!rowSets.has(p.y))rowSets.set(p.y,[]);
+    rowSets.get(p.y)!.push(p.id);
+  }
+  const rows=[...rowSets.values()];
+  function focusString(id:string) {
+    if(compact&&tool==='Quick connect')chooseTool('Select');
+    setActive(id);select(id?[id]:[]);showRight(true);setMessage('');
+  }
+  const wire=useWiring(drawing,tool,current,change,focusString,setMessage);
+  useEffect(()=>{
+    if(compact&&inspector.current)inspector.current.scrollTop=0;
+  },[compact,tool,active,inputs,mode]);
+  useEffect(()=>{
+    if(inspector.current&&!inspector.current.contains(document.activeElement)&&mode==='2D Layout'&&panels.length)inspector.current.scrollTop=0;
+  },[mode,selected]);
+  const issues=[...useMemo(()=>findings(drawing),[drawing])];
+  drawing.dimensions?.forEach(m=>{if(resolve(drawing,m).broken)issues.push(m.kind+' · Broken anchor');});
+  const report=useMemo(()=>sizing(drawing),[drawing]);
+  const screening=useMemo(()=>electricalReport(drawing,report),[drawing,report]);
+  function inspectString(id:string){
+    setLayers(prev=>prev.filter(l=>l!=='DC wiring'&&l!=='PV modules'));
+    focusString(id);chooseTool('Select');setMode('Electrical Design');setTab('Electrical');setDisplay('wiring');
+  }
+  useEffect(()=>{
+    if(!existing)return;
+    const abort=new AbortController();
+    scopedFetch('/api/v1/drawings/'+existing,{signal:abort.signal}).then(async r=>{
+      if(!r.ok)throw Error(r.status===404?'Drawing not found.':'Drawing could not be loaded.');
+      const data=await r.json();if(abort.signal.aborted)return;
+      setArchived(!!data.archived);
+      const loaded={...data.drawing,name:cleanLabel(data.drawing.name,'Drawing '+data.id.slice(0,8)),roof:data.drawing.roof??{...defaultRoof}};setDrawing(loaded);setSaved(loaded);setVersion(data.version);setLoading(false);
+      if(new URLSearchParams(location.search).get('view')==='engineering'&&!recovery.pending){
+        setMode('Electrical Design');setTab('Electrical');setDisplay('wiring');showEngineering(true);
+      }
+    }).catch(e=>{if(!abort.signal.aborted){setMessage(e.message);setLoading(false);setBlocked(true);}});
+    return ()=>abort.abort();
+  },[existing]);
+  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return ()=>window.removeEventListener('beforeunload',warn);},[dirty]);
+  function edit(next:Drawing) {
+    try { checkEdit(drawing,next); }
+    catch (error) { setMessage((error as Error).message); return false; }
+    return change(next);
+  }
+  function change(next:Drawing,restoring=false) {
+    if(readOnly||next===drawing)return false;
+    if(editing.other&&!dirty&&!restoring){setMessage(editing.other+' is editing. Save as a copy to work independently.');return false;}
+    if(recovery.pending&&!restoring)return false;
+    if(!restoring&&next.strings!==drawing.strings&&next.strings.some(s=>s.jumpers)){
+      next={...next,strings:next.strings.map(s=>s.jumpers?{...s,jumpers:s.jumpers.filter(j=>s.panels[s.panels.indexOf(j.from)+1]===j.to&&s.panels.includes(j.from))}:s)};
+    }
+    if(!restoring&&next.engineering){
+      next=pruneNetwork(next);
+      const error=networkError(next);
+      if(error){setMessage(error);return false;}
+      if(next.engineering&&next.engineering.revision===drawing.engineering?.revision&&
+         (drawing.ratings!==next.ratings||drawing.climate!==next.climate||next.engineering.routes.length!==drawing.engineering.routes.length||next.engineering.trackers.length!==drawing.engineering.trackers.length))
+        next={...next,engineering:{...next.engineering,revision:next.engineering.revision+1}};
+    }
+    if(!restoring)next=recordEdit(drawing,next);
+    if(!restoring&&next.sheet)next={...next,sheet:reconcile(next.sheet,next)};
+    setMessage('');
+    selections.current.set(drawing,selected);
+    past.current=[...past.current.slice(-59),drawing];future.current=[];setDrawing(next);return true;
+  }
+  function history(back:boolean) {
+    const from=back?past:future, to=back?future:past;const next=from.current.pop();if(!next)return;
+    setMessage('');selections.current.set(drawing,selected);to.current.push(drawing);setDrawing(next);
+    const keepCable=tool==='Drag cables'&&next.strings.some(s=>s.id===active);
+    select(keepCable?[active]:selections.current.get(next)??[]);setActive(keepCable?active:'');
+  }
+  async function save(copy=false,revision=false) {
+    if(readOnly||saving||loading||blocked)return;
+    if(conflict&&!copy){setMessage('Save as a copy to preserve the newer server version.');return;}
+    if(recovery.pending){setMessage('Resolve the local draft before saving.');return;}
+    if(wire.trace.length){setMessage('Confirm or cancel the string preview before saving.');return;}
+    setSaving(true);setMessage('');
+    const key=copy?uid():documentId;
+    try{
+      if(!copy)await editing.wait().catch(()=>{});
+      const response=await scopedFetch('/api/v1/drawings/'+key,{method:'PUT',headers:{'Content-Type':'application/json',...copy?{}:editing.headers()},body:JSON.stringify({version:copy?0:version,drawing,revision})});
+      if(!response.ok){if(response.status===401||response.status===403)throw Error('Session or workspace changed. Sign in to the original workspace before saving.');if(response.status===409){setConflict(true);throw Error((await response.json()).error?.message??'A newer version exists. Save a copy to preserve these edits.');}throw Error('Save failed. Your edits are still here.');}
+      const result=await response.json();if(copy)await editing.leave();setDocumentId(key);setVersion(result.version);setSaved(drawing);setConflict(false);recovery.discard();
+      window.history.replaceState(null,'',drawingUrl(key,mode));
+      try{localStorage.setItem(recentKey,key);}catch{}
+    }catch(e){setMessage(e instanceof Error?e.message:'Save failed');}finally{setSaving(false);}
+  }
+  function erase(){
+    if(edit(removeObjects(drawing,selected))){select([]);setActive('');}
+  }
+  useLayoutEffect(()=>{
+    const key=(e:KeyboardEvent)=>{
+      if(document.querySelector('dialog[open]')||commands||engineering||planning||mode==='Revisions'||mode==='Exports')return;
+      if(canvasMode&&!(e.target as Element)?.closest('input,textarea,select')&&['F3','F7','F8','F9','F10'].includes(e.key)&&!e.ctrlKey&&!e.altKey){
+        e.preventDefault();
+        if(e.key==='F3')setEdges(!edges);
+        if(e.key==='F7')setGrid(!grid);
+        if(e.key==='F8'){setOrtho(!ortho);setPolar(false)}
+        if(e.key==='F9')setSnap(!snap);
+        if(e.key==='F10'){setPolar(!polar);setOrtho(false)}
+        return;
+      }
+      if(canvasMode&&wire.trace.length&&e.key==='Escape'){wire.reset();setMessage('');return;}
+      if(e.key==='Escape'&&reviewRows){review(undefined);return;}
+      if(e.key==='Escape'&&arrays.area){chooseTool('Select');return;}
+      if(e.key==='Escape'&&only){setOnly(false);return;}
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setCommands(true);return;}
+      if(loading||blocked||viewingRevision)return;
+      if(sketching){
+        if(e.key==='Escape') {chooseTool('Select');setMessage('');}
+        if((e.target as Element)?.closest('input,select,textarea,button'))return;
+        if(e.key==='Enter'&&vertices.length>=required)finishPolygon();
+        if(e.key==='Backspace'){e.preventDefault();setVertices(vertices.slice(0,-1));}
+        return;
+      }
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();void save();return;}
+      if((e.target as Element)?.closest('input,select,textarea'))return;
+      if(e.ctrlKey||e.metaKey){
+        const letter=e.key.toLowerCase();
+        if(letter==='z'||letter==='y'){e.preventDefault();if(wire.trace.length)return;history(letter==='z'&&!e.shiftKey);}
+        return;
+      }
+      if(compact&&wire.enabled&&!wire.trace.length&&!e.altKey&&['v','h'].includes(e.key.toLowerCase())){
+        e.preventDefault();chooseTool(e.key.toLowerCase()==='v'?'Select':'Pan');return;
+      }
+      if(compact&&!e.altKey&&e.key==='F2'){e.preventDefault();controls.current?.fit();return;}
+      if(canvasMode&&wire.trace.length&&e.key!=='Backspace')return;
+      if(compact&&!e.altKey&&!readOnly&&['a','i','c'].includes(e.key.toLowerCase())){
+        e.preventDefault();
+        if(e.key.toLowerCase()==='a')startArray(false);
+        else if(e.key.toLowerCase()==='i')openInverter();
+        else editCable();
+        return;
+      }
+      if(canvasMode&&!e.altKey&&['p','s'].includes(e.key.toLowerCase())){
+        e.preventDefault();
+        if(e.key.toLowerCase()==='p')chooseTool('Brush select');else if(!readOnly)fastString();
+        focusCanvas();return;
+      }
+      if(canvasMode && e.key==='Delete' && selected.length){e.preventDefault();erase();}
+
+      if(e.key==='Escape'){select([]);setActive('');setMessage('');chooseTool('Select');}
+    };window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
+  });
+  function assign(target:string) {
+    const ids=selected.filter(id=>drawing.panels.some(p=>p.id===id));
+    const without=drawing.strings.map(s=>({...s,panels:s.panels.filter(id=>!ids.includes(id))}));
+    if(target==='new'){
+      if(without.length>=100)return setMessage('Drawing limit reached (100 strings).');
+      const circuit=newCircuit(without,ids);
+      without.push(circuit);setActive(circuit.id);
+    }
+    else if(target){const s=without.find(s=>s.id===target)!;s.panels.push(...ids);setActive(target);}
+    change({...drawing,strings:without});switchMode('Electrical Design');
+  }
+  function pick(id:string,add=false,toggle=false){
+    select(mergeSelection(selected,expand(drawing,[id]),add,toggle));
+    setActive('');
+  }
+  const inspectorObject=drawing.panels.find(p=>p.id===selected[0])??drawing.inverters.find(i=>i.id===selected[0]);
+  let recent='';try{recent=localStorage.getItem(recentKey)??'';}catch{}
+  const [modulePage,setModulePage]=useState(0);
+  const matches=useMemo(()=>drawing.panels.map((p,i)=>({id:p.id,label:'Module '+(i+1)})).filter(p=>p.label.toLowerCase().includes(query.toLowerCase())),[drawing.panels,query]);
+  const page=Math.min(modulePage,Math.max(0,Math.ceil(matches.length/200)-1));
+  useEffect(()=>setModulePage(0),[query,documentId]);
+  const treeRow=(id:string,label:string,action:(multi:boolean,toggle:boolean)=>void,chosen:boolean,mark?:string,count?:string)=>label.toLowerCase().includes(query.toLowerCase()) &&
+    <button aria-label={label} draggable={mode==='Electrical Design'&&drawing.strings.some(s=>s.id===id)}
+      onDoubleClick={()=>{requestAnimationFrame(()=>controls.current?.locate());focusCanvas();}} onDragStart={e=>e.dataTransfer.setData('application/x-solarcad-string',id)} className={'tree-row '+(chosen?'chosen':'')} key={id} onClick={e=>action(e.shiftKey,e.ctrlKey||e.metaKey)}>{compact&&mark&&<i style={{color:mark}}/>}{label}{compact&&count&&<small>{count}</small>}</button>;
+  useEffect(()=>{
+    if(equipmentKind||engineering||planning||!auto||wire.trace.length||readOnly||!dirty||loading||saving||blocked||sketching||viewingRevision||conflict||message)return;
+    const timer=setTimeout(()=>void save(),5000);
+    return ()=>clearTimeout(timer);
+  },[equipmentKind,engineering,planning,auto,wire.trace.length,drawing,dirty,saving,loading,blocked,sketching,viewingRevision,conflict,message,readOnly]);
+  const disabled=readOnly||loading||blocked||saving||sketching||viewingRevision;
+  const equipmentDisabled=disabled||conflict||editing.stale||!!editing.other||!!recovery.pending||!!wire.trace.length||!!wire.start;
+  const names=['Physical geometry and roof layout','Strings, inverter inputs and wiring','Generate and edit saved electrical drawings','Engineering checks and allocation summaries','Site geometry and sun study','Weather, losses and yield','Compare, review and share saved versions','Reports and engineering exports'];
+  const tools:Tool[]=mode==='2D Layout'?['Select','Box select','Draw structure','Pan','Module','Inverter','Draw roof','Exclusion zone']:['Select','Box select','Pan','Module','Inverter'];
+  function switchMode(next:Mode,source?:number){
+    if(wire.trace.length&&wire.review){setMessage('Confirm or cancel the pending string first.');return;}
+    if((next==='3D'||next==='Analysis'||next==='Revisions'||next==='Exports')&&(wire.trace.length||sketching)){setMessage('Confirm or cancel the pending drawing edit first.');return;}
+    if(next==='Electrical Design')setLayers(prev=>prev.filter(l=>l!=='DC wiring'&&l!=='PV modules'));
+    if(next===modes[2]||next===modes[3])requestAnimationFrame(()=>window.scrollTo(0,0));
+    setTab(next===modes[1]?'Electrical':'Home');setMode(next);chooseTool('Select');setOnly(false);
+    if(next==='Exports')requestExport(source);
+    else setDisplay(next==='Electrical Design'?'wiring':'physical');
+  }
+  function openEngineering(){
+    if(wire.trace.length||sketching||recovery.pending||saving||loading||viewingRevision){
+      setMessage('Finish the pending edit, review or save first.');return;
+    }
+    setMessage('');showEngineering(true);
+  }
+  function openPlanner(){
+    if(disabled||conflict||recovery.pending||wire.trace.length){setMessage('Resolve pending edits or save a copy before opening the planner.');return;}
+    chooseTool('Select');setMessage('');plan(true);
+  }
+  function openTilt(){
+    if(wire.trace.length||sketching)return;
+    const frame=drawing.structures?.find(f=>selected.includes(f.id));
+    const panel=panels[0]??drawing.panels.find(p=>p.structureId===frame?.id&&!!frame)??drawing.panels.find(p=>p.id===current?.panels[0])??drawing.panels[0];
+    if(!panel)return;
+    switchMode('2D Layout');
+    showRight(true);setActive('');
+    if(!panels.length)select(expand(drawing,frame?drawing.panels.filter(p=>p.structureId===frame.id).map(p=>p.id):[panel.id]));
+    focusTilt();
+  }
+  function roofSettings(){
+    showRight(true);
+    requestAnimationFrame(()=>{
+      const el=document.querySelector<HTMLDetailsElement>('.props .roof-settings');
+      if(el){el.open=true;el.scrollIntoView({block:'center'});}
+    });
+  }
+  function focusSection(section:string){
+    if(compact&&section==='arrays'){startArray(false);return;}
+    if(section==='file'){document.querySelector<HTMLButtonElement>('[aria-controls=file-strip]')?.click();return;}
+    if(section==='mppt'&&mode!==modes[1])switchMode(modes[1]);
+    if(section==='frame'&&drawing.structures?.length&&!drawing.structures.some(s=>selected.includes(s.id)||panels.some(p=>p.structureId===s.id)))select([drawing.structures[0].id]);
+    const selectors:Record<string,string>={arrays:'.array-card',site:'.site-card',structures:'.tree-frames',frame:'.structure-form',layers:'.layer-list',mppt:'.electrical-settings'};
+    if(section==='frame'||section==='mppt')showRight(true);else showLeft(true);
+    setOnly(false);
+    requestAnimationFrame(()=>{
+      const el=document.querySelector<HTMLElement>(selectors[section]);
+      if(!el&&section==='structures'){setMessage('Draw a mounting frame or create a structure from selected panels.');return;}
+      if(!el){setMessage(section==='frame'?'Select a structure to edit its rows.':'Select an object to inspect.');return;}
+      const parent=el.closest<HTMLDetailsElement>('.explorer-tools');
+      if(parent)parent.open=true;
+      if(el instanceof HTMLDetailsElement)el.open=true;
+      el.scrollIntoView({block:'nearest'});
+    });
+  }
+  function flip(){
+    if(locked||!panels.length)return;
+    change({...drawing,panels:drawing.panels.map(p=>panels.includes(p)?{...p,flipped:!p.flipped}:p)});
+  }
+  function orient(l:boolean){
+    if(!panels.length||locked)return;
+    if(panels.some(p=>p.variant?.id!==panels[0].variant?.id||p.variant?.version!==panels[0].variant?.version))return setMessage('Select one module revision at a time to reflow panels.');
+    edit(reorient(drawing,panels,l));
+  }
+  function selectFree(){
+    if(wire.trace.length)return;
+    chooseTool('Brush select');select(available.map(p=>p.id));setActive('');showRight(true);
+  }
+  function reviewSelection(){
+    const freeIds=new Set(available.map(p=>p.id));
+    const free=selected.filter(id=>freeIds.has(id));
+    if(!free.length)return setMessage('Select unassigned panels to make a string.');
+    wire.preview(free);fastString();
+  }
+  function fastString(){
+    if(readOnly||wire.trace.length)return;
+    switchMode('Electrical Design');chooseTool('Quick connect');showRight(true);focusCanvas();
+  }
+  function startArray(fill:boolean){
+    if(readOnly||wire.trace.length)return;
+    if(mode!==modes[0])switchMode(modes[0]);
+    showRight(true);arrays.start(fill);
+  }
+  function openInverter(){
+    if(wire.trace.length)return;
+    switchMode('Electrical Design');
+    if(!drawing.inverters.length&&!readOnly)chooseTool('Inverter');
+    else if(!current&&drawing.strings.length)focusString((drawing.strings.find(s=>!s.inverter)??drawing.strings[0]).id);
+    showInputs(true);showRight(true);
+  }
+  function editCable(){
+    if(readOnly||wire.trace.length||!drawing.strings.length)return;
+    switchMode('Electrical Design');
+    wire.pickLink('');
+    if(!current)focusString((drawing.strings.find(s=>s.inverter)??drawing.strings[0]).id);
+    chooseTool('Drag cables');showRight(true);
+  }
+  function previewRow(){
+    const next=[...available].sort((a,b)=>a.y-b.y||a.x-b.x);
+    if(!next.length)return;
+    wire.preview(next.filter(p=>Math.abs(p.y-next[0].y)<.01).map(p=>p.id));
+    document.querySelector<SVGSVGElement>('svg.plan')?.focus({preventScroll:true});
+  }
+  function focusCanvas(){
+    requestAnimationFrame(()=>document.querySelector('.planboard')?.scrollIntoView({block:'center',inline:'nearest'}));
+  }
+  const palette:[string,()=>void][]=[
+    ...modes.map((m):[string,()=>void]=>[m,()=>switchMode(m)]),
+    ...(canvasMode?tools.map((t):[string,()=>void]=>[t,()=>{chooseTool(t);focusCanvas();}]):[]),
+    ['Toggle Explorer',()=>showLeft(!left)],['Toggle inspector',()=>showRight(!right)]
+  ];
+  if(canvasMode&&!equipmentDisabled)palette.push(['Project Equipment',()=>pickEquipment('module')]);
+  if(canvasMode)palette.push(['Panel numbering',()=>{showRight(true);requestAnimationFrame(()=>{
+    const editor=document.querySelector<HTMLDetailsElement>('.cad-labels');if(editor){editor.open=true;editor.scrollIntoView({block:'nearest'});}
+  });}],['Select unassigned modules',()=>{chooseTool('Select');setActive('');select(drawing.panels.filter(p=>!wired.has(p.id)).map(p=>p.id));}],
+    ['Select wired modules',()=>{chooseTool('Select');setActive('');select([...wired]);}],
+    ['Toggle directional selection',()=>{direction(!directional);localStorage.setItem('sc.directional',directional?'0':'1');}]);
+  if(!viewingRevision)palette.push(['Electrical engineering',openEngineering]);
+  if(canvasMode)palette.push(['Fit drawing',()=>controls.current?.fit()],['Locate selection',()=>controls.current?.locate()],['Toggle canvas only',()=>setOnly(!only)],['Open layout planner',openPlanner]);
+  if(canvasMode)palette.push(['Fit',()=>controls.current?.fit()],['Zoom in',()=>controls.current?.zoom(.8)],['Zoom out',()=>controls.current?.zoom(1.25)],['Grid',()=>setGrid(!grid)],['Snap',()=>setSnap(!snap)],['Ortho',()=>{setOrtho(!ortho);setPolar(false)}],['Fast string',fastString],['Flip sides',flip],['Brush select',()=>chooseTool('Brush select')],['Distance',()=>chooseTool('Distance')]);
+  if(mode===modes[0]&&!readOnly)palette.push(['Generate grid',()=>arrays.start()],['Fill area',()=>arrays.start(true)],['Optimize',openPlanner]);
+  if(!disabled)palette.push(['Save draft',()=>void save()],['Save as copy',()=>void save(true)]);
+  const undo=!disabled&&past.current.length?()=>history(true):undefined;
+  const redo=!disabled&&future.current.length?()=>history(false):undefined;
+  const assigned=drawing.strings.reduce((n,s)=>n+s.panels.length,0);
+  return <div className={'editor studio workbench'+(compact?' studio-compact':'')+(only?' canvas-only':'')+(canvasMode||solar||mode==='Revisions'||mode==='Exports'?' in-plan':'')} style={{'--left':localStorage.getItem('sc.panel.left')??(compact?'clamp(204px,16vw,265px)':'222px'),'--right':localStorage.getItem('sc.panel.right')??(compact?'clamp(270px,19.5vw,352px)':'262px')} as React.CSSProperties}>
+    <DesignBar compact={compact} expand={toggleRibbon} editing={editing} revisions={()=>switchMode('Revisions')} drawing={drawing} id={documentId} version={version} readOnly={!membership(user).write} archived={archived}
+      dirty={dirty} loading={loading} disableSave={disabled} onSave={copy=>void save(copy)}
+      undo={undo} redo={redo}
+      validate={()=>switchMode('Validation')} canvas={canvasMode} only={only} toggle={()=>setOnly(!only)}
+      commands={()=>setCommands(true)} message={setMessage} recent={recent}/>
+    {equipmentKind&&<EquipmentPicker drawing={drawing} initial={equipmentKind} disabled={equipmentDisabled}
+      change={change} close={()=>pickEquipment(undefined)}/>}
+    {engineering&&<EngineeringDesk save={revision=>void save(false,revision)} saving={saving} message={message} d={drawing} report={screening} readOnly={readOnly}
+      change={change} close={()=>{showEngineering(false);
+        if(location.search==='?view=engineering')window.history.replaceState(null,'',location.pathname);}} inspect={inspectString} id={documentId} version={version} dirty={dirty}/>}
+    {planning&&<Planner headers={editing.headers} weather={study.input} d={drawing} version={version} dirty={dirty} saving={saving} id={documentId} save={()=>void save()} message={message} close={()=>plan(false)} accept={(next,v)=>{
+      change(next,true);setVersion(v);setSaved(next);recovery.discard();plan(false);
+      select(next.layout?.added??[]);setActive('');setConflict(false);
+      window.history.replaceState(null,'',drawingUrl(documentId));
+      try{localStorage.setItem(recentKey,documentId)}catch{}
+      requestAnimationFrame(()=>controls.current?.fit());focusCanvas();
+    }}/>}
+    {recovery.banner}
+    {commands&&<Commands close={()=>setCommands(false)} items={palette}/>}
+    {editing.stale&&!conflict&&<div className="ed-alert">The server has {editing.remote?.archived?'an archived drawing':'v'+editing.remote?.version}. <button onClick={()=>{if(!dirty||confirm('Discard unsaved edits and open the server version?')){recovery.discard();location.reload();}}}>Open latest</button></div>}
+    {message && <div role="alert" className="ed-alert">{message} {conflict && <><button onClick={()=>void save(true)}>Save a copy</button><button onClick={()=>{if(confirm('Discard your local changes and open the saved drawing?')){recovery.discard();location.reload();}}}>Discard and reload</button></>}</div>}
+    {loading||blocked? <p className="waiting">{blocked?'Open a new drawing or return to the overview.':'Opening drawing…'}</p>:<>
+    {!compact&&<nav className="modes" aria-label="Designer workspace">{modes.map((m,i)=>
+      <button key={m} aria-label={m} aria-pressed={mode===m} onClick={()=>switchMode(m)}><em>0{i+1}</em>
+        <span>{m}<small>{names[i]}</small></span></button>)}</nav>}
+    <div className="design-stats">
+      <b>●　{readOnly?'Read only':dirty?'Unsaved draft':version?'Saved draft':'New draft'}</b>
+      <span>{drawing.panels.length} panels</span><span>{drawing.structures?.length??0} structures</span>
+      <span>{drawing.inverters.length} inverters</span><span>{drawing.strings.length} strings ({drawing.strings.filter(s=>s.inverter).length} terminated)</span>
+      <span>{drawing.panels.length-assigned} unassigned</span><span>{kw(drawing.panels,drawing).toFixed(3)} kWp</span>
+      <span>{screening.findings.filter(f=>f.level==='Limit').length} errors</span>
+      <span>{issues.length+screening.findings.filter(f=>f.level==='Review').length} warnings</span>
+    </div>
+    {mode==='Exports'?<Exports key={documentId} id={documentId} version={version} dirty={dirty} write={!readOnly} saving={saving} save={()=>void save()} current={display} requested={exportVersion}/>:mode==='Revisions'?<Reviews onExport={v=>switchMode('Exports',v)} id={documentId} user={user} version={version} archived={archived}
+      blocked={dirty||saving||!!recovery.pending||conflict} headers={editing.headers} leave={editing.leave}
+      restore={(next,v)=>{
+        setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);
+        past.current=[];future.current=[];recovery.discard();setMessage('Restored as draft v'+v+'. Earlier revisions are preserved.');
+      }}/>:solar?<SolarStudy {...study} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
+      id={documentId} version={version} dirty={dirty} d={drawing} selected={selected} select={select}
+      readOnly={readOnly||!!recovery.pending||conflict} change={change} save={()=>void save()} saving={saving}/>:
+    mode==='Single-line Diagram'?<>
+      <div className="mode-summary"><div><strong>Single-line diagrams (SLD)</strong><small>Generate from your design and edit equipment and cable labels.</small></div>
+        <button onClick={()=>switchMode('2D Layout')}>Close single-line designer</button></div>
+    <SingleLine readOnly={readOnly} onSnapshot={setSnapshot} drawing={drawing} doc={documentId} version={version} dirty={dirty} saving={saving} change={change}
+      save={()=>void save(false,true)} message={setMessage} inspect={inspectString} validate={()=>setMode('Validation')}/>
+    </>:<>
+    {compact&&!only&&<StudioToolbar tool={tool} connecting={inputs} choose={next=>{if(next!=='Pan')setActive('');chooseTool(next)}} grid={startArray}
+      tilt={drawing.panels.length&&!sketching?openTilt:undefined}
+      rotate={()=>{if(arrays.area)arrays.rotate();else if(panels.length)orient(!panels[0].landscape);else{startArray(false);arrays.rotate()}}}
+      flip={()=>{if(arrays.area)arrays.flip();else if(panels.length)flip();else{startArray(false);arrays.flip()}}}
+      fast={fastString} inverter={openInverter} editCable={editCable} undo={undo} redo={redo}
+      readOnly={readOnly} locked={readOnly||(!arrays.area&&locked)} hasStrings={!!drawing.strings.length}
+      pending={!!wire.trace.length} fit={()=>controls.current?.fit()} toggle={toggleRibbon}/>}
+    {canvasMode&&<Ribbon engineering={openEngineering} tab={tab} setTab={setTab} electrical={mode===modes[1]} mode={v=>switchMode(modes[v?1:0])} tool={tool} choose={t=>{chooseTool(t);focusCanvas();}}
+      wire={wire} locked={disabled} readOnly={readOnly} flip={flip} flipDisabled={readOnly||!panels.length||locked}
+      flipOrientation={()=>orient(!panels[0]?.landscape)} fit={()=>controls.current?.fit()} locate={()=>controls.current?.locate()}
+      sheet={()=>switchMode('Single-line Diagram')}
+      grid={area=>{arrays.start(area);focusSection('arrays')}} planner={openPlanner} site={()=>focusSection('site')} roof={roofSettings}
+      focus={focusSection} toggleMap={()=>setMap(!map)} map={map} user={user.name} workspace={membership(user).organization}
+      cad={    <CadTools enabled={!engineering&&!planning&&canvasMode&&!sketching&&!wire.enabled} drawing={drawing} selected={selected}
+      select={select} change={change} edit={edit} message={setMessage} choose={chooseTool} controls={controls}/>
+}
+      extra={<Group name="Workspace">    <div className="studio-controls">
+      <button onClick={()=>showLeft(!left)}>{left?'Hide':'Show'} Explorer</button>
+      <button onClick={()=>showRight(!right)}>{right?'Hide':'Show'} inspector</button>
+      <label><input type="checkbox" checked={snap} onChange={e=>setSnap(e.target.checked)}/> Snap movement</label>
+      <label><input type="checkbox" checked={edges} onChange={e=>setEdges(e.target.checked)}/> Align/snap edges</label>
+      <label>Snap step <input type="number" min="1" max="100" defaultValue={step} onChange={e=>{if(e.target.validity.valid&&e.target.value)setStep(Number(e.target.value));}}/></label>
+      <label><input disabled={readOnly} type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/> Autosave draft (5 seconds)</label>
+      <label><input type="checkbox" checked={sequence} onChange={e=>setSequence(e.target.checked)}/> String sequence</label>
+      <label title="Left to right selects fully enclosed objects. Right to left also selects objects crossing the box."><input type="checkbox" checked={directional}
+        onChange={e=>{direction(e.target.checked);localStorage.setItem('sc.directional',e.target.checked?'1':'0');}}/> Directional selection</label>
+    </div>
+</Group>}
+      views={<Group name="Display">      <select aria-label="Drawing view" value={display} onChange={e=>{
+        if(e.target.value==='wiring'&&mode==='2D Layout')switchMode('Electrical Design');
+        setDisplay(e.target.value);
+      }}>
+        <option value="physical">Physical layout</option><option value="strings">String sequence / colors</option>
+        <option value="mppt">MPPT color</option><option value="wiring">Wiring / polarity</option>
+        <option value="clean">Clean installation layout</option><option value="number">Panel numbering</option>
+      </select>
+    <div className="studio-strip">
+      <label>Active string<select value={active} onChange={e=>focusString(e.target.value)}>
+        <option value="">Choose string</option>{drawing.strings.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <button disabled={!current?.panels.length} onClick={()=>{select(current!.panels);requestAnimationFrame(()=>controls.current?.locate());focusCanvas();}}>Focus string</button>
+      <label>Polarity<select value={pole} onChange={e=>setPole(e.target.value as 'positive'|'negative')}><option value="positive">Positive +</option><option value="negative">Negative −</option></select></label>
+      <button disabled={!current?.[pole]?.length} onClick={()=>wire.route(pole,[])}>Reset selected cable</button>
+      <label>Line weight<select value={weight} onChange={e=>setWeight(Number(e.target.value))}>
+        <option value={3}>Thin</option><option value={5}>Medium</option><option value={8}>Thick</option></select></label>
+      <label>String labels<select value={labels} onChange={e=>setLabels(e.target.value)}>
+        <option value="full">Full name</option><option value="short">Short</option><option value="off">None</option></select></label>
+      <label><input type="checkbox" checked={ends} onChange={e=>setEnds(e.target.checked)}/> START / END</label>
+    </div>
+</Group>}
+      output={<Group name="Output"><button className="rb-big" onClick={()=>switchMode('Exports')}><Glyph name="print" color="#84ccff"/>Reports &amp; exports</button><div>      <button onClick={()=>void exportPlan(drawing.name).catch(()=>setMessage('Could not export PNG.'))}>PNG</button>
+<button onClick={()=>window.print()}>Print layout</button></div></Group>}/>}
+    {sketching && <div className="sketch-actions">
+      <span>{measuring?tool+' · Snap to corners · Alt for free points':'Click corners on the plan'} · {vertices.length} / {measuring&&tool!=='Area'?required:60}</span>
+      <button disabled={!vertices.length} onClick={()=>setVertices(vertices.slice(0,-1))}>Undo point</button>
+      <button disabled={vertices.length<required} onClick={finishPolygon}>{measuring?'Save dimension':'Finish polygon'}</button>
+      <button onClick={()=>{chooseTool('Select');setMessage('');}}>Cancel</button>
+    </div>}
+    <div className="ed-body">
+    {left&&canvasMode&&<aside className="ed-side"><div className="dark-panel objects"><h2>{compact?<><StudioIcon name="roof"/>Design explorer<button title="Search objects" aria-label="Find objects" onClick={()=>{showSearch(!search);setQuery('')}}><Glyph name="zoom"/></button></>:'Design Explorer'} <button aria-label="Collapse explorer" onClick={()=>showLeft(false)}>«</button></h2>{(!compact||search)&&<input aria-label="Search objects" placeholder="Search objects" value={query} onChange={e=>setQuery(e.target.value)}/>}
+    <ProjectEquipment drawing={drawing} media={{module:moduleMedia,inverter:inverterMedia}} open={pickEquipment} disabled={equipmentDisabled}/>
+    {compact&&<div className="studio-roof"><StudioIcon name="down" size={15}/>Main roof<button type="button" onClick={roofSettings} title="Roof dimensions and setbacks">Roof dimensions</button></div>}
+    <details key={String(compact)} open={!compact||!!query}><summary>{compact?<><StudioIcon name="panel" size={16}/>Panel array <small>{drawing.panels.length}</small></>:<>Roof 01 · <small>{drawing.panels.length} modules</small></>}</summary><div className="tree-scroll">{matches.slice(page*200,page*200+200).map(p=>treeRow(p.id,p.label,(multi,toggle)=>pick(p.id,multi,toggle),selectedIds.has(p.id)))}</div>
+      {matches.length>200&&<div className="module-pages"><button aria-label="Previous modules" disabled={!page} onClick={()=>setModulePage(page-1)}>‹</button>
+        <span>{page*200+1}–{Math.min(page*200+200,matches.length)} of {matches.length}</span>
+        <button aria-label="Next modules" disabled={page*200+200>=matches.length} onClick={()=>setModulePage(page+1)}>›</button></div>}</details>
+    {!!drawing.structures?.length&&<details className="tree-frames" open><summary>Structures</summary><div className="tree-scroll">{drawing.structures.map(s=>treeRow(s.id,s.name,()=>{select([s.id]);setActive('');chooseTool('Select');showRight(true);},selected.includes(s.id)))}</div></details>}
+    <details className="studio-inverters" open><summary>Inverters</summary>{drawing.inverters.map((v,i)=>treeRow(v.id,'INV-'+(i+1),(multi,toggle)=>{chooseTool('Select');pick(v.id,multi,toggle);showRight(true)},selected.includes(v.id),'#a5bad1',new Set(drawing.strings.filter(s=>s.inverter===v.id).map(s=>s.mppt+'/'+(s.port??1))).size+'/'+report.inverters[i].inputs.reduce((total,t)=>total+t.limit.ports,0)))}</details>
+    <details open><summary>Strings {compact&&<small>{drawing.strings.length}</small>}</summary>
+      {drawing.strings.map((s,i)=>treeRow(s.id,s.name,()=>{if(wire.trace.length)return setMessage('Confirm or cancel the pending string first.');if(compact&&mode===modes[0])inspectString(s.id);else focusString(s.id)},active===s.id,wireColor(i),String(s.panels.length)))}
+      {compact&&<button className={'tree-row'+(tool==='Quick connect'?' chosen':'')} onClick={selectFree}><i style={{color:'#75baff'}}/>Unassigned<small>{available.length}</small></button>}</details>
+    <p>Click to select · Shift/Ctrl to multi-select · Double-click to locate</p></div>
+    <LayerList d={drawing} layers={layers} toggle={name=>{setLayers(layers.includes(name)?layers.filter(l=>l!==name):[...layers,name]);select([])}}/>
+    <details className="explorer-tools" key={compact?'more':'all'} open={!compact}><summary>More tools</summary>
+    {mode===modes[0]&&!readOnly&&<><button className="plan-launch" disabled={disabled} onClick={openPlanner}>Auto layout &amp; optimize</button>{(!compact||!arrays.area)&&arrays.controls}<Site d={drawing} change={change} selected={selected} select={select} message={setMessage} start={t=>{chooseTool(t);focusCanvas()}}/></>}    <details className="drawing-doc"><summary>Drawing documentation · equipment and string schedules</summary>
+      <p>{drawing.name} · {equipmentName(drawing,'module')} · {report.r.watts} W · {equipmentName(drawing,'inverter')} · {report.r.acKw} kW</p>
+      {drawing.strings.map(s=><p key={s.id}>{s.name} · {s.panels.length} panels · {kw(s.panels,drawing).toFixed(3)} kWp · {s.inverter?'INV-'+(drawing.inverters.findIndex(v=>v.id===s.inverter)+1)+' / MPPT '+s.mppt:'Unconnected'}</p>)}
+    </details>
+    <details open={!compact}><summary>Components &amp; creation tools</summary>
+      <button onClick={roofSettings}>Roof plan &amp; layout</button>
+      <p>{equipmentName(drawing,'module')} · {report.r.watts} W</p>
+      <p>{equipmentName(drawing,'inverter')} · {report.r.acKw} kW</p>
+      <a href="/catalog" target="_blank" rel="noreferrer">Equipment library ↗</a>
+    </details>
+    </details>
+    {compact&&<div className="studio-total"><span>DC capacity</span><div>{kw(drawing.panels,drawing).toFixed(2)} <small>kWp</small></div>
+      <small>{drawing.panels.length} modules · {drawing.panels.some(p=>p.variant)?'Mixed equipment':report.r.watts+' W each'}</small></div>}</aside>}
+    {left&&canvasMode&&<Resize side="left"/>}
+    <section className="ed-center">
+    {compact&&!only&&<div className="studio-views">
+      {modes.slice(0,2).map((m,i)=><button key={m} aria-label={m} aria-pressed={mode===m} onClick={()=>switchMode(m)}>
+        <StudioIcon name={i?'bolt':'roof'} size={15}/>{i?'Electrical':m}</button>)}
+      {!left&&<button onClick={()=>showLeft(true)}>Show Explorer</button>}
+      {!right&&<button onClick={()=>showRight(true)}>Show inspector</button>}
+    </div>}
+    {canvasMode&&(!compact||!right||only)&&arrays.review}
+    {canvasMode&&!!panels.length&&!arrays.area&&!wire.enabled&&reviewRows!==drawing&&<div className="selection-actions"><b>{panels.length===1?'1 panel selected':panels.length+' panels selected'}</b>
+      {!compact&&<button disabled={!panels.length||locked} onClick={flip}>Flip ±</button>}
+      {!!panels.length&&mode===modes[0]&&[false,true].map(l=><button key={String(l)} disabled={locked||readOnly||panels.every(p=>p.landscape===l)} onClick={()=>orient(l)}>{l?'Set landscape':'Set portrait'}</button>)}
+      <button disabled={!panels.length||readOnly} onClick={reviewSelection}>Make string</button>
+      {mode===modes[0]&&rows.length>1&&<button disabled={readOnly||rows.length+drawing.strings.length>100} onClick={()=>review(drawing)}>String by row</button>}
+      </div>}
+      {canvasMode&&reviewRows===drawing&&rows.length>0&&<div className="array-review">
+        <b>{rows.length} new strings</b><span>{rows.map(r=>r.length).join(' / ')} panels · left to right · skips wired panels</span>
+        <button disabled={rows.length+drawing.strings.length>100} onClick={()=>{
+          const strings=[...drawing.strings];
+          for(const ids of rows)strings.push(newCircuit(strings,ids));
+          if(change({...drawing,strings}))inspectString(strings[drawing.strings.length].id);
+        }}>Confirm row strings</button><button onClick={()=>review(undefined)}>Cancel rows</button>
+      </div>}
+    {(mode===modes[0]||mode===modes[1])?<Plan resizeRoof={!disabled&&!conflict&&!recovery.pending} message={setMessage} compact={compact} directional={directional} tracking={tracking} grid={grid} layers={layers} ortho={ortho} polar={polar} coords={coords} context={(x,y,id)=>{
+      if(id&&!selected.includes(id))pick(id);
+      setMenu({x,y});
+    }} inspect={inspectString} arrays={arrays} weight={weight} labels={labels} ends={ends} map={map} step={step} display={display} edges={edges} sequence={sequence} wire={wire} controls={controls} vertices={vertices} addPoint={point=>{
+      if(vertices.length>=(measuring&&tool!=='Area'?required:60) || Math.abs(point.x)>10000 || Math.abs(point.y)>10000){
+        setMessage('Use up to 60 corners within 100 m of the origin.');return;
+      }
+      setVertices([...vertices,point]);setMessage('');
+    }} drawing={drawing} selected={selected} select={ids=>{select(ids);setActive('');if(tool==='Draw structure'){chooseTool('Select');showRight(true);}}} change={edit} tool={tool} snap={snap} electrical={mode===modes[1]}/>:
+    <Validation engineering={openEngineering} drawing={drawing} change={change} message={setMessage} layout={issues} report={report}
+      open={id=>{inspectString(id);requestAnimationFrame(()=>controls.current?.locate());}} showRatings={()=>{showRight(true);requestAnimationFrame(()=>document.querySelector('.ratings input')?.scrollIntoView({block:'nearest'}));}}/>}
+    {canvasMode&&(!compact||commandLine)&&<CommandLine items={palette} tool={tool} commands={()=>setCommands(true)} message={setMessage}/>}
+    {menu&&<ContextMenu at={menu} close={()=>setMenu(undefined)} items={[['Select',()=>chooseTool('Select')],['Fit drawing',()=>controls.current?.fit()],['Pan',()=>chooseTool('Pan')],...(!readOnly&&panels.length?[['Flip sides',flip],['Rotate and reflow',()=>orient(!panels[0].landscape)]] as [string,()=>void][]:[]),...(!readOnly&&selected.length?[['Delete selection',erase]] as [string,()=>void][]:[]),['Commands…',()=>setCommands(true)]]}/>}
+    {canvasMode&&<div className="hint">{compact&&<><StudioIcon name={arrays.area?'array':tool==='Quick connect'?'string':tool==='Pan'?'pan':tool==='Brush select'?'brush':tool==='Drag cables'?'cable':'select'}/><b>{tool==='Quick connect'?'Fast string':tool==='Place grid'?'Panel array':tool==='Drag cables'?'Edit cable':tool}</b></>}<span>{arrays.area?(compact?'Apply in Properties · Escape to cancel':'Preview only · Place panels to commit · Escape to cancel'):tool==='Brush select'?'Sweep to select panels · Shift adds · Ctrl removes · Make string to review':tool==='Ruler'?'Click two points to measure · Escape to finish':compact&&tool==='Drag cables'?(wire.insertBend?'Drag a line to add a bend · Double-click a square to remove it':'Drag near a cable to snap parallel · Hold Alt while moving to bypass · Alt-drag to add a bend'):wire.enabled?wireHint(wire):mode==='Electrical Design'&&tool==='Select'?'Click an MPPT to connect the active string · Drag a terminal to connect or drag any cable to bend it':tool==='Draw structure'?'Drag opposite corners to draw a mounting structure.':sketching?'Finish polygon closes the last edge · Escape cancels':tool==='Module'||tool==='Inverter'?'Click the plan to place equipment.':tool==='Pan'?'Drag to pan the drawing.':'Drag empty space to box select · Shift adds · Ctrl toggles · Scroll to zoom'}</span></div>}</section>
+    {right&&canvasMode&&<Resize side="right"/>}
+    {right&&<aside ref={inspector} className="ed-side props">{mode==='Validation'?<RatingEditor drawing={drawing} change={change} message={setMessage}/>:<><div className="dark-panel"><h2>{compact?<><StudioIcon name="adjust"/>Properties</>:'Properties Inspector'} <button aria-label="Collapse inspector" onClick={()=>showRight(false)}>»</button></h2>
+    <div className="selection-box"><small>{selected.length?'SELECTION':'DRAWING'}</small><b>{drawing.name}</b></div>
+    <div className="summary-grid">Panels<b>{drawing.panels.length}</b>Structures<b>{drawing.structures?.length??0}</b>DC capacity<b>{kw(drawing.panels,drawing).toFixed(3)} kWp</b></div></div>
+    {mode==='2D Layout'&&!arrays.area&&<>
+      <SelectedTilt plan d={drawing} selected={selected} select={select} readOnly={readOnly} change={change}/>
+      <GroupPicker d={drawing} selected={selected} select={ids=>{select(ids);setActive('');}}/>
+    </>}
+    {!compact&&tool==='Drag cables'&&!readOnly&&<CableSpacing spacing={wire.spacing} only={current?.id}/>}
+    {compact&&<>
+      {arrays.area&&arrays.controls}
+      {!arrays.area&&!inputs&&(!current||mode===modes[0])&&!drawing.inverters.some(v=>selectedIds.has(v.id))&&['Select','Pan','Brush select'].includes(tool)&&
+        <StudioSelection drawing={drawing} panels={panels} tool={tool} canFlip={!locked&&!readOnly&&!!panels.length}
+          canReview={!readOnly&&!!panels.length&&panels.every(p=>!wired.has(p.id))} unassigned={available.length}
+          flip={flip} review={reviewSelection} selectFree={selectFree}/>}
+
+      {mode===modes[1]&&<>
+        <StudioInspector drawing={drawing} wire={wire} tool={tool} free={available} readOnly={readOnly} showInverter={inputs}
+          quick={previewRow} exit={()=>chooseTool('Select')} place={()=>chooseTool('Inverter')} editCable={editCable}/>
+        <InverterInputs compact drawing={drawing} wire={wire} report={report} readOnly={readOnly}/>
+        {tool==='Quick connect'&&<StudioShortcuts/>}
+      </>}
+    </>}
+    <label>Drawing name<input key={drawing.name} defaultValue={drawing.name} maxLength={80} onBlur={e=>{const name=e.target.value.trim();if(name&&name!==drawing.name)change({...drawing,name});else e.target.value=drawing.name;}}/></label>
+    <Inspector d={drawing} ids={selected}/>
+    <InverterInspector d={drawing} ids={selected} report={report} select={ids=>{select(ids);setActive('');setDisplay('physical');}} focus={inspectString} configure={openEngineering}/>
+    <h3>Selection</h3><p>{selected.length?selected.length+' selected':'Select equipment on the plan or in the explorer.'}</p>
+    {panels[0]?.variant&&<p>{panels[0].variant.label} · {panels[0].variant.watts} W · R{panels[0].variant.version}</p>}
+    {locked && <p className="lock-note">Position locked · Unlock to edit geometry</p>}
+    {mode==='2D Layout'&&panels.length>0&&<>
+      {(!panels[0].structureId||!panels.every(p=>p.structureId===panels[0].structureId))&&<FreeRowTilt
+        d={drawing} panel={panels[0]} selected={selected} select={select} readOnly={readOnly} change={change}/>}
+    </>}
+    {mode==='2D Layout' && <StructureControls readOnly={readOnly} drawing={drawing} panels={panels} selected={selected} select={select} edit={edit} message={setMessage} fit={()=>controls.current?.fit()}/>}
+    {canvasMode&&<PanelLabels key={JSON.stringify(drawing.numbering)} drawing={drawing} readOnly={disabled}
+      apply={numbering=>{if(change({...drawing,numbering})){chooseTool('Select');setDisplay('number');}}}/>}
+    {mode==='2D Layout'&&!disabled&&!locked&&panels.length>0&&panels.length===selected.length&&
+      <PanelOffset key={selected.join('/')} drawing={drawing} ids={selected} change={change} message={setMessage}/>}
+    {canvasMode && <AxisButtons drawing={drawing} selected={selected} select={select}/>}
+    {inspectorObject && selected.length===1 && <div className="coords">{(['x','y'] as const).map(axis=><label key={axis}>{axis.toUpperCase()} (cm)<input disabled={locked} type="number" key={inspectorObject.id+inspectorObject[axis]} defaultValue={inspectorObject[axis]} onBlur={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n)&&Math.abs(n)<=10000 && n!==inspectorObject[axis] && edit(moveObjects(drawing,selected,{x:0,y:0,[axis]:n-inspectorObject[axis]})))return;e.target.value=String(inspectorObject[axis]);}}/></label>)}</div>}
+    {!!panels.length&&<><label>Assign selected modules<select value="" onChange={e=>assign(e.target.value==='none'?'':e.target.value)}><option value="" disabled>Choose string…</option><option value="new">New string</option>{drawing.strings.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}<option value="none">Disconnect modules</option></select></label></>}
+    {!!selected.length&&<button disabled={locked} onClick={erase}>{selected.length===1&&selected[0]===current?.id?'Delete string':'Delete selected'}</button>}
+    {current&&<><h3>{current.name}</h3>{mode!=='Electrical Design'&&<p>{current.panels.length} modules in series</p>}<label>Inverter input<select value={current.inverter?current.inverter+'/'+current.mppt+'/'+(current.port??1):''} onChange={e=>{const [inverter,mppt,port]=e.target.value.split('/');wire.assign(inverter,Number(mppt)||1,undefined,current,Number(port)||1);}}><option value="">Unconnected</option>{report.inverters.flatMap(v=>v.inputs.flatMap(t=>Array.from({length:t.limit.ports},(_,i)=><option key={v.id+'/'+t.mppt+'/'+i} value={v.id+'/'+t.mppt+'/'+(i+1)} disabled={t.group.some(row=>row.s.id!==current.id&&(row.s.port??1)===i+1)}>{v.name} / MPPT {t.mppt}{t.limit.ports>1?' / Port '+(i+1):''}</option>)))}</select></label></>}
+    {mode==='Electrical Design'&&<button onClick={openEngineering}>Engineering &amp; BOM</button>}
+    {mode==='Electrical Design'&&<SeriesTools drawing={drawing} wire={wire} readOnly={disabled} start={()=>{chooseTool('Drag cables');focusCanvas();}}/>}
+    {mode==='Electrical Design'&&<ElectricalControls compact={compact} report={report} drawing={drawing} wire={wire} panels={panels} change={change}/>}
+    <RoofControls drawing={drawing} change={change} message={setMessage} fit={()=>controls.current?.fit()}/>
+    <h3>Equipment library</h3>{drawing.equipment?.module&&<ModelReference kind="module" pin={drawing.equipment.module} media={moduleMedia??{}}/>}{drawing.equipment?.inverter&&<ModelReference kind="inverter" pin={drawing.equipment.inverter} media={inverterMedia??{}}/>}<p>{drawing.ratings?'Module':'P500'} · {report.r.watts} W · {(drawing.footprint?.widthMm??1000)/1000} × {(drawing.footprint?.heightMm??2000)/1000} m<br/>{drawing.ratings?'Inverter':'I10'} · {report.r.acKw} kW · {drawing.equipment?.trackers??2} MPPT</p></>}</aside>}
+    </div></>}<footer className="ed-status">
+      {canvasMode&&<><output ref={coords}>0.00, 0.00, 0.00</output>
+      {compact&&<nav aria-label="Designer workspace" className="studio-pages">{modes.slice(2).map((m,i)=>
+        <button key={m} aria-label={m} title={names[i+2]} onClick={()=>switchMode(m)}>{m===modes[2]?'SLD':m}</button>)}</nav>}
+      {compact?<button onClick={()=>toggleLine(!commandLine)} aria-pressed={commandLine}>Command</button>:<strong>MODEL</strong>}
+      <button aria-pressed={grid} onClick={()=>setGrid(!grid)}><Glyph name="grid"/>Grid</button>
+      <button aria-pressed={snap} onClick={()=>setSnap(!snap)}><Glyph name="cross"/>Snap</button>
+      <button aria-pressed={ortho} onClick={()=>{setOrtho(!ortho);setPolar(false)}}><Glyph name="axis"/>Ortho</button>
+      <button aria-pressed={polar} onClick={()=>{setPolar(!polar);setOrtho(false)}}><Glyph name="rotate"/>Polar</button>
+      <button aria-pressed={edges} onClick={()=>setEdges(!edges)}><Glyph name="fit"/>Object snap</button>
+      <button aria-pressed={tracking} onClick={()=>setTracking(!tracking)}><Glyph name="line"/>Tracking</button>
+      <span>mm</span></>}<b>{drawing.panels.length} modules</b><span>{kw(drawing.panels,drawing).toFixed(3)} kWp DC</span><span>{drawing.inverters.length} inverters</span><span>{drawing.strings.length} strings</span><button onClick={()=>switchMode('Validation')}>{issues.length+screening.findings.length} findings</button></footer></>}
+  </div>;
+}

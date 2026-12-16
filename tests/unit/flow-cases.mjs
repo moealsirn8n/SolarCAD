@@ -1,0 +1,70 @@
+import {test} from 'vitest';
+import assert from 'node:assert/strict';
+import {estimate,example} from '../../apps/api/src/drawings/yield.ts';
+import {initialDrawing,uid} from '../../apps/web/src/editor/model.ts';
+import {reference} from '../../apps/api/src/drawings/ratings.ts';
+import {acFeeder} from '../../apps/api/src/drawings/power-flow.ts';
+import {newEngineering,feedId} from '../../apps/api/src/drawings/topology.ts';
+import {price} from '../../apps/api/src/projects/pricing.ts';
+import {workbook} from '../../apps/web/src/reports/export.ts';
+import {strFromU8,unzipSync} from 'fflate';
+
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,'Expected '+b+', received '+a);
+const wired=()=>({...example(50),flow:{demand:Array(24).fill(1),series:false,cables:false,feeder:false}});
+const conductor={id:uid(),name:'Test wire',material:'Copper',area:25,resistance:1,amps:100,alpha:.004,source:'Fixture'};
+const feeder={conductor:conductor.id,length:50,temperature:20,reactance:0,protection:60,factor:.9,maxDrop:1,source:'Fixture'};
+test('wired production balances PV, load and stored energy over a leap year including curtailment',async()=>{
+  const d=initialDrawing();
+  d.engineering={...newEngineering(),equipment:[{id:uid(),kind:'Battery',capacity:5,quantity:2}]};
+  const input=wired();
+  input.year=2028;
+  input.flow.storage={power:2,usable:80,roundTrip:81};input.flow.gridLimit=0;
+  const r=await estimate(d,input),f=r.flow,t=f.total;
+  assert.equal(r.method,'SC-Y2');near(t.load,366*24);
+  near(t.pv,r.ac);near(r.ac,t.charge+t.direct+t.exported+t.curtailed);
+  near(t.load,t.imported+t.direct+t.discharge);
+  near(t.charge,t.discharge+f.stored+t.storageLoss);
+  assert.ok(f.stored>=0&&f.stored<=8&&t.discharge>0&&t.curtailed>0);
+  near(t.exported,0);
+  near(t.pv,f.profile.reduce((sum,h)=>sum+h.pv,0));
+  near(t.pv,f.monthly.reduce((sum,h)=>sum+h.pv,0));
+});
+test('independent saturation keeps spare capacity on an idle inverter separate',async()=>{
+  const d=initialDrawing();
+  d.ratings={...reference,acKw:1};
+  d.inverters.push({...d.inverters[0],id:uid(),y:600});
+  const a=await estimate(d,wired());
+  d.strings[1].inverter=d.inverters[1].id;
+  const b=await estimate(d,wired());
+  assert.ok(a.clipping>b.clipping&&b.ac>a.ac);
+  near(a.ac+a.clipping,b.ac+b.clipping);
+  d.strings[1].inverter=null;
+  await assert.rejects(estimate(d,wired()),/connected string/);
+});
+test('AC feeder computes balanced and single phase I²R and exposes entered limits',()=>{
+  const e={...newEngineering(),feeder,conductors:[conductor],phases:3,pf:1,acV:400};
+  const a=acFeeder(e,40);
+  near(a.lossKw,.24);near(a.drop,Math.sqrt(3)*2);assert.equal(a.errors.length,0);
+  const b=acFeeder({...e,phases:1,acV:230},80);
+  near(b.lossKw,.64);near(b.drop,8);assert.equal(b.errors.length,2);
+  assert.equal(acFeeder({...e,pf:undefined},40),undefined);
+});
+test('explicit cable losses require complete inputs and reconcile to net AC',async()=>{
+  const d=initialDrawing(),input=wired();
+  d.engineering={...newEngineering(),phases:3,pf:1,acV:400,conductors:[conductor],feeder};
+  input.flow.cables=true;input.flow.feeder=true;
+  await assert.rejects(estimate(d,input),/DC route/);
+  d.engineering.routes=d.strings.map(s=>({feed:feedId(s),length:50,temperature:20,method:'test',source:'test',factor:.9,designA:20,protection:30,maxDrop:2}));
+  const r=await estimate(d,input),t=r.flow.total;
+  assert.ok(t.dcWire>0&&t.acWire>0);
+  near(r.dc,t.pv+t.dcWire+t.conversion+t.acWire+t.plantLimit+t.clipping);
+});
+test('quotes round line amounts and suppress nonpositive payback, spreadsheets keep text literal',()=>{
+  const offer={prices:[3.5],extras:[],tax:5,markup:10,retail:0,credit:0,maintenance:1};
+  const priced=price([{quantity:2}],offer,{onsite:200,exported:0});
+  near(priced.total,8.09);assert.equal(priced.payback,undefined);
+  assert.throws(()=>price([],offer));
+  const files=unzipSync(workbook({title:'Test',subtitle:'',sections:[{title:'A',heads:['Item'],rows:[['=1+1 & <x>']]}],note:''}));
+  const sheet=strFromU8(files['xl/worksheets/sheet1.xml']);
+  assert.match(sheet,/=1\+1 &amp; &lt;x&gt;/);assert.ok(!sheet.includes('<f>'));
+});

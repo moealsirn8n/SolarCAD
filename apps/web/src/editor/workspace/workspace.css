@@ -1,0 +1,280 @@
+@media screen{
+.editor.workbench{--border:#506073;--text:#dce5ef;--night:#1c232d;--slate:#303b49;color:#dce5ef;background:#1a232e;font:13px/1.35 "Segoe UI",Arial,sans-serif;padding:0;border:0;border-radius:0;min-height:100dvh}
+.workbench.in-plan{height:100dvh;min-height:610px;overflow:hidden}
+.workbench svg{vertical-align:middle;flex:none}
+.workbench :is(.design-mast,.design-list,.rb-tabs,.rb-track,.modes,.ed-status,.ed-side,.selection-actions,.cad-context,.sketch-actions,.cad-help,.camera) :is(button,a,select,input){background:#394758;color:#e3ebf4;border:1px solid #516175;border-radius:2px;font:12px "Segoe UI",Arial,sans-serif;padding:5px 8px;min-height:25px;cursor:pointer}
+.workbench :is(.rb-track,.ed-side,.design-list) :is(input:not([type=checkbox]),select){background:#212b38;color:#e0e8f1;cursor:auto}
+.workbench :is(.design-mast,.design-list,.rb-tabs,.rb-track,.modes,.ed-status,.ed-side,.selection-actions,.cad-context,.sketch-actions,.camera) :is(button,a):hover:not(:disabled){background:#48627d;color:#fff;border-color:#74a7cf}
+.workbench :is(.ed-side,.rb-track,.modes,.ed-status) button[aria-pressed=true]:not(:disabled){background:#365776;color:#fff;border-color:#76bdff}
+.workbench .design-mast{order:-6;min-height:36px;height:36px;padding:0 10px 0 0;gap:14px;border-radius:0;flex-wrap:nowrap;justify-content:flex-start}
+.workbench .design-mast .brand-cad{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;border:0;background:transparent;padding:0}
+.brand-cad svg{box-sizing:content-box;background:#0f78bc;padding:6px 10px}
+.workbench .design-mast>div:first-of-type{display:flex;order:2;align-items:center;gap:12px;min-width:0;flex:1}
+.workbench .design-mast h1{font-size:14px;font-weight:500;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.design-mast>div:first-of-type small{white-space:nowrap}
+.workbench .design-mast small a{background:none;border:0;padding:0}
+.workbench .design-buttons{display:contents}
+.workbench .design-buttons :is(button,a){border:0;background:transparent;min-height:25px;padding:3px 4px;color:#c8d6e5;order:3;white-space:nowrap}
+.workbench .design-buttons :is(a,button:has(svg)){order:1;margin:0 -4px}
+.workbench .design-buttons a{order:0}
+.workbench .design-buttons [aria-label="Save drawing"]{order:0}
+.workbench .design-buttons .use-design{background:#245e78;color:white;padding-inline:8px}
+.workbench .design-list{order:-3;position:relative;min-height:31px;gap:9px;background:#202934;color:#bfcede;padding:0 9px;margin:0;border:0;flex-wrap:nowrap}
+.design-list>div:first-child,.design-list nav,.design-list label{display:flex;align-items:center;gap:7px;margin:0;white-space:nowrap}
+.workbench .design-list select{width:215px;padding:2px 6px;background:#405166;border:0;border-top:2px solid #49aafa;margin:0}
+.workbench .design-list :is(a,button),.workbench .design-list strong{background:transparent;border:0;font-size:12px;padding:3px 6px;color:#cad8e8;white-space:nowrap}
+.workbench .design-list>b{display:none}
+.workbench .manage-design{position:absolute;z-index:18;left:250px;top:100%;background:#303b49;padding:10px;width:auto;box-shadow:0 7px 22px #0005}
+.workbench .rb-tabs{order:-5;display:flex;align-items:center;background:#232b36;min-height:32px;overflow:auto;scrollbar-width:none}
+.workbench .rb-tabs button{height:32px;border:0;border-top:2px solid transparent;padding:0 clamp(9px,1.15vw,21px);background:none;font-size:13px;border-radius:0}
+.workbench .rb-tabs button[aria-pressed=true]{background:#414d5f;border-top-color:#65beff}
+.rb-tabs span{margin-left:auto;color:#adbed0;white-space:nowrap;font-size:12px;max-width:28vw;overflow:hidden;text-overflow:ellipsis}
+.rb-track{order:-4;display:flex;flex:none;background:linear-gradient(#414d5e,#343e4c);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#607389 #242d39}
+.rb-track.folded{display:none}
+.rb-block{flex:none;display:flex}
+.rb-group{border-right:1px solid #202936;box-shadow:1px 0 #536072;display:flex;flex-direction:column;justify-content:space-between;padding:4px 6px 0;height:112px;flex:none}
+.rb-group>div{display:flex;align-items:center;gap:4px;flex:1;justify-content:center}
+.rb-group>div>div:not(.studio-controls,.studio-strip,.rb-more,.wire-bar){display:grid;gap:2px}
+.rb-group>small{text-align:center;background:#303948;margin:3px -6px 0;padding:2px;color:#c5d2e1;font-size:12px;line-height:17px}
+
+.workbench .rb-track button{background:transparent;border:1px solid transparent;color:#edf4fb;margin:0;display:flex;align-items:center;gap:6px;justify-content:flex-start;white-space:nowrap;min-height:23px;padding:2px 5px;line-height:15px}
+.workbench .rb-track button.rb-big{height:80px;width:64px;padding:5px 2px;flex-direction:column;white-space:normal;text-align:center}
+.workbench .rb-track .wire-bar{display:flex;background:none;padding:0;border:0;gap:5px;margin:0;flex-wrap:nowrap}
+.wire-bar>div{display:grid}
+.workbench .rb-track :is(.studio-controls,.studio-strip){display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,1fr);margin:0;background:none;border:0;gap:2px 12px;padding:0 8px;white-space:nowrap;font-size:12px;align-items:center}
+.workbench .studio-controls small{display:none}
+.workbench .rb-track :is(select,input[type=number]){height:24px;padding:1px 4px;margin:0 3px;min-height:22px;display:inline-block;max-width:170px}
+.workbench .rb-track :is(.studio-controls,.studio-strip) button,.workbench .rb-track .cad-strip button{border-color:#56677b;background:#303a48}
+.rb-block.rb-Modify{display:contents}
+
+.rb-Modify>.rb-group>div>.rb-big{align-self:center}
+.workbench .rb-track .cad-strip:not(.wire-bar){order:10;display:grid;grid-template-rows:repeat(3,25px);grid-auto-flow:column;gap:3px;padding:10px 14px;margin:0;border:0;background:none;flex:none}
+
+.workbench .rb-track .cad-strip:not(.wire-bar) span{display:none}
+.workbench .rb-track .wire-bar b{color:#c8edff;white-space:nowrap}
+.workbench .rb-track .rb-group .wire-bar{flex-wrap:nowrap}
+.workbench .rb-track .wire-bar button{flex:none}
+.workbench .rb-track .rb-group{height:115px}
+.workbench .rb-track .rb-group>div{min-height:0}
+.workbench .rb-track .rb-group>small{height:22px;flex:none}
+.workbench .rb-track .rb-group button.rb-small{min-height:22px;padding-block:1px}
+.workbench .rb-track .wire-bar span{height:auto;border:0;margin:0}
+.workbench .rb-track{scrollbar-width:none}
+.workbench .rb-track::-webkit-scrollbar{display:none}
+.workbench :is(.design-mast,.design-list,.rb-tabs,.modes,.ed-status) :is(a,button){flex:none}
+.workbench .ed-status button{margin-left:0}
+.workbench .design-list nav{margin-left:auto}
+.workbench .design-mast .brand-cad{margin:0}
+.workbench .design-mast .design-buttons a{order:0}
+.workbench .design-mast .design-buttons button[aria-label="Save drawing"]{order:0}
+.workbench .rb-tabs button[aria-pressed=true]{background:#414d5f;border-top:2px solid #65beff}
+.workbench .rb-group>div>div:not(.wire-bar,.studio-controls,.studio-strip){align-content:center}
+.workbench.in-plan .ed-side .layer-list button[aria-pressed=true]{border-color:#424f60}
+.workbench.in-plan .ed-side .objects button.tree-row.chosen{background:#3b5776;color:white;border-left:3px solid #57b9ff}
+.workbench .design-buttons button{font-size:12px;min-height:23px}
+.workbench .design-list>div:first-child{flex:none}
+.workbench .ed-status button{white-space:nowrap}
+.workbench .design-list{overflow:visible}
+.workbench .design-list select{max-width:190px}
+.workbench .ed-side .summary-grid{display:none}
+.workbench .design-list .manage-design{background:#283746}
+.workbench.in-plan .ed-side .objects .tree-row{min-height:22px}
+.workbench .selection-actions button{margin:0}
+.workbench .ed-side .objects details>summary{display:list-item}
+.workbench .ed-side .objects h2{padding-block:3px}
+.workbench .ed-side .objects summary{font-weight:400}
+.workbench .ed-side .objects h2 button{min-height:20px}
+.workbench.in-plan .ed-side .layer-list button{padding-block:5px}
+.workbench .rb-track .cad-strip .keys{margin:0}
+.workbench .ed-status output{margin-right:auto}
+.workbench .design-mast .design-buttons button:disabled{color:#aabbd0}
+.workbench.in-plan .ed-center{background:#19232e}
+.workbench .rb-track .rb-group button span{line-height:14px}
+.workbench .ed-side .layer-list button:first-of-type{margin-top:0}
+.workbench .rb-track button.rb-big{border-radius:2px}
+.workbench .rb-track .rb-block .rb-group .rb-small{height:24px}
+.workbench .design-mast .design-buttons :is(button,a){border:0;background:transparent}
+.workbench .design-mast .design-buttons .use-design{background:#235d78}
+.workbench .rb-tabs>:last-child{position:sticky;right:0;background:#273443}
+.workbench .rb-track .cad-strip:not(.wire-bar){background:#303c4a}
+.workbench .design-list .manage-design button{background:#3d5168}
+.workbench .design-list .manage-design button:hover{background:#526f8e}
+.workbench .ed-side .selection-box b{overflow-wrap:anywhere}
+.workbench .ed-side .selection-box{padding-block:5px}
+.workbench .ed-status button{font-size:12px}
+.workbench .ed-status button:last-child{margin-left:auto}
+
+.workbench svg.plan [data-object]{transition:none}
+.workbench .ed-side .objects .tree-row:hover:not(:disabled){background:#405872}
+.workbench .ed-side .objects details{margin-block:2px}
+.workbench .ed-side .objects .tree-scroll{scrollbar-color:#657b93 #293440}
+.workbench .ed-side .layer-list h2{font-size:11px}
+.workbench .cad-command:focus-within{outline:1px solid #168fd7}
+.workbench .design-list>div:first-child{gap:10px}
+.workbench .rb-tabs button:focus-visible,.workbench button:focus-visible{outline:2px solid #5bc1ff;outline-offset:-2px}
+.workbench .rb-tabs button.rb-arrow{padding-inline:9px;color:#96c9f8;font-size:17px}
+.workbench .rb-tabs button.rb-arrow:disabled{opacity:.5}
+.workbench .ed-status button{flex-shrink:0}
+.workbench .rb-track .wire-bar>div{gap:2px}
+.workbench .ed-side .objects button.tree-row:before{color:#74bdea}
+.workbench .ed-side .objects input{padding-block:5px}
+.workbench .ed-side .objects h2{padding-right:6px}
+.workbench .ed-side .objects h2,.workbench .ed-side .layer-list h2{color:#bfcede}
+.workbench .rb-tabs span{padding-inline:12px}
+.workbench .ed-side .array-card label{line-height:16px}
+.workbench .ed-side .array-card button{white-space:normal}
+.workbench .ed-side .array-card .pair button{font-size:11px}
+.workbench .rb-track .rb-group .wire-bar .rb-small{justify-content:flex-start}
+.workbench .ed-side .layer-list button svg{flex:none}
+.workbench .rb-track .rb-group .wire-bar .rb-big{height:80px}
+.workbench .ed-side .layer-list dd{font:12px 'Segoe UI',Arial,sans-serif}
+.workbench .ed-side .geometry-data dd{font:12px 'Segoe UI',Arial,sans-serif}
+.workbench .ed-status{scrollbar-width:thin}
+.workbench .ed-side :is(.roof-settings,.site-card) summary{color:#e4effd}
+.workbench .ed-side .array-card .pair button[aria-pressed=true]{background:#3c6289}
+.workbench .ed-side .layer-list button[aria-pressed=false] svg{margin-left:0}
+.workbench .ed-side .layer-list button[aria-pressed=false]{text-decoration:line-through}
+.workbench .ed-side .objects h2 button{width:22px}
+.workbench .ed-side .layer-list button:hover:not(:disabled){background:#465c74}
+.workbench .design-stats{flex:none}
+.workbench .cad-help{position:fixed;top:185px;z-index:20;left:25%;background:#223247;padding:15px;color:#d8e6f5}
+.workbench .design-stats{display:none}
+.workbench .modes{display:flex;flex:none;order:4;gap:0;border-top:1px solid #121921;background:#232d3a;padding:0;border-radius:0;overflow:auto}
+.workbench .modes:before{content:'◀　▶';color:#a4b9cd;padding:0 12px;white-space:nowrap}
+.workbench .modes button{min-height:30px;padding:3px 17px;background:none;border:0;border-right:1px solid #141b25;white-space:nowrap}
+.workbench .modes button[aria-pressed=true]{border-top:2px solid #68baff}
+.workbench .modes :is(em,small){display:none}
+.workbench .ed-status{order:5;min-height:30px;background:#1b2330;color:#bfcde0;display:flex;gap:0;white-space:nowrap;padding:0 7px;overflow:auto;flex-wrap:nowrap}
+.ed-status output{font:12px Consolas,monospace;min-width:180px;margin-right:auto}
+.workbench .ed-status button{background:none;border:0;border-left:1px solid #354150;padding:5px 10px;display:flex;align-items:center;gap:6px}
+.workbench .ed-status button[aria-pressed=true]{background:#224d72;color:#95d4ff}
+.workbench .ed-status :is(span,b,strong){padding:0 9px}
+.workbench.in-plan .ed-body{min-height:0;flex:1;height:auto;background:#222e3b;border:0;border-radius:0}
+.workbench .ed-center{border:0;position:relative}
+.workbench.in-plan .ed-side{padding:0;background:#2e3846;color:#dde7f1;font-size:12px;border:0;scrollbar-color:#586779 #28323f;overscroll-behavior:contain}
+.workbench .rail-resize{width:4px;background:#19212c}
+.workbench .rail-resize:before{border:0;width:3px;background:#4d6074;height:100%;margin:0;opacity:.32}
+.workbench .rail-resize:hover{background:#51b3ec}
+.workbench.in-plan .ed-side>*:not(.dark-panel,.layer-list,.geometry-data,h3){margin:8px 10px;max-width:calc(100% - 20px)}
+.workbench .dark-panel{background:none;border:0;margin:0;padding:0;border-radius:0}
+.workbench.in-plan .ed-side h2,.workbench.in-plan .ed-side h3{display:flex;align-items:center;justify-content:space-between;background:#232c38;padding:6px 11px;height:31px;text-transform:uppercase;font-weight:600;font-size:11px;letter-spacing:.7px;color:#c3d3e5;margin:0}
+.workbench.in-plan .ed-side h3{height:27px;text-transform:none;letter-spacing:0;background:#394656;border-block:1px solid #4c5969;font-size:12px}
+.workbench.in-plan .ed-side :is(p,small,label,summary){color:#c6d6e7;font-size:12px}
+.workbench .dark-panel>input{margin:9px;width:calc(100% - 18px);padding:5px}
+.workbench .dark-panel details{padding:0 10px}
+.workbench .dark-panel .tree-scroll{max-height:104px;scrollbar-width:thin}
+.workbench .dark-panel .tree-row{display:block;text-align:left;background:none;border:0;min-height:22px;padding:3px 6px 3px 20px;font-size:12px}
+.workbench .objects p{display:none}
+.workbench .ed-side .dark-panel h2 button{min-height:18px;padding:0;background:transparent;border:0}
+.workbench .ed-side .layer-list button{display:flex;align-items:center;width:100%;gap:10px;padding:6px 12px;background:none;border:0;border-bottom:1px solid #424f60;text-align:left;opacity:.55}
+.workbench .ed-side .layer-list button[aria-pressed=true]:not(:disabled){background:transparent;opacity:1}
+.layer-list i{width:10px;height:10px}.layer-list button svg:last-child{margin-left:auto}
+.workbench dl{display:grid;grid-template-columns:44% 56%;margin:0}
+.workbench :is(dt,dd){border-bottom:1px solid #424d5a;margin:0;padding:5px 10px}
+.workbench dt{color:#b2c1d2}.workbench dd{border-left:1px solid #435061}
+.workbench .selection-box,.workbench .summary-grid{margin:9px;padding:7px 9px;background:#212b38;border:1px solid #506073;border-radius:0}
+.workbench .summary-grid{background:transparent;border:0}
+.workbench.in-plan .ed-side :is(.array-card,.site-card,.drawing-doc,.roof-settings,.structure-form,.electrical-settings){color:#deecfa;background:#2b3543;border-color:#4e5f75;border-radius:2px}
+.workbench.in-plan .ed-side :is(.array-card b,.site-item,.site-card b,.array-card small){color:#cce0f4}
+.workbench.in-plan .ed-side input[type=checkbox]{width:auto}
+.workbench .ed-side .site-card[open]>div{display:grid}
+.workbench.in-plan .ed-side .array-card .primary{background:#17649c}
+.workbench.in-plan .planboard{background:#19232e;min-height:130px;overflow:hidden}
+.workbench .plan{cursor:crosshair;user-select:none}
+.workbench .plan.tool-Pan{cursor:grab}.workbench .plan:active{cursor:grabbing}
+.workbench .selection-actions{background:#273544;color:#c8dbed;border-bottom:1px solid #435062;gap:5px;padding:3px 7px}
+.workbench .selection-actions{height:29px;flex:none;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.workbench .selection-actions button{flex:none}
+.workbench .selection-actions:has(button:nth-child(2):disabled):not(:has(button:nth-child(3):enabled)) button{display:none}
+.workbench .selection-actions:has(button:nth-child(2):disabled):not(:has(button:nth-child(3):enabled)):after{content:'Drag to select  ·  Shift to add  ·  Ctrl to toggle';font-size:11px;color:#abc0d4}
+.workbench .selection-actions button{min-height:20px;padding:2px 6px}
+.workbench .hint{background:#202b38;color:#abbdd2;font-size:11px;padding:3px 8px;text-align:center}
+.workbench .design-mast .brand-cad,.workbench .rb-tabs button,.workbench .camera button,.workbench .ed-status button{color:#dce6f0}
+.workbench .rb-tabs button[aria-pressed=true]{color:white}
+.workbench .ed-status button[aria-pressed=true]{color:#a3d6ff}
+.workbench .cad-command{display:flex;gap:8px;align-items:center;background:#d5dbe2;color:#263646;padding:0 8px;font:13px Consolas,monospace;margin:0 auto;width:82%;min-height:31px}
+.workbench .cad-command input:not([type=checkbox]),.workbench .cad-command button{background:none;color:#243449;flex:1;border:0;font:inherit;padding:4px 6px}
+.workbench .cad-command button{flex:none}
+.workbench .cad-command input::placeholder{color:#5a6879}
+.cad-context{position:fixed;z-index:50;background:#212d3d;box-shadow:0 4px 15px #0006;padding:4px;display:grid;width:185px}
+.workbench .cad-context button{text-align:left}
+.workbench .camera{right:9px;top:29%;bottom:auto;display:grid;background:#2b3744;border:1px solid #546376;padding:3px}
+.workbench .camera button{background:none;border:0;min-width:26px;padding:2px;font-size:16px}
+.top-hud,.cad-north,.ucs{position:absolute;pointer-events:none;color:#c4d6e7}
+.top-hud{top:10px;left:12px;font-size:12px}.top-hud small{display:block;color:#98b1c6;margin-top:3px}
+.cad-north{right:19px;top:28px;width:65px;height:65px;border:2px solid #647589;border-radius:50%;text-align:center;line-height:0;color:#d7e4f2;font-size:10px}
+.cad-north span{position:absolute;inset:11px;background:#d6dee6;color:#253348;display:grid;place-items:center;box-shadow:3px -4px #72879c}
+.ucs{left:35px;bottom:10px;font-size:10px;border-top:1px solid #ed7866;width:40px;text-align:center;padding-top:6px}
+.ucs i,.ucs b{position:absolute;top:-42px;height:42px;color:#64d295;border-left:1px solid;left:0;padding-left:4px}.ucs b{left:40px;top:-7px;color:#ed7866;border:0}
+.print-north{display:none}
+.workbench .ed-alert{order:-2;background:#633923;color:white;padding:5px 12px;border:0}
+.workbench .sketch-actions{background:#29394c;color:white;margin:0}
+.workbench.canvas-only .rb-tabs,.workbench.canvas-only .rb-track,.workbench.canvas-only .modes{display:none}
+.workbench:not(.in-plan){background:#e8eef4;color:#183349}
+.workbench:not(.in-plan) .modes{order:-2}
+.workbench:not(.in-plan) .mode-summary{margin:0;padding:6px 12px}
+.workbench:not(.in-plan) .ed-side{background:#edf3f7;color:#183349}
+@media(max-width:1350px){.workbench .design-mast small:first-child,.workbench .design-buttons button[title="Print layout"]{display:none}.workbench .design-mast{gap:10px}.workbench .design-list select{width:180px}.workbench .design-list nav a{font-size:11px}.workbench .rb-track button.rb-big{width:55px;font-size:11px}.workbench .rb-track button.rb-small{padding-inline:2px;font-size:11px}.rb-group{padding-inline:4px}.rb-group>small{margin-inline:-4px}}
+@media(max-width:1050px){.workbench .design-list,.workbench .design-mast{overflow-x:auto;scrollbar-width:thin}.workbench .manage-design{position:fixed;top:62px;left:5vw}.workbench .design-mast>div:first-of-type{min-width:155px}.workbench .design-mast h1{font-size:12px}.workbench .design-buttons :is(button,a){font-size:11px}}
+@media(max-width:850px){.workbench.in-plan{height:auto;min-height:100dvh;overflow:visible}.workbench.in-plan .ed-body{flex-wrap:wrap}.workbench.in-plan .ed-side{flex:1 0 235px;max-height:50vh}.workbench.in-plan .planboard{min-height:58vh}.workbench .ed-center{flex:1 0 100%;order:-1}.workbench .cad-north,.workbench .ucs{display:none}.workbench .modes,.workbench .ed-status,.workbench .rb-tabs{max-width:100vw}.workbench .rb-tabs span{display:none}.workbench .design-mast .brand-cad,.workbench .rb-tabs button,.workbench .camera button,.workbench .ed-status button{color:#dce6f0}
+.workbench .rb-tabs button[aria-pressed=true]{color:white}
+.workbench .ed-status button[aria-pressed=true]{color:#a3d6ff}
+.workbench .cad-command{width:100%}.workbench .top-hud{font-size:10px}.workbench .ed-status{min-height:36px}.workbench .rb-track{max-width:100vw}}
+}
+@media print{.rb-tabs,.rb-track,.cad-command,.cad-north,.ucs,.top-hud,.cad-context{display:none!important}}
+
+@media screen{
+.workbench:not(.in-plan) .ed-body,.workbench .sld-work,.workbench:not(.in-plan) .mode-summary{background:#303b49;color:#dce7f4;border:0;border-radius:0}
+.workbench:not(.in-plan) .mode-summary{padding:7px 15px}
+.workbench:not(.in-plan) .ed-side{background:#2e3846;color:#dce7f4;scrollbar-width:thin}
+.workbench:not(.in-plan) .ed-side :is(label,p,small,h2,h3,summary){color:#d3e2f3}
+.workbench .sld-work .cad-strip{background:#394758;padding:6px 12px;border:0;margin:0}
+.workbench .sld-work textarea{background:#202935;color:white;border-color:#526175}
+.workbench .sld-viewport{background:#19232e}
+.workbench .sld-work .cad-strip :is(button,select),.workbench .mode-summary button{background:#283646;color:#deedfa;border:1px solid #586a7c;border-radius:2px;padding:6px 9px;font-size:12px}
+.workbench .sld-work .cad-strip button:hover:not(:disabled),.workbench .mode-summary button:hover:not(:disabled){background:#446084;color:white}
+.workbench .sld-work .cad-strip button.apply{background:#15609a}
+.workbench:not(.in-plan) .ed-center{background:#f5f8fb;color:#1c354b}
+.workbench .ed-side .electrical-settings .wire-sequence{background:#1f2a37;color:#c4e8f8}
+.workbench.in-plan .ed-side :is(.rating-alert,p.rating-alert){background:#572e32;color:#ffcbc0}
+.workbench .ed-side .electrical-settings .port-slot[aria-pressed=true]{color:#d0f7ff}
+.workbench .ed-side .electrical-settings button{max-width:100%}
+.workbench .ed-side .electrical-settings .string-readout{color:#cfe0ef}
+
+.workbench .ed-side .tree-row[aria-pressed=true]{color:#c5eaff}
+.workbench .ed-side .array-card .pair button{font-size:12px;padding-inline:3px}
+.workbench .ed-side .site-card button{margin:0}
+.workbench .ed-side .site-card .site-item{border-color:#526175}
+.workbench .ed-side .structure-form .pair button{padding-inline:3px;margin-inline:0}
+.workbench .ed-side .layer-list button{margin:0}
+.workbench .design-mast .brand-cad:hover{background:#283746}
+.workbench .rb-track .cad-strip.wire-bar button.rb-big,.workbench .rb-track .cad-strip.wire-bar button.rb-small{background:transparent;border-color:transparent}
+.workbench .rb-track .cad-strip.wire-bar button:is([aria-pressed=true],:hover){background:#435f7c;border-color:#72b8f0}
+.workbench .rb-track .rb-Display .studio-strip{grid-template-rows:repeat(3,24px);font-size:11px}
+.workbench .rb-track .studio-strip select{max-width:115px}
+.workbench .ed-status button{margin:0}
+.workbench .ed-status button:last-child{margin-left:auto}
+.workbench .pointer-guide{position:absolute;top:0;left:0;pointer-events:none;display:none;will-change:transform}
+.workbench .plan:hover:not(:active)~.pointer-guide{display:block}
+.pointer-guide:after,.pointer-guide:before{content:'';position:absolute;width:76px;height:1px;background:#d6e5f69c;left:-38px;top:0}
+.pointer-guide:after{transform:rotate(90deg)}
+.live-size{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#172536;border:1px solid #6f9ac6;color:#aadfff;padding:5px 9px;font:12px Consolas,monospace;pointer-events:none}
+.workbench .ed-side .props label{color:#c4d8ed}
+.workbench .design-list nav{flex:none}
+.workbench .design-mast>div:first-of-type{overflow:hidden}
+.workbench .cad-command{z-index:2;position:relative}
+.workbench .cad-command .cmd-drag{cursor:grab;touch-action:none}
+.workbench .cad-command .cmd-drag:active{cursor:grabbing}
+.workbench .rb-track .rb-group>small{line-height:16px}
+.workbench .rb-track .cad-strip:not(.wire-bar) button{margin:0}
+.workbench .ed-side .tree-row{white-space:normal}
+.workbench.in-plan .ed-side .objects .tree-row{font-weight:400}
+.workbench .rb-group>div{flex-shrink:0}
+.workbench .ed-side .dark-panel .tree-scroll{overscroll-behavior:contain}
+.workbench .rb-block.rb-Modify:empty{display:none}
+
+.workbench .rb-track .cad-strip:not(.wire-bar){height:115px;align-content:center}
+.workbench .ed-center .array-review{flex:none}
+@media(max-width:850px){.workbench .camera{right:3px;top:4px;display:flex;padding:0}.workbench .camera button{padding:2px;min-height:22px}.workbench .design-list{height:40px;flex:none}.workbench .design-mast{min-height:44px}.workbench .selection-actions:after{display:none}.workbench .ed-side .layer-list button{padding:7px 12px}}
+}
+@media print{.pointer-guide,.live-size{display:none}}

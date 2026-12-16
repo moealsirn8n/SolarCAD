@@ -1,0 +1,236 @@
+import {randomUUID} from 'node:crypto';
+import {test,expect,type Page} from './authenticated';
+
+async function site(page:Page,data:object){
+  const id=randomUUID(),path='/api/v1/drawings/'+id;
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const drawing={name:'Site edits',roof:{width:1000,height:800,setback:0},...data};
+  expect((await page.request.put(path,{data:{version:0,drawing}})).status()).toBe(200);
+  await page.goto('/designs/'+id+'/layout');
+  await button('3D').click();
+  const canvas=page.getByLabel('Interactive 3D site');
+  await expect(canvas).toBeVisible();
+  await button('Top').click();
+  await button('Perspective').click();
+  await expect(button('Orthographic')).toBeVisible();
+  const b=(await canvas.boundingBox())!;
+  // The test deck fills the orthographic bounds and the cabinet sets the maximum height.
+  const scale=Math.min(b.width,b.height)/Math.hypot(1000,800,125)/1.04;
+  const xy=(x:number,y:number)=>[b.x+b.width/2+(x-500)*scale,b.y+b.height/2+(y-400)*scale] as const;
+  async function drag(x:number,y:number,u:number,v:number){
+    await page.mouse.move(...xy(x,y));
+    await page.mouse.down();
+    await page.mouse.move(...xy(u,v),{steps:5});
+    await expect(page.locator('.sun-drag')).toBeVisible();
+  }
+  async function save(){
+    await button('Save drawing').click();
+    await expect(page.getByText('Saved · v2')).toBeVisible();
+    return (await (await page.request.get(path)).json()).drawing;
+  }
+  return {button,drag,xy,save};
+}
+
+test('3D mounted groups move with their frame, custom leads and jumpers in one undo step',async({page})=>{
+  const frame={id:randomUUID(),x:440,y:70,w:120,h:660,name:'Rack',kind:'Fixed tilt',tilt:8,azimuth:180,columns:1,
+    gapX:10,gapY:20,edge:10,landscape:false,panelsLocked:true};
+  const panels=[80,300,520].map(y=>({id:randomUUID(),x:450,y,landscape:false,structureId:frame.id}));
+  const inv={id:randomUUID(),x:850,y:300};
+  const strings=[{id:randomUUID(),name:'S1',panels:panels.slice(0,2).map(p=>p.id),mppt:1,inverter:inv.id,
+    jumpers:[{from:panels[0].id,to:panels[1].id,points:[{x:580,y:180},{x:580,y:400}]}],
+    positive:[{x:590,y:400},{x:590,y:510},{x:680,y:510}]}];
+  const {button,drag,xy,save}=await site(page,{structures:[frame],panels,inverters:[inv],strings});
+  await page.mouse.click(...xy(500,400));
+  await expect(button('Select whole frame')).toBeVisible();
+  await button('Select whole frame').click();
+  await expect(page.locator('.batch-tilt b')).toHaveText('3 panels selected');
+  await button('Select row 1').click();
+  await button('Select row 2').click({modifiers:['Control']});
+  await button('Group panels').click();
+  const name=page.getByLabel('Panel group name');
+  await page.keyboard.down('Control');
+  await page.mouse.click(...xy(500,400));
+  await expect(name).toHaveCount(0);
+  await page.mouse.click(...xy(500,400));
+  await page.keyboard.up('Control');
+  await expect(page.locator('.batch-tilt b')).toHaveText('2 panels selected');
+  await name.fill('East pair');await name.press('Enter');
+  await button('Tilt').click();
+  const tilt=page.getByLabel('Selected panels tilt (°)');
+  await expect(tilt).toBeFocused();
+  await tilt.fill('17');await button('Apply tilt').click();
+  await drag(500,400,600,400);
+  await page.keyboard.press('Escape');await page.mouse.up();
+  await expect(button('Select whole frame')).toBeVisible();
+  await drag(500,400,600,400);await page.mouse.up();
+  await expect(button('Select whole frame')).toHaveCount(0);
+  await button('Undo').click();
+  await expect(button('Select whole frame')).toBeVisible();
+  await button('Redo').click();
+  await expect(button('Select whole frame')).toHaveCount(0);
+  await drag(600,400,650,400);await page.mouse.up();
+  const saved=await save();
+  const by=saved.panels[0].x-450;
+  expect(by).toBeCloseTo(150,-1);
+  expect(saved.panels[1].x).toBe(450+by);
+  expect(saved.panels[2]).toEqual(panels[2]);
+  expect(saved.structures).toHaveLength(2);
+  expect(saved.structures[1]).toMatchObject({id:saved.panels[1].structureId,x:440+by,tilt:8,panelsLocked:true});
+  expect(saved.panels[0].structureId).toBe(saved.panels[1].structureId);
+  expect(saved.panels.slice(0,2).map((p:any)=>p.inclination.tilt)).toEqual([17,17]);
+  expect(saved.groupNames[saved.panels[0].group]).toBe('East pair');
+  expect(saved.strings[0].jumpers[0].points[1]).toEqual({x:580+by,y:400});
+  expect(saved.strings[0].positive[0]).toEqual({x:590+by,y:400});
+  expect(saved.inverters).toEqual([inv]);
+  expect(saved.strings[0].panels).toEqual(strings[0].panels);
+  await page.reload();
+  await page.getByLabel('Panel groups').selectOption(saved.panels[0].group);
+  await expect(name).toHaveValue('East pair');
+  await button('Ungroup panels').click();
+  await expect(name).toHaveCount(0);
+});
+
+test('3D rejects overlap and locked movement without committing a partial drag',async({page})=>{
+  const panels=[450,650].map((x,i)=>({id:randomUUID(),x,y:300,landscape:false,locked:!!i}));
+  const {button,drag,xy}=await site(page,{panels,inverters:[{id:randomUUID(),x:850,y:500}],strings:[]});
+  await page.mouse.click(...xy(500,400));
+  await drag(500,400,700,400);await page.mouse.up();
+  await expect(page.getByRole('alert')).toContainText('Modules would overlap');
+  await expect(button('Undo')).toBeDisabled();
+  await page.mouse.click(...xy(700,400));
+  await page.mouse.down();
+  await page.mouse.move(...xy(800,400),{steps:4});await page.mouse.up();
+  await expect(page.getByRole('alert')).toContainText('Unlock the selected panels');
+  await expect(button('Undo')).toBeDisabled();
+});
+
+test('mounted rows can be grouped, merged and tilted Front or Back from either view',async({page})=>{
+  const frame={id:randomUUID(),x:50,y:50,w:880,h:700,name:'Frame A',kind:'Fixed tilt',tilt:15,azimuth:180,columns:8,
+    gapX:10,gapY:20,edge:10,landscape:false,panelsLocked:true};
+  const panels=Array.from({length:24},(_,i)=>({id:randomUUID(),x:60+i%8*110,y:80+Math.floor(i/8)*220,
+    landscape:false,structureId:frame.id,inclination:{reverse:i<8,tilt:i<8?20:15}}));
+  const {button,save}=await site(page,{panels,structures:[frame],strings:[],inverters:[]});
+  const tilt=page.getByLabel('Selected panels tilt (°)');
+  const groups=page.getByLabel('Panel groups',{exact:true});
+  await button('Select row 1').click();await button('Group panels').click();
+  const first=await groups.inputValue();
+  await button('Select row 2').click();await button('Group panels').click();
+  const second=await groups.inputValue();
+  expect(first).not.toBe(second);
+  await page.getByLabel('Add to selection',{exact:true}).selectOption(first);
+  await button('Merge groups').click();
+  await expect(page.locator('.batch-tilt b')).toHaveText('16 panels selected');
+  await expect(tilt).toHaveValue('');
+  await tilt.fill('22.5');await button('Back').click();
+  for(const n of [1,2]){
+    await expect(button('Reverse row '+n)).toHaveAttribute('aria-pressed','true');
+    await expect(page.getByLabel('Row '+n+' tilt (°)')).toHaveValue('22.5');
+  }
+  const group=await groups.inputValue();
+  await button('2D Layout').click();await button('Clear selection').click();
+  await groups.selectOption(group);
+  await expect(tilt).toHaveValue('22.5');
+  await button('Front').click();await tilt.fill('19');await button('Apply tilt').click();
+  await button('3D').click();
+  await expect(button('Front')).toHaveAttribute('aria-pressed','true');
+  await expect(tilt).toHaveValue('19');
+  const saved=await save();
+  for(const p of saved.panels.slice(0,16))expect(p).toMatchObject({structureId:frame.id,group,inclination:{tilt:19,reverse:false}});
+  expect(saved.panels.slice(16)).toEqual(panels.slice(16));
+  await page.reload();await groups.selectOption(group);
+  await expect(tilt).toHaveValue('19');
+});
+
+function cables(){
+  const inv={id:randomUUID(),x:850,y:500};
+  const panels=[80,440].map(y=>({id:randomUUID(),x:80,y,landscape:false}));
+  const strings=panels.map((p,i)=>({id:randomUUID(),name:'String '+(i+1),inverter:inv.id,mppt:i+1,panels:[p.id],
+    positive:[{x:220,y:p.y+100},{x:220,y:300+i*100},{x:600+i*100,y:300+i*100},{x:600+i*100,y:640}]}));
+  return {panels,strings,inverters:[inv]};
+}
+
+test('pick an overlapping DC lead by name in 3D and switch strings by clicking a dimmed 2D cable',async({page})=>{
+  const drawing=cables();
+  drawing.strings[1].positive=[{x:220,y:540},{x:220,y:300},{x:600,y:300},{x:600,y:640}];
+  const {button,save,drag}=await site(page,drawing);
+  await button('Edit cables').click();
+  const cable=page.getByLabel('DC cable',{exact:true}),section=page.getByLabel('Cable section',{exact:true});
+  await cable.selectOption({label:'String 2 · Positive +'});
+  await section.selectOption('2');
+  await expect(page.locator('.sun-picked')).toBeVisible();
+  await expect(page.getByLabel('Only pick this cable')).toBeChecked();
+  await drag(500,300,500,355);await page.mouse.up();
+  const position=page.getByLabel('Y position (cm)',{exact:true});
+  await position.fill('350');await button('Set position').click();
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  const line=page.getByLabel('String 2 positive cable',{exact:true});
+  await expect(line).toHaveAttribute('points',/220,350 600,350/);
+  const pt=await line.evaluate((el:SVGPolylineElement)=>{
+    const v=new DOMPoint(340,350).matrixTransform(el.getScreenCTM()!);
+    return {x:v.x,y:v.y};
+  });
+  await page.mouse.click(pt.x,pt.y);
+  await expect(page.getByLabel('Selected string')).toHaveValue(drawing.strings[1].id);
+  await expect(section).toHaveValue('2');
+  await position.fill('367');await button('Set position').click();
+  const saved=await save();
+  expect(saved.strings[0]).toEqual(drawing.strings[0]);
+  expect(saved.strings[1].positive[2]).toEqual({x:600,y:367});
+});
+
+test('3D cable drag spaces parallel runs in X and Y with Alt bypass and fixed ports',async({page})=>{
+  const drawing=cables(),{button,drag,save,xy}=await site(page,drawing);
+  await button('Edit cables').click();
+  await page.mouse.move(...xy(500,300));
+  await expect(page.locator('.sun-wire-hover')).toBeVisible();
+  const guide=page.locator('.sun-snap');
+  await page.keyboard.down('Alt');
+  await drag(500,300,500,395);
+  await expect(guide).toBeHidden();
+  await page.mouse.up();await page.keyboard.up('Alt');
+  await button('Undo').click();
+  await drag(500,300,500,395);
+  await expect(guide).toHaveAttribute('aria-label','Cable aligned on Y');
+  await page.mouse.up();
+  const spacing=page.getByLabel('Cable spacing (cm)');
+  await expect(spacing).toHaveValue('10');
+  await spacing.fill('15');
+  await button('Apply to String 1 +').click();
+  await drag(600,475,695,475);
+  await expect(guide).toHaveAttribute('aria-label','Cable aligned on X');
+  await page.mouse.up();
+  const saved=await save();
+  expect(saved.strings[0].positive[2]).toEqual({x:685,y:385});
+  expect(saved.strings[1]).toEqual(drawing.strings[1]);
+  expect(saved.inverters).toEqual(drawing.inverters);
+  await button('Electrical Design').click();
+  await expect(page.getByLabel('String 1 positive cable',{exact:true})).toHaveAttribute('points',/685,385/);
+});
+
+test('2D cable slide previews alignment and commits the selected spacing on release',async({page})=>{
+  const drawing=cables(),{button}=await site(page,drawing);
+  await button('Electrical Design').click();
+  await button('String 1').click();
+  await button('Edit cable').click();
+  const path=page.getByLabel('String 1 positive cable',{exact:true});
+  const at=async(x:number,y:number)=>path.evaluate((el:SVGPolylineElement,[a,b])=>{
+    const v=new DOMPoint(a,b).matrixTransform(el.getScreenCTM()!);
+    return {x:v.x,y:v.y};
+  },[x,y]);
+  await page.getByLabel('Cable spacing (cm)').fill('12');
+  const start=await at(355,300),end=await at(355,394);
+  await page.mouse.move(start.x,start.y);await page.mouse.down();
+  await page.mouse.move(end.x,end.y,{steps:4});
+  await expect(page.getByLabel('Cable aligned on Y')).toBeVisible();
+  await page.mouse.up();
+  await expect(path).toHaveAttribute('points',/220,388 600,388/);
+  await button('Undo').click();
+  await expect(path).toHaveAttribute('points',/220,300 600,300/);
+  const corner=await at(600,300),target=await at(695,396);
+  await page.mouse.move(corner.x,corner.y);await page.mouse.down();
+  await page.mouse.move(target.x,target.y,{steps:6});
+  await expect(page.getByLabel('Cable aligned on X')).toBeVisible();
+  await expect(page.getByLabel('Cable aligned on Y')).toBeVisible();
+  await page.mouse.up();
+  await expect(path).toHaveAttribute('points',/220,388 688,388 688,640/);
+});

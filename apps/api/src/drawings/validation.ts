@@ -1,0 +1,128 @@
+import {maxTrackers} from '../projects/equipment-types';
+import {panelLimit} from './spatial';
+import {engineering,terminal} from './engineering-schema';
+import {networkError} from './topology';
+import {mounts,orientations} from './layout-types';
+import {selection} from '../projects/catalog';
+import {BadRequestException} from '@nestjs/common';
+import {z} from 'zod';
+import {symbols,reconcile} from './sheet';
+import {ratingError} from './ratings';
+import {simplePolygon,kinds,cadActions} from './geometry';
+
+const id = z.string().uuid();
+const position = z.number().min(-10000).max(10000);
+const drawnObject = z.object({ id, x: position, y: position, locked: z.boolean().optional() });
+const bends=z.array(z.object({x:position,y:position})).max(64).optional();
+const polygon = z.array(z.object({ x: position, y: position })).min(3).max(60).refine(simplePolygon);
+const gap=z.number().min(0).max(10000);
+const extent=z.number().positive().max(20000);
+const structure=z.object({
+  id,x:position,y:position,w:extent,h:extent,name:z.string().trim().min(1).max(60),kind:z.string().trim().min(1).max(60),
+  tilt:z.number().min(0).max(90),azimuth:z.number().min(0).max(360),columns:z.number().int().min(1).max(100),
+  gapX:gap,gapY:gap,edge:gap,landscape:z.boolean(),panelsLocked:z.boolean()
+});
+const rating=z.number().min(0.001).max(100000);
+const coefficient=z.number().min(-1).max(0).optional();
+const ratings=z.object({
+  watts:rating,voc:rating,vmp:rating,imp:rating,isc:rating,systemV:rating.optional(),
+  vocCoeff:coefficient,vmpCoeff:coefficient,acKw:rating,maxV:rating,
+  minMppt:rating.optional(),maxMppt:rating.optional(),maxImp:rating.optional(),
+  maxIsc:rating.optional(),maxKw:rating.optional()
+}).refine(r=>!ratingError(r));
+const sheetCoord=z.number().min(0).max(60000);
+const point=z.object({x:sheetCoord,y:sheetCoord});
+const line=z.string().max(120);
+const sheet=z.object({
+  title:line,company:line,number:line,author:line,notes:z.string().max(500),
+  parts:z.array(z.object({id,kind:z.enum(symbols),name:line,detail:z.string().max(240)})).max(100),
+  links:z.array(z.object({id,from:id,to:id,label:line})).max(200),
+  positions:z.array(point.extend({id})).max(250),
+  routes:z.array(z.object({id:line,cable:line,points:z.array(point).max(20)})).max(300)
+});
+const mm=z.number().min(100).max(10000);
+const footprint=z.object({widthMm:mm,heightMm:mm}).optional();
+const anchor=z.object({x:position,y:position,target:id.optional(),vertex:z.number().int().min(0).max(59).optional()});
+const title=z.string().trim().min(1).max(60);
+const region=z.object({id,name:title,kind:z.enum(kinds),points:polygon,height:gap,margin:gap,tilt:z.number().min(0).max(89),azimuth:z.number().min(0).max(360),layer:id.optional()});
+export const settings=z.object({
+  surface:z.union([id,z.literal('roof'),z.literal('all')]),orientation:z.enum(orientations),mount:z.enum(mounts),
+  objective:z.enum(['Panels','DC capacity']),gapX:gap,gapY:gap,edge:gap,alternate:z.boolean(),
+  tilt:z.number().min(0).max(89),azimuth:z.number().min(0).max(360),
+  secondary:z.object({id,version:z.int().positive()}).optional()
+});
+const variant=z.object({id,version:z.int().positive(),label:z.string().max(210),watts:rating,voc:rating,vmp:rating,imp:rating,isc:rating,systemV:rating,vocCoeff:z.number().min(-1).max(0),vmpCoeff:coefficient});
+const accepted=z.object({id,version:z.int().nonnegative(),option:z.int().min(0).max(1),options:settings,added:z.array(id).max(panelLimit),
+  structures:z.array(id).max(500),usable:z.number().nonnegative(),kw:z.number().nonnegative(),excluded:z.array(z.string().max(110)).max(80),
+  approximate:z.boolean(),limit:z.int(),checks:z.int(),tries:z.int(),limited:z.boolean()});
+export const drawing = z.object({
+  numbering:z.object({prefix:z.string().regex(/^[a-zA-Z0-9_-]{0,8}$/),start:z.int().min(0).max(99999),digits:z.int().min(1).max(5),order:z.enum(['Drawing','Rows','Columns'])}).optional(),
+  engineering:engineering.optional(), layout:accepted.optional(),
+  cadHistory:z.array(z.object({action:z.enum(cadActions),time:z.number().int().nonnegative().max(8640000000000000),
+    added:z.number().int().min(0).max(panelLimit),removed:z.number().int().min(0).max(panelLimit),modified:z.number().int().min(0).max(panelLimit)})).max(60).optional(),
+  layers:z.array(z.object({id,name:title,hidden:z.boolean()})).max(50).optional(),
+  groupNames:z.record(id,title).optional(),
+  dimensions:z.array(z.object({id,kind:z.enum(['Distance','Area','Angle']),anchors:z.array(anchor).min(2).max(60)}).refine(m=>m.kind==='Distance'?m.anchors.length===2:m.kind==='Angle'?m.anchors.length===3:m.anchors.length>=3)).max(100).optional(),
+  footprint,site:id.optional(),equipment:selection.optional(),
+  sheet:sheet.optional(),
+  ratings:ratings.optional(),
+  climate:z.object({coldC:z.number().min(-100).max(25),hotC:z.number().min(25).max(120)}).optional(),
+  roof: z.object({
+    regions:z.array(region).max(60).optional(),north:z.number().min(0).max(360).optional(),
+    origin:z.object({x:position,y:position}).optional(),
+    boundary: polygon.optional(),
+    exclusions: z.array(polygon).max(20).optional(),
+    clearance: z.number().min(0).max(10000).optional(),
+    gap: z.number().min(0).max(10000).optional(),
+    landscape: z.boolean().optional(),
+    width:z.number().positive().max(10000),height:z.number().positive().max(10000),setback:z.number().nonnegative()}).refine(r=>r.boundary || 2*r.setback<Math.min(r.width,r.height)).default({width:1000,height:800,setback:50}),
+  name: z.string().trim().min(1).max(80),
+  structures:z.array(structure).max(500).optional(),
+  panels: z.array(drawnObject.extend({
+    inclination:z.object({tilt:z.number().min(0).max(90).optional(),reverse:z.boolean()}).optional(),
+    variant:variant.optional(),layer:id.optional(),footprint,structureId:id.optional(), flipped:z.boolean().optional(), landscape: z.boolean(), group: id.optional() })).max(panelLimit),
+  inverters: z.array(drawnObject).max(50),
+  strings: z.array(z.object({ id, jumpers:z.array(z.object({from:id,to:id,points:z.array(z.object({x:position,y:position})).max(32)})).max(499).optional(), port:z.int().min(1).max(32).optional(), combiner:terminal.optional(), positive:bends, negative:bends, name: z.string().min(1).max(60), panels: z.array(id).max(500), inverter: id.nullable(), mppt: z.number().int().min(1).max(maxTrackers) })).max(100),
+});
+const input = z.object({ revision:z.boolean().optional(), version: z.number().int().nonnegative(), drawing });
+
+export function validateSave(raw:unknown){
+    const parsed = input.safeParse(raw);
+    if (!parsed.success) throw new BadRequestException({message:'Invalid drawing',
+      fields:parsed.error.issues.slice(0,20).map(i=>({path:i.path.join('.'),message:i.message}))});
+    const { version, drawing: doc } = parsed.data;
+    if(doc.panels.some(p=>p.variant?!p.footprint:(p.footprint?.widthMm!==doc.footprint?.widthMm||p.footprint?.heightMm!==doc.footprint?.heightMm)))
+      throw new BadRequestException('Inconsistent module dimensions');
+    if(doc.strings.some(s=>s.mppt>(doc.equipment?.trackers??2)))throw new BadRequestException("Tracker unavailable");
+    if([...doc.panels,...doc.roof.regions??[]].some(p=>p.layer&&!doc.layers?.some(l=>l.id===p.layer)))throw new BadRequestException('Unknown drawing layer');
+    const ids = [...doc.layers??[],...doc.dimensions??[],...doc.roof.regions??[],...doc.structures??[], ...doc.panels, ...doc.inverters, ...doc.strings].map(obj => obj.id);
+    const e=doc.engineering;
+    if(e)ids.push(...[...e.combiners,...e.conductors,...e.equipment].map(c=>c.id));
+    const error=networkError(doc);
+    if(error)throw new BadRequestException(error);
+    if(doc.sheet){
+      const t=doc.sheet;
+      ids.push(...t.parts.map(p=>p.id),...t.links.map(l=>l.id));
+      const valid=reconcile(t,doc);
+      if(valid.links.length!==t.links.length||valid.positions.length!==t.positions.length||valid.routes.length!==t.routes.length||
+        new Set(t.links.map(l=>[l.from,l.to].sort().join('/'))).size!==t.links.length||
+        new Set(t.positions.map(p=>p.id)).size!==t.positions.length||new Set(t.routes.map(r=>r.id)).size!==t.routes.length)
+        throw new BadRequestException('Invalid diagram connections');
+    }
+    // Panel groups are a selection aid and can span multiple physical frames.
+    const frameIds=new Set(doc.structures?.map(s=>s.id));
+    if(doc.panels.some(p=>p.structureId&&!frameIds.has(p.structureId)))
+      throw new BadRequestException('Invalid structure membership');
+    for(const s of doc.strings)if(s.jumpers){
+      const next=new Map(s.panels.map((id,i)=>[id,s.panels[i+1]]));
+      if(s.jumpers.some(j=>next.get(j.from)!==j.to)||new Set(s.jumpers.map(j=>j.from)).size!==s.jumpers.length)
+        throw new BadRequestException('Invalid series cable route');
+    }
+    const panelIds=new Set(doc.panels.map(p=>p.id));
+    const assigned = doc.strings.flatMap(s => s.panels);
+
+    if (new Set(ids).size !== ids.length || new Set(assigned).size !== assigned.length ||
+      assigned.some(p => !panelIds.has(p)) ||
+      doc.strings.some(s => s.inverter && !doc.inverters.some(i => i.id === s.inverter))) throw new BadRequestException('Invalid equipment connections');
+    return parsed.data;
+}

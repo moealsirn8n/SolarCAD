@@ -1,0 +1,30 @@
+.copy-project .check-row,.alternatives .option-line{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;padding:12px 0}
+.copy-project .check-row label,.copy-project .copy-site>label{display:inline-flex;align-items:center;gap:7px;margin:0}
+.copy-project .copy-site>label{font-weight:650}
+.copy-site,.option-line,.alternatives form{padding-top:12px;border-top:1px solid #dbe5e9}
+.copy-site .check-row{padding-left:24px}
+.alternatives .option-line>div{flex:1;min-width:180px;overflow-wrap:anywhere}
+.alternatives small,.option-metrics a{display:block;margin-top:4px}
+.option-metrics :is(td,th){min-width:150px;vertical-align:top}
+.option-metrics select{max-width:220px}
+.projects .favorite{padding:2px 6px;font-size:18px;line-height:22px;background:none;color:#506b7d;border:0}
+.projects .favorite[aria-pressed=true]{color:#986400;background:#fff2cb}
+.projects .actions button[aria-pressed=true]:not(.favorite){background:#d7f4e9;color:#075843;border-color:#5eaa91}
+.projects .shortlist{min-width:0;padding:14px;background:#f3f8f8;border:1px solid #dbe8e7;border-radius:9px;margin-block:12px}
+.projects .shortlist tr.changed{background:#def4ed}
+.projects .shortlist th{min-width:132px}
+.projects :is(.alternatives,.copy-project,.shortlist) input[type=checkbox]{
+  width:16px;height:16px;min-width:16px;min-height:16px;flex:none;margin:0;accent-color:#067b66;cursor:pointer
+}
+.projects .alternatives .option-line>div{min-width:min(160px,100%)}
+.projects .copy-project .check-row label{overflow-wrap:anywhere;max-width:100%}
+.projects .option-metrics th{letter-spacing:normal;text-transform:none}
+.projects .option-metrics thead th:first-child{min-width:160px}
+.projects .option-metrics td,.projects .option-metrics th{white-space:normal;overflow-wrap:anywhere}
+.projects .card:has(.option-metrics){min-width:0}
+.projects .option-metrics tbody tr:nth-child(even){background:#f1f7f6}
+@media(max-width:640px){
+  .projects .alternatives .option-line>div{flex-basis:calc(100% - 36px)}
+  .projects .alternatives .option-line{gap:10px}
+  .projects .alternatives .option-line button{font-size:12px;padding:8px}
+}

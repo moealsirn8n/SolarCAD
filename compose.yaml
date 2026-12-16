@@ -1,0 +1,107 @@
+name: solarcad
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: solarcad
+      POSTGRES_USER: solarcad
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run npm run setup to create the SolarCAD .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "solarcad", "-d", "solarcad"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  mail:
+    image: axllent/mailpit:v1.27.9
+    ports: ["127.0.0.1:${MAIL_PORT:-4182}:8025"]
+  migrate:
+    build: { context: ., dockerfile: infrastructure/Dockerfile, target: api }
+    command: ["node", "apps/api/dist/migrate.js"]
+    environment:
+      PGHOST: postgres
+      PGUSER: solarcad
+      EXPORT_PASSWORD: ${EXPORT_PASSWORD:?Run npm run setup}
+      PGDATABASE: solarcad
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PLATFORM_PASSWORD: ${PLATFORM_PASSWORD:?Run npm run setup}
+      IDENTITY_PASSWORD: ${IDENTITY_PASSWORD:?Run npm run setup}
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?Run npm run setup}
+    depends_on:
+      postgres: { condition: service_healthy }
+  api:
+    build: { context: ., dockerfile: infrastructure/Dockerfile, target: api }
+    environment:
+      PGHOST: postgres
+      REDIS_URL: redis://redis:6379/1
+      PGUSER: sc_runtime
+      PGDATABASE: solarcad
+      PGPASSWORD: ${RUNTIME_PASSWORD:?Run npm run setup}
+      READINESS_TOKEN: ${READINESS_TOKEN:?Run npm run setup}
+      PLATFORM_PASSWORD: ${PLATFORM_PASSWORD:?Run npm run setup}
+      IDENTITY_PASSWORD: ${IDENTITY_PASSWORD:?Run npm run setup}
+      BILLING_WEBHOOK_SECRET: ${BILLING_WEBHOOK_SECRET:?Run npm run setup}
+      AUTH_SECRET: ${AUTH_SECRET:?Run npm run setup}
+      SMTP_HOST: mail
+      WEB_ORIGIN: ${SOLARCAD_WEB_ORIGIN:-http://localhost:${WEB_PORT:-4180}}
+      TRUSTED_PROXY: ${SOLARCAD_TRUSTED_PROXY:-}
+    depends_on:
+      redis: { condition: service_healthy }
+      mail: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
+    ports: ["127.0.0.1:${API_PORT:-4181}:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health/ready',{headers:{'x-readiness-token':process.env.READINESS_TOKEN}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  exporter:
+    build: ./apps/exporter
+    environment:
+      PGHOST: postgres
+      PGUSER: sc_exporter
+      PGDATABASE: solarcad
+      PGPASSWORD: ${EXPORT_PASSWORD:?Run npm run setup}
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "worker.py", "--check"]
+      interval: 10s
+      start_period: 15s
+      timeout: 5s
+      retries: 4
+  web:
+    build: { context: ., dockerfile: infrastructure/Dockerfile, target: web }
+    ports: ["127.0.0.1:${WEB_PORT:-4180}:80"]
+    depends_on: [api]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  worker:
+    profiles: [queue, test]
+    build: { context: ., dockerfile: infrastructure/Dockerfile, target: worker }
+    environment: { REDIS_HOST: redis }
+    depends_on:
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "apps/worker/src/check.mjs"]
+      interval: 30s
+      start_period: 10s
+      timeout: 15s
+      retries: 3
+  smoke:
+    profiles: [test]
+    build: { context: ., dockerfile: infrastructure/Dockerfile, target: smoke }
+volumes:
+  pgdata:

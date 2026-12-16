@@ -1,0 +1,117 @@
+import {SpatialIndex,panelLimit} from '../../../api/src/drawings/spatial';
+import type {Accepted,Variant} from '../../../api/src/drawings/layout-types';
+import type { Sheet } from '../../../api/src/drawings/sheet';
+import type {EquipmentSelection} from '../../../api/src/projects/catalog';
+import {reference} from '../../../api/src/drawings/ratings';
+import type { Ratings, Climate } from '../../../api/src/drawings/ratings';
+import { type CadEntry, conflict, placementIssue, type Roof } from '../../../api/src/drawings/geometry';
+import { samplePanels } from '../../../../packages/designer-core/src/sample';
+export type Point = { x: number; y: number };
+export type Device = Point & { id: string; locked?: boolean };
+type Footprint={widthMm:number;heightMm:number};
+export type Panel = Device & { inclination?:import('../../../api/src/drawings/inclination').Inclination; variant?:Variant; layer?:string; footprint?:Footprint; landscape: boolean; flipped?:boolean; group?: string; structureId?: string };
+import type {Engineering,Connection} from '../../../api/src/drawings/topology';
+export type Circuit = Connection & { jumpers?:{from:string;to:string;points:Point[]}[]; id: string; name: string; panels: string[]; inverter: string | null; mppt: number; positive?:Point[]; negative?:Point[] };
+export const defaultRoof = { width: 1000, height: 800, setback: 50 };
+export type Structure = Point & {
+  id:string; w:number; h:number; name:string; kind:string; tilt:number; azimuth:number;
+  columns:number; gapX:number; gapY:number; edge:number; landscape:boolean; panelsLocked:boolean;
+};
+const ratingFields={
+  module:['watts','voc','vmp','imp','isc','vocCoeff','vmpCoeff','systemV'],
+  inverter:['acKw','maxV','minMppt','maxMppt','maxImp','maxIsc','maxKw']
+} as const;
+export function equipmentName(d:Pick<Drawing,'equipment'|'ratings'>,kind:keyof typeof ratingFields){
+  const pin=d.equipment?.[kind];
+  if(pin)return pin.label;
+  const r=d.ratings??reference;
+  return (ratingFields[kind].some(key=>r[key]!==reference[key])?'Manual ':'Reference ')+kind;
+}
+export type Anchor=Point & {target?:string;vertex?:number};
+export type Dimension={id:string;kind:'Distance'|'Area'|'Angle';anchors:Anchor[]};
+export type Drawing = { numbering?:import('../../../api/src/drawings/numbering').Numbering; engineering?:Engineering; layout?:Accepted; cadHistory?:CadEntry[]; dimensions?:Dimension[];layers?:{id:string;name:string;hidden:boolean}[];groupNames?:Record<string,string>; footprint?:Footprint; site?:string; equipment?:EquipmentSelection; sheet?:Sheet; ratings?:Ratings; climate?:Climate; structures?:Structure[]; roof: Roof; name: string; panels: Panel[]; inverters: Device[]; strings: Circuit[] };
+export const uid = () => crypto.randomUUID();
+export function initialDrawing(blank = false): Drawing {
+  if (blank) return { roof: { ...defaultRoof }, name: 'Untitled rooftop', panels: [], inverters: [], strings: [] };
+  const panels = samplePanels('P500', uid).map(({ id, x, y }) => ({ id, x, y, landscape: false }));
+  const inverter = { id: uid(), x: 1080, y: 330 };
+  return { roof: { ...defaultRoof }, name: 'Reference rooftop', panels, inverters: [inverter], strings: [0, 1].map(i => ({
+    id: uid(), name: 'String ' + (i + 1), panels: panels.slice(12 * i, 12 * i + 12).map(p => p.id),
+    inverter: inverter.id, mppt: i + 1,
+  })) };
+}
+export const dimensions = (p: Pick<Panel, "landscape"|"footprint">) => {
+  const w=(p.footprint?.widthMm??1000)/10,h=(p.footprint?.heightMm??2000)/10;
+  return p.landscape?{w:h,h:w}:{w,h};
+};
+export const colors = ['#097669', '#966a1c', '#8559a4', '#4679ad'];
+export function fillRoof(d: Drawing): Drawing {
+  const panels = [...d.panels];
+  const obstacles = new SpatialIndex([
+    ...panels.map(p => ({ ...p, ...dimensions(p) })),
+    ...d.inverters.map(p => ({ ...p, w: 100, h: 96 })),
+  ]);
+  const { width, height, setback, boundary, gap=10, landscape=false } = d.roof;
+  const { w,h } = dimensions({landscape,footprint:d.footprint});
+  const xs = boundary?.map(p=>p.x) ?? [0,width];
+  const ys = boundary?.map(p=>p.y) ?? [0,height];
+  const right = Math.max(...xs)-setback, bottom = Math.max(...ys)-setback;
+  for (let y=Math.min(...ys)+setback; y+h<=bottom && panels.length<panelLimit; y+=h+gap) {
+    for (let x=Math.min(...xs)+setback; x+w<=right && panels.length<panelLimit; x+=w+gap) {
+      if (obstacles.some({x,y,w,h},p => x < p.x+p.w+gap && x+w+gap > p.x && y < p.y+p.h+gap && y+h+gap > p.y,gap,gap)) continue;
+      if (placementIssue(d.roof,{x,y,w,h})) continue;
+      panels.push({ id: uid(), x, y, landscape, footprint:d.footprint });
+    }
+  }
+  return { ...d, panels };
+}
+export function findings(d: Drawing) {
+  const issues: string[] = [];
+  const wired = new Set(d.strings.flatMap(s => s.panels));
+  const loose = d.panels.filter(p => !wired.has(p.id)).length;
+  if (loose) issues.push(loose + ' unassigned module' + (loose === 1 ? '' : 's'));
+  let overlaps = 0, outside = 0, excluded = 0;
+  const index=new SpatialIndex<{x:number;y:number;w:number;h:number}>();
+  d.panels.forEach((p,i) => {
+    const { w,h } = dimensions(p);
+    const issue = placementIssue(d.roof,{x:p.x,y:p.y,w,h});
+    if (issue==='boundary') outside++;
+    if (issue==='exclusion') excluded++;
+    const zone=conflict(d.roof,{...p,w,h});
+    if(zone)issues.push('Module '+(i+1)+' · '+zone.kind+' · '+zone.name+' · '+zone.margin+' cm setback');
+    const box={x:p.x,y:p.y,w,h};
+    index.some(box,q=>{
+      if(q.x<p.x+w&&q.x+q.w>p.x&&q.y<p.y+h&&q.y+q.h>p.y)overlaps++;
+      return false;
+    });
+    index.add(box);
+  });
+  for(const s of d.structures??[]) {
+    const members=d.panels.filter(p=>p.structureId===s.id);
+    if(!members.length) issues.push(s.name+' has no modules');
+    if(members.some(p=>p.x<s.x+s.edge || p.y<s.y+s.edge || p.x+dimensions(p).w>s.x+s.w-s.edge || p.y+dimensions(p).h>s.y+s.h-s.edge))
+      issues.push(s.name+' has modules outside its usable area');
+  }
+  if (outside) issues.push(outside + ' module(s) cross the roof setback');
+  if (excluded) issues.push(excluded + ' module(s) enter an exclusion zone or its clearance');
+  if (overlaps) issues.push(overlaps + ' overlapping module pair(s)');
+  d.strings.forEach(s => {
+    if (!s.panels.length) issues.push(s.name + ' has no modules');
+    if (!s.inverter) issues.push(s.name + ' needs an inverter input');
+  });
+  if (!d.panels.length) issues.push('Place a module to start the layout');
+  return issues;
+}
+export function removeObjects(d: Drawing, ids: string[]): Drawing {
+  return { ...d, structures:d.structures?.filter(s=>!ids.includes(s.id)),
+    panels: d.panels.filter(p => !ids.includes(p.id)).map(p=>p.structureId && ids.includes(p.structureId)?{...p,structureId:undefined}:p), inverters: d.inverters.filter(i => !ids.includes(i.id)),
+    strings: d.strings.filter(s => !ids.includes(s.id)).map(s => ({ ...s, panels: s.panels.filter(id => !ids.includes(id)), ...(s.inverter && ids.includes(s.inverter) ? {inverter:null,port:undefined,combiner:undefined,positive:undefined,negative:undefined} : {}) })) };
+}
+export function moveObjects(d: Drawing, ids: string[], delta: Point): Drawing {
+  const selected=new Set(ids);
+  const parentIds=new Set(d.panels.filter(p=>p.structureId&&selected.has(p.id)).map(p=>p.structureId));
+  const frames=new Set(d.structures?.filter(s=>selected.has(s.id)||s.panelsLocked&&parentIds.has(s.id)).map(s=>s.id));
+  const moving=new Set([...ids,...frames,...d.panels.filter(p=>p.structureId && frames.has(p.structureId)).map(p=>p.id)]);
+  const move = <T extends Device>(p: T) => moving.has(p.id) ? { ...p, x: p.x + delta.x, y: p.y + delta.y } : p;
+  return { ...d, structures:d.structures?.map(move), panels: d.panels.map(move), inverters: d.inverters.map(move) };
+}

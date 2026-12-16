@@ -1,0 +1,28 @@
+.validation {padding:20px 24px 36px;font-size:13px;line-height:1.45;min-width:0;overflow:auto}
+.validation-heading,.climate {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.validation-heading {justify-content:space-between}
+.validation h2 {font-size:21px;margin:0}
+.validation h3 {margin:22px 0 10px;font-size:15px}
+.validation p,.ratings p {color:#52675f;margin:6px 0 10px}
+.sizing-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));background:#edf5f1;border:1px solid #d6e3db;border-radius:6px;gap:12px;padding:14px;margin-top:16px;color:#426455;font-size:12px}
+.sizing-stats b {display:block;font-size:18px;margin-top:3px;color:#193b32}
+.climate {align-items:end;font-size:12px;color:#36544a}
+.climate input {display:block;max-width:165px;border:1px solid #bccbc2;border-radius:4px;padding:7px;margin-top:4px}
+.editor button.apply {background:#126953;color:white;border-color:#126953}
+.validation .range {padding:10px 14px;background:#eff6f3;border-left:3px solid #237861}
+.finding {display:flex;align-items:center;gap:10px;padding:9px 10px;border-bottom:2px solid white;background:#fff5de;color:#784908}
+.finding b {min-width:58px;font-size:12px}
+.finding button {margin-left:auto}
+.finding.Limit,.rating-alert {background:#fff0ed;color:#96351c}
+.finding.Missing {background:#edf3f8;color:#30566f}
+.results {overflow:auto;border:1px solid #d8e2dd;border-radius:5px}
+.results table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px;text-align:right;white-space:nowrap}
+.results th,.results td {padding:8px 10px;border-bottom:1px solid #e7eee9}
+.results th {color:#34574a;background:#f1f6f3}
+.results tr>:first-child {text-align:left}
+.rating-grid {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.props .rating-grid label {min-width:0;margin:0;font-size:11px}
+.props .rating-grid input {font-size:13px}
+.string-readout {font-size:12px;line-height:1.6;padding:7px 0;overflow-wrap:anywhere}
+.rating-alert {padding:6px;margin-top:5px}
+@media(max-width:850px){.validation{padding:12px;max-height:70vh}.ed-center:has(.validation){width:100%}}

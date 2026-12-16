@@ -1,0 +1,68 @@
+name: SolarCAD release checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: Compatible previous SolarCAD ref to build for upgrade and rollback
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SOLARCAD_IMAGES: sc14-candidate
+      SOLARCAD_BUILD_ID: ${{ github.sha }}
+      SOLARCAD_CROSS_BROWSER: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+          cache: npm
+      - run: npm ci
+      - run: npm run setup
+      - run: npm test
+      - run: npm run build
+      - run: npm run api:generate && git diff --exit-code -- apps/api/openapi.json apps/web/src/api.generated.ts
+      - run: npm run test:release
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:smoke
+      - run: npm run release:build
+      - name: Test the candidate in isolated staging
+        env:
+          SOLARCAD_TEST_IMAGES: sc14-candidate
+        run: npm run test:foundation -- --browser --benchmark
+      - name: Load the previous source into a separate directory
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.previous }}
+          path: previous
+          persist-credentials: false
+      - name: Build the prior compatible application and workers
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: previous
+        run: |
+          node scripts/setup.mjs
+          docker compose -p sc14-previous build --build-arg SOLARCAD_BUILD_ID=previous api web worker exporter
+      - name: Restore, upgrade, roll back and roll forward
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SOLARCAD_PREVIOUS_IMAGES: sc14-previous
+        run: npm run release:rehearse
+      - name: Record recovery timings for owner review
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          echo '### SolarCAD rehearsal' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          cat .local/release-evidence.json >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"

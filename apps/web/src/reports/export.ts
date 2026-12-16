@@ -1,0 +1,54 @@
+import {strToU8,zipSync} from 'fflate';
+
+export type Table={title:string;heads:string[];rows:(number|string|null|undefined)[][]};
+export type Preview={title:string;subtitle:string;sections:Table[];note:string};
+
+function save(name:string,blob:Blob){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+
+export function saveHtml(node:HTMLElement){
+  // Only React-rendered report text and tables are serialized.
+  const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SolarCAD report</title>'+
+    '<style>body{margin:3%;color:#153536;font:14px system-ui}table{border-collapse:collapse;width:100%;font-size:12px}td,th{text-align:left;border:1px solid #cbdada;padding:7px;overflow-wrap:anywhere}th{background:#edf6f3}h3{margin-top:24px;break-after:avoid}tr{break-inside:avoid}p{white-space:pre-line}img{max-height:56px;max-width:180px}@page{size:A4 landscape}</style><body>'+node.outerHTML+'</body></html>';
+  save('SolarCAD-report.html',new Blob([html],{type:'text/html;charset=utf-8'}));
+}
+
+// Inline strings keep user values literal, including leading spreadsheet operators.
+const xml=(s:string)=>s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+export function workbook(report:Preview){
+  const ns='http://schemas.openxmlformats.org/';
+  const relationships=ns+'officeDocument/2006/relationships';
+  const office='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const files:Record<string,Uint8Array>={};
+  const write=(file:string,body:string)=>{files[file]=strToU8('<?xml version="1.0" encoding="UTF-8"?>'+body);};
+  const rel=(id:number,type:string,path:string)=>'<Relationship Id="rId'+id+'" Type="'+relationships+'/'+type+'" Target="'+path+'"/>';
+  const rels=(rows:string)=>'<Relationships xmlns="'+ns+'package/2006/relationships">'+rows+'</Relationships>';
+  const mime=(p:string,type:string)=>'<Override PartName="/xl/'+p+'" ContentType="'+office+type+'+xml"/>';
+  const sections=report.sections;
+  let parts=mime('workbook.xml','sheet.main'),links='',sheets='';
+  const main=ns+'spreadsheetml/2006/main';
+  sections.forEach((t,i)=>{
+    const id=i+1,path='worksheets/sheet'+id+'.xml';
+    links+=rel(id,'worksheet',path);parts+=mime(path,'worksheet');
+    sheets+='<sheet name="'+xml(t.title.slice(0,31))+'" sheetId="'+id+'" r:id="rId'+id+'"/>';
+    const cols=t.heads.map((h,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+(j===0?34:Math.max(19,h.length+4))+'" customWidth="1"/>').join('');
+    const rows=[[report.title],[report.subtitle],t.heads,...t.rows,[],[report.note]].map((row,j)=>
+      '<row r="'+(j+1)+'">'+row.map((value,k)=>{
+        const a=String.fromCharCode(65+k)+(j+1);
+        return typeof value==='number'&&Number.isFinite(value)?'<c r="'+a+'"><v>'+value+'</v></c>':
+          '<c r="'+a+'" t="inlineStr"><is><t xml:space="preserve">'+xml(value==null?'':String(value))+'</t></is></c>';
+      }).join('')+'</row>').join('');
+    write('xl/'+path,'<worksheet xmlns="'+main+'"><cols>'+cols+'</cols><sheetData>'+rows+'</sheetData></worksheet>');
+  });
+  write('[Content_Types].xml','<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+parts+'</Types>');
+  write('_rels/.rels',rels(rel(1,'officeDocument','xl/workbook.xml')));
+  write('xl/workbook.xml','<workbook xmlns="'+main+'" xmlns:r="'+relationships+'"><sheets>'+sheets+'</sheets></workbook>');
+  write('xl/_rels/workbook.xml.rels',rels(links));
+  return zipSync(files);
+}
+export function saveExcel(report:Preview){
+  save('SolarCAD-report.xlsx',new Blob([new Uint8Array(workbook(report))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+}

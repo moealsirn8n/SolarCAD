@@ -1,0 +1,33 @@
+.op-shell .sc-rail nav{overflow-y:auto;scrollbar-color:#568178 #123b37;padding-right:4px}
+.op-shell .sc-rail nav a{min-height:35px;padding:6px 12px}
+.op-shell .sc-rail nav section{margin-bottom:12px}
+.op-shell .sc-rail footer a{color:#d4ebe5}
+.op-shell .sc-top>div{flex:1}
+.op-shell .sc-top>span{margin:0 6px}
+.op-shell .billing a:not(.bill-primary){color:#116451;font-size:13px;font-weight:650}
+.op-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+.op-metrics a{display:block;background:white;border:1px solid #dae4e2;border-radius:12px;padding:16px 20px;box-shadow:0 3px 10px #06282208}
+.op-metrics a:hover{border-color:#6da999}
+.op-metrics strong{font-size:25px;display:block;margin-top:7px;color:#0a705c}
+.op-health{display:flex;gap:22px 44px;flex-wrap:wrap}
+.op-health small{margin-bottom:6px}
+.op-table{width:100%;min-width:0;overflow:auto;background:white;border:1px solid #dbe3e2;border-radius:10px}
+.op-table table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}
+.op-table :is(th,td){padding:12px 16px;border-bottom:1px solid #e3ebe9;max-width:370px;overflow-wrap:anywhere;min-width:120px}
+.op-table th{white-space:nowrap;background:#eef5f2;color:#3b5c55;text-transform:uppercase;font-size:11px;letter-spacing:.55px}
+.op-table tbody tr:hover{background:#f7fbf9}
+.op-table p{padding:30px;text-align:center;color:#556d66}
+.op-table small{margin-top:3px;white-space:pre-wrap}
+.op-table pre{white-space:pre-wrap;max-height:220px;overflow:auto;font-size:12px}
+.op-table summary{cursor:pointer;color:#096751}
+.op-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(143px,1fr));gap:11px}
+.op-shell .billing label{font-size:13px;font-weight:600}
+.op-shell .billing :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;margin-top:4px;font-weight:400;cursor:text;min-width:0}
+.op-shell .billing input[type=search]{max-width:340px}
+.op-shell .billing .op-check{display:flex;align-items:center;gap:7px}
+.op-shell .billing input[type=checkbox]{accent-color:#067d64;width:16px;height:16px}
+.op-gate{max-width:610px;margin:10vh auto}
+@media(max-width:650px){.op-shell .sc-top>span{display:none}.op-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.op-metrics a{padding:12px}.op-metrics strong{font-size:21px}}
+
+.op-alert{color:#802c13;background:#fff2e6;border-left:3px solid #ce5c1e;padding:10px 12px}
+.op-health strong{font-variant-numeric:tabular-nums;font-size:18px}

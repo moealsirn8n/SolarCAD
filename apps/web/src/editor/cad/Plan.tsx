@@ -1,0 +1,415 @@
+import {RoofEditor} from './RoofEditor';
+import {Dimensions,Regions,reference,hidden,outline as roofOutline,measures} from './Site';
+import {kinds} from '../../../../api/src/drawings/geometry';
+import {StudioIcon} from '../workspace/StudioIcon';
+import {wireColor,wireSurface} from '../electrical/wireColors';
+import {Glyph} from '../workspace/Glyph';
+import {useFrame} from './useFrame';
+import type {useArrays} from '../layout/Arrays';
+import {terminal} from '../electrical/wiring';
+import {crossed} from './sweep';
+import {kw} from '../sizing';
+import {Inverter} from '../electrical/Inverter';
+import {cardBounds} from '../electrical/inverterCard';
+import {sockets} from '../electrical/wiring';
+import {panelLabels} from '../../../../api/src/drawings/numbering';
+import { StringPaths,WiringLayer } from '../electrical/WiringLayer';
+import type { Wiring } from '../electrical/useWiring';
+import type { WireTool } from '../electrical/wiring';
+import { frame, mount } from '../layout/structures';
+import {size, bounds, boxed, equipment, expand, mergeSelection, units } from './cad';
+import { useEffect, useMemo, useImperativeHandle, useRef, type Ref, useState, type PointerEvent } from 'react';
+import { placementIssue } from '../../../../api/src/drawings/geometry';
+import { colors, dimensions, moveObjects, uid, type Drawing, type Point } from '../model';
+
+export type Tool = WireTool | typeof kinds[number] | typeof measures[number] | 'Place grid' | 'Fill area' | 'Brush select' | 'Ruler' | 'Draw structure' | 'Box select' | 'Select' | 'Pan' | 'Module' | 'Inverter' | 'Draw roof' | 'Exclusion zone';
+type Camera = { x: number; y: number; width: number; height: number };
+function fit(d: Drawing,studio=false): Camera {
+  const points = [...(d.roof.regions??[]).flatMap(r=>r.points),...(d.structures??[]).flatMap(s=>[s,{x:s.x+s.w,y:s.y+s.h}]),...(d.roof.boundary??[{x:0,y:0},{x:d.roof.width,y:d.roof.height}]),...(d.roof.exclusions??[]).flat()];
+  if(studio)for(const v of d.inverters){
+    const box=cardBounds(v,sockets(d,v.id).length);
+    points.push(box,{x:box.x+box.width,y:box.y+box.height});
+  }
+  const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
+  const left = Math.min(...xs,...d.panels.map(p=>p.x),...d.inverters.map(p=>p.x));
+  const top = Math.min(...ys,...d.panels.map(p=>p.y),...d.inverters.map(p=>p.y));
+  const right = Math.max(...xs,...d.panels.map(p=>p.x+dimensions(p).w),...d.inverters.map(p=>p.x+100));
+  const bottom = Math.max(...ys,...d.panels.map(p=>p.y+dimensions(p).h),...d.inverters.map(p=>p.y+Math.max(100,32+32*sockets(d,p.id).length)));
+  const mx=studio?105:75,my=studio?125:75;
+  return {x:left-mx,y:top-my,width:right-left+2*mx,height:bottom-top+2*my};
+}
+export type PlanControls = { fit:()=>void; locate:()=>void; cancel:()=>void; zoom:(factor:number)=>void };
+type Props = { resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
+export function Plan({resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
+  const framePaint=useFrame(),pointer=useRef<number>();
+  const visible=(name:string)=>!layers.includes(name);
+  const modules=visible('PV modules');
+  const pointerGuide=useRef<HTMLDivElement>(null);
+  const ref = useRef<SVGSVGElement>(null);
+  const [camera, setCamera] = useState(()=>fit(drawing,studio));
+  const [offset,setOffset] = useState<Point>({x:0,y:0});
+  const [marquee,setMarquee]=useState<{a:Point;b:Point}>();
+  const placing=useRef<{origin:Point;grab:Point;matrix:DOMMatrix}>();
+  const ghost=useRef<SVGGElement>(null);
+  const brush=useRef<{last:Point;matrix:DOMMatrix;ids:Set<string>;subtract:boolean}>();
+  const drag = useRef<{ box:boolean; add:boolean; toggle:boolean; start:Point; camera:Camera; ids:string[]; pan:boolean; matrix:DOMMatrix }>();
+  const point = (x:number,y:number,matrix:DOMMatrix) => new DOMPoint(x,y).matrixTransform(matrix);
+  const [measure,setMeasure]=useState<Point[]>([]);
+  useEffect(()=>{if(tool!=='Ruler')setMeasure([]);},[tool]);
+  useEffect(()=>{
+    const node=ref.current!;
+    const block=(e:WheelEvent)=>e.preventDefault();
+    node.addEventListener('wheel',block,{passive:false});
+    return ()=>node.removeEventListener('wheel',block);
+  },[]);
+  const align = (n:number) => snap ? Math.round(n/step)*step : Math.round(n);
+  const gridPoint=(p:Point,free=false)=>{
+    const {x,y}=drawing.roof.origin??{x:0,y:0};
+    return free?p:{x:x+align(p.x-x),y:y+align(p.y-y)};
+  };
+  const extent=useMemo(()=>fit(drawing,studio),[drawing,studio]);
+  const [viewport,resize]=useState({width:0,height:0});
+  const aspect=viewport.height?viewport.width/viewport.height:0;
+  const unitsPerPixel=viewport.width&&viewport.height?Math.max(camera.width/viewport.width,camera.height/viewport.height):1;
+  useEffect(()=>{
+    const watcher=new ResizeObserver(([{contentRect:r}])=>resize({width:r.width,height:r.height}));
+    watcher.observe(ref.current!);
+    return ()=>watcher.disconnect();
+  },[]);
+  function snapEdge(delta:Point,ids:string[]){
+    if(!edges)return;
+    const items=equipment(drawing);
+    const keys=new Set(ids);
+    const moving=items.filter(p=>keys.has(p.id));
+    if(!moving.length)return;
+    const box=bounds(moving);
+    const targets:{x:number;y:number;w:number;h:number}[]=items.filter(p=>!keys.has(p.id)).map(p=>({...p,...size(p)}));
+    for(const p of [...roofOutline(drawing),...drawing.roof.regions?.flatMap(r=>r.points)??[]])targets.push({...p,w:0,h:0});
+    for(const axis of ['x','y'] as const){
+      const dimension=axis==='x'?'w':'h';
+      let best=step+1;
+      for(const target of targets)for(const from of [box[axis],box[axis]+box[dimension]])
+        for(const to of [target[axis],target[axis]+target[dimension]]){
+          const offset=to-from-delta[axis];
+          if(Math.abs(offset)<Math.abs(best))best=offset;
+        }
+      if(Math.abs(best)<=step)delta[axis]+=best;
+    }
+  }
+  function zoom(factor:number, anchor?:Point) {
+    setCamera(c=>{
+      const width=Math.max(200,Math.min(30000,c.width*factor)), ratio=width/c.width;
+      const a=anchor??{x:c.x+c.width/2,y:c.y+c.height/2};
+      return {x:a.x+(c.x-a.x)*ratio,y:a.y+(c.y-a.y)*ratio,width,height:c.height*ratio};
+    });
+  }
+  function cancel() {
+    if(drag.current?.pan&&ref.current)ref.current.setAttribute('viewBox',[camera.x,camera.y,camera.width,camera.height].join(' '));
+    framePaint.clear();pointer.current=undefined;
+    placing.current=undefined;ghost.current?.removeAttribute('transform');
+    drag.current=undefined;brush.current=undefined;
+    setMarquee(undefined);
+    setOffset({x:0,y:0});
+  }
+  useEffect(cancel,[tool,drawing,electrical]);
+  useImperativeHandle(controls,()=>({
+    fit:()=>{setCamera(extent);if(wire.trace.length)ref.current?.focus({preventScroll:true});}, cancel, zoom,
+    locate:()=>{
+      const ids=new Set(selected);
+      for(const string of drawing.strings)if(ids.has(string.id)){
+        for(const id of string.panels)ids.add(id);
+        if(string.inverter)ids.add(string.inverter);
+      }
+      const objects=equipment(drawing).filter(item=>ids.has(item.id));
+      const frame=drawing.structures?.find(s=>selected.includes(s.id));
+      if (!objects.length&&!frame) return;
+      const b=frame??bounds(objects);
+      setCamera({x:b.x-95,y:b.y-95,width:b.w+190,height:b.h+190});
+    }
+  }));
+  const brushTargets=useMemo(()=>modules?electrical?drawing.panels:drawing.panels.filter(p=>!hidden(drawing,p)):[],[modules,electrical,drawing]);
+  function paint(at:Point,finish=false){
+    const stroke=brush.current!;
+    let changed=false;
+    for(const id of crossed(brushTargets,stroke.last,at)){
+      if(stroke.ids.has(id)===stroke.subtract)changed=true;
+      if(stroke.subtract)stroke.ids.delete(id);else stroke.ids.add(id);
+    }
+    stroke.last=at;
+    if(finish){framePaint.clear();select([...stroke.ids]);}
+    else if(changed)framePaint.paint(()=>select([...stroke.ids]));
+  }
+  function down(e:PointerEvent<SVGSVGElement>) {
+    if (e.button===1)e.preventDefault();
+    if (wire.trace.length&&e.button!==1||pointer.current!==undefined||drag.current || (e.button!==0 && e.button!==1)) return;
+    e.currentTarget.focus({preventScroll:true});
+    const matrix=ref.current!.getScreenCTM()!.inverse(), start=point(e.clientX,e.clientY,matrix);
+    const id=(e.target as Element).closest('[data-object]')?.getAttribute('data-object');
+    const pan=tool==='Pan'||e.button===1;
+    if(!pan&&tool==='Place grid'&&arrays.area){
+      const origin=arrays.area;
+      const inside=arrays.slots.some(p=>start.x>=p.x&&start.x<=p.x+p.w&&start.y>=p.y&&start.y<=p.y+p.h);
+      const grab=inside?{x:start.x-origin.x,y:start.y-origin.y}:{x:0,y:0};
+      placing.current={origin,grab,matrix};pointer.current=e.pointerId;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      move(e);return;
+    }
+    if(!pan&&tool==='Brush select'){
+      const subtract=e.ctrlKey||e.metaKey;
+      brush.current={last:start,matrix,ids:new Set(subtract||e.shiftKey?selected:[]),subtract};
+      pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);
+      paint(start);return;
+    }
+    if(!pan&&tool==='Ruler'){
+      setMeasure(prev=>[...prev.length===1?prev:[],gridPoint(start,e.altKey)]);return;
+    }
+    if(!pan&&(measures.some(k=>k===tool)||kinds.some(k=>k===tool))){
+      const hit=reference(drawing,start,Math.max(10,step));
+      addPoint(e.altKey?{x:start.x,y:start.y}:hit.vertex!==undefined?hit:gridPoint(start,e.altKey));
+      return;
+    }
+    if(!pan && (tool==='Draw roof'||tool==='Exclusion zone')) {
+      addPoint(gridPoint(start,e.altKey));
+      return;
+    }
+    if(!pan && (tool==='Module'||tool==='Inverter')) {
+      const item={id:uid(),...gridPoint(start,e.altKey)};
+      if(change(tool==='Module'?{...drawing,panels:[...drawing.panels,{...item,footprint:drawing.footprint,landscape:arrays.o.landscape,flipped:arrays.o.flipped}]}:{...drawing,inverters:[...drawing.inverters,item]})) select([item.id]);
+      return;
+    }
+    const box=!pan && (tool==='Fill area'||tool==='Draw structure'||tool==='Box select'||!id);
+    const toggle=e.ctrlKey||e.metaKey;
+    const hits=id?expand(drawing,[id]):[];
+    const keep=!toggle && !e.shiftKey && id && selected.includes(id);
+    const frameHit=drawing.structures?.some(s=>s.id===id);
+    const ids=frameHit?[id!]:keep?selected:mergeSelection(selected,hits,e.shiftKey,toggle);
+    if (!pan && !box) select(ids);
+    if (!pan && !box && (toggle || e.shiftKey || equipment(drawing).some(p=>p.locked && ids.includes(p.id)))) return;
+    drag.current={start,camera,ids,pan,box,add:e.shiftKey,toggle,matrix};
+    pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function move(e:PointerEvent<SVGSVGElement>,finish=false) {
+    if(pointer.current!==e.pointerId)return;
+    if(finish){pointer.current=undefined;framePaint.clear();}
+    if(placing.current){
+      const {origin,grab,matrix}=placing.current;
+      const at=point(e.clientX,e.clientY,matrix);
+      const next=gridPoint({x:at.x-grab.x,y:at.y-grab.y},e.altKey);
+      if(finish){
+        cancel();arrays.mark({...next,w:0,h:0});
+      }else framePaint.paint(()=>ghost.current?.setAttribute('transform','translate('+(next.x-origin.x)+' '+(next.y-origin.y)+')'));
+      return;
+    }
+    if(brush.current){
+      paint(point(e.clientX,e.clientY,brush.current.matrix),finish);
+      if(finish)brush.current=undefined;
+      return;
+    }
+    const d=drag.current;if(!d)return;
+    if(!finish){framePaint.paint(()=>update(e,false));return;}
+    update(e,true);
+  }
+  function hitsInBox(a:Point,b:Point){
+    return boxed({...drawing,panels:drawing.panels.filter(p=>modules&&(electrical||!hidden(drawing,p)))},a,b,directional);
+  }
+  function update(e:PointerEvent<SVGSVGElement>,finish:boolean){
+    const d=drag.current;if(!d)return;
+    const at=point(e.clientX,e.clientY,d.matrix);
+    const delta=e.altKey?{x:at.x-d.start.x,y:at.y-d.start.y}:{x:align(at.x-d.start.x),y:align(at.y-d.start.y)};
+    if(d.box) {
+      if(finish) {
+        if(tool==='Fill area'){
+          const {x,y}=gridPoint(d.start,e.altKey),{x:ex,y:ey}=gridPoint(at,e.altKey);
+          if(x!==ex&&y!==ey)arrays.mark({x:Math.min(x,ex),y:Math.min(y,ey),w:Math.abs(x-ex),h:Math.abs(y-ey)});
+        } else if(tool==='Draw structure'){
+          const {x,y}=gridPoint(d.start,e.altKey),{x:ex,y:ey}=gridPoint(at,e.altKey);
+          const s=frame(drawing,{x:Math.min(x,ex),y:Math.min(y,ey),w:Math.max(10,Math.abs(x-ex)),h:Math.max(10,Math.abs(y-ey))});
+          if(change(mount(drawing,s)))select([s.id]);
+        } else select(mergeSelection(selected,hitsInBox(d.start,at),d.add,d.toggle));
+        cancel();
+      } else setMarquee({a:d.start,b:at});
+      return;
+    }
+    if(!d.pan&&!e.altKey&&(delta.x||delta.y)){
+      snapEdge(delta,d.ids);
+      if(ortho||polar){
+        const a=Math.atan2(delta.y,delta.x),step=ortho?Math.PI/2:Math.PI/4;
+        const dir=Math.round(a/step)*step;
+        const n=delta.x*Math.cos(dir)+delta.y*Math.sin(dir);
+        delta.x=align(n*Math.cos(dir));delta.y=align(n*Math.sin(dir));
+      }
+    }
+    if(d.pan){
+      const next={...d.camera,x:d.camera.x-at.x+d.start.x,y:d.camera.y-at.y+d.start.y};
+      // Pan the SVG directly. Recompute the visible objects before leaving the padded viewport.
+      ref.current?.setAttribute('viewBox',[next.x,next.y,next.width,next.height].join(' '));
+      if(finish||map||Math.abs(next.x-camera.x)>450||Math.abs(next.y-camera.y)>450)setCamera(next);
+    }
+    else if(finish && d.ids.length && (delta.x||delta.y))change(moveObjects(drawing,d.ids,delta));
+    else setOffset(old=>old.x===delta.x&&old.y===delta.y?old:delta);
+    if(finish){drag.current=undefined;setOffset({x:0,y:0});}
+  }
+  const scene = drag.current && !drag.current.pan && !drag.current.box && (offset.x||offset.y) ? moveObjects(drawing,drag.current.ids,offset) : drawing;
+  const selection=useMemo(()=>new Set(selected),[selected]);
+  const selectedFrames=useMemo(()=>new Set(scene.panels.filter(p=>selection.has(p.id)).map(p=>p.structureId)),[scene.panels,selection]);
+  // Include the extra area visible around the viewBox on wide or tall screens.
+  const radiusX=Math.max(camera.width,camera.height*aspect)*.5;
+  const radiusY=Math.max(camera.height,camera.width/(aspect||1))*.5;
+  const cx=camera.x+camera.width/2,cy=camera.y+camera.height/2;
+  const dense=scene.panels.length>600;
+  const compact=dense&&radiusX>2300;
+  const inView=(p:{x:number;y:number})=>!dense||!aspect||(Math.abs(p.x-cx)<radiusX+1100&&Math.abs(p.y-cy)<radiusY+1100);
+  const blocks=useMemo(()=>units(scene.panels.filter(p=>p.group&&!hidden(scene,p))).filter(b=>b.items.length>1),[scene.panels,scene.layers]);
+  const numbering=useMemo(()=>panelLabels(drawing.panels,drawing.numbering),[drawing.panels,drawing.numbering]);
+  const assignments=useMemo(()=>{
+    const map=new Map<string,{index:number;position:number}>();
+    drawing.strings.forEach((s,index)=>s.panels.forEach((id,position)=>map.set(id,{index,position})));
+    return map;
+  },[drawing.strings]);
+  const violations=useMemo(()=>new Map(drawing.panels.map(p=>[p,placementIssue(drawing.roof,{...p,...dimensions(p)})])),[drawing.roof,drawing.panels]);
+  const tracing=useMemo(()=>new Set(wire.trace),[wire.trace]);
+  const coords=(points:Point[])=>points.map(p=>p.x+','+p.y).join(' ');
+  const {boundary,exclusions=[],setback,clearance=0}=drawing.roof;
+  const outline=boundary?coords(boundary):'';
+  const picking=marquee&&tool!=='Fill area'&&tool!=='Draw structure';
+  const windowing=picking&&directional&&marquee.a.x<=marquee.b.x;
+  return <div className="planboard"><svg ref={ref} tabIndex={-1} aria-label="Interactive roof plan" className={'plan tool-'+tool} viewBox={[camera.x,camera.y,camera.width,camera.height].join(' ')}
+    onDragOver={e=>e.preventDefault()} onDrop={e=>{
+      e.preventDefault();
+      if(e.dataTransfer.getData('text/plain')==='sc-panel'){
+        const p=point(e.clientX,e.clientY,ref.current!.getScreenCTM()!.inverse());
+        arrays.drop(gridPoint(p,e.altKey));
+      }
+    }}
+    onContextMenu={e=>{e.preventDefault();if(!wire.enabled)context(e.clientX,e.clientY,(e.target as Element).closest('[data-object]')?.getAttribute('data-object')??undefined)}}
+    onPointerDown={down} onPointerMove={e=>{
+      if(!studio&&pointerGuide.current){
+        const rect=e.currentTarget.getBoundingClientRect();
+        pointerGuide.current.style.transform='translate3d('+(e.clientX-rect.left)+'px,'+(e.clientY-rect.top)+'px,0)';
+      }
+      if(readout.current){
+        const pos=point(e.clientX,e.clientY,drag.current?.matrix??e.currentTarget.getScreenCTM()!.inverse());
+        readout.current.value=(10*(pos.x-(drawing.roof.origin?.x??0))).toFixed(1)+', '+(10*(pos.y-(drawing.roof.origin?.y??0))).toFixed(1)+', 0.0';
+      }
+      move(e)
+    }} onPointerUp={e=>move(e,true)} onPointerCancel={e=>{if(pointer.current===e.pointerId)cancel()}} onLostPointerCapture={e=>{if(pointer.current===e.pointerId)cancel()}}
+    onWheel={e=>pointer.current===undefined&&zoom(e.deltaY>0?1.12:1/1.12,point(e.clientX,e.clientY,ref.current!.getScreenCTM()!.inverse()))}>
+    <defs><pattern id="grid" x={drawing.roof.origin?.x} y={drawing.roof.origin?.y} width={studio?35:50} height={studio?35:50} patternUnits="userSpaceOnUse"><path d={studio?'M35 0H0V35':'M50 0H0V50'} fill="none" stroke={studio?'#1d2b39':'#394959'} strokeWidth="1"/></pattern>
+    <pattern id="major" x={drawing.roof.origin?.x} y={drawing.roof.origin?.y} width="175" height="175" patternUnits="userSpaceOnUse">
+      <rect width="175" height="175" fill="url(#grid)"/><path d="M175 0H0V175" fill="none" stroke="#293a4b" strokeWidth="1.4"/>
+    </pattern>
+    <linearGradient id="cell-glass" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="#d2e4ff" stopOpacity=".10"/><stop offset="1" stopColor="#0a182e" stopOpacity=".14"/></linearGradient>
+    {[-1,0,1,2,3,4].map(i=><pattern key={i} id={'cells'+i} width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" stroke={wireColor(i)} strokeOpacity=".36" fill="none" strokeWidth="1.6"/></pattern>)}
+    <pattern id="cells" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#5482ac" strokeWidth="1.5"/></pattern></defs>
+    <rect x="-100000" y="-100000" width="200000" height="200000" fill={grid?studio?"url(#major)":"url(#grid)":"transparent"}/>
+    {boundary ? <g aria-label="Roof boundary">
+      <clipPath id="roof-mask"><polygon points={outline}/></clipPath>
+      <polygon points={outline} fill="#1c303d" fillOpacity=".42"/>
+      <polygon points={outline} fill="none" stroke={visible('Setbacks')?'#e5b16e':'none'} strokeOpacity=".32" strokeWidth={2*setback} strokeLinejoin="round" clipPath="url(#roof-mask)"/>
+      <polygon points={outline} stroke={visible('Roof boundary')?'#d1e4ea':'none'} strokeWidth="2.5" fill="none"/>
+    </g> : <>
+    <rect width={drawing.roof.width} height={drawing.roof.height} fill="#1c303d" fillOpacity=".42" stroke={visible('Roof boundary')?'#d1e4ea':'none'} strokeWidth="2.5"/>
+    <rect x={drawing.roof.setback} y={drawing.roof.setback} width={Math.max(0,drawing.roof.width-2*drawing.roof.setback)} height={Math.max(0,drawing.roof.height-2*drawing.roof.setback)} stroke={visible('Setbacks')?'#deb16d':'none'} strokeDasharray="10 8" fill="none" strokeWidth="2"/>
+    </>}
+    <Regions d={scene}/>
+    {visible('Mounting frames')&&scene.structures?.map(s=>{
+      const active=selection.has(s.id)||selectedFrames.has(s.id);
+      const ink=active?'#ffbf67':'#56c9b7';
+      return <g key={s.id} data-object={s.id} aria-label={s.name}>
+        <rect x={s.x} y={s.y} width={s.w} height={s.h} fill={ink} fillOpacity=".09" stroke={ink} strokeWidth={active?6:4}/>
+        {s.edge>0&&<rect x={s.x+s.edge} y={s.y+s.edge} width={Math.max(0,s.w-2*s.edge)} height={Math.max(0,s.h-2*s.edge)} fill="none" stroke={ink} strokeDasharray="8 5" strokeWidth="2"/>}
+        <text x={s.x} y={s.y-9} fill={ink} fontWeight="600" fontSize="19">{s.name} · {scene.panels.some(p=>p.structureId===s.id&&p.inclination)?'Row tilt':s.tilt+'° / '+s.azimuth+'°'}</text>
+      </g>;
+    })}
+    {modules&&blocks.map(block=>
+      <rect key={block.items[0].group} x={block.x-5} y={block.y-5} width={block.w+10} height={block.h+10}
+        stroke="#238b80" strokeDasharray="7 4" strokeWidth="2" fill="none" pointerEvents="none"/>)}
+    {modules&&scene.panels.map((p,i)=>{if(!inView(p)||hidden(scene,p)&&!electrical)return null;const {w,h}=dimensions(p), index=assignments.get(p.id)?.index??-1;
+      if(compact){
+        const marked=selection.has(p.id),colored=(electrical||display==='strings'||display==='mppt')&&display!=='clean'&&display!=='physical'&&index>=0;
+        const issue=violations.has(p)?violations.get(p):placementIssue(scene.roof,{...p,w,h});
+        return <rect key={p.id} data-object={p.id} aria-label={'Module '+(i+1)} x={p.x} y={p.y} width={w} height={h}
+          fill={colored?colors[(display==='mppt'?scene.strings[index].mppt-1:index)%colors.length]:marked?'#21669c':'#204269'}
+          stroke={marked?'#60dfff':issue?'#cf4628':'#72b7e7'} vectorEffect="non-scaling-stroke" strokeWidth={marked?2:.8}
+          onDoubleClick={()=>{if(tool==='Select'&&index>=0)inspect(scene.strings[index].id)}}/>;
+      }
+      const label=index>=0&&sequence&&display!=='number'&&display!=='physical'?(index+1)+'.'+String(assignments.get(p.id)!.position+1).padStart(2,'0'):numbering.get(p.id)??'';
+      const labelWidth=Math.max(1,w-16);
+      const channel=display==='mppt'&&index>=0?(scene.strings[index].mppt-1)%5:index%5;
+      const tone=display==='physical'||display==='clean'||display==='number'?-1:channel;
+      const accent=wireColor(tone),marked=selection.has(p.id)||tracing.has(p.id);
+      const invalid=violations.has(p)?violations.get(p):placementIssue(scene.roof,{...p,w,h});
+      const tag='M'+String(i+1).padStart(2,'0');
+      const sequenceOnPlan=studio&&display!=='clean'&&display!=='number';
+      return <g key={p.id} onDoubleClick={()=>{if(tool==='Select'&&index>=0)inspect(scene.strings[index].id)}} data-object={p.id} aria-label={'Module '+(i+1)} transform={`translate(${p.x} ${p.y})`}>
+      <rect width={w} height={h} rx="2" fill={studio?(marked?'#1b5489':wireSurface(tone)):(electrical||display==='strings'||display==='mppt') && display!=='clean' && display!=='physical' && index>=0?colors[(display==='mppt'?scene.strings[index].mppt-1:index)%colors.length]:selection.has(p.id)?'#21669c':'#204269'} stroke={marked?'#ebf6ff':invalid?'#ff795f':studio?accent:'#72b7e7'} strokeWidth={marked?3:1.8}/>
+      <rect x="4" y="4" width={w-8} height={h-8} fill={studio?'url(#cells'+tone+')':'url(#cells)'}/>
+      {studio&&<rect width={w} height={h} rx="2" fill="url(#cell-glass)" pointerEvents="none"/>}
+      {sequenceOnPlan&&<g pointerEvents="none">
+        <rect x="5" y="5" rx="4" width={Math.min(labelWidth,tag.length*10+12)} height="22" fill="#0a1523" fillOpacity=".65"/>
+        <text x="10" y="21" fontSize="15" fill="#e3f0fd" textLength={tag.length*10>labelWidth?labelWidth:undefined} lengthAdjust="spacingAndGlyphs">{tag}</text>
+        {label&&<text x={w/2} y={h-9} fontSize="16" fontWeight="600" textAnchor="middle" fill={accent} textLength={label.length*11>labelWidth?labelWidth:undefined} lengthAdjust="spacingAndGlyphs">{label}</text>}
+      </g>}{selection.has(p.id)&&<g pointerEvents="none">{[[0,0],[w,0],[0,h],[w,h],[w/2,h/2]].map(([x,y],i)=><rect key={i} x={x-4} y={y-4} width={8} height={8} fill="#2194ff" stroke="#a4e6ff"/>)}</g>}{selection.has(p.id)&&!electrical&&<text x={terminal(p,'positive').x-p.x} y={terminal(p,'positive').y-p.y+6} fontSize="22" textAnchor="middle" fill="#ffde79">+</text>}{!sequenceOnPlan&&display!=='clean'&&<text x="8" y="21" fill="white" fontSize="15" lengthAdjust="spacingAndGlyphs" textLength={label.length*10>labelWidth?labelWidth:undefined}>{label}</text>}</g>})}
+    {scene.inverters.map((inv,i)=><Inverter compact={studio} key={inv.id} d={scene} v={inv} index={i} selected={selection.has(inv.id)} wiring={electrical&&display==='wiring'&&visible('DC wiring')}/>)}
+    {exclusions.map((zone,i)=><g key={i} pointerEvents="none" aria-label={'Exclusion zone '+(i+1)}>
+      <polygon points={coords(zone)} stroke="#db632d" strokeOpacity=".22" strokeWidth={2*clearance} strokeLinejoin="round" fill="#ff9e4e" fillOpacity=".48"/>
+      <polygon points={coords(zone)} fill="none" stroke="#b44514" strokeWidth="4"/>
+      <text x={zone[0].x} y={zone[0].y-9} fontSize="20" fill="#96380e">Zone {i+1}</text>
+    </g>)}
+    {equipment(scene).filter(p=>p.locked&&(modules||!('landscape' in p))).map(p=>
+      <g key={p.id} transform={`translate(${p.x+72} ${p.y+8})`} pointerEvents="none" aria-label="Locked">
+        <rect width="21" height="23" rx="3" fill="#ffdfa0"/>
+        <path d="M6 11V8a4.5 4.5 0 0 1 9 0v3" stroke="#294538" strokeWidth="2" fill="none"/>
+        <rect x="4" y="10" width="13" height="10" fill="#294538"/>
+      </g>)}
+    {display==='strings'&&visible('DC wiring')&&<StringPaths scene={scene} active={wire.current} weight={weight}/>}
+    {electrical&&display==='wiring'&&visible('DC wiring')&&<WiringLayer pixel={unitsPerPixel} compact={studio} step={step} inView={inView} weight={weight} labels={labels} ends={ends} key={tool+wire.current?.id} wire={wire} scene={scene} snap={snap}/>}
+    {visible('Dimensions')&&<Dimensions d={scene}/>}
+    {arrays.area&&<g ref={ghost} pointerEvents="none">
+      {!!arrays.area.w&&<rect x={arrays.area.x} y={arrays.area.y} width={arrays.area.w} height={arrays.area.h} fill="#08978c" fillOpacity=".05" stroke="#078676" strokeDasharray="8 6" strokeWidth={3}/>}
+      {arrays.slots.map((p,i)=><g key={i} transform={'translate('+p.x+' '+p.y+')'}>
+        <rect width={p.w} height={p.h} rx={studio?2:0} fill={p.invalid?'#ba3823':studio?'#1b4166':'#086f86'} fillOpacity={studio&&!p.invalid?1:.65} stroke={studio&&!p.invalid?'#7eb6f7':'#fff'} strokeWidth={2}/>
+        {studio&&!p.invalid&&<><rect width={p.w} height={p.h} fill="url(#cells-1)"/><rect width={p.w} height={p.h} fill="url(#cell-glass)"/>
+          <text x="9" y="21" fill="#dfefff" fontSize="15">M{String(drawing.panels.length+i+1).padStart(2,'0')}</text></>}
+        {['−','+'].map((sign,j)=>{const t=terminal({...p,id:'',footprint:drawing.footprint},j?'positive':'negative');return <text key={sign} x={t.x-p.x} y={t.y-p.y+7} textAnchor="middle" fontSize={24} fill="white">{sign}</text>})}</g>)}
+    </g>}
+    {tracking&&drag.current&&!drag.current.pan&&!drag.current.box&&(offset.x!==0||offset.y!==0)&&<g stroke="#72d2ee" strokeDasharray="7 5" strokeWidth="1" pointerEvents="none" opacity=".75">
+      <path d={'M-100000 '+(drag.current.start.y+offset.y)+'h200000M'+(drag.current.start.x+offset.x)+' -100000v200000'}/>
+    </g>}
+    {marquee && <rect x={Math.min(marquee.a.x,marquee.b.x)} y={Math.min(marquee.a.y,marquee.b.y)}
+      width={Math.abs(marquee.a.x-marquee.b.x)} height={Math.abs(marquee.a.y-marquee.b.y)}
+      stroke={windowing?'#67c4ff':'#60e4bb'} fill={windowing?'#3493de':'#37a496'} fillOpacity=".2" strokeDasharray={windowing?undefined:'6 4'} vectorEffect="non-scaling-stroke"/>}
+    <RoofEditor d={drawing} dimensions={visible('Dimensions')} editable={tool==='Select'&&resizeRoof}
+      handles={visible('Roof boundary')&&tool==='Select'&&resizeRoof&&!electrical} step={snap?step:0} pixel={unitsPerPixel}
+      message={message} commit={change} fit={next=>setCamera(fit(next,studio))}/>
+    {vertices.length>0 && <g pointerEvents="none">
+      <polygon points={coords(vertices)} fill="#d0a435" fillOpacity=".25" stroke="#d48311" strokeWidth="4" strokeDasharray="10 5"/>
+      {vertices.map((v,i)=><circle key={i} cx={v.x} cy={v.y} r="7" fill="#af6016" stroke="#fff" strokeWidth="2"/>)}
+    </g>}
+    {measure.length===2&&<g pointerEvents="none">
+      <polyline points={coords(measure)} stroke="#c7520b" strokeWidth="3" vectorEffect="non-scaling-stroke"/>
+      <text x={(measure[0].x+measure[1].x)/2} y={(measure[0].y+measure[1].y)/2-10} fill="#9e3b08" fontSize="24">
+        {(Math.hypot(measure[1].x-measure[0].x,measure[1].y-measure[0].y)/100).toFixed(2)} m</text></g>}
+    </svg>
+    {map&&tool==='Select'&&<div className="nav-map">Navigation map<svg aria-label="Navigation map" viewBox={[extent.x,extent.y,extent.width,extent.height].join(' ')}
+      onClick={e=>{
+        const p=point(e.clientX,e.clientY,e.currentTarget.getScreenCTM()!.inverse());
+        setCamera(c=>({...c,x:p.x-c.width/2,y:p.y-c.height/2}));
+      }}>
+      <rect width={drawing.roof.width} height={drawing.roof.height} fill="#e1e8ed"/>
+      {drawing.panels.filter(p=>modules&&(electrical||!hidden(drawing,p))).map(p=>{const size=dimensions(p);return <rect key={p.id} x={p.x} y={p.y} width={size.w} height={size.h} fill="#426789"/>;})}
+      <rect x={camera.x} y={camera.y} width={camera.width} height={camera.height} fill="#dfa11b" fillOpacity=".15" stroke="#b47f0f" strokeWidth="3" vectorEffect="non-scaling-stroke"/>
+    </svg></div>}
+    {wire.review&&wire.trace.length>0&&tool==='Quick connect'&&<div className="confirm-trace" role="group" aria-label="Review new string">
+      <div><b>Confirm new string?</b><small>{wire.trace.length} panels · {kw(wire.trace,drawing).toFixed(3)} kWp</small></div>
+      <button onClick={wire.confirm}>Confirm string</button><button onClick={wire.reset}>Cancel string</button>
+    </div>}
+    <div className="pointer-guide" ref={pointerGuide}/>
+    {drag.current&&!drag.current.pan&&!drag.current.box&&!!(offset.x||offset.y)&&<div className="live-size" role="status">ΔX {Math.round(offset.x*10)} · ΔY {Math.round(offset.y*10)} mm</div>}
+    {marquee&&<div className="live-size">{picking&&(directional?(windowing?'Window':'Crossing'):'Center')+' · '+hitsInBox(marquee.a,marquee.b).length+' objects · '}{Math.round(Math.abs(marquee.a.x-marquee.b.x)*10)} × {Math.round(Math.abs(marquee.a.y-marquee.b.y)*10)} mm</div>}
+    {(offset.x!==0||offset.y!==0)&&<div className="live-size">ΔX {+(offset.x*10).toFixed(1)}　ΔY {+(offset.y*10).toFixed(1)} mm</div>}
+    <div className="top-hud">[−]　[Top]　[2D Wireframe]<small>Roof 01　/　{tool}</small></div>
+    {studio?<svg className="studio-compass" width="46" height="54" viewBox="0 0 46 54" aria-label="North" style={{transform:'rotate('+(drawing.roof.north??0)+'deg)'}}><circle cx="23" cy="31" r="19" fill="#152231" stroke="#4e657f"/><path fill="#b6cce1" d="M23 15l7 24-7-5-7 5z"/><path fill="#6583a0" d="M23 15v19l-7 5z"/><text x="23" y="9" textAnchor="middle" fontSize="10" fill="#cde4fc">N</text></svg>:<div className="cad-north" style={{transform:'rotate('+(drawing.roof.north??0)+'deg)'}}>N<span>TOP</span></div>}
+    <div className="ucs"><i>Y</i><b>X</b>WCS</div>
+    <div className="camera" style={{display:measures.some(k=>k===tool)||kinds.some(k=>k===tool)||arrays.area?"none":undefined}}><button aria-label="Zoom out" onClick={()=>zoom(1.25)}>−</button>{studio&&<span>{Math.round(100*extent.width/camera.width)}%</span>}<button onClick={()=>setCamera(extent)} aria-label="Fit drawing" title="Fit drawing">{studio?<StudioIcon name="fit" size={15}/>:<Glyph name="fit"/>}</button><button aria-label="Zoom in" onClick={()=>zoom(.8)}>+</button></div></div>;
+}

@@ -1,0 +1,26 @@
+.sld-work {display:flex;flex-direction:column;flex:1;min-height:0}
+.sld-work .cad-strip {padding-right:146px;min-height:44px}
+.sld-history {position:relative;z-index:1;align-self:flex-end;display:flex;gap:5px;height:0;top:6px;right:12px}
+.sld-history button {height:30px}
+.sld-work .ed-side {width:224px;overflow-wrap:anywhere}
+.sld-work textarea,.sld-work .cad-strip select {border:1px solid #bccbc2;border-radius:4px;color:#254942;padding:5px;font:inherit;max-width:185px}
+.sld-work .cad-strip select {font-size:12px;background:white}
+.sld-work textarea {display:block;width:100%;margin-top:4px;min-height:75px;resize:vertical}
+.sld-work .props .tree-row {padding:5px;margin:1px 0}
+.sld-work .ed-side small {display:block;color:#49655c;line-height:1.5}
+.sld-viewport {flex:1;min-width:0;overflow:auto;padding:16px;background:#dce5e1}
+.sheet-paper {background:white;box-shadow:0 3px 12px #23463822;margin:auto}
+.sheet-paper svg {display:block;width:100%;touch-action:none;user-select:none}
+@media(max-width:850px){
+.sld-work .ed-body {height:auto}
+.sld-viewport {order:-1;flex:1 0 100%;height:55vh;padding:5px}
+.sld-work .ed-side {width:50%;min-width:0}
+.sld-work .cad-strip {padding-right:10px}
+.sld-history {height:34px}
+}
+@media print{
+  @page {size:landscape;margin:8mm}
+  .editor:has(.sld-work) > :not(.sld-work),.sld-work > :not(.ed-body),.sld-work aside,.sld-work [data-ui] {display:none!important}
+  .editor:has(.sld-work),.sld-work,.sld-work .ed-body,.sld-viewport,.sheet-paper {height:auto!important;min-height:0;display:block;width:100%!important;overflow:visible;background:white;box-shadow:none;padding:0}
+  .sheet-paper svg {height:92vh;width:100%}
+}

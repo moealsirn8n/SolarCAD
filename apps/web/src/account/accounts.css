@@ -1,0 +1,26 @@
+.signin,.account-wait{max-width:480px;margin:0 auto;padding:clamp(28px,8vh,88px) 20px}
+.signin-brand{display:flex;align-items:center;gap:10px;font-size:28px;font-weight:700;letter-spacing:-1px;margin-bottom:24px}
+.signin-brand img{background:#173b32;border-radius:10px;padding:6px}
+.signin section,.settings .card{background:#fff;border:1px solid #d6e1db;border-radius:12px;padding:26px;box-shadow:0 6px 24px #0e3a2910}
+.signin h1{font-size:32px;margin:10px 0 22px}
+.signin p,.settings p,.team-row{font-size:14px;line-height:1.5;color:#506459;margin:12px 0}
+.signin [role=alert]{color:#992f19}
+.signin label,.settings label{display:block;margin:15px 0;color:#354941;font-size:14px;font-weight:550}
+.signin input,.signin select,.settings input,.settings select,.team-head select{display:block;width:100%;font:inherit;padding:10px 12px;border:1px solid #b5c8be;border-radius:6px;margin-top:6px;background:white;color:#183930}
+.signin button,.settings button,.team-head button{border:none;background:none;color:#14604c;font-size:14px;font-weight:600;padding:10px 0}
+.signin .primary,.settings .primary{width:100%;background:#1b5947;color:#fff;padding:13px;border-radius:7px;margin:6px 0 12px}
+.account-links,.team-head nav{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}
+.account-links button{font-size:13px;padding:4px 0}
+.team-head .mast-inner{min-height:70px;height:auto;flex-wrap:wrap;gap:12px;padding-block:10px}
+.team-head select{max-width:330px;margin:0;font-size:13px;color:white;background:#285244;border-color:#638478}
+.team-head a,.team-head button{color:white;text-decoration:none}
+.team-head nav{font-size:14px}
+.team-head{border-bottom-color:var(--accent)}
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px;align-items:start}
+.settings .card{padding:20px;overflow-wrap:anywhere}
+.settings code,.settings pre{display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#eef4f0;padding:12px;margin-top:10px}
+.settings .feedback,.signin [role=status]{background:#e1f3eb;color:#194d39;padding:12px;border-radius:6px}
+.settings input[type=color]{height:44px}
+.team-row{padding-top:10px;border-top:1px solid #e2e9e4}
+.settings .team-row button{display:block}
+@media(max-width:600px){.team-head select{max-width:100%}.team-head nav{gap:12px}}

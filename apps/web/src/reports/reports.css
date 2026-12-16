@@ -1,0 +1,49 @@
+.reports .report-actions,.report-head,.report-types{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.reports .report-head{justify-content:space-between;margin-bottom:16px}
+.reports .report-head h2{margin:5px 0}
+.reports .report-head small{font-size:11px;color:#137464;letter-spacing:.11em;font-weight:700}
+.reports .report-head span{color:#527078;font-size:13px}
+.reports .report-types{gap:4px;background:#eef5f4;padding:6px;border-radius:10px}
+.reports .report-types button{background:none;border-color:transparent;flex:1 1 auto;font-weight:600}
+.reports .report-types button[aria-pressed=true]{background:white;border-color:#cddeda;color:#086e5f;box-shadow:0 2px 5px #193a3811}
+.reports .report-actions{align-items:end;margin:12px 0}
+.reports .report-actions label,.reports .estimates fieldset>label{min-width:0;display:grid;gap:5px;flex:1 1 175px;margin:0;font-weight:600;font-size:13px}
+.reports .report-actions .report-check{display:flex;align-items:center;align-self:center;flex-basis:auto}
+.reports .report-actions .report-check input{width:auto}
+.reports .report-actions :is(input,select),.reports .estimates :is(select,textarea){margin:0;width:100%;min-width:0;max-width:100%}
+.reports .report-actions :is(button,a,details){align-self:end}
+.reports .report-actions a,.reports .report-actions summary{padding:10px 2px;font-size:13px;font-weight:600;color:#006c5d;cursor:pointer}
+.reports .report-actions details{max-width:100%}
+.reports .report-options .report-actions{margin:0}
+.reports .report-actions details[open]{flex-basis:100%}
+.reports .estimates table input{max-width:150px;min-width:104px}
+.reports .estimates .scroll{margin-block:14px}
+.reports .estimates fieldset>label{margin-block:14px}
+.reports .estimates fieldset>label textarea{min-height:70px}
+.reports :is(th,td){overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.reports table{width:100%;min-width:480px}
+.reports .report-sheet{border:1px solid var(--line);border-top:4px solid #126559;border-radius:4px;padding:clamp(12px,3vw,36px);overflow-wrap:anywhere}
+.reports .report-sheet img{max-height:56px;max-width:180px;float:right}
+.reports .report-sheet h2{margin:8px 0 0}
+.reports .report-sheet h3{color:#1e5a54;margin:24px 0 8px}
+.reports .report-sheet p{white-space:pre-line;color:#53676d;font-size:13px}
+.reports .report-placeholder{text-align:center;padding-block:54px;background:transparent;border:1px dashed #b2cccb;box-shadow:none}
+.reports .report-placeholder p{font-size:14px;color:#55706e}
+.reports [role=alert]{color:#a83729}
+.reports [role=status]{color:#086e5f}
+@media(max-width:620px){.reports .report-types button{font-size:12px;padding:8px}.reports .report-actions label{flex-basis:100%}.reports .report-sheet img{float:none;display:block}}
+@media print{
+ @page{size:A4 landscape;margin:12mm}
+ body:has(.reports),body:has(.reports) :is(.sc-shell,.sc-page,.reports,.report-output,.report-sheet,.scroll){display:block!important;position:static!important;margin:0!important;width:auto!important;height:auto!important;padding:0!important;max-width:none!important;overflow:visible!important;box-shadow:none!important;border:0!important;background:white!important}
+ body:has(.reports) :is(.sc-rail,.sc-page>:not(.reports),.reports>:not(.report-output),.report-output>.report-actions){display:none!important}
+ .reports .report-sheet tr{break-inside:avoid}
+ .reports .report-sheet h3{break-after:avoid}
+ .sc-shell .reports .scroll table :is(th,td){font-size:9pt;white-space:normal;padding:5px}
+}
+
+.sc-page .reports>.card{min-width:0;margin:0 0 16px}
+.sc-page .reports>.report-options{padding-block:14px}
+.sc-page .reports .report-types button[aria-pressed=true]{color:#fff;background:#126554;border-color:#126554}
+.sc-page .reports .report-actions label{margin:0}
+.sc-page .reports .report-sheet td{padding-block:9px}
+.reports .report-actions:last-child{margin-bottom:0}

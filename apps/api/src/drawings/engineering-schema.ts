@@ -1,0 +1,28 @@
+import {maxTrackers} from '../projects/equipment-types';
+import {z} from 'zod';
+
+const id=z.string().uuid();
+const catalog=z.object({id,version:z.int().positive(),label:z.string().max(210)}).optional();
+const text=z.string().trim().max(160);
+const name=z.string().trim().min(1).max(60);
+const rating=z.number().min(.000001).max(1000000);
+const opt=rating.optional();
+const count=z.int().min(1).max(32);
+export const terminal=z.object({id,input:count});
+export const engineering=z.object({
+  schema:z.literal(1), revision:z.int().positive(), basis:text.optional(),
+  acV:opt, phases:z.union([z.literal(1),z.literal(3)]).optional(), pf:z.number().min(.01).max(1).optional(),
+  feeder:z.object({conductor:id,length:rating,temperature:z.number().min(-50).max(120),factor:z.number().min(.001).max(1),
+    reactance:z.number().min(0).max(1000),maxDrop:z.number().min(.001).max(100),protection:rating,source:text.min(1)}).optional(),
+  trackers:z.array(z.object({inverter:id,mppt:z.int().min(1).max(maxTrackers),ports:count,source:text,
+    maxImp:opt,maxIsc:opt,minMppt:opt,maxMppt:opt,maxV:opt})).max(100),
+  combiners:z.array(z.object({id,name,catalog,mode:z.enum(['Combined','Separate']),inputs:count,source:text,maxV:opt,maxA:opt})).max(50),
+  equipment:z.array(z.object({id,name,catalog,kind:z.enum(['DC isolator','AC protection','Transformer','Battery','Optimizer','Mounting structure','Other']),
+    quantity:z.int().min(1).max(10000),volts:opt,amps:opt,capacity:opt,source:text})).max(100),
+  conductors:z.array(z.object({id,name,catalog,material:z.enum(['Copper','Aluminium']),area:rating,
+    resistance:opt,alpha:z.number().min(0).max(.01).optional(),amps:opt,source:text})).max(100),
+  routes:z.array(z.object({feed:z.string().min(1).max(120),method:text,source:text,length:opt,
+    temperature:z.number().min(-50).max(120).optional(),factor:z.number().min(.001).max(1).optional(),
+    maxDrop:z.number().min(.001).max(100).optional(),designA:opt,protection:opt,override:id.optional(),reason:text})).max(200)
+});
+export type Engineering=z.infer<typeof engineering>;

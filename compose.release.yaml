@@ -1,0 +1,12 @@
+# The migrator and HTTP service must ship together. Deploy with --no-build.
+services:
+  migrate:
+    image: ${SOLARCAD_IMAGES:?Set SOLARCAD_IMAGES}-api:${SOLARCAD_TAG:-latest}
+  api:
+    image: ${SOLARCAD_IMAGES:?Set SOLARCAD_IMAGES}-api:${SOLARCAD_TAG:-latest}
+  exporter:
+    image: ${SOLARCAD_IMAGES:?Set SOLARCAD_IMAGES}-exporter:${SOLARCAD_TAG:-latest}
+  worker:
+    image: ${SOLARCAD_IMAGES:?Set SOLARCAD_IMAGES}-worker:${SOLARCAD_TAG:-latest}
+  web:
+    image: ${SOLARCAD_IMAGES:?Set SOLARCAD_IMAGES}-web:${SOLARCAD_TAG:-latest}
