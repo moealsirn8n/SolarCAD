@@ -89,3 +89,95 @@ body:has(.signin){background:linear-gradient(112deg,#103934 0%,#185e53 45%,#e6ef
  .portfolio-metrics a span{display:none}.drawing-tools{gap:5px;font-size:12px}
  .sc-page .usage-dialog .filters input{width:100%}
 }
+
+/* Common controls for the customer workspace, account pages and operator portal. */
+.sc-shell,.signin{
+  --ink:#163537;--line:#d8e4e4;--muted:#536b70;--green:#087767;
+  --surface:#fff;--control:8px;--panel:14px;--gap:18px;
+  --shadow:0 2px 4px #16333906,0 5px 18px #16333904;
+  color:var(--ink);font-variant-numeric:tabular-nums;
+}
+.sc-shell{background:#f4f7f8}
+.sc-shell.sc-dense{--gap:12px;--panel:10px;--control:6px}
+.sc-shell .sc-skip{position:fixed;z-index:100;top:8px;left:8px;transform:translateY(-160%);background:white;color:var(--ink);border-radius:7px;padding:10px 15px}
+.sc-shell .sc-skip:focus{transform:none}
+.sc-rail .sc-close-menu{display:none}
+.sc-shell .sc-rail{background:linear-gradient(164deg,#103e3b,#0e3231 65%);border-right:1px solid #102e2d}
+.sc-shell .sc-rail nav{scrollbar-color:#497672 transparent}
+.sc-shell .sc-rail nav small{font-size:10px;letter-spacing:.1em}
+.sc-shell .sc-rail nav section{margin-bottom:14px}
+.sc-shell .sc-rail nav a{min-height:39px;padding-block:7px;border-radius:var(--control);font-weight:500;gap:12px}
+.sc-shell .sc-rail nav a[aria-current=page]{background:#235f56;color:#fff;border-color:#38736b;box-shadow:inset 3px 0 #7de4bd;font-weight:650}
+.sc-shell .sc-rail a[aria-current=page] svg{color:#88edcb}
+.sc-shell .sc-top{background:var(--surface);min-height:72px;gap:10px;padding-block:12px}
+.sc-shell .sc-top .page-title small{display:block;font-size:10px;letter-spacing:.1em;line-height:1.2;font-weight:700;color:#5b757a;text-transform:uppercase}
+.sc-shell .sc-top h1{font-weight:680;font-size:clamp(21px,2vw,26px);letter-spacing:-.035em}
+.sc-shell .sc-top :is(a,button,select){border-radius:var(--control);font-weight:580}
+.sc-shell .sc-density{padding:0;justify-content:center;height:38px;width:38px}
+.sc-shell .sc-density[aria-pressed=true]{color:#075b50;background:#dcf5ed;border-color:#7ac4b4}
+.sc-page :is(.settings,.workspace,.billing,.reports) :is(h2,h3){color:var(--ink);font-weight:660}
+.sc-page :is(.settings,.workspace,.billing,.reports) .card,.sc-page :is(.op-metrics a,.metrics a,.local-nav,.tiles article,.bill-card){
+  border:1px solid var(--line);border-radius:var(--panel);background:var(--surface);box-shadow:var(--shadow)
+}
+.sc-page .stack,.sc-page .tiles,.sc-page .metrics{gap:var(--gap)}
+.sc-page :is(.projects,.settings,.billing,.workspace,.reports) :is(button,.outline):not(.eq-thumb,.pin){border-radius:var(--control)}
+.sc-page :is(.projects,.settings,.billing,.workspace,.reports) :is(a,button):enabled{transition:background-color .14s,border-color .14s}
+.sc-page :is(.projects,.settings,.billing,.workspace,.reports) a:not([class]){color:#096759;font-weight:590}
+.sc-page a:not([class]):hover{text-decoration:underline;text-underline-offset:3px}
+.sc-page :is(.projects,.settings,.billing,.workspace,.reports) :is(table,select,input,textarea,button),.sc-top select,.signin input{font-family:inherit}
+.sc-page :is(.scroll,.op-table) table{border-collapse:separate;border-spacing:0}
+.sc-page :is(.scroll,.op-table) table td{border-bottom:1px solid #e4ecec;border-top:0;line-height:1.45}
+.sc-page :is(.scroll,.op-table) table th{background:#f1f6f6;color:#486269;font-weight:660;text-align:left}
+.sc-page :is(.scroll,.op-table) thead th:first-child{border-radius:8px 0 0 8px}
+.sc-page :is(.scroll,.op-table) thead th:last-child{border-radius:0 8px 8px 0}
+.sc-page :is(input,select,textarea):not([type=radio],[type=checkbox],[type=range]):focus,.signin input:focus{
+  border-color:#218976;box-shadow:0 0 0 3px #318f761f;outline:1px solid #218976;outline-offset:0
+}
+.sc-shell :is(input[type=checkbox],input[type=radio]){accent-color:var(--green)}
+.sc-page :is(.settings,.workspace,.reports,.billing)>[role=alert]:not(:empty),.signin [role=alert]:not(:empty){
+  border:1px solid #f4c5aa;color:#923e22;background:#fff6ee;border-radius:8px;line-height:1.5;padding:10px 14px;overflow-wrap:anywhere
+}
+.sc-shell :is(textarea,select,input)::placeholder,.signin input::placeholder{color:#61777c}
+.sc-page :is(.drawer section,dialog){border-radius:16px}
+.sc-page .projects .badge{font-size:11px;font-weight:660;letter-spacing:.01em}
+.sc-page :is(.scroll,.op-table){scrollbar-width:thin;scrollbar-color:#a2bfbb transparent}
+.sc-shell.sc-dense .sc-top{padding-block:8px;min-height:56px}
+.sc-dense .sc-rail nav a{min-height:32px;padding-block:5px;margin-bottom:1px}
+.sc-dense .sc-page :is(.scroll,.op-table) table :is(td,th){padding-block:7px}
+.sc-dense .sc-page .settings .card,.sc-dense .sc-page .workspace .card,.sc-dense .sc-page .bill-card{padding:15px}
+.sc-dense .sc-page :is(.actions,.filters) :is(button,select,input:not([type=checkbox])){min-height:32px;padding-block:5px}
+.sc-dense .sc-page h2{font-size:18px}
+.sc-dense .sc-page :is(.bar,.filters){margin-bottom:10px}
+@media(min-width:801px){
+ .sc-shell.sc-dense .sc-page>:is(main,.workspace,.billing){padding:16px}
+}
+@media(max-width:1180px){
+ .sc-shell .sc-top .sc-person span,.sc-shell .sc-top a[aria-label="Open workspace search"] span,.sc-shell .sc-top kbd{display:none}
+}
+@media(max-width:800px){
+ .sc-shell .sc-rail .sc-close-menu{display:grid;place-items:center;width:34px;height:34px;position:absolute;right:6px;top:12px;font-size:23px;line-height:1}
+ .sc-shell .sc-rail{padding-top:13px}
+ .sc-shell .sc-top{gap:7px;padding:10px 12px;min-height:58px}
+ .sc-shell .sc-top h1{font-size:19px}
+ .sc-shell .sc-top .page-title small{font-size:9px}
+ .sc-shell .sc-top select{min-height:34px;padding:6px 10px}
+ .sc-shell .sc-top select:has(option:only-child){display:none}
+ .sc-shell .sc-top .page-title{flex:1;min-width:70px}
+ .sc-shell .sc-top :is(a,button){justify-content:center;min-width:35px;min-height:36px}
+ .sc-shell .sc-top .sc-density{width:35px;height:36px}
+ .sc-shell .sc-top button span{display:none}
+ .sc-shell .sc-page .stack,.sc-shell .sc-page .tiles,.sc-shell .sc-page .metrics{gap:12px}
+ .sc-shell .sc-page .drawer section{max-width:calc(100vw - 24px)}
+ .op-shell .sc-top>span:not(.bill-test){display:none}
+}
+@media(max-width:460px){
+ .sc-shell .sc-top{gap:5px;padding-inline:9px}
+ .sc-shell .sc-top .page-title small{display:none}
+ .sc-shell .sc-top h1{font-size:17px;overflow-wrap:anywhere}
+ .sc-shell .sc-top a.sc-person{display:none}
+ .sc-shell .sc-top :is(button,a:not(.sc-person)){min-width:36px;padding:6px}
+ .sc-shell .sc-page :is(input[type=text],input[type=search],input[type=email],textarea){font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+ .sc-shell *,.signin *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}

@@ -15,6 +15,7 @@ import {date,stamp,money,mb,PlanList,type Feature,type Plan,type Invoice,type Us
 import {Edit,type Editor,type Organization,type Announcement,type Model} from './Editors';
 import './admin.css';
 import '../../web/src/platform.css';
+import {useWorkspaceChrome} from '../../web/src/workspace/WorkspaceChrome';
 
 type Log={id:string;created:string;email:string;org:string;org_id:string;action:string;detail?:unknown};
 type Job={id:string;org_id:string;created:string;progress:number;state:string;version:number;attempts:number;message:string;expires:string;bytes:number};
@@ -42,7 +43,9 @@ function Portal({user}:{user:Account}){
   const filterEquipment=useEquipmentFilters();
   const view=useEquipmentView('admin');
   const [data,set]=useState<Dashboard>(),[editor,edit]=useState<Editor>(),[error,fail]=useState(''),[busy,wait]=useState(false);
-  const [search,filter]=useState(''),[message,tell]=useState(''),[open,toggle]=useState(false);
+  const [search,filter]=useState(''),[message,tell]=useState('');
+  const chrome=useWorkspaceChrome(user,'admin');
+  const {open,toggle}=chrome;
   async function load(){
     const result=await call<Dashboard>('platform');set(result);
   }
@@ -171,9 +174,10 @@ function Portal({user}:{user:Account}){
     return table(['When','Action','Organization','Actor'],items.filter(i=>match(i.action,i.email,org(i.org||i.org_id))).map(i=>[
       stamp(i.created),i.detail?<details><summary>{i.action}</summary><pre>{JSON.stringify(i.detail,null,2)}</pre></details>:i.action,org(i.org||i.org_id),i.email||'System']));
   }
-  return <div className={'sc-shell op-shell'+(open?' nav-open':'')}>
-    {open&&<button className="sc-mask" aria-label="Close navigation" onClick={()=>toggle(false)}/>}
-    <div className="sc-rail">
+  return <div className={'sc-shell op-shell'+chrome.layout}>
+    {chrome.skip}
+    {open&&<button className="sc-mask" tabIndex={-1} aria-label="Close navigation" onClick={()=>toggle(false)}/>}
+    <div className="sc-rail" id="sc-navigation" ref={chrome.rail}>{chrome.closeMenu}
       <a href="/admin/" className="sc-logo"><img src="/mark.svg" width="35" alt=""/><b>SolarCAD<small>Platform admin</small></b></a>
       <label className="admin-find">Find a section<input type="search" placeholder="Search navigation" value={navQuery} onChange={e=>findTab(e.target.value)}/></label>
       <nav aria-label="Administration">{groups.map(([label,...all])=>{
@@ -182,11 +186,11 @@ function Portal({user}:{user:Account}){
         <a key={name} aria-current={current===name?'page':undefined} href={path(name)}><span>{name}</span></a>)}</section>;})}</nav>
       <footer><a href="/dashboard">← Customer workspace</a></footer>
     </div>
-    <div className="sc-page"><header className="sc-top">
-      <button className="sc-menu" onClick={()=>toggle(true)}>Menu</button><div><small>Administration　›　{current}</small><h1>{current}</h1></div>
-      <span className="bill-test">Sandbox billing</span><span>{user.name}</span><button onClick={logout}>Sign out</button>
+    <div className="sc-page" ref={chrome.page}><header className="sc-top">
+      <button className="sc-menu" aria-controls="sc-navigation" aria-expanded={open} onClick={()=>toggle(true)}>Menu</button><div className="page-title"><small>Administration</small><h1>{current}</h1></div>
+      <span className="bill-test">Sandbox billing</span>{chrome.density}<span>{user.name}</span><button onClick={logout}>Sign out</button>
     </header>
-    <div className="billing">
+    <div id="sc-content" className="billing">
       <div className="bill-row">
         {!['Overview','System health'].includes(current)?<input type="search" aria-label={'Search '+current} placeholder={'Search '+current.toLowerCase()} value={search} onChange={e=>filter(e.target.value)}/>:<b>Platform administration</b>}
         <div className="bill-tools"><small>Updated {stamp(d.health.checked)}</small><button disabled={busy} onClick={()=>void act()}>Refresh</button>

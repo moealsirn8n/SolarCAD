@@ -2,6 +2,7 @@ import {Notices} from './account/Billing';
 import {useEffect,useState,type ReactNode} from 'react';
 import {active,call,logout,type Account} from './session';
 import './shell.css';
+import {useWorkspaceChrome} from './workspace/WorkspaceChrome';
 
 const icons={
   dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -30,8 +31,9 @@ const groups:[string,[Icon,string][]][]=[
 ];
 export function Shell({user,children}:{user:Account;children:ReactNode}){
   const w=active(user),path=location.pathname.split('/')[1];
-  const [compact,setCompact]=useState(()=>localStorage.getItem('sc.compact')==='1');
-  const [open,setOpen]=useState(false);
+  const chrome=useWorkspaceChrome(user,'workspace');
+  const {open,toggle:setOpen}=chrome;
+  const [compact,setCompact]=useState(()=>(localStorage.getItem(chrome.scope+'.sidebar')??localStorage.getItem('sc.compact'))==='1');
   const title=groups.flatMap(([,items])=>items).find(([key])=>key===path)?.[1]??'Dashboard';
   useEffect(()=>{
     document.title=title+' · SolarCAD';
@@ -54,31 +56,34 @@ export function Shell({user,children}:{user:Account;children:ReactNode}){
     try{await call('team/switch',{org:target.org,workspace:target.workspace});location.assign('/workspace');}
     catch{location.reload();}
   }
-  return <div className={'sc-shell'+(compact?' narrow':'')+(open?' nav-open':'')}>
-    {open&&<button className="sc-mask" aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
-    <div className="sc-rail">
-      <a href="/dashboard" className="sc-logo"><Glyph name="sun"/><b>SolarCAD<small>Project management</small></b></a>
+  return <div className={'sc-shell'+(compact?' narrow':'')+chrome.layout}>
+    {chrome.skip}
+    {open&&<button className="sc-mask" tabIndex={-1} aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
+    <div ref={chrome.rail} id="sc-navigation" className="sc-rail">{chrome.closeMenu}
+      <a href="/dashboard" className="sc-logo" aria-label="SolarCAD dashboard"><Glyph name="sun"/><b>SolarCAD<small>Project management</small></b></a>
       <div className="sc-company" title={w.organization}><Glyph name="clients"/><b><small>Active workspace</small>{w.organization}</b></div>
       <nav aria-label="Workspace navigation">{groups.map(([group,items])=><section key={group}><small>{group}</small>
         {items.map(([key,label])=><a key={key} title={label} aria-label={label} aria-current={label===title?'page':undefined}
           href={'/'+key}><Glyph name={key}/><span>{label}</span></a>)}</section>)}</nav>
       <footer><span>SolarCAD · {w.role}</span>
         <button aria-label={compact?'Expand sidebar':'Collapse sidebar'} aria-expanded={!compact} onClick={()=>{
-          localStorage.setItem('sc.compact',compact?'0':'1');setCompact(!compact);
+          localStorage.setItem(chrome.scope+'.sidebar',compact?'0':'1');setCompact(!compact);
         }}><Glyph name="collapse"/></button></footer>
     </div>
-    <div className="sc-page">
+    <div className="sc-page" ref={chrome.page}>
       <header className="sc-top">
-        <button className="sc-menu" aria-label="Open navigation" onClick={()=>setOpen(true)}><Glyph name="menu"/></button>
-        <div><small>Workspace　›　{title}</small><h1>{title}</h1></div>
+        <button className="sc-menu" aria-expanded={open} aria-controls="sc-navigation" aria-label="Open navigation" onClick={()=>setOpen(true)}><Glyph name="menu"/></button>
+        <div className="page-title"><small>{groups.find(([,items])=>items.some(([,label])=>label===title))?.[0]??'Workspace'}</small><h1>{title}</h1></div>
         <a href="/search" aria-label="Open workspace search" aria-keyshortcuts="Control+k Meta+k" title="Search workspace (Ctrl or ⌘ + K)"><Glyph name="search"/><span>Search workspace</span><kbd>Ctrl K</kbd></a>
         <select aria-label="Active workspace" value={user.workspaces.indexOf(w)} onChange={e=>switchTo(Number(e.target.value))}>
           {user.workspaces.map((m,i)=><option value={i} key={i}>{m.organization} / {m.name} · {m.role}</option>)}
         </select>
-        <a className="sc-person" href="/account" title={user.email}><b>{user.name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()}</b><span>{user.name}</span></a>
+        {chrome.density}
+        <a className="sc-person" aria-label={'Profile for '+user.name} href="/account" title={user.email}><b>{user.name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()}</b><span>{user.name}</span></a>
         <button aria-label="Sign out" onClick={logout}><Glyph name="exit"/><span>Sign out</span></button>
       </header>
       <Notices/>
+      <div id="sc-content" className="sc-content-start"/>
       {children}
     </div>
   </div>;

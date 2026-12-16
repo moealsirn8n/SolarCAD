@@ -65,3 +65,24 @@ test('directory preferences, project lifecycle, linked client, location and mobi
   await snap('mobile');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('workspace spacing, skip link and navigation focus survive a page change',async({page})=>{
+  await page.goto('/projects');
+  const density=page.getByRole('button',{name:'Compact spacing'});
+  await expect(density).toHaveAttribute('aria-pressed','false');
+  await density.click();
+  await page.goto('/clients');
+  await expect(density).toHaveAttribute('aria-pressed','true');
+  const skip=page.getByRole('link',{name:'Skip to content'});
+  await skip.focus();
+  await skip.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  await page.setViewportSize({width:390,height:844});
+  const trigger=page.getByRole('button',{name:'Open navigation'});
+  await trigger.click();
+  await expect(page.getByRole('link',{name:'Clients',exact:true})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole('navigation',{name:'Workspace navigation'})).toBeHidden();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+});
