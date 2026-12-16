@@ -43,7 +43,7 @@ export function useWorkspaceChrome(user:Account,area:'admin'|'workspace'){
       localStorage.setItem(scope+'.density',dense?'comfortable':'compact');
       setDense(!dense);
     }}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <path d={dense?'M4 4h16M4 9h16M4 15h16M4 20h16':'M4 5h16M4 12h16M4 19h16'}/>
+      <path d="M9 5h12M9 12h12M9 19h12"/><path d={dense?'M4 3v5m-2-2 2 2 2-2M4 21v-5m-2 2 2-2 2 2':'M4 4v16m-2-2 2 2 2-2M2 6l2-2 2 2'}/>
     </svg></button>;
   const skip=<a className="sc-skip" href="#sc-content" onClick={e=>{
     e.preventDefault();

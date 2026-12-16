@@ -1,0 +1,87 @@
+.sc-shell .projects .portfolio-hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(110deg,#123f3d 5%,#0c6159 72%,#097361)}
+.portfolio-hero progress{display:block;margin-top:12px;width:min(210px,90%);height:5px;appearance:none;border:0;background:#ffffff30;border-radius:4px;overflow:hidden}
+.portfolio-hero progress::-webkit-progress-bar{background:transparent}
+.portfolio-hero progress::-webkit-progress-value{background:#8be7bf}
+.portfolio-hero progress::-moz-progress-bar{background:#8be7bf}
+.portfolio-art{position:absolute;width:clamp(158px,22%,280px);bottom:5%;left:43%;transform:translateX(-50%);z-index:-1}
+.sc-shell .projects .portfolio-total{padding-inline:18px}
+.sc-shell .portfolio-metrics a{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:13px;align-items:center;padding:16px 18px;line-height:1.15;text-decoration:none}
+.sc-shell .portfolio-metrics a>i{grid-row:1/3;width:39px;height:39px;display:grid;place-items:center;color:#107461;background:#e2f5ef;border-radius:11px}
+.sc-shell .portfolio-metrics a:nth-child(2) i{color:#2764a3;background:#e7f2ff}
+.sc-shell .portfolio-metrics a:nth-child(3) i{color:#8e621b;background:#fcf2db}
+.sc-shell .portfolio-metrics a:nth-child(4) i{color:#69589c;background:#f2edff}
+.sc-shell .portfolio-metrics a strong{font-size:23px;margin:0;letter-spacing:-.035em}
+.sc-shell .portfolio-metrics a span{color:#587977;background:none;top:8px;right:9px;width:18px;height:18px}
+.sc-shell .portfolio-metrics a:hover{background:#f7fdfb;border-color:#8ebeb4}
+.sc-shell .projects .portfolio .bar h2{font-size:20px}
+.sc-shell .projects .portfolio .bar button{font-size:12px;padding:7px 11px;min-height:34px}
+.sc-shell .projects .project-switches,.project-switches>div,.directory-actions,.project-links{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.sc-shell .projects .project-switches{justify-content:space-between;margin-bottom:14px;border-block:1px solid #e0ebeb;padding-block:10px}
+.sc-shell .projects .project-switches button{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;background:transparent;border:0;font-size:12px;min-height:32px;color:var(--muted)}
+.sc-shell .projects .project-switches button span{background:#eef3f4;border-radius:5px;padding:2px 5px;font-size:11px}
+.sc-shell .projects .project-switches button:hover,.sc-shell .projects .project-switches button[aria-pressed=true]{background:#e2f5ee;color:#075e51}
+.sc-shell .projects .project-switches button[aria-pressed=true] span{background:#137766;color:white}
+.sc-shell .projects .project-switches select{width:auto;max-width:100%;padding:6px;font-size:12px;margin:0}
+.sc-shell .projects .directory-table tr td{vertical-align:middle;overflow-wrap:anywhere;white-space:normal}
+.sc-shell .projects .directory-table td:first-child{min-width:145px}
+.sc-shell .projects .directory-table td:nth-child(5){white-space:nowrap}
+.sc-shell .projects .directory-table td:first-child a{font-size:14px;color:#123e39}
+.sc-shell .projects .directory-table td small{font-size:12px;color:#607577}
+.sc-shell .projects .directory-actions{justify-content:flex-end;flex-wrap:nowrap}
+.sc-shell .projects .directory-actions button{min-height:30px;padding:3px 6px;min-width:32px}
+.sc-shell .projects .directory-actions .favorite:not([aria-pressed=true]){color:#536d6e;background:transparent;border-color:transparent}
+.sc-shell .projects .project-links{border-top:1px solid #dce7e7;padding-top:10px;gap:6px 14px;margin-top:10px}
+.sc-shell .projects .project-links a{font-size:13px;line-height:1.5}
+.sc-shell .directory-table .project-links{flex-direction:column;align-items:flex-end;text-align:right;min-width:104px}
+.sc-shell .projects .open-project{display:inline-block;margin-block:6px;font-size:14px;color:#066957;font-weight:680}
+@media(max-width:1250px){
+  .portfolio-art{left:41%;width:18%}
+  .sc-shell .projects .portfolio-total{padding-inline:2px}
+  .sc-shell .portfolio-metrics a{padding:14px 10px;column-gap:8px}
+}
+@media(max-width:1110px){.portfolio-art{display:none}}
+@media(max-width:900px){
+  .portfolio-hero progress{display:none}
+  .sc-shell .projects .portfolio-total strong{font-size:23px}
+  .sc-shell .projects .portfolio-hero{padding:18px;gap:10px;justify-content:space-between}
+  .sc-shell .projects .portfolio-total{margin-left:0}
+  .sc-shell .portfolio-metrics a{min-height:64px}
+  .sc-shell .portfolio-metrics a span{display:none}
+  .sc-shell .portfolio-metrics a>i{width:32px;height:32px}
+  .sc-shell .portfolio-metrics a strong{font-size:19px}
+}
+@media(max-width:680px){
+  .sc-shell .projects .portfolio .bar .actions{gap:5px}
+  .sc-shell .projects .portfolio .bar button{padding-inline:7px}
+  .sc-shell .projects .portfolio .project-switches{display:block}
+  .sc-shell .projects .project-switches>div{gap:3px}
+  .sc-shell .projects .project-switches select{width:100%;margin:8px 0 0}
+  .sc-shell .projects .portfolio .scroll .directory-table{min-width:0;width:100%;display:block}
+  .sc-shell .projects .directory-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .sc-shell .projects .directory-table tbody{display:block}
+  .sc-shell .projects .directory-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,auto);border-top:1px solid #dbe7e7;padding:12px 0;gap:10px 8px}
+  .sc-shell .projects .directory-table tbody tr td{padding:0;border:0;min-width:0;font-size:13px}
+  .sc-shell .projects .directory-table td:nth-child(even){text-align:right}
+  .sc-shell .projects .directory-table td:nth-child(6)::before{content:"Target ";color:var(--muted)}
+  .sc-shell .projects .directory-table td:last-child{grid-column:span 2;display:flex;gap:8px;flex-wrap:wrap}
+  .sc-shell .directory-table .project-links{flex-direction:row;gap:7px 12px;text-align:left}
+}
+
+.sc-shell .projects :is(.portfolio-hero,.project-banner) h2{color:white}
+.sc-shell .projects .mobile-project-tools{display:none}
+.sc-shell .projects .project-path{gap:18px;margin-bottom:12px}
+.sc-shell .projects .project-path a{font-size:13px}
+.sc-shell .projects .project-banner{margin-top:0;box-shadow:var(--shadow)}
+.sc-shell .projects .trail{gap:10px;margin-block:14px;overflow-wrap:anywhere}
+.sc-shell .projects .project-crumb{flex:1;min-width:120px;font-size:13px;color:var(--muted)}
+.sc-shell .projects .trail a,.sc-shell .projects .trail button{font-size:13px}
+.sc-shell .projects .trail select{margin:0;max-width:240px}
+@media(max-width:680px){
+  .sc-shell .projects .mobile-project-tools{display:inline-flex;align-items:center}
+  .sc-shell .projects .portfolio[data-tools=false] :is(.project-switches,.filters,.view-pair),
+  .sc-shell .projects .portfolio[data-tools=false] .bar .actions>button:not(.mobile-project-tools,.solid),
+  .sc-shell .projects .project-crumb{display:none}
+  .sc-shell .projects .trail select{width:100%;max-width:100%}
+  .sc-shell .projects .project-body{gap:10px}
+  .sc-shell .projects .portfolio .portfolio-empty{padding:18px 10px}
+}

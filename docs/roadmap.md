@@ -260,6 +260,8 @@ Each phase needs evidence for its own scope. Existing features provide the basel
 
 ### Interface review during 15B and 15J
 
+The [15B.1–15B.3 guide](phase-15b-workspace.md) covers the ribbon, shared workspace and project changes. Pilot feedback is still needed.
+
 The first [15B designer update](phase-15b.md) implements compact CAD controls, row-specific tilt, string review, inverter input management and direct cable editing. User testing and the remaining SaaS interfaces are still open.
 
 Start with a restorable baseline from 15A. Work on the interface while engineering, security and onboarding checks proceed. Preview substantial changes on representative screens before applying them across the product.

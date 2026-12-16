@@ -461,18 +461,17 @@ function ProjectView({index,write,open,p,site,library,detail,submit,run,user}:Co
         <a className="outline" href={'/designs/'+rows[0].id+'/layout'}>Open drawing v{rows[0].version} →</a></div></>:
       <p>{sites.length?'Open the designer to start a drawing.':'Add an installation site before starting a drawing.'}</p>}</section>;
   return <>
-    <div className="actions"><a className="outline" href="/projects">← All projects</a><a className="outline" href="/dashboard">← Dashboard</a></div>
+    <div className="actions project-path"><a href="/projects">← All projects</a><a href="/dashboard">← Dashboard</a></div>
     <header className="project-banner"><div><small>Project / {data.reference}</small><h2>{data.name}</h2>
       <div>{clientName(p,index.clients)||'Client not recorded'} · {pretty(data.application??'Unspecified')} · {pretty(data.system)}</div></div>
       <Badge value={state}/></header>
     <div className="actions trail">
       {index.projects.length>1&&<select aria-label="Switch project" value={p.id} onChange={ev=>location.assign('/projects/'+ev.target.value+'/'+part)}>
         {index.projects.map(other=><option key={other.id} value={other.id}>{other.data.reference} · {other.data.name}</option>)}</select>}
-      <a href="/projects">Projects</a> / <a href={projectUrl(p)}>{data.name}</a> / {title}
-      {site&&<> / {site.data.name}</>}
+      <span className="project-crumb"><a href={projectUrl(p)}>{data.name}</a>　/　{title}{site&&<>　/　{site.data.name}</>}</span>
       <a href={'/reports?project='+p.id}>Generate project reports</a>
       <button onClick={()=>navigator.clipboard.writeText(location.href).then(()=>setMessage('Project link copied'),()=>setMessage('Copy the address from your browser.'))}>Copy project link</button>
-      <span role="status">{message}</span></div>
+      {message&&<span role="status">{message}</span>}</div>
     <div className="project-body">
       <nav className="local-nav" aria-label="Project sections"><b>Project workspace</b>
         <select aria-label="Project section" value={part} onChange={e=>location.assign(projectUrl(p,e.target.value))}>
@@ -485,7 +484,7 @@ function ProjectView({index,write,open,p,site,library,detail,submit,run,user}:Co
         <section className="card"><small className="eyeline">Project workspace</small><h2>Quick actions</h2>
           <div className="shortcuts">{[['Visual Designer','Open Designer'],['Engineering','Engineering details'],['Sites','Manage sites'],['Project Library','Project library']].map(([route,label],i)=>
             <a key={route} href={to(route)}><span>0{i+1}</span>{label} →</a>)}</div></section>
-        {write&&!data.archived&&<CopyProject project={p} sites={sites} rows={rows} put={put} run={run}/>}
+        {write&&!data.archived&&<CopyProject projects={index.projects} plans={activity?.plans} project={p} sites={sites} rows={rows} put={put} run={run}/>}
         {technical}
         <section className="card"><div className="bar"><h2>Project details</h2>{mutable&&<button onClick={()=>open({type:'project'})}>Edit project details</button>}</div>
           <p>{data.brief||'No description'}</p><p>Start · {data.startDate||'Not set'}　 Target · {data.targetDate||'Not set'}</p>

@@ -115,7 +115,7 @@ body:has(.signin){background:linear-gradient(112deg,#103934 0%,#185e53 45%,#e6ef
 .sc-shell .sc-top :is(a,button,select){border-radius:var(--control);font-weight:580}
 .sc-shell .sc-density{padding:0;justify-content:center;height:38px;width:38px}
 .sc-shell .sc-density[aria-pressed=true]{color:#075b50;background:#dcf5ed;border-color:#7ac4b4}
-.sc-page :is(.settings,.workspace,.billing,.reports) :is(h2,h3){color:var(--ink);font-weight:660}
+.sc-page :is(.settings,.workspace,.billing,.reports) :is(h2,h3){font-weight:660}
 .sc-page :is(.settings,.workspace,.billing,.reports) .card,.sc-page :is(.op-metrics a,.metrics a,.local-nav,.tiles article,.bill-card){
   border:1px solid var(--line);border-radius:var(--panel);background:var(--surface);box-shadow:var(--shadow)
 }

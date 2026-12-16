@@ -85,3 +85,61 @@ test('favorite equipment persists, different models compare, precise moves undo'
   await button('Undo').click();
   expect(await item.evaluate(el=>el.getBoundingClientRect().x)).toBeCloseTo(x);
 });
+
+test('portfolio progress, copy presets, comparison baseline and archive recovery',async({page})=>{
+  const project=randomUUID(),east=randomUUID(),west=randomUUID();
+  const put=async(path:string,data:object)=>{
+    const r=await page.request.put('/api/v1/'+path,{data});
+    expect(r.status(),await r.text()).toBe(200);
+  };
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const data={name:'Rooftops',reference:'AA',client:'',system:'ON_GRID',brief:'',archived:false};
+  await put('projects/'+project,{version:0,data});
+  await put('projects/'+randomUUID(),{version:0,data:{...data,reference:'AA-COPY',name:'Other project'}});
+  for(const [id,name] of [[east,'East'],[west,'West']]){
+    await put('locations/'+id,{version:0,project,data:{name,address:'Building A',latitude:25,longitude:55,elevation:null,timezone:'',source:'Manual'}});
+    const panels=Array.from({length:id===east?1:2},(_,i)=>({id:randomUUID(),x:70+i*120,y:80,landscape:false}));
+    await put('drawings/'+randomUUID(),{version:0,drawing:{name:name+' layout',site:id,panels,strings:[],inverters:[]}});
+  }
+  await page.goto('/dashboard');
+  await page.getByRole('button',{name:/Multiple designs/}).click();
+  await expect(page.getByText('Other project',{exact:true})).toHaveCount(0);
+  await button('Actions for Rooftops').click();
+  await page.getByRole('link',{name:'Duplicate',exact:true}).click();
+  await expect(page.getByLabel('New reference')).toHaveValue('AA-COPY-2');
+  await button('All site content').click();
+  await expect(page.locator('.copy-total')).toContainText('2 sites · 2 drawings');
+  await page.getByLabel('East',{exact:true}).uncheck();
+  await expect(page.locator('.copy-total')).toContainText('1 site · 1 drawing');
+  await expect(page.getByLabel('East layout · v1')).toBeDisabled();
+  await button('Sites only').click();
+  await expect(page.locator('.copy-total')).toContainText('2 sites · 0 drawings');
+  await button('All site content').click();
+  await page.getByLabel('East',{exact:true}).uncheck();
+  await button('Create duplicate').click();
+  await expect(page.getByRole('heading',{name:'Rooftops (copy 2)',exact:true})).toBeVisible();
+  const index:Index=await (await page.request.get('/api/v1/projects')).json();
+  const copy=index.projects.find(p=>p.data.reference==='AA-COPY-2')!;
+  const sites=index.sites.filter(s=>s.project===copy.id);
+  expect(sites.map(s=>s.data.name)).toEqual(['West']);
+  expect(index.designs.filter(d=>d.site===sites[0].id).map(d=>d.name)).toEqual(['West layout']);
+
+  await page.goto('/projects/'+project+'/design-alternatives');
+  await button('Compare all').click();
+  await page.getByLabel('Comparison baseline').selectOption({label:'East layout'});
+  await expect(page.locator('.option-metrics thead th').nth(1)).toContainText('East layout');
+  await expect(page.locator('.option-metrics tbody tr').first()).toContainText('+0.5');
+  await button('Clear comparison').click();
+  await expect(page.locator('.option-metrics')).toHaveCount(0);
+  page.once('dialog',d=>d.accept());
+  await button('Archive East layout').click();
+  await page.getByText('Archived designs (1)').click();
+  await button('Restore East layout').click();
+  await expect(page.getByLabel('Compare East layout')).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/projects');
+  await button('Filters & view').click();
+  await page.getByLabel('Sort projects').selectOption('name');
+  await expect(page.locator('.directory-table tbody tr').first()).toContainText('Other project');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+});
