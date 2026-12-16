@@ -1,0 +1,49 @@
+@media screen {
+  .workbench.studio-compact .studio-toolbar{align-items:center;overflow:visible}
+  .workbench.studio-compact .studio-toolbar>div{height:40px}
+  .workbench .studio-toolbar [data-group="1"]{--icon:#99baff}
+  .workbench .studio-toolbar [data-group="2"]{--icon:#64e4c6}
+  .workbench.studio-compact .studio-toolbar .studio-more{position:static;box-shadow:none;background:transparent}
+  .workbench.studio-compact .studio-toolbar .overflow-toggle{margin-left:auto;color:#cbdbea}
+  .workbench.studio-compact .studio-toolbar .overflow-toggle+.studio-more{margin-left:4px}
+  .workbench .tool-overflow{padding:0;width:min(365px,calc(100vw - 24px));max-height:calc(100dvh - 36px);
+    color:#e5f2ff;background:#152333;border:1px solid #415972;border-radius:10px;box-shadow:0 16px 36px #040d1980}
+  .workbench .tool-overflow::backdrop{background:#02091275}
+  .workbench .tool-overflow section{padding:12px 14px}
+  .workbench .tool-overflow header,.workbench .tool-overflow button{display:flex;align-items:center;gap:12px}
+  .workbench .tool-overflow header{justify-content:space-between;font-weight:600;font-size:15px}
+  .workbench .tool-overflow strong{display:block;color:#9cb3cc;font-size:11px;text-transform:uppercase;letter-spacing:.08em;padding:12px 6px 5px;border-top:1px solid #314257;margin-top:7px}
+  .workbench .tool-overflow button{color:inherit;background:transparent;border:1px solid transparent;min-height:39px;padding:8px;margin:0;border-radius:5px}
+  .workbench .tool-overflow [data-action]{width:100%;font-size:13px}
+  .workbench .tool-overflow button svg{color:#8ecfff}
+  .workbench .tool-overflow button:hover:enabled{background:#263f56}
+  .workbench .tool-overflow kbd{margin-left:auto;color:#b7c9df}
+  .workbench :is(.studio-toolbar,.tool-overflow,.rb-tabs,.rb-track) button:focus-visible{outline:2px solid #75dafe;outline-offset:-2px}
+  .workbench .rb-tabs select{background:#213449;color:#ddecfa;min-height:27px;border:1px solid #476788;border-radius:4px;width:auto;padding:2px 8px;margin:0 8px}
+  .workbench .design-mast.narrow-mast{gap:6px;padding-inline:7px;overflow-x:auto;scrollbar-width:thin}
+  .workbench .design-mast.narrow-mast .design-buttons{gap:4px}
+  .workbench.studio .design-mast.narrow-mast>div.design-identity{min-width:0;flex:1;padding-left:6px}
+  .workbench .design-mast.narrow-mast .design-identity small{display:none}
+  .workbench.studio .design-mast.narrow-mast:has([aria-expanded=true]){flex-wrap:wrap;height:auto;max-height:26vh;overflow:auto}
+  .workbench.studio .design-mast.narrow-mast:has([aria-expanded=true]) .design-buttons{max-width:100%;flex-wrap:wrap}
+  .workbench:not(.studio-compact) .narrow-mast:has([aria-expanded=false]) .design-buttons>:not(.compact-switch,.canvas-switch,[aria-controls=file-strip],[aria-label="Save drawing"]){display:none}
+  @media(max-width:1050px){
+    .workbench.studio-compact .studio-toolbar button{min-width:43px;font-size:11px;padding-inline:4px;white-space:nowrap}
+    .workbench.studio-compact .studio-toolbar>div{padding:0 4px;gap:2px}
+  }
+  @media(max-width:620px){
+    .workbench .narrow-mast .brand-cad span,.workbench:not(.studio-compact) .narrow-mast .design-identity h1{display:none}
+    .workbench .narrow-mast .studio-canvas,.workbench .narrow-mast .brand-cad{font-size:0!important;gap:0!important}
+    .workbench .design-mast.narrow-mast .design-buttons :is(button,a){padding:4px 6px;margin:0}
+    .workbench .design-mast.narrow-mast .design-identity h1{min-width:0}
+    .workbench .rb-tabs span{visibility:hidden;width:0}
+    .workbench.studio-compact .studio-toolbar{padding-inline:3px}
+    .workbench.studio-compact .studio-toolbar>div{flex:1;justify-content:space-evenly;padding-inline:1px}
+    .workbench.studio-compact .studio-toolbar button{min-width:42px;padding-inline:4px}
+    .workbench.studio-compact .selection-actions{flex-wrap:wrap;height:auto;gap:4px}
+  }
+}
+@media screen and (max-width:620px){
+  .workbench:not(.studio-compact).in-plan .ed-center .selection-actions{flex-wrap:wrap;height:auto;gap:4px;padding:4px}
+  .workbench:not(.studio-compact).in-plan .ed-center .selection-actions button{flex:none}
+}

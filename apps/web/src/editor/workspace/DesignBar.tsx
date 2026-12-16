@@ -1,3 +1,4 @@
+import {useRibbonWidth} from './useRibbonWidth';
 import {useFrame} from '../cad/useFrame';
 import {StudioIcon,StudioLogo} from './StudioIcon';
 import {exportPlan} from '../exports/exportPlan';
@@ -15,6 +16,7 @@ export function DesignBar({compact,expand,editing,revisions,drawing,id,version,r
   editing:ReturnType<typeof useEditing>;revisions:()=>void;drawing:Drawing;id:string;version:number;readOnly:boolean;archived:boolean;dirty:boolean;loading:boolean;disableSave:boolean;
   onSave:(copy?:boolean)=>void;undo?:()=>void;redo?:()=>void;validate:()=>void;canvas:boolean;only:boolean;toggle:()=>void;commands:()=>void;message:(s:string)=>void;recent:string;
 }){
+  const narrow=useRibbonWidth()<920;
   const [files,showFiles]=useState(false);
   useEffect(()=>{
     if(!files)return;
@@ -50,26 +52,26 @@ export function DesignBar({compact,expand,editing,revisions,drawing,id,version,r
     catch{message('Fullscreen is unavailable in this browser.');}
   }
   return <>
-    <header className="design-mast">
+    <header className={'design-mast'+(narrow?' narrow-mast':'')}>
       <a className="brand-cad" href="/drawings">{compact?<StudioLogo/>:<><Glyph name="sun" color="#ffcc64" size={23}/> SolarCAD</>}</a>
       <div className="design-identity"><small>{project?<a href={'/projects/'+project.id}>{project.data.name}</a>:compact?<a href="/drawings">Drawings</a>:'SolarCAD'}{compact?<StudioIcon name="chev" size={15}/>:' / Engineering workspace'}</small>
         <h1 title={drawing.name}>{drawing.name}</h1><small className={dirty?'modified':''}>{loading?'Loading…':archived?'Archived':dirty?'Unsaved changes':version?'Saved · v'+version:'Unsaved drawing'}</small></div>
       <div className="design-buttons">
         {compact?<><button onClick={()=>showFiles(!files)} aria-controls="file-strip" aria-expanded={files}><Glyph name="folder"/>File</button>
-          <button onClick={commands} aria-label="Commands · Ctrl+K" title="Commands · Ctrl+K"><StudioIcon name="adjust"/></button>
-          <button className="studio-canvas" onClick={toggle}><StudioIcon name="focus"/>{only?'Show workspace':'Canvas only'}</button>
-          <button onClick={()=>void exportPlan(drawing.name,'svg').catch(()=>message('Could not export SVG.'))}><StudioIcon name="download"/>Export SVG</button></>:<>
+          {(!narrow||files)&&<button onClick={commands} aria-label="Commands · Ctrl+K" title="Commands · Ctrl+K"><StudioIcon name="adjust"/></button>}
+          <button className="studio-canvas" aria-label={only?'Show workspace':'Canvas only'} onClick={toggle}><StudioIcon name="focus"/>{only?'Show workspace':'Canvas only'}</button>
+          {(!narrow||files)&&<button onClick={()=>void exportPlan(drawing.name,'svg').catch(()=>message('Could not export SVG.'))}><StudioIcon name="download"/>Export SVG</button>}</>:<>
         <button onClick={()=>showFiles(!files)} aria-controls="file-strip" aria-expanded={files}><Glyph name="folder"/>File</button>
-        {canvas&&<button onClick={expand}>Compact ribbon</button>}
+        {canvas&&<button className="compact-switch" onClick={expand}>Compact ribbon</button>}
         <button disabled={!undo} onClick={undo} title="Undo" aria-label="Undo"><Glyph name="undo"/></button><button disabled={!redo} onClick={redo} title="Redo" aria-label="Redo"><Glyph name="redo"/></button>
         <button onClick={validate}>Validate</button>
         <button disabled={!canvas} onClick={()=>window.print()} aria-label="Layout PDF" title="Print layout"><Glyph name="print"/></button>
         <button onClick={commands}>Commands · Ctrl+K</button>
-        <button disabled={!canvas} onClick={toggle}>{only?'Show workspace':'Canvas only'}</button>
+        <button className="canvas-switch" disabled={!canvas} onClick={toggle}>{only?'Show workspace':'Canvas only'}</button>
         <button onClick={fullscreen}>Fullscreen / exit</button></>}
         {!readOnly&&(!compact||files)&&<a href={fresh} title="New drawing" aria-label="New drawing"><Glyph name="new"/></a>}
         <button disabled={disableSave} onClick={()=>onSave()} aria-label="Save drawing" title="Save draft · Ctrl+S"><Glyph name="save" color="#81caff"/>{compact&&' Save'}</button>
-        {(!compact||projectId)&&<button className="use-design" disabled={busy||disableSave||dirty||!projectId||!drawing.panels.length||!version||!!current?.primaryFor}
+        {(!compact||projectId)&&(!narrow||files)&&<button className="use-design" disabled={busy||disableSave||dirty||!projectId||!drawing.panels.length||!version||!!current?.primaryFor}
           onClick={()=>apply('primary')}>{current?.primaryFor?'Project design':'Set as project design'}</button>}
       </div>
     </header>

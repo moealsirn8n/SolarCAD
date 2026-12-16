@@ -1,5 +1,6 @@
 import {useState,useEffect,useRef,type ReactNode} from 'react';
 import './ribbon-tabs.css';
+import {useRibbonWidth} from './useRibbonWidth';
 import type {SymbolName} from './Glyph';
 import {Key,Group,blue,gold,green} from './RibbonTools';
 import type {Tool} from '../cad/Plan';
@@ -15,6 +16,7 @@ type Props={
   engineering:()=>void;fit:()=>void;locate:()=>void;sheet:()=>void;flipOrientation:()=>void;
 };
 export function Ribbon(p:Props){
+  const narrow=useRibbonWidth()<620;
   const track=useRef<HTMLDivElement>(null);
 
   const [fold,collapse]=useState(false);
@@ -77,7 +79,17 @@ export function Ribbon(p:Props){
   }
   return <>
     <nav className="rb-tabs" aria-label="Ribbon">
-      {Object.keys(contents).map(t=><button key={t} aria-pressed={p.tab===t} onClick={()=>activate(t)}>{t}</button>)}
+      {narrow?<select aria-label="Ribbon section" value={p.tab} onChange={e=>activate(e.target.value)}>
+        {Object.keys(contents).map(t=><option key={t}>{t}</option>)}
+      </select>:Object.keys(contents).map(t=><button key={t} aria-pressed={p.tab===t} onClick={()=>activate(t)}
+        onKeyDown={e=>{
+          if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+          e.preventDefault();e.stopPropagation();
+          const tabs=Object.keys(contents);
+          const i=e.key==='Home'?0:e.key==='End'?tabs.length-1:(tabs.indexOf(t)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+          activate(tabs[i]);
+          e.currentTarget.parentElement?.querySelectorAll('button')[i]?.focus();
+        }}>{t}</button>)}
       <span>{p.workspace}　 /　{p.user}</span>
       {overflow&&!fold&&[-1,1].map(dir=><button key={dir} className="rb-arrow" aria-label={dir===1?'Next ribbon tools':'Previous ribbon tools'} onClick={()=>track.current?.scrollBy({left:dir*track.current.clientWidth*.72,behavior:'smooth'})}>{dir===1?'›':'‹'}</button>)}
       <button aria-label={fold?'Expand ribbon':'Minimize ribbon'} onClick={()=>collapse(!fold)}>{fold?'⌄':'⌃'}</button>

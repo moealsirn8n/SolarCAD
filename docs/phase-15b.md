@@ -2,6 +2,12 @@
 
 Open a project drawing or the [local example](http://localhost:4180/). The compact toolbar opens by default. **All tools** opens the full ribbon, and **Compact ribbon** brings back the new layout. The browser remembers your choice. **File** contains saved designs and revision controls. The bottom bar opens the SLD, validation, 3D, analysis, revisions and exports. Press **Ctrl+K** to search commands.
 
+## Contextual ribbon (15B.1)
+
+The compact ribbon keeps selection and navigation close at hand. Selecting modules brings up orientation, tilt and terminal controls. During placement, orientation and flip apply to the preview. In Electrical Design the ribbon prioritizes string and cable tools. **More** lists the remaining commands by task and includes keyboard shortcuts. Escape closes it without clearing the selection. Arrow keys, Home and End move between tools and full ribbon tabs.
+
+On narrow displays, use **File** for additional drawing actions and **All tools** for the full ribbon. The section selector replaces the tab row on phones. The inspector keeps selection totals and the plan offers the string actions.
+
 ## Find a tool
 
 | Full ribbon tab | Commands |

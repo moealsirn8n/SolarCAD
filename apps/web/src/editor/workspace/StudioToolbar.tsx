@@ -1,8 +1,12 @@
+import {useRef,type KeyboardEvent} from 'react';
+import {useRibbonWidth} from './useRibbonWidth';
+import './context-tools.css';
 import type {Tool} from '../cad/Plan';
 import {StudioIcon,type StudioSymbol} from './StudioIcon';
 
 type Command={icon:StudioSymbol;label:string;run:()=>void;name?:string;key?:string;active?:boolean;disabled?:boolean};
 type Props={
+  electrical:boolean; placing:boolean; selection:number;
   tool:Tool; choose:(t:Tool)=>void; grid:(fill:boolean)=>void; tilt?:()=>void;rotate:()=>void; flip:()=>void;
   fast:()=>void; inverter:()=>void; editCable:()=>void; fit:()=>void; undo?:()=>void; redo?:()=>void;
   connecting:boolean;readOnly:boolean; locked:boolean; pending:boolean; hasStrings:boolean; toggle:()=>void;
@@ -24,14 +28,70 @@ export function StudioToolbar(p:Props){
      {icon:'undo',label:'Undo',key:'Ctrl+Z',disabled:!p.undo,run:()=>p.undo?.()},
      {icon:'redo',label:'Redo',key:'Ctrl+Y',disabled:!p.redo,run:()=>p.redo?.()}]
   ];
-  return <nav className="studio-toolbar" aria-label="CAD tools" onWheel={e=>{
-    if(!e.deltaX&&e.currentTarget.scrollWidth>e.currentTarget.clientWidth)e.currentTarget.scrollLeft+=e.deltaY;
-  }}>
-    {groups.map(group=><div key={group[0].icon}>{group.map(c=><button key={c.icon} type="button"
-      title={(c.name??c.label)+(c.key?' · '+c.key:'')} aria-label={c.name} aria-pressed={c.active}
-      data-action={c.icon} disabled={c.disabled||(p.pending&&c.icon!=='fit')} onClick={c.run}>
-      <StudioIcon name={c.icon} size={25}/>{c.label}</button>)}</div>)}
-    <button className="studio-more" title="Show all ribbon tools and drawing settings" onClick={p.toggle}>
-      <StudioIcon name="adjust" size={23}/>All tools</button>
-  </nav>;
+  const width=useRibbonWidth();
+  const more=useRef<HTMLDialogElement>(null);
+  const current:StudioSymbol[]=p.placing?['rotate','flip']:p.electrical?['string','connect','cable']:
+    p.selection?['rotate','tilt','flip']:['array','area'];
+  const priority:StudioSymbol[]=['select','pan',...current,'undo','fit','brush','array','area','string','connect','cable','tilt','redo','rotate','flip'];
+  const order=[...new Set(priority)];
+  // Keep the active command visible as the available space changes.
+  const active=groups.flat().find(c=>c.active);
+  if(active)order.unshift(...order.splice(order.indexOf(active.icon),1));
+  const count=width<960?Math.max(2,Math.floor((width-160)/73)):order.length;
+  const visible=(c:Command)=>{
+    if(order.indexOf(c.icon)>=count)return false;
+    if(c.active)return true;
+    if(p.placing)return ['select','pan','rotate','flip','fit','undo','redo'].includes(c.icon);
+    if(p.electrical&&['area','array','flip','rotate','tilt'].includes(c.icon))return false;
+    if(c.icon==='cable'&&!p.hasStrings)return false;
+    if(c.icon==='tilt'&&!p.tilt)return false;
+    if(['flip','rotate'].includes(c.icon)&&!p.selection)return false;
+    return true;
+  };
+  const labels=['Selection','Panel layout','Electrical','View and history'];
+  function actions(extra:boolean){
+    return groups.map((group,i)=>{
+      const items=group.filter(c=>visible(c)!==extra);
+      if(!items.length)return null;
+      return <div key={i} role="group" aria-label={labels[i]} data-group={i}>
+        {extra&&<strong>{labels[i]}</strong>}
+        {items.map(c=><button key={c.icon} type="button"
+          title={(c.name??c.label)+(c.key?' · '+c.key:'')} aria-label={c.name} aria-pressed={c.active}
+          data-action={c.icon} disabled={c.disabled||(p.pending&&c.icon!=='fit')} onClick={()=>{
+            if(extra)more.current?.close();
+            c.run();
+          }}>
+          <StudioIcon name={c.icon} size={22}/>{c.label}{extra&&c.key&&<kbd>{c.key}</kbd>}</button>)}
+      </div>;
+    });
+  }
+  function navigate(e:KeyboardEvent<HTMLElement>){
+    if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
+    const items=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled'));
+    const index=items.indexOf(e.target as HTMLButtonElement);
+    if(index<0)return;
+    e.stopPropagation();e.preventDefault();
+    const next=e.key==='Home'?0:e.key==='End'?items.length-1:index+(e.key==='ArrowRight'?1:-1);
+    items[(next+items.length)%items.length].focus();
+  }
+  const hidden=groups.flat().some(c=>!visible(c));
+  return <>
+    <nav className="studio-toolbar" aria-label="CAD tools" onKeyDown={navigate}>
+      {actions(false)}
+      {hidden&&<button type="button" aria-haspopup="dialog" className="overflow-toggle" onClick={()=>more.current?.showModal()}>
+        <StudioIcon name="down"/>More</button>}
+      <button className="studio-more" title="Show all ribbon tools and drawing settings" onClick={p.toggle}>
+        <StudioIcon name="adjust" size={23}/>All tools</button>
+    </nav>
+    <dialog ref={more} className="tool-overflow" aria-label="More CAD tools" onKeyDown={e=>{
+        e.stopPropagation();
+        if(e.key==='Escape'){e.preventDefault();more.current?.close();}
+        else navigate(e);
+      }}
+      onClick={e=>{if(e.target===e.currentTarget)more.current?.close();}}>
+      <section><header>More CAD tools<button aria-label="Close tool menu" onClick={()=>more.current?.close()}>×</button></header>
+        {hidden?actions(true):<p>All commands are on the ribbon.</p>}
+      </section>
+    </dialog>
+  </>;
 }

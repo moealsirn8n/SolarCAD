@@ -41,10 +41,10 @@ function CableMoves({d,w}:{d:Drawing;w:Wiring}){
 }
 
 type SelectionProps={
-  tool:Tool;drawing:Drawing;panels:Drawing['panels'];canFlip:boolean;canReview:boolean;
-  unassigned:number;review:()=>void;flip:()=>void;selectFree:()=>void;
+  tool:Tool;drawing:Drawing;panels:Drawing['panels'];
+  unassigned:number;selectFree:()=>void;
 };
-export function StudioSelection({tool,drawing,panels,canFlip,canReview,unassigned,review,flip,selectFree}:SelectionProps){
+export function StudioSelection({tool,drawing,panels,unassigned,selectFree}:SelectionProps){
   const brush=tool==='Brush select',pan=tool==='Pan';
   return <section className="studio-tool-info">
     <div className="studio-title"><StudioIcon name={pan?'pan':brush?'brush':'select'}/>
@@ -52,9 +52,7 @@ export function StudioSelection({tool,drawing,panels,canFlip,canReview,unassigne
     <p>{pan?'Drag the drawing to pan. Scroll to zoom.':brush?'Sweep over modules to select them. Shift adds and Ctrl removes.':'Click a module or drag a selection box. Hold Shift to add to the selection.'}</p>
     <div className="studio-fact">Selected <b>{panels.length} modules</b></div>
     <div className="studio-fact">DC capacity <b>{kw(panels,drawing).toFixed(2)} kWp</b></div>
-    <button className="studio-action" disabled={!canReview} onClick={review}><StudioIcon name="string"/>Review as string</button>
-    <button disabled={!canFlip} onClick={flip}><StudioIcon name="flip"/>Flip terminals</button>
-    <button disabled={!unassigned} onClick={selectFree}><StudioIcon name="select"/>Select unassigned</button>
+    {!!unassigned&&<button onClick={selectFree}><StudioIcon name="select"/>Select unassigned</button>}
   </section>;
 }
 

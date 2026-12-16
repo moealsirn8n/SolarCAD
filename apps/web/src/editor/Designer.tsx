@@ -525,7 +525,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     <SingleLine readOnly={readOnly} onSnapshot={setSnapshot} drawing={drawing} doc={documentId} version={version} dirty={dirty} saving={saving} change={change}
       save={()=>void save(false,true)} message={setMessage} inspect={inspectString} validate={()=>setMode('Validation')}/>
     </>:<>
-    {compact&&!only&&<StudioToolbar tool={tool} connecting={inputs} choose={next=>{if(next!=='Pan')setActive('');chooseTool(next)}} grid={startArray}
+    {compact&&!only&&<StudioToolbar electrical={mode===modes[1]} placing={!!arrays.area} selection={panels.length} tool={tool} connecting={inputs} choose={next=>{if(next!=='Pan')setActive('');chooseTool(next)}} grid={startArray}
       tilt={drawing.panels.length&&!sketching?openTilt:undefined}
       rotate={()=>{if(arrays.area)arrays.rotate();else if(panels.length)orient(!panels[0].landscape);else{startArray(false);arrays.rotate()}}}
       flip={()=>{if(arrays.area)arrays.flip();else if(panels.length)flip();else{startArray(false);arrays.flip()}}}
@@ -622,7 +622,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {canvasMode&&(!compact||!right||only)&&arrays.review}
     {canvasMode&&!!panels.length&&!arrays.area&&!wire.enabled&&reviewRows!==drawing&&<div className="selection-actions"><b>{panels.length===1?'1 panel selected':panels.length+' panels selected'}</b>
       {!compact&&<button disabled={!panels.length||locked} onClick={flip}>Flip ±</button>}
-      {!!panels.length&&mode===modes[0]&&[false,true].map(l=><button key={String(l)} disabled={locked||readOnly||panels.every(p=>p.landscape===l)} onClick={()=>orient(l)}>{l?'Set landscape':'Set portrait'}</button>)}
+      {(!compact||panels.some(p=>p.landscape!==panels[0]?.landscape))&&!!panels.length&&mode===modes[0]&&[false,true].map(l=><button key={String(l)} disabled={locked||readOnly||panels.every(p=>p.landscape===l)} onClick={()=>orient(l)}>{l?'Set landscape':'Set portrait'}</button>)}
       <button disabled={!panels.length||readOnly} onClick={reviewSelection}>Make string</button>
       {mode===modes[0]&&rows.length>1&&<button disabled={readOnly||rows.length+drawing.strings.length>100} onClick={()=>review(drawing)}>String by row</button>}
       </div>}
@@ -660,9 +660,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {compact&&<>
       {arrays.area&&arrays.controls}
       {!arrays.area&&!inputs&&(!current||mode===modes[0])&&!drawing.inverters.some(v=>selectedIds.has(v.id))&&['Select','Pan','Brush select'].includes(tool)&&
-        <StudioSelection drawing={drawing} panels={panels} tool={tool} canFlip={!locked&&!readOnly&&!!panels.length}
-          canReview={!readOnly&&!!panels.length&&panels.every(p=>!wired.has(p.id))} unassigned={available.length}
-          flip={flip} review={reviewSelection} selectFree={selectFree}/>}
+        <StudioSelection drawing={drawing} panels={panels} tool={tool} unassigned={available.length} selectFree={selectFree}/>}
 
       {mode===modes[1]&&<>
         <StudioInspector drawing={drawing} wire={wire} tool={tool} free={available} readOnly={readOnly} showInverter={inputs}
