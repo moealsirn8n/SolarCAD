@@ -14,16 +14,24 @@ async function setup(page:Page){
   const picker=page.getByRole('dialog',{name:'Project Equipment'});
   const choose=(name:string)=>picker.getByRole('button',{name,exact:true});
   const sidebar=page.getByRole('region',{name:'Project Equipment'});
-  return {module,inverter,put,button,picker,choose,sidebar};
+  return {models,module,inverter,put,button,picker,choose,sidebar};
 }
 
 const jinko={kind:'module',manufacturer:'Jinko',model:'66HL4M-BDV',source:'Test fixture',widthMm:1134,heightMm:2382,
   watts:650,voc:50.28,vmp:41.58,imp:15.64,isc:16.44,systemV:1500,vocCoeff:-.25,iscCoeff:.045};
 
 test('apply Jinko 650 W alone with an empty inverter library, reload and lay out eight panels',async({page})=>{
-  const {put,button,picker,choose,sidebar}=await setup(page);
-  const models:Model[]=(await (await page.request.get('/api/v1/catalog')).json()).models;
-  for(const m of models)await put('catalog/'+m.id+'/availability',{version:m.version,retired:true});
+  const {models,put,button,picker,choose,sidebar}=await setup(page);
+  // The full release suite leaves retired and historical shared revisions in the catalog.
+  // Availability changes are valid only on the latest, active revision of each model.
+  const latest=new Map<string,Model>();
+  for(const m of models){
+    if(m.data.kind!=='module'&&m.data.kind!=='inverter')continue;
+    if(m.version>(latest.get(m.id)?.version??0))latest.set(m.id,m);
+  }
+  for(const m of latest.values()){
+    if(!m.retired)await put('catalog/'+m.id+'/availability',{version:m.version,retired:true});
+  }
   const mod=randomUUID(),host=randomUUID(),id=randomUUID(),path='drawings/'+id;
   await put('catalog/'+mod,{version:0,data:jinko});
   const strings=[1,2].map(mppt=>({id:randomUUID(),name:'String '+mppt,panels:[],inverter:host,mppt}));
