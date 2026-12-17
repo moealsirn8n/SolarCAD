@@ -73,12 +73,23 @@ export async function scale(url,mail){
     console.log('Concurrent tenant saves, optimistic conflict and parallel isolated exports passed.');
     for(const count of [100,500,1000,5000]){
       const drawing=scene(count),id=randomUUID(),path='drawings/'+id;
-      const samples={save:[],reload:[],open:[],pan:[],drag:[],planner:[],export:[],heapMiB:[]};
+      const samples={save:[],reload:[],open:[],reviewList:[],reviewOpen:[],pan:[],drag:[],planner:[],export:[],heapMiB:[]};
       for(let version=0;version<3;version++){
         await measure(samples.save,()=>a.call(path,{version,drawing}));
         const data=await measure(samples.reload,()=>a.call(path));
         assert.equal(data.drawing.panels.length,count);
         assert.equal(data.drawing.strings.length,count/50);
+        const queue=await measure(samples.reviewList,()=>a.call('reviews?latest=1'));
+        assert.ok(queue.items.some(item=>item.id===id&&item.version===version+1));
+        assert.ok(queue.items.every(item=>!('snapshot' in item)&&!('drawing' in item)));
+        const review=await a.ctx.newPage();
+        try{
+          await measure(samples.reviewOpen,async()=>{
+            await review.goto('/designs/'+id+'/revisions?version=1');
+            await review.getByRole('heading',{name:'Review · v1',exact:true}).waitFor();
+            await review.getByRole('img',{name:'Roof plan · '+count+' modules'}).waitFor();
+          });
+        }finally{await review.close();}
         const preview=path+'/layout/'+randomUUID();
         await measure(samples.planner,async()=>{
           await a.call(preview,{version:version+1,options:[settings]});

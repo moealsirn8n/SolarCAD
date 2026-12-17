@@ -3,7 +3,7 @@ import {useFrame} from '../cad/useFrame';
 import {StudioIcon,StudioLogo} from './StudioIcon';
 import {exportPlan} from '../exports/exportPlan';
 import {Glyph} from './Glyph';
-import {useState,useEffect,useRef} from 'react';
+import {useState,useEffect,useLayoutEffect,useRef} from 'react';
 import {call,scopedFetch} from '../../session';
 import {cleanLabel} from '../../names';
 import type {Drawing} from '../model';
@@ -104,15 +104,30 @@ export function DesignBar({compact,expand,editing,revisions,drawing,id,version,r
 export function Commands({close,items}:{close:()=>void;items:[string,()=>void][]}){
   const [search,setSearch]=useState('');
   const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const el=ref.current!;el.showModal();return ()=>el.close();},[]);
+  useLayoutEffect(()=>{
+    const el=ref.current!;
+    el.showModal();
+    el.querySelector('input')?.focus();
+    return ()=>el.close();
+  },[]);
   const filtered=items.filter(([title])=>title.toLowerCase().includes(search.trim().toLowerCase()));
   function run(action:()=>void){close();action();}
-  return <dialog className="design-commands" aria-label="Designer commands" ref={ref} onCancel={close}>
+  return <dialog className="design-commands" aria-label="Designer commands" ref={ref} onCancel={close}
+    onKeyDown={e=>{
+      e.stopPropagation();
+      if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+      const options=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('input,button[data-command]'));
+      const current=options.indexOf(document.activeElement as HTMLElement);
+      if(current<0)return;
+      e.preventDefault();
+      options[(current+(e.key==='ArrowDown'?1:-1)+options.length)%options.length].focus();
+    }}>
     <button onClick={close}>Close</button><h2>Commands</h2>
-    <input autoFocus value={search} aria-label="Find command" placeholder="Search commands…" onChange={e=>setSearch(e.target.value)}
-      onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'&&filtered.length)run(filtered[0][1]);}}/>
-    {filtered.map(([title,action])=><button key={title} onClick={()=>run(action)}>{title}</button>)}
-    {!filtered.length&&<p>No matching commands</p>}
+    <small id="command-help">↑ ↓ to navigate · Enter to run · Esc to close</small>
+    <input aria-describedby="command-help" value={search} aria-label="Find command" placeholder="Search commands…" onChange={e=>setSearch(e.target.value)}
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&filtered.length){e.preventDefault();run(filtered[0][1]);}}}/>
+    {filtered.map(([title,action])=><button data-command="" key={title} onClick={()=>run(action)}>{title}</button>)}
+    {!filtered.length&&<p role="status">No matching commands</p>}
   </dialog>;
 }
 export function Resize({side}:{side:'left'|'right'}){

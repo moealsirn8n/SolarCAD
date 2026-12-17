@@ -1,9 +1,9 @@
-import {useEffect,useState} from 'react';
+import {memo,useEffect,useState} from 'react';
 import type {Presentation as View} from '../../../../api/src/drawings/presentation';
 import './reviews.css';
 
 const points=(list:View['outline'])=>list.map(p=>p.x+','+p.y).join(' ');
-export function RoofPreview({view:v}:{view:View}){
+export const RoofPreview=memo(function RoofPreview({view:v}:{view:View}){
   const xy=[...v.outline,...v.panels,...v.panels.map(p=>({x:p.x+p.w,y:p.y+p.h})),
     ...v.inverters,...v.inverters.map(p=>({x:p.x+100,y:p.y+96}))];
   const xs=xy.map(p=>p.x),ys=xy.map(p=>p.y),l=Math.min(...xs),t=Math.min(...ys);
@@ -21,7 +21,7 @@ export function RoofPreview({view:v}:{view:View}){
       <text x="50" y="81" textAnchor="middle" fontSize="21" fontWeight="700" fill="#183249">INV-{i+1}</text>
     </g>)}
   </svg>;
-}
+});
 export function Metrics({view:v}:{view:View}){
   return <div className="rev-metrics">
     {[[v.dc.toFixed(2),'kWp DC'],[v.ac.toFixed(2),'kW AC'],[v.modules,'Modules'],[v.inverters.length,'Inverters'],[v.strings,'Strings']].map(([value,label])=>

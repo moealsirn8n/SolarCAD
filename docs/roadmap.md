@@ -260,7 +260,7 @@ Each phase needs evidence for its own scope. Existing features provide the basel
 
 ### Interface review during 15B and 15J
 
-The [15B.1–15B.3 guide](phase-15b-workspace.md) covers the ribbon, shared workspace and project changes. The [15B.4–15B.6 guide](phase-15b-designer.md) covers precision positioning, parallel cable routing and adjustable 3D supports. The [15B.7–15B.9 guide](phase-15b-engineering.md) covers equipment screening, revision comparisons and customer proposals. Pilot feedback is still needed.
+The [15B.1–15B.3 guide](phase-15b-workspace.md) covers the ribbon, shared workspace and project changes. The [15B.4–15B.6 guide](phase-15b-designer.md) covers precision positioning, parallel cable routing and adjustable 3D supports. The [15B.7–15B.9 guide](phase-15b-engineering.md) covers equipment screening, revision comparisons and customer proposals. The [15B.10–15B.12 guide](phase-15b-review.md) covers design reviews, administration and usability checks. Pilot feedback is still needed.
 
 The first [15B designer update](phase-15b.md) implements compact CAD controls, row-specific tilt, string review, inverter input management and direct cable editing. User testing and the remaining SaaS interfaces are still open.
 

@@ -155,7 +155,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const moduleMedia=useModelMedia(drawing.equipment?.module);
   const inverterMedia=useModelMedia(drawing.equipment?.inverter);
   const selectedIds=useMemo(()=>new Set(selected),[selected]);
-  const selectedItems=equipment(drawing).filter(p=>selectedIds.has(p.id));
+  const selectedItems=useMemo(()=>selectedIds.size?equipment(drawing).filter(p=>selectedIds.has(p.id)):[],[drawing,selectedIds]);
   const compact=canvasMode&&!full;
   const weight=lineWeight??(compact?3:5),labels=labelStyle??(compact?'off':'full'),ends=showEnds??!compact;
   const locked=selectedItems.some(p=>p.locked);
@@ -164,20 +164,24 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const dirty=saved!==drawing && (saved!==null || past.current.length>0);
   // Do not start an automatic lock between checking pending requests and submitting the save.
   const editing=useEditing(documentId,version,!readOnly&&!saving,dirty,setMessage);
-  const panels=drawing.panels.filter(p=>selectedIds.has(p.id)), current=drawing.strings.find(s=>s.id===active);
+  const panels=useMemo(()=>selectedIds.size?drawing.panels.filter(p=>selectedIds.has(p.id)):[],[drawing.panels,selectedIds]);
+  const dcCapacity=useMemo(()=>kw(drawing.panels,drawing),[drawing]);
+  const current=drawing.strings.find(s=>s.id===active);
   const recovery=useRecovery('sc.recover.'+user.id+'.'+user.active+'.'+(version?documentId:location.search==='?blank'?'blank':'sample'),drawing,version,dirty&&!conflict,!readOnly&&!loading&&!blocked,(draft,stale)=>{
     if(stale)setConflict(true);
     change(draft,true);if(stale)setMessage('Recovered an older draft. Save as a copy.');select([]);setActive('');
   });
-  const rowSets=new Map<number,string[]>();
   const wired=useMemo(()=>new Set(drawing.strings.flatMap(s=>s.panels)),[drawing.strings]);
   const available=useMemo(()=>drawing.panels.filter(p=>!wired.has(p.id)),[drawing.panels,wired]);
-  for(const p of [...panels].sort((a,b)=>a.y-b.y||a.x-b.x)){
-    if(wired.has(p.id))continue;
-    if(!rowSets.has(p.y))rowSets.set(p.y,[]);
-    rowSets.get(p.y)!.push(p.id);
-  }
-  const rows=[...rowSets.values()];
+  const rows=useMemo(()=>{
+    const rowSets=new Map<number,string[]>();
+    for(const p of [...panels].sort((a,b)=>a.y-b.y||a.x-b.x)){
+      if(wired.has(p.id))continue;
+      if(!rowSets.has(p.y))rowSets.set(p.y,[]);
+      rowSets.get(p.y)!.push(p.id);
+    }
+    return [...rowSets.values()];
+  },[panels,wired]);
   function focusString(id:string) {
     if(compact&&tool==='Quick connect')chooseTool('Select');
     setActive(id);select(id?[id]:[]);showRight(true);setMessage('');
@@ -189,8 +193,11 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   useEffect(()=>{
     if(inspector.current&&!inspector.current.contains(document.activeElement)&&mode==='2D Layout'&&panels.length)inspector.current.scrollTop=0;
   },[mode,selected]);
-  const issues=[...useMemo(()=>findings(drawing),[drawing])];
-  drawing.dimensions?.forEach(m=>{if(resolve(drawing,m).broken)issues.push(m.kind+' · Broken anchor');});
+  const issues=useMemo(()=>{
+    const all=[...findings(drawing)];
+    drawing.dimensions?.forEach(m=>{if(resolve(drawing,m).broken)all.push(m.kind+' · Broken anchor');});
+    return all;
+  },[drawing]);
   const report=useMemo(()=>sizing(drawing),[drawing]);
   const screening=useMemo(()=>electricalReport(drawing,report),[drawing,report]);
   function inspectString(id:string){
@@ -508,7 +515,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       <b>●　{readOnly?'Read only':dirty?'Unsaved draft':version?'Saved draft':'New draft'}</b>
       <span>{drawing.panels.length} panels</span><span>{drawing.structures?.length??0} structures</span>
       <span>{drawing.inverters.length} inverters</span><span>{drawing.strings.length} strings ({drawing.strings.filter(s=>s.inverter).length} terminated)</span>
-      <span>{drawing.panels.length-assigned} unassigned</span><span>{kw(drawing.panels,drawing).toFixed(3)} kWp</span>
+      <span>{drawing.panels.length-assigned} unassigned</span><span>{dcCapacity.toFixed(3)} kWp</span>
       <span>{screening.findings.filter(f=>f.level==='Limit').length} errors</span>
       <span>{issues.length+screening.findings.filter(f=>f.level==='Review').length} warnings</span>
     </div>
@@ -610,7 +617,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       <a href="/catalog" target="_blank" rel="noreferrer">Equipment library ↗</a>
     </details>
     </details>
-    {compact&&<div className="studio-total"><span>DC capacity</span><div>{kw(drawing.panels,drawing).toFixed(2)} <small>kWp</small></div>
+    {compact&&<div className="studio-total"><span>DC capacity</span><div>{dcCapacity.toFixed(2)} <small>kWp</small></div>
       <small>{drawing.panels.length} modules · {drawing.panels.some(p=>p.variant)?'Mixed equipment':report.r.watts+' W each'}</small></div>}</aside>}
     {left&&canvasMode&&<Resize side="left"/>}
     <section className="ed-center">
@@ -652,7 +659,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {right&&canvasMode&&<Resize side="right"/>}
     {right&&<aside ref={inspector} className="ed-side props">{mode==='Validation'?<RatingEditor drawing={drawing} change={change} message={setMessage}/>:<><div className="dark-panel"><h2>{compact?<><StudioIcon name="adjust"/>Properties</>:'Properties Inspector'} <button aria-label="Collapse inspector" onClick={()=>showRight(false)}>»</button></h2>
     <div className="selection-box"><small>{selected.length?'SELECTION':'DRAWING'}</small><b>{drawing.name}</b></div>
-    <div className="summary-grid">Panels<b>{drawing.panels.length}</b>Structures<b>{drawing.structures?.length??0}</b>DC capacity<b>{kw(drawing.panels,drawing).toFixed(3)} kWp</b></div></div>
+    <div className="summary-grid">Panels<b>{drawing.panels.length}</b>Structures<b>{drawing.structures?.length??0}</b>DC capacity<b>{dcCapacity.toFixed(3)} kWp</b></div></div>
     {mode==='2D Layout'&&!arrays.area&&<>
       <SelectedTilt plan d={drawing} selected={selected} select={select} readOnly={readOnly} change={change}/>
       {!disabled&&!locked&&panels.length>0&&panels.length===selected.length&&
@@ -709,6 +716,6 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       <button aria-pressed={polar} onClick={()=>{setPolar(!polar);setOrtho(false)}}><Glyph name="rotate"/>Polar</button>
       <button aria-pressed={edges} onClick={()=>setEdges(!edges)}><Glyph name="fit"/>Object snap</button>
       <button aria-pressed={tracking} onClick={()=>setTracking(!tracking)}><Glyph name="line"/>Tracking</button>
-      <span>mm</span></>}<b>{drawing.panels.length} modules</b><span>{kw(drawing.panels,drawing).toFixed(3)} kWp DC</span><span>{drawing.inverters.length} inverters</span><span>{drawing.strings.length} strings</span><button onClick={()=>switchMode('Validation')}>{issues.length+screening.findings.length} findings</button></footer></>}
+      <span>mm</span></>}<b>{drawing.panels.length} modules</b><span>{dcCapacity.toFixed(3)} kWp DC</span><span>{drawing.inverters.length} inverters</span><span>{drawing.strings.length} strings</span><button onClick={()=>switchMode('Validation')}>{issues.length+screening.findings.length} findings</button></footer></>}
   </div>;
 }

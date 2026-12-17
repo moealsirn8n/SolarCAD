@@ -114,7 +114,7 @@ try{
     const url='http://'+compose(['port','web','80']);
     if(benchmark)await (await import('../tests/performance/scale.mjs')).scale(url,mail);
     if(browser){
-      const result=spawnSync(process.execPath,['node_modules/@playwright/test/cli.js','test','--timeout=30000','--workers=3'],
+      const result=spawnSync(process.execPath,['node_modules/@playwright/test/cli.js','test','--timeout=30000','--workers=3','--output=test-results/'+project],
         {env:{...process.env,SOLARCAD_WEB_URL:url,SOLARCAD_MAIL_URL:mail,TEST_STACK:project},stdio:'inherit'});
       assert.equal(result.status,0);
     }
