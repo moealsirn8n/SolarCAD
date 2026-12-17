@@ -1,0 +1,31 @@
+import {useEffect,useState} from 'react';
+import {call} from '../session';
+import type {Drawing} from '../editor/model';
+
+export type Revision={version:number;name:string;label:string;status:string;created:string};
+export type Snapshot={version:number;drawing:Drawing};
+export const versionsOf=(id:string)=>call<{revisions:Revision[]}>('drawings/'+id+'/revisions').then(r=>r.revisions);
+export async function snapshotOf(id:string,version:number){
+  const r=await call<Snapshot>('drawings/'+id+'/revisions/'+version);
+  if(r.version!==version||!r.drawing)throw Error('Revision unavailable');
+  return r.drawing;
+}
+
+// Changing the selection hides the old response immediately, even before the new request starts.
+export function useResource<T>(key:string,load:(key:string)=>Promise<T>){
+  const [saved,set]=useState<{key:string;value:T|null}>();
+  useEffect(()=>{
+    if(!key)return;
+    let active=true;
+    load(key).then(value=>{if(active)set({key,value});},()=>{if(active)set({key,value:null});});
+    return ()=>{active=false;};
+  },[key,load]);
+  return key&&saved?.key===key?saved.value:undefined;
+}
+const getDrawing=(key:string)=>{
+  const [id,v]=key.split('/');
+  return snapshotOf(id,Number(v));
+};
+export function useSnapshot(id:string,version:number){
+  return useResource(id&&version>0?id+'/'+version:'',getDrawing);
+}

@@ -1,9 +1,10 @@
-import {useEffect,useRef,useState} from 'react';
+import {useMemo,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {Model} from '../../../../api/src/catalog';
 import type {Media} from '../../../../api/src/projects/equipment-types';
 import {keyOf,pinOf} from '../../../../api/src/projects/catalog-links';
-import {networkError,newEngineering} from '../../../../api/src/drawings/topology';
+import {checkDrawing,previewReplacement} from './impact';
+import {ImpactTable} from './ImpactTable';
 import {reference} from '../../../../api/src/drawings/ratings';
 import {currentModels} from '../../projects/EquipmentFilters';
 import {Datasheet,Thumbnail} from '../../projects/EquipmentMedia';
@@ -12,7 +13,7 @@ import {StudioIcon} from '../workspace/StudioIcon';
 import {equipmentName,type Drawing} from '../model';
 import {useModulePreview} from '../layout/ModuleFitPreview';
 import type {Spacing} from '../layout/moduleFit';
-import {primaryKeys,replacePrimary} from './PrimaryEquipment';
+import {primaryKeys} from './replacement';
 import './project-equipment.css';
 
 const kinds=['module','inverter'] as const;
@@ -151,14 +152,15 @@ export function EquipmentPicker({drawing,initial,disabled,change,close,spacing}:
     }).catch(()=>{if(!abort.signal.aborted)fail(true);});
     return ()=>abort.abort();
   },[request,current.module,current.inverter]);
+  const base=useMemo(()=>checkDrawing(drawing),[drawing]);
+  const result=useMemo(()=>ready?previewReplacement(drawing,panelChanged?module:undefined,inverterChanged?inverter:undefined,
+    {spacing,arrange:fit?.arrange,expand:!!fit?.proposed&&fit.proposed.roof!==drawing.roof}):undefined,
+    [ready,drawing,panelChanged,module,inverterChanged,inverter,spacing,fit]);
   function apply(){
-    if(!ready)return;
+    if(!result)return;
     try{
-      const next=replacePrimary(drawing,panelChanged?module:undefined,inverterChanged?inverter:undefined,
-        {spacing,arrange:fit?.arrange,expand:!!fit?.proposed&&fit.proposed.roof!==drawing.roof});
-      next.engineering??=newEngineering();
-      const issue=networkError(next);
-      if(issue)return report(issue);
+      const {next,problem}=result;
+      if(!next)return report(problem);
       if(!change(next))return report('Resolve pending drawing edits before changing equipment.');
       close();
     }catch(e){report((e as Error).message);}
@@ -189,6 +191,10 @@ export function EquipmentPicker({drawing,initial,disabled,change,close,spacing}:
       choose={m=>{pick({...choice,[kind]:keyOf(m)});report('');}}/>:
       failed?<p role="alert">Equipment library unavailable. Refresh to try again.</p>:<p role="status">Loading equipment…</p>}
     {preview}
+    {result&&<details className="pe-check">
+      <summary>Engineering impact · {result.check?result.check.metrics['Array · kWp']+' kWp · '+result.check.limits+' limits · '+result.check.missing+' missing':'Connection needs attention'}</summary>
+      <ImpactTable base={base} options={[{name:'Proposed',result}]}/>
+    </details>}
     <footer>
       <div aria-live="polite">{disabled?<span role="alert">Editing is paused. Close the picker and check the drawing status.</span>:
         error?<span role="alert">{error}</span>:unavailable?<span role="alert">Selection unavailable. Choose another model or keep the current one.</span>:

@@ -41,6 +41,9 @@ test('apply Jinko 650 W alone with an empty inverter library, reload and lay out
   await expect(choose('Apply equipment')).toBeDisabled();
   await expect(picker.locator('.pe-result')).toHaveCount(1);
   await choose('Select Jinko 66HL4M-BDV R1').click();
+  await picker.getByText(/Engineering impact/).click();
+  await expect(picker.getByRole('table',{name:'Engineering comparison'})).toContainText('Primary modules per string');
+  await expect(sidebar).toContainText('Reference module');
   await expect(choose('Inverter')).toContainText('Reference inverter · 10 kW');
   await expect(picker).toContainText('Your current inverter stays unchanged');
   await choose('Keep current panel').click();

@@ -73,6 +73,10 @@ test('favorite equipment persists, different models compare, precise moves undo'
   const panels=[120,320].map(x=>({id:randomUUID(),x,y:100,landscape:false}));
   const drawing={name:'Move test',inverters:[],panels,strings:[]};
   expect((await page.request.put('/api/v1/drawings/'+id,{data:{drawing,version:0}})).status()).toBe(200);
+  await button('Check against drawing').click();
+  await page.getByLabel('Check against drawing').selectOption(id);
+  const impact=page.getByRole('table',{name:'Engineering comparison'});
+  await expect(impact.getByRole('row').filter({hasText:'Array · kWp'})).toContainText('1.02');
   await page.goto('/designs/'+id+'/layout');
   const item=page.getByLabel('Interactive roof plan').locator('[data-object]').first();
   await item.click();
