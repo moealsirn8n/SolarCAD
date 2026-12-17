@@ -44,6 +44,7 @@ services:
       BILLING_WEBHOOK_SECRET: ${BILLING_WEBHOOK_SECRET:?Run npm run setup}
       AUTH_SECRET: ${AUTH_SECRET:?Run npm run setup}
       SMTP_HOST: mail
+      LOCAL_INBOX_PORT: ${MAIL_PORT:-4182}
       WEB_ORIGIN: ${SOLARCAD_WEB_ORIGIN:-http://localhost:${WEB_PORT:-4180}}
       TRUSTED_PROXY: ${SOLARCAD_TRUSTED_PROXY:-}
     depends_on:

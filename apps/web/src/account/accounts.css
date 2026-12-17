@@ -23,4 +23,8 @@
 .settings input[type=color]{height:44px}
 .team-row{padding-top:10px;border-top:1px solid #e2e9e4}
 .settings .team-row button{display:block}
+.settings .mail-state{display:block;color:#38564b;font-weight:600}
+.signin .mail-help{border:1px solid #c7dad2;border-radius:8px;padding:12px 14px;background:#f5faf8}
+.signin .mail-help p{margin:0}
+.signin .mail-help button{padding-bottom:0;text-align:left;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:600px){.team-head select{max-width:100%}.team-head nav{gap:12px}}

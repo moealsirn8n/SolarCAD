@@ -76,7 +76,7 @@ try{
   const doc=await (await request(base+'/openapi.json')).json();
   assert.ok(doc.paths['/api/v1/drawings']);
   const id=randomUUID(),key=base+'/drawings/'+id;
-  const mail='http://'+compose(['port','mail','8025']);
+  let mail='http://'+compose(['port','mail','8025']);
   const {identityTests}=await import('../tests/integration/identity.mjs');
   // Force a storage failure only in the disposable acceptance database.
   db("alter table project_files add constraint simulate_full_store check (name <> 'fault.png');");
@@ -109,6 +109,7 @@ try{
   console.log('OpenAPI, DTO, request ID, version conflict and transactional events passed.');
   await (await import('../tests/integration/exports.mjs')).checkExports(base,cookie,compose);
   await (await import('../tests/integration/platform.mjs')).platformTests(base,mail,db,env.BILLING_WEBHOOK_SECRET);
+  mail=await (await import('../tests/integration/recovery.mjs')).recoveryTests(base,mail,db,compose);
   if(browser||benchmark){
     compose(['up','-d','--no-deps',images?'--no-build':'--build','--wait','web']);
     const url='http://'+compose(['port','web','80']);

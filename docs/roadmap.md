@@ -256,6 +256,8 @@ The release sequence keeps existing projects, drawing history, equipment revisio
 | 15I | Onboarding, product pages and support | High | A tester can understand the free pilot, pricing and terms, find the privacy notice, create a first project and get help. |
 | 15J | Private beta testing and refinement | Critical | Record workflow feedback, issue severity, steps, owners, fixes and retest outcomes before a decision on wider testing. |
 
+See the [15C reference calculations](phase-15c.md), [15D permission checks](phase-15d.md) and [15F mail recovery guide](phase-15f.md) for the local verification scope. Professional review, external security assessment and delivery through a production email provider remain outstanding.
+
 Each phase needs evidence for its own scope. Existing features provide the baseline for review. Record unfinished items and carry them forward through pilot testing.
 
 ### Interface review during 15B and 15J

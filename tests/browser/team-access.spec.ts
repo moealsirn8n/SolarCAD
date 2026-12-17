@@ -28,7 +28,13 @@ test('role summary, custom review access, cancellation and member removal',async
   await page.getByRole('combobox',{name:'Workspace role',exact:true}).selectOption({label:'Viewer'});
   await button('Send invitation').click();
   await expect(page.getByText(/Pending · Viewer/)).toBeVisible();
-  const accepted=await request.post('/api/v1/team/accept',{data:{code:await mailCode(mail,email,'invite')}});
+  const first=await mailCode(mail,email,'invite');
+  await button('Resend invitation').click();
+  await expect(page.getByText('Accepted by mail server')).toBeVisible({timeout:10000});
+  const second=await mailCode(mail,email,'invite',[first]);
+  const replaced=await request.post('/api/v1/team/accept',{data:{code:first}});
+  expect(replaced.status()).toBe(403);
+  const accepted=await request.post('/api/v1/team/accept',{data:{code:second}});
   expect(accepted.status()).toBe(201);
   await button('Refresh team').click();
   const role=page.getByRole('combobox',{name:'Role for '+email});

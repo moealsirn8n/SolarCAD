@@ -3,6 +3,7 @@ import {ApiTags} from '@nestjs/swagger';
 import {z} from 'zod';
 import {email,name,read,reauth} from './auth';
 import {Current,SessionGuard} from './access';
+import {Delivery,issue} from './delivery';
 import {audit,createOrganization,digest,grant,IdentityStore,token,type Client,type Principal} from './store';
 
 const id=z.uuid();
@@ -26,7 +27,7 @@ async function check(tx:Client,p:Principal,owner=false){
 @Controller('team')
 @UseGuards(SessionGuard)
 export class TeamController {
-  constructor(private readonly store:IdentityStore){}
+  constructor(private readonly store:IdentityStore,private readonly delivery:Delivery){}
   @Post('switch')
   switchWorkspace(@Current() p:Principal,@Body() body:unknown){
     const data=read(z.object({org:id,workspace:id}),body);
@@ -70,7 +71,11 @@ export class TeamController {
       const roles=(await tx.query('SELECT id,name,can_write,can_manage,can_review FROM workspace_roles WHERE org_id=$1 ORDER BY name',[p.org])).rows;
       const members=(await tx.query(`SELECT a.id,a.email,m.role FROM workspace_members m JOIN accounts a ON m.account=a.id
         JOIN organization_profiles o ON o.org_id=m.org_id WHERE m.org_id=$1 AND m.workspace_id=$2 AND m.account<>o.account`,[p.org,p.workspace])).rows;
-      const invites=(await tx.query('SELECT email,expires,role FROM workspace_invites WHERE org_id=$1 AND workspace_id=$2 AND expires>now()',[p.org,p.workspace])).rows;
+      const invites=(await tx.query(`SELECT email,expires,role,CASE
+        WHEN mail_accepted IS NOT NULL THEN 'Accepted by mail server'
+        WHEN mail_due IS NOT NULL THEN CASE WHEN mail_attempts=0 THEN 'Queued' ELSE 'Sending or retrying' END
+        WHEN mail_attempts>0 THEN 'Delivery failed' ELSE 'Status unavailable' END AS delivery
+        FROM workspace_invites WHERE org_id=$1 AND workspace_id=$2 AND expires>now()`,[p.org,p.workspace])).rows;
       return {keys,roles,members,invites};
     });
   }
@@ -87,14 +92,16 @@ export class TeamController {
   }
   @Post('invite')
   async invite(@Current() p:Principal,@Body() body:unknown){
-    const data=read(z.object({email,role:id.nullable()}),body);
-    const raw=token();
+    const data=read(z.object({email,role:id.nullable(),expectedExpiry:z.iso.datetime().optional()}),body);
+    const {seed,hash}=issue('invite');
     await this.store.tx(async tx=>{
       const g=await check(tx,p);
-      const existing=await tx.query(`SELECT r.can_manage,r.can_write,r.can_review FROM workspace_invites i
+      const existing=await tx.query(`SELECT r.can_manage,r.can_write,r.can_review,i.expires FROM workspace_invites i
         JOIN workspace_roles r ON r.id=i.role AND r.org_id=i.org_id
         WHERE i.org_id=$1 AND i.workspace_id=$2 AND i.email=$3`,[p.org,p.workspace,data.email]);
       if(existing.rowCount)authorizeRole(g,existing.rows[0]);
+      if(data.expectedExpiry&&(existing.rows[0]?.expires.toISOString()!==data.expectedExpiry||Date.parse(data.expectedExpiry)<=Date.now()))
+        throw new ConflictException('Invitation changed or accepted. Refresh the team before continuing.');
       if(!data.role){
         await tx.query('DELETE FROM workspace_invites WHERE org_id=$1 AND workspace_id=$2 AND email=$3',[p.org,p.workspace,data.email]);
         await audit(tx,p,'invite.cancelled',data.email);
@@ -103,14 +110,15 @@ export class TeamController {
       const role=(await tx.query('SELECT * FROM workspace_roles WHERE org_id=$1 AND id=$2',[p.org,data.role])).rows[0];
       authorizeRole(g,role);
       if(data.email===p.email)throw new BadRequestException('Choose a different email');
-      await tx.query(`INSERT INTO workspace_invites(org_id,workspace_id,email,role,digest,account,expires)
-        VALUES($1,$2,$3,$4,$5,$6,now()+interval '7 days')
-        ON CONFLICT(org_id,workspace_id,email) DO UPDATE SET role=excluded.role,digest=excluded.digest,account=excluded.account,expires=excluded.expires`,
-        [p.org,p.workspace,data.email,data.role,digest(raw),p.id]);
-      await audit(tx,p,'invite.created',data.email);
+      await tx.query(`INSERT INTO workspace_invites(org_id,workspace_id,email,role,digest,account,expires,mail_seed,mail_due)
+        VALUES($1,$2,$3,$4,$5,$6,now()+interval '7 days',$7,now())
+        ON CONFLICT(org_id,workspace_id,email) DO UPDATE SET role=excluded.role,digest=excluded.digest,account=excluded.account,
+          expires=excluded.expires,mail_seed=excluded.mail_seed,mail_due=now(),mail_attempts=0,mail_accepted=NULL`,
+        [p.org,p.workspace,data.email,data.role,hash,p.id,seed]);
+      await audit(tx,p,existing.rowCount?'invite.resent':'invite.created',data.email);
     });
-    if(data.role)await this.store.mail(data.email,'invite',raw);
-    return {ok:true};
+    if(data.role)this.delivery.wake();
+    return {ok:true,queued:!!data.role};
   }
   @Post('accept')
   accept(@Current() p:Principal,@Body() body:unknown){

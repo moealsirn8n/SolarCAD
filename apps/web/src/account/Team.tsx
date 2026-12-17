@@ -4,7 +4,7 @@ import {active,call,type Account} from '../session';
 import {ConfirmAccess,RoleSummary,rightsOf,type Role,type AccessChange,type Member} from './MemberAccess';
 
 type Team={roles:Role[];
-  members:Member[];invites:{email:string;role:string;expires:string}[];
+  members:Member[];invites:{email:string;role:string;expires:string;delivery:string}[];
   keys:{id:string;name:string;can_write:boolean;expires:string}[]};
 type Device={id:string;device:string;current:boolean;created:string};
 
@@ -23,6 +23,15 @@ export function Settings({user}:{user:Account}){
       .catch(()=>setFeedback('Could not load settings. Refresh to sign in again.'));
   }
   useEffect(load,[]);
+  const waiting=team?.invites.some(i=>['Queued','Sending or retrying'].includes(i.delivery));
+  useEffect(()=>{
+    if(!waiting||busy||account)return;
+    let live=true;
+    const timer=setInterval(()=>{
+      if(!document.hidden)void call<Team>('team').then(t=>{if(live)setTeam(t);}).catch(()=>clearInterval(timer));
+    },4000);
+    return ()=>{live=false;clearInterval(timer);};
+  },[waiting,busy,account]);
   async function run(path:string,values:object,redirect=false){
     setBusy(true);setIssued('');setFeedback('');
     try{
@@ -30,7 +39,7 @@ export function Settings({user}:{user:Account}){
       if(redirect){location.assign('/workspace');return;}
       if(result.seed)setSeed(result.seed);
       if(result.value||result.recovery){setIssued(result.value||result.recovery);setSeed('');}
-      setFeedback('Changes saved.');load();
+      setFeedback(path==='team/invite'&&result.queued?'Invitation queued. Only the newest link works.':'Changes saved.');load();
       if(path==='auth/mfa'&&!result.seed&&!result.recovery)location.reload();
     }catch(e){setFeedback((e as Error).message);}
     finally{setBusy(false);}
@@ -91,8 +100,9 @@ export function Settings({user}:{user:Account}){
             <select aria-label={'Role for '+m.email} value={m.role} disabled={busy} onChange={e=>stage({member:m,next:allowed.find(r=>r.id===e.target.value)})}>
               {!allowed.some(r=>r.id===m.role)&&<option value={m.role} disabled>{team.roles.find(r=>r.id===m.role)?.name}</option>}{roleOptions}</select>
             <button disabled={busy} onClick={()=>stage({member:m})}>Remove</button></div>)}
-          {team.invites.filter(i=>matches(i.email)&&allowed.some(r=>r.id===i.role)).map(i=><div className="team-row" key={i.email}><span>{i.email} · Pending · {team.roles.find(r=>r.id===i.role)?.name} · Expires {new Date(i.expires).toLocaleDateString()}</span>
-            <button disabled={busy} onClick={()=>{if(confirm('Cancel the invitation for '+i.email+'?'))void run('team/invite',{email:i.email,role:null});}}>Cancel invitation</button></div>)}
+          {team.invites.filter(i=>matches(i.email)&&allowed.some(r=>r.id===i.role)).map(i=><div className="team-row" key={i.email}><span>{i.email} · Pending · {team.roles.find(r=>r.id===i.role)?.name} · Expires {new Date(i.expires).toLocaleDateString()}<small className="mail-state">{i.delivery}</small></span>
+            <button disabled={busy} onClick={()=>void run('team/invite',{email:i.email,role:i.role,expectedExpiry:i.expires})}>Resend invitation</button>
+            <button disabled={busy} onClick={()=>{if(confirm('Cancel the invitation for '+i.email+'?'))void run('team/invite',{email:i.email,role:null,expectedExpiry:i.expires});}}>Cancel invitation</button></div>)}
         </section>
       </>}
       {w.owner&&<>

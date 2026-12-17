@@ -2,13 +2,13 @@ import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {TOTP,Secret} from 'otpauth';
 
-export async function mailCode(mail,email,purpose){
+export async function mailCode(mail,email,purpose,previous=[]){
   for(let n=0;n<30;n++){
     const list=await (await fetch(mail+'/api/v1/messages?limit=100')).json();
     for(const header of list.messages.filter(m=>m.To.some(t=>t.Address===email))){
       const msg=await (await fetch(mail+'/api/v1/message/'+header.ID)).json();
       const code=msg.Text.match(new RegExp('#'+purpose+'=([a-f0-9]{64})'));
-      if(code)return code[1];
+      if(code&&!previous.includes(code[1]))return code[1];
     }
     await new Promise(resolve=>setTimeout(resolve,200));
   }
