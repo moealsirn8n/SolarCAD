@@ -654,6 +654,8 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     <div className="summary-grid">Panels<b>{drawing.panels.length}</b>Structures<b>{drawing.structures?.length??0}</b>DC capacity<b>{kw(drawing.panels,drawing).toFixed(3)} kWp</b></div></div>
     {mode==='2D Layout'&&!arrays.area&&<>
       <SelectedTilt plan d={drawing} selected={selected} select={select} readOnly={readOnly} change={change}/>
+      {!disabled&&!locked&&panels.length>0&&panels.length===selected.length&&
+        <PanelOffset key={selected.join('/')} drawing={drawing} ids={selected} change={change} message={setMessage}/>}
       <GroupPicker d={drawing} selected={selected} select={ids=>{select(ids);setActive('');}}/>
     </>}
     {!compact&&tool==='Drag cables'&&!readOnly&&<CableSpacing spacing={wire.spacing} only={current?.id}/>}
@@ -682,8 +684,6 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {mode==='2D Layout' && <StructureControls readOnly={readOnly} drawing={drawing} panels={panels} selected={selected} select={select} edit={edit} message={setMessage} fit={()=>controls.current?.fit()}/>}
     {canvasMode&&<PanelLabels key={JSON.stringify(drawing.numbering)} drawing={drawing} readOnly={disabled}
       apply={numbering=>{if(change({...drawing,numbering})){chooseTool('Select');setDisplay('number');}}}/>}
-    {mode==='2D Layout'&&!disabled&&!locked&&panels.length>0&&panels.length===selected.length&&
-      <PanelOffset key={selected.join('/')} drawing={drawing} ids={selected} change={change} message={setMessage}/>}
     {canvasMode && <AxisButtons drawing={drawing} selected={selected} select={select}/>}
     {inspectorObject && selected.length===1 && <div className="coords">{(['x','y'] as const).map(axis=><label key={axis}>{axis.toUpperCase()} (cm)<input disabled={locked} type="number" key={inspectorObject.id+inspectorObject[axis]} defaultValue={inspectorObject[axis]} onBlur={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n)&&Math.abs(n)<=10000 && n!==inspectorObject[axis] && edit(moveObjects(drawing,selected,{x:0,y:0,[axis]:n-inspectorObject[axis]})))return;e.target.value=String(inspectorObject[axis]);}}/></label>)}</div>}
     {!!panels.length&&<><label>Assign selected modules<select value="" onChange={e=>assign(e.target.value==='none'?'':e.target.value)}><option value="" disabled>Choose string…</option><option value="new">New string</option>{drawing.strings.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}<option value="none">Disconnect modules</option></select></label></>}

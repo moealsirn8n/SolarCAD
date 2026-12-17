@@ -1,3 +1,4 @@
+import {cablePlan} from './electrical/moveCables';
 import {SpatialIndex,panelLimit} from '../../../api/src/drawings/spatial';
 import type {Accepted,Variant} from '../../../api/src/drawings/layout-types';
 import type { Sheet } from '../../../api/src/drawings/sheet';
@@ -108,10 +109,19 @@ export function removeObjects(d: Drawing, ids: string[]): Drawing {
     strings: d.strings.filter(s => !ids.includes(s.id)).map(s => ({ ...s, panels: s.panels.filter(id => !ids.includes(id)), ...(s.inverter && ids.includes(s.inverter) ? {inverter:null,port:undefined,combiner:undefined,positive:undefined,negative:undefined} : {}) })) };
 }
 export function moveObjects(d: Drawing, ids: string[], delta: Point): Drawing {
+  return prepareObjectMove(d,ids).at(delta);
+}
+
+export function prepareObjectMove(d:Drawing,ids:string[]) {
   const selected=new Set(ids);
   const parentIds=new Set(d.panels.filter(p=>p.structureId&&selected.has(p.id)).map(p=>p.structureId));
   const frames=new Set(d.structures?.filter(s=>selected.has(s.id)||s.panelsLocked&&parentIds.has(s.id)).map(s=>s.id));
   const moving=new Set([...ids,...frames,...d.panels.filter(p=>p.structureId && frames.has(p.structureId)).map(p=>p.id)]);
-  const move = <T extends Device>(p: T) => moving.has(p.id) ? { ...p, x: p.x + delta.x, y: p.y + delta.y } : p;
-  return { ...d, structures:d.structures?.map(move), panels: d.panels.map(move), inverters: d.inverters.map(move) };
+  const cables=cablePlan(d,moving);
+  function at(delta:Point):Drawing {
+    if(!delta.x&&!delta.y)return d;
+    const move = <T extends Device>(p: T) => moving.has(p.id) ? { ...p, x: p.x + delta.x, y: p.y + delta.y } : p;
+    return { ...d, structures:d.structures?.map(move), panels: d.panels.map(move), inverters: d.inverters.map(move), strings:cables(delta) };
+  }
+  return {moving,at};
 }

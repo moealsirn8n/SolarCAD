@@ -21,7 +21,7 @@ import { frame, mount } from '../layout/structures';
 import {size, bounds, boxed, equipment, expand, mergeSelection, units } from './cad';
 import { useEffect, useMemo, useImperativeHandle, useRef, type Ref, useState, type PointerEvent } from 'react';
 import { placementIssue } from '../../../../api/src/drawings/geometry';
-import { colors, dimensions, moveObjects, uid, type Drawing, type Point } from '../model';
+import { colors, dimensions, prepareObjectMove, uid, type Drawing, type Point } from '../model';
 
 export type Tool = WireTool | typeof kinds[number] | typeof measures[number] | 'Place grid' | 'Fill area' | 'Brush select' | 'Ruler' | 'Draw structure' | 'Box select' | 'Select' | 'Pan' | 'Module' | 'Inverter' | 'Draw roof' | 'Exclusion zone';
 type Camera = { x: number; y: number; width: number; height: number };
@@ -53,7 +53,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
   const placing=useRef<{origin:Point;grab:Point;matrix:DOMMatrix}>();
   const ghost=useRef<SVGGElement>(null);
   const brush=useRef<{last:Point;matrix:DOMMatrix;ids:Set<string>;subtract:boolean}>();
-  const drag = useRef<{ box:boolean; add:boolean; toggle:boolean; start:Point; camera:Camera; ids:string[]; pan:boolean; matrix:DOMMatrix }>();
+  const drag = useRef<{ motion?:ReturnType<typeof prepareObjectMove>; box:boolean; add:boolean; toggle:boolean; start:Point; camera:Camera; ids:string[]; pan:boolean; matrix:DOMMatrix }>();
   const point = (x:number,y:number,matrix:DOMMatrix) => new DOMPoint(x,y).matrixTransform(matrix);
   const [measure,setMeasure]=useState<Point[]>([]);
   useEffect(()=>{if(tool!=='Ruler')setMeasure([]);},[tool]);
@@ -84,14 +84,15 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     watcher.observe(ref.current!);
     return ()=>watcher.disconnect();
   },[]);
-  function snapEdge(delta:Point,ids:string[]){
+  function snapEdge(delta:Point,keys:Set<string>){
     if(!edges)return;
     const items=equipment(drawing);
-    const keys=new Set(ids);
     const moving=items.filter(p=>keys.has(p.id));
     if(!moving.length)return;
     const box=bounds(moving);
     const targets:{x:number;y:number;w:number;h:number}[]=items.filter(p=>!keys.has(p.id)).map(p=>({...p,...size(p)}));
+    const {width,height,setback,boundary}=drawing.roof;
+    if(!boundary)targets.push({x:setback,y:setback,w:width-2*setback,h:height-2*setback});
     for(const p of [...roofOutline(drawing),...drawing.roof.regions?.flatMap(r=>r.points)??[]])targets.push({...p,w:0,h:0});
     for(const axis of ['x','y'] as const){
       const dimension=axis==='x'?'w':'h';
@@ -193,7 +194,8 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     const ids=frameHit?[id!]:keep?selected:mergeSelection(selected,hits,e.shiftKey,toggle);
     if (!pan && !box) select(ids);
     if (!pan && !box && (toggle || e.shiftKey || equipment(drawing).some(p=>p.locked && ids.includes(p.id)))) return;
-    drag.current={start,camera,ids,pan,box,add:e.shiftKey,toggle,matrix};
+    const motion=pan||box?undefined:prepareObjectMove(drawing,ids);
+    drag.current={start,camera,ids,pan,box,add:e.shiftKey,toggle,matrix,motion};
     pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);
   }
   function move(e:PointerEvent<SVGSVGElement>,finish=false) {
@@ -239,7 +241,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
       return;
     }
     if(!d.pan&&!e.altKey&&(delta.x||delta.y)){
-      snapEdge(delta,d.ids);
+      if(d.motion)snapEdge(delta,d.motion.moving);
       if(ortho||polar){
         const a=Math.atan2(delta.y,delta.x),step=ortho?Math.PI/2:Math.PI/4;
         const dir=Math.round(a/step)*step;
@@ -253,11 +255,11 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
       ref.current?.setAttribute('viewBox',[next.x,next.y,next.width,next.height].join(' '));
       if(finish||map||Math.abs(next.x-camera.x)>450||Math.abs(next.y-camera.y)>450)setCamera(next);
     }
-    else if(finish && d.ids.length && (delta.x||delta.y))change(moveObjects(drawing,d.ids,delta));
+    else if(finish && d.motion && (delta.x||delta.y))change(d.motion.at(delta));
     else setOffset(old=>old.x===delta.x&&old.y===delta.y?old:delta);
     if(finish){drag.current=undefined;setOffset({x:0,y:0});}
   }
-  const scene = drag.current && !drag.current.pan && !drag.current.box && (offset.x||offset.y) ? moveObjects(drawing,drag.current.ids,offset) : drawing;
+  const scene = drag.current?.motion?.at(offset)??drawing;
   const selection=useMemo(()=>new Set(selected),[selected]);
   const selectedFrames=useMemo(()=>new Set(scene.panels.filter(p=>selection.has(p.id)).map(p=>p.structureId)),[scene.panels,selection]);
   // Include the extra area visible around the viewBox on wide or tall screens.

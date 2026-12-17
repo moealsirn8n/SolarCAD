@@ -6,6 +6,7 @@ import {call} from '../../session';
 import {Analysis} from './Analysis';
 import type {CableChoice} from '../electrical/CableSection';
 import type {Spacing} from '../electrical/CableSpacing';
+import {PanelOffset} from '../cad/PanelOffset';
 import {expand} from '../cad/cad';
 import type {Drawing} from '../model';
 import {RowTilt,GroupPicker,SelectedTilt,focusTilt} from '../layout/RowTilt';
@@ -156,6 +157,8 @@ export function SolarStudy(props:Props&{origin:string}){
       {editCables&&<Suspense fallback={null}><SiteCableInspector choice={choice} pick={pick} spacing={props.spacing} circuit={circuit}
         drawing={d} model={model} change={change} message={props.message}/></Suspense>}
       {!editCables&&<SelectedTilt d={d} model={model} selected={grouped} select={choose} readOnly={readOnly} change={change}/>}
+      {!editCables&&!readOnly&&!props.saving&&panel&&!d.panels.some(p=>selectedIds.has(p.id)&&p.locked)&&
+        <PanelOffset key={grouped.join('/')} drawing={d} ids={grouped} change={change} message={props.message}/>}
       <GroupPicker d={d} selected={grouped} select={choose}/>
       {!editCables&&<RowTilt d={d} select={choose} members={rowMembers} base={mount??d.roof.regions?.find(r=>r.id===reference?.surface)}
         selected={grouped} readOnly={readOnly} change={change}/>}

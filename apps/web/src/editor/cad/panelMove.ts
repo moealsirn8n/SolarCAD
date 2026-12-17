@@ -1,45 +1,8 @@
 import {uid,type Drawing,type Point,type Panel,type Structure} from '../model';
 import {bounds,checkEdit,expand} from './cad';
-import {cardLead} from '../electrical/inverterCard';
-import {terminal} from '../electrical/wiring';
+import {cablePlan} from '../electrical/moveCables';
 
 const shift=(p:Point,by:Point)=>({x:p.x+by.x,y:p.y+by.y});
-
-// Preserve custom corners. Where the far terminal stays put, extend the last leg into it.
-function bends(points:Point[],by:Point,fixed?:Point){
-  const next=points.map(p=>shift(p,by));
-  const tail=points.at(-1),end=next.at(-1);
-  if(fixed&&tail&&end){
-    if(tail.x===fixed.x)end.x=fixed.x;
-    if(tail.y===fixed.y)end.y=fixed.y;
-  }
-  return next;
-}
-
-function cablePlan(d:Drawing,ids:Set<string>){
-  const byId=new Map(d.panels.map(p=>[p.id,p]));
-  const plans=d.strings.map(s=>{
-    const ends=(['positive','negative'] as const).flatMap(pole=>{
-      const id=s.panels[pole==='positive'?s.panels.length-1:0];
-      const points=s[pole];
-      return points?.length&&ids.has(id)?[{pole,points,fixed:cardLead(d,s,pole).at(-1)}]:[];
-    });
-    const links=s.jumpers?.map(j=>{
-      const a=ids.has(j.from),b=ids.has(j.to);
-      if(!a&&!b)return ()=>j;
-      const fixed=a&&b?undefined:terminal(byId.get(a?j.to:j.from)!,a?'negative':'positive');
-      return (by:Point)=>({...j,points:a?bends(j.points,by,fixed):bends([...j.points].reverse(),by,fixed).reverse()});
-    });
-    if(!ends.length&&!links)return ()=>s;
-    return (by:Point)=>{
-      const next={...s};
-      if(links)next.jumpers=links.map(f=>f(by));
-      for(const {pole,points,fixed} of ends)next[pole]=bends(points,by,fixed);
-      return next;
-    };
-  });
-  return (by:Point)=>plans.map(f=>f(by));
-}
 
 function fitted(s:Structure,panels:Panel[]){
   const b=bounds(panels);
@@ -97,11 +60,6 @@ export function preparePanelMove(d:Drawing,selected:string[]){
     const next=at(by);
     if(next===d)return d;
     checkEdit(d,next);
-    for(const s of next.strings){
-      const invalid=(p:Point)=>Math.max(Math.abs(p.x),Math.abs(p.y))>10000;
-      if(s.positive?.some(invalid)||s.negative?.some(invalid)||s.jumpers?.some(j=>j.points.some(invalid)))
-        throw Error('Keep all cable bends within 100 m of the drawing origin.');
-    }
     return next;
   }
   return {ids,at,finish};

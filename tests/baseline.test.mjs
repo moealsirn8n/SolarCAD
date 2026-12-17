@@ -1,4 +1,5 @@
 import './unit/scale-cases.mjs';
+import './unit/designer-cases.mjs';
 import './unit/panel-fit-cases.mjs';
 import './unit/flow-cases.mjs';
 import {differences} from '../apps/web/src/editor/revisionDiff.ts';

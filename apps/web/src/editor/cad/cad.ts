@@ -99,6 +99,11 @@ function overlaps(a:Item,b:Item) {
 export function checkEdit(before:Drawing, after:Drawing) {
   if((after.structures?.length??0)>500 || after.structures?.some(s=>Math.abs(s.x)>10000 || Math.abs(s.y)>10000 || s.w>20000 || s.h>20000))
     throw Error('Keep structures within drawing limits (500 frames, 100 m origin, 200 m span).');
+  if(after.strings!==before.strings){
+    const invalid=(p:Point)=>!(Math.max(Math.abs(p.x),Math.abs(p.y))<=10000);
+    for(const s of after.strings)if(s.positive?.some(invalid)||s.negative?.some(invalid)||s.jumpers?.some(j=>j.points.some(invalid)))
+      throw Error('Keep all cable bends within 100 m of the drawing origin.');
+  }
   const next=equipment(after);
   const old=equipment(before);
   const byId=new Map(next.map(p=>[p.id,p]));

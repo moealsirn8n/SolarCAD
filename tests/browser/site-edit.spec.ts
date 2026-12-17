@@ -234,3 +234,31 @@ test('2D cable slide previews alignment and commits the selected spacing on rele
   await page.mouse.up();
   await expect(path).toHaveAttribute('points',/220,388 688,388 688,640/);
 });
+
+test('exact placement preserves the chosen anchor, cable and selection across views and undo',async({page})=>{
+  const drawing=cables();
+  const {button,save,xy}=await site(page,drawing);
+  await page.mouse.click(...xy(130,180));
+  const move=page.getByText('Move by exact distance');
+  await move.click();
+  await button('Center anchor').click();
+  await button('Position').click();
+  await expect(page.getByLabel('Target X (cm)')).toHaveValue('130');
+  await page.getByLabel('Target X (cm)').fill('980');
+  await expect(page.getByText('1 outside usable roof')).toBeVisible();
+  await page.getByLabel('Target X (cm)').fill('250.5');
+  await button('Move selection').click();
+  await expect(page.getByText('Anchor at 200.5, 80 cm')).toBeVisible();
+  await button('Undo').click();
+  await button('Redo').click();
+  await button('2D Layout').click();
+  await move.click();
+  await button('Bottom right anchor').click();
+  await button('Position').click();
+  await expect(page.getByLabel('Target X (cm)')).toHaveValue('300.5');
+  await expect(page.getByLabel('Target Y (cm)')).toHaveValue('280');
+  const saved=await save();
+  expect(saved.panels[0]).toMatchObject({x:200.5,y:80});
+  expect(saved.strings[0].positive[0]).toEqual({x:340.5,y:180});
+  expect(saved.strings[1]).toMatchObject(drawing.strings[1]);
+});
