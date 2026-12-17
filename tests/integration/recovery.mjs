@@ -31,7 +31,7 @@ export async function recoveryTests(base,mail,db,compose){
   const change=(where,set)=>db('UPDATE '+where.replace(' WHERE ',' SET '+set+' WHERE '));
   const count=condition=>Number(db('SELECT (SELECT count(*) FROM '+tickets+' AND '+condition+') + (SELECT count(*) FROM '+invites+' AND '+condition+')'));
   const waitFor=async(predicate,message)=>{
-    for(let i=0;i<30;i++){
+    for(let i=0;i<60;i++){
       if(predicate())return;
       await pause(400);
     }
@@ -43,13 +43,18 @@ export async function recoveryTests(base,mail,db,compose){
     await b.register();
     await invite();
     assert.deepEqual(await a.request('reset'),await absent.request('reset'));
-    await waitFor(()=>count("mail_attempts>0 AND mail_accepted IS NULL AND mail_due<now()+interval '40 seconds'")===3,
-      'Expected three recoverable delivery failures');
-    // Reschedule the jobs on the isolated clock to avoid waiting out the backoff.
-    for(const where of [tickets,invites])change(where,"mail_due=now()+interval '10 minutes'");
+    // Park each failed job during backoff. DNS timeouts can otherwise let the
+    // first job enter its next 60-second lease while another is still sending.
+    await waitFor(()=>{
+      for(const where of [tickets,invites])
+        change(where+" AND mail_attempts>0 AND mail_accepted IS NULL AND mail_seed IS NOT NULL AND mail_due<now()+interval '40 seconds'",
+          "mail_due=now()+interval '10 minutes'");
+      return count("mail_attempts>0 AND mail_accepted IS NULL AND mail_due>now()+interval '5 minutes'")===3;
+    },'Expected three recoverable delivery failures');
   }finally{compose(['start','mail']);}
   mail='http://'+compose(['port','mail','8025']);
-  for(const where of [tickets,invites])change(where,'mail_due=now()');
+  // If an in-flight retry completed while Mailpit started, leave its receipt intact.
+  for(const where of [tickets,invites])change(where+' AND mail_accepted IS NULL AND mail_seed IS NOT NULL','mail_due=now()');
   await waitFor(()=>count('mail_attempts>=2 AND mail_accepted IS NOT NULL AND mail_seed IS NULL AND mail_due IS NULL')===3,
     'Mail delivery did not recover');
   const verify=[],reset=[],join=[];

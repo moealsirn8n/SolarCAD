@@ -260,6 +260,8 @@ See the [15C reference calculations](phase-15c.md), [15D permission checks](phas
 
 Each phase needs evidence for its own scope. Existing features provide the baseline for review. Record unfinished items and carry them forward through pilot testing.
 
+The [15I and 15J pilot guide](phase-15i-j.md) covers getting started, enrollment controls, feedback and owner decisions. Automated test results are separate from pilot feedback. Human testing and a decision on wider access remain open.
+
 ### Interface review during 15B and 15J
 
 The [15B.1–15B.3 guide](phase-15b-workspace.md) covers the ribbon, shared workspace and project changes. The [15B.4–15B.6 guide](phase-15b-designer.md) covers precision positioning, parallel cable routing and adjustable 3D supports. The [15B.7–15B.9 guide](phase-15b-engineering.md) covers equipment screening, revision comparisons and customer proposals. The [15B.10–15B.12 guide](phase-15b-review.md) covers design reviews, administration and usability checks. Pilot feedback is still needed.

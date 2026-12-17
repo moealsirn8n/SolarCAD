@@ -10,7 +10,7 @@ import summary from '../../../.local/reference-summary.json';
 import { StatusPanel } from './workspace/StatusPanel';
 import './style.css';
 import {Shell} from './Shell';
-import Projects from './projects/Projects';
+const Projects=lazy(()=>import('./projects/Projects'));
 import {ClientLink} from './editor/revisions/Presentation';
 import Designer from './editor/Designer';
 import './platform.css';
@@ -57,17 +57,20 @@ function App() {
   </>;
 }
 
+const Product=lazy(()=>import('./pilot/Product'));
+const Feedback=lazy(()=>import('./pilot/Feedback'));
 const Reviews=lazy(()=>import('./workspace/ReviewQueue'));
 const Reports=lazy(()=>import('./reports/Reports').then(m=>({default:m.Reports})));
 const path=location.pathname;
 createRoot(document.getElementById('root')!).render(<StrictMode>
-  {path==='/present'?<ClientLink/>:path==='/overview'?<App/>:<AccountGate>{user=>
-    /^\/(projects|locations|catalog|reviews|reports|dashboard|clients|search|workspace|drawings|login|register|billing|team|account)(\/|$)/.test(path)?
+  {/^\/(product|help|pricing|terms|privacy)\/?$/.test(path)?<Suspense fallback={<p>Opening SolarCAD…</p>}><Product/></Suspense>:path==='/present'?<ClientLink/>:path==='/overview'?<App/>:<AccountGate>{user=>
+    /^\/(start|feedback|projects|locations|catalog|reviews|reports|dashboard|clients|search|workspace|drawings|login|register|billing|team|account)(\/|$)/.test(path)?
       <Shell user={user}>
         {path.replace(/\/$/,'')==='/billing'?<Billing user={user}/>:path==='/team'||path==='/account'?<Settings user={user}/>:
+          /^\/feedback\/?$/.test(path)?<Suspense fallback={<p>Loading feedback…</p>}><Feedback user={user}/></Suspense>:
           /^\/reviews\/?$/.test(path)?<Suspense fallback={<p>Loading reviews…</p>}><Reviews user={user}/></Suspense>:
           /^\/reports\/?$/.test(path)?<Suspense fallback={<p>Loading reports…</p>}><Reports user={user}/></Suspense>:
-          path==='/drawings'?<Workspace user={user}/>:<Projects user={user}/>}
+          path==='/drawings'?<Workspace user={user}/>:<Suspense fallback={<p>Opening projects…</p>}><Projects user={user}/></Suspense>}
       </Shell>:
     <Designer user={user} existing={path.match(/^\/designs\/([^/]+)\/(?:layout|3d|analysis|revisions|exports)\/?$/)?.[1]}/>
   }</AccountGate>}

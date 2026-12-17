@@ -1,6 +1,84 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/pilot": {
+      "get": {
+        "operationId": "PilotController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "Private beta"
+        ]
+      },
+      "post": {
+        "operationId": "PilotController_record",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "Private beta"
+        ]
+      }
+    },
+    "/api/v1/pilot/{id}": {
+      "get": {
+        "operationId": "PilotController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "Private beta"
+        ]
+      }
+    },
+    "/api/v1/auth/enrollment": {
+      "get": {
+        "operationId": "AuthController_enrollment",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "operationId": "AuthController_register",

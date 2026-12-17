@@ -10,7 +10,7 @@ const browser=process.argv.includes('--browser');
 const benchmark=process.argv.includes('--benchmark');
 const backup=process.argv.slice(2).find(arg=>arg!=='--browser'&&arg!=='--benchmark');
 const secret=()=>randomBytes(32).toString('hex');
-const env={...process.env,PLATFORM_PASSWORD:secret(),BILLING_WEBHOOK_SECRET:secret(),EXPORT_PASSWORD:secret(),POSTGRES_PASSWORD:secret(),RUNTIME_PASSWORD:secret(),READINESS_TOKEN:secret(),IDENTITY_PASSWORD:secret(),AUTH_SECRET:secret(),MAIL_PORT:'0',WEB_PORT:'0',API_PORT:'0'};
+const env={...process.env,SOLARCAD_INVITE_ONLY:'0',PLATFORM_PASSWORD:secret(),BILLING_WEBHOOK_SECRET:secret(),EXPORT_PASSWORD:secret(),POSTGRES_PASSWORD:secret(),RUNTIME_PASSWORD:secret(),READINESS_TOKEN:secret(),IDENTITY_PASSWORD:secret(),AUTH_SECRET:secret(),MAIL_PORT:'0',WEB_PORT:'0',API_PORT:'0'};
 if(images)Object.assign(env,{SOLARCAD_IMAGES:images,SOLARCAD_TAG:'latest'});
 const files=['-f','compose.yaml',...(images?['-f','compose.release.yaml']:[])];
 function compose(args,input){
@@ -110,6 +110,7 @@ try{
   await (await import('../tests/integration/exports.mjs')).checkExports(base,cookie,compose);
   await (await import('../tests/integration/platform.mjs')).platformTests(base,mail,db,env.BILLING_WEBHOOK_SECRET);
   mail=await (await import('../tests/integration/recovery.mjs')).recoveryTests(base,mail,db,compose);
+  const enroll=await (await import('../tests/integration/pilot.mjs')).prepareInvitation(base,mail);
   if(browser||benchmark){
     compose(['up','-d','--no-deps',images?'--no-build':'--build','--wait','web']);
     const url='http://'+compose(['port','web','80']);
@@ -120,6 +121,10 @@ try{
       assert.equal(result.status,0);
     }
   }
+  env.SOLARCAD_INVITE_ONLY='1';
+  compose(['up','-d','--no-deps','--no-build','--wait','--force-recreate','api']);
+  base='http://'+compose(['port','api','3000'])+'/api/v1';
+  await enroll(base);
   compose(['stop','postgres']);
   // Flush close events from pooled HTTP clients blocked by synchronous Compose calls.
   await new Promise(resolve=>setTimeout(resolve,100));

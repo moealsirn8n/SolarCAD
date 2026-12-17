@@ -5,6 +5,8 @@ import './shell.css';
 import {useWorkspaceChrome} from './workspace/WorkspaceChrome';
 
 const icons={
+  start:'M4 3v18m0-17h14l-3 5 3 5H4',
+  feedback:'M3 4h18v13H9l-6 4zM7 9h10M7 13h6',
   dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   projects:'M3 6a1 1 0 011-1h6l2 2h8a1 1 0 011 1v11H3zM3 10h18',
   locations:'M12 22Q4 14 4 10a8 8 0 1116 0q0 4-8 12zM15 10a3 3 0 11-6 0 3 3 0 016 0',
@@ -27,7 +29,7 @@ function Glyph({name}:{name:Icon}){
 }
 const groups:[string,[Icon,string][]][]=[
   ['Workspace',[['dashboard','Dashboard'],['projects','Projects'],['locations','Locations'],['drawings','Drawings'],['reviews','Reviews'],['reports','Reports'],['search','Search']]],
-  ['Resources',[['catalog','Equipment'],['clients','Clients']]],
+  ['Resources',[['catalog','Equipment'],['clients','Clients'],['start','Get started'],['feedback','Beta feedback']]],
   ['Company settings',[['team','Team'],['billing','Billing'],['account','Profile']]]
 ];
 export function Shell({user,children}:{user:Account;children:ReactNode}){

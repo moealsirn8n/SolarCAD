@@ -5,6 +5,7 @@ import type {Request,Response} from 'express';
 import {z} from 'zod';
 import * as argon from 'argon2';
 import {cookies,Current,session,SessionGuard} from './access';
+import {checkInvitation} from './invitation';
 import {Delivery,issue} from './delivery';
 import {IdentityStore,createOrganization,digest,token,seal,totp,grants,type Principal,type Client} from './store';
 
@@ -43,12 +44,18 @@ async function redeem(tx:Client,purpose:string,raw:string){
 @Controller('auth')
 export class AuthController {
   constructor(private readonly store:IdentityStore,private readonly delivery:Delivery){}
+  @Get('enrollment')
+  enrollment(){return {inviteOnly:process.env.SOLARCAD_INVITE_ONLY==='1'};}
   @Post('register')
   @Throttle({default:{limit:30,ttl:60000}})
   async register(@Body() body:unknown){
-    const data=read(z.object({email,password,name,organization:name,kind:z.enum(['Individual','Company'])}),body);
+    const data=read(z.object({email,password,name,organization:name,kind:z.enum(['Individual','Company']),invite:z.string().max(100).optional()}),body);
+    const restricted=this.enrollment().inviteOnly;
+    if(restricted&&!data.invite)throw new ForbiddenException('Open your invitation to join the private beta.');
     const pass=await hash(data.password);
     await this.store.tx(async tx=>{
+      // Keep the invitation for the separate, verified membership acceptance.
+      if(restricted)await checkInvitation(tx,data.email,data.invite!);
       const result=await tx.query('INSERT INTO accounts(email,name,password) VALUES($1,$2,$3) ON CONFLICT(email) DO NOTHING RETURNING id',[data.email,data.name,pass]);
       if(!result.rowCount)return;
       const id=result.rows[0].id;

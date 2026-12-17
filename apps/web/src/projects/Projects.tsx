@@ -10,6 +10,7 @@ import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import type {ProjectData,SiteData,ClientData} from '../../../api/src/project-fields';
 import type {Model,Equipment} from '../../../api/src/catalog';
 import {cleanLabel,siteLabel,isLink} from '../names';
+import GettingStarted,{StartHint} from '../pilot/GettingStarted';
 import {Workspace} from '../workspace/Workspace';
 import {SiteFields,PinMap} from './SiteFields';
 import {useRef} from 'react';
@@ -383,6 +384,7 @@ function Browse({index}:{index:Index}){
 }
 function Dashboard({index,user,open,write}:Common&{user:Account}){
   return <div className="stack">
+    {!index.projects.some(p=>!p.data.archived)&&<StartHint user={user}/>}
     <Portfolio user={user} dashboard index={index} create={write?()=>open({type:'project'}):undefined}/>
     <Workspace user={user}/>
     <SitesMap index={index} sites={index.sites}/>
@@ -559,7 +561,13 @@ export default function Projects({user}:{user:Account}){
     {section==='catalog'?library?<>{id&&<p><a href="/catalog">← Equipment library</a></p>}<Catalog user={user} library={library} q={q}
       search={search} submit={submit} write={write}/></>:!error&&<p role="status">Loading equipment…</p>:!index?!error&&<p role="status">Loading workspace…</p>:
       id?project?<ProjectView {...common} index={index} p={project} site={site} detail={detail} user={user} library={library} submit={submit} run={run}/>:<p>Project or site unavailable in this workspace.</p>:
-      section==='projects'?<Portfolio user={user} index={index} create={write?()=>open({type:'project'}):undefined}/>:section==='clients'?<Clients index={index} {...common}/>:
+      section==='start'?<GettingStarted index={index} user={user} create={()=>open({type:'project'})} practice={async name=>{
+        const pid=uid();
+        await put('projects/'+pid,{version:0,data:{name,reference:'PV-'+pid.slice(0,8).toUpperCase(),client:'',application:'RESIDENTIAL',
+          system:'ON_GRID',brief:'Practice project with fictional site data.',archived:false},
+          initialSite:{name:'Practice roof',address:'1 Sample Lane',latitude:null,longitude:null,elevation:null,timezone:'',source:'Manual'}});
+        location.assign('/projects/'+pid+'/visual-designer');
+      }}/>:section==='projects'?<Portfolio user={user} index={index} create={write?()=>open({type:'project'}):undefined}/>:section==='clients'?<Clients index={index} {...common}/>:
       section==='search'||section==='locations'?<Browse index={index}/>:
       <Dashboard index={index} {...common} user={user}/>}
     </fieldset>

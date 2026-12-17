@@ -7,8 +7,15 @@ export function AccountGate({children}:{children:(user:Account)=>ReactNode}){
   const [page,setPage]=useState(location.pathname==='/register'?'register':'login');
   const [notice,setNotice]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [address,remember]=useState(''),[retry,offer]=useState(''),[inbox,setInbox]=useState('');
+  const [restricted,restrict]=useState<boolean>();
   const [link]=useState(()=>new URLSearchParams(location.hash.slice(1)));
   const invite=link.get('invite')||sessionStorage.getItem('sc.invite');
+  useEffect(()=>{
+    // A second link opened in this tab can change only /account's fragment.
+    const follow=()=>{if(/^#(invite|verify|reset)=/.test(location.hash))location.reload();};
+    window.addEventListener('hashchange',follow);
+    return ()=>window.removeEventListener('hashchange',follow);
+  },[]);
   useEffect(()=>{
     if(invite)sessionStorage.setItem('sc.invite',invite);
     if(location.hash)history.replaceState(null,'',location.pathname+location.search);
@@ -21,6 +28,14 @@ export function AccountGate({children}:{children:(user:Account)=>ReactNode}){
       setMe(user);
     }).catch(()=>setMe(null));
   },[]);
+  useEffect(()=>{
+    if(me!==null||invite)return;
+    const controller=new AbortController();
+    void fetch('/api/v1/auth/enrollment',{signal:controller.signal,cache:'no-store'})
+      .then(r=>r.ok?r.json():Promise.reject()).then(data=>restrict(data.inviteOnly!==false))
+      .catch(()=>{if(!controller.signal.aborted)restrict(true);});
+    return ()=>controller.abort();
+  },[me,invite]);
   function show(value:string){offer('');setInbox('');setPage(value);setNotice('');setError('');}
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setBusy(true);setError('');setNotice('');
@@ -29,13 +44,14 @@ export function AccountGate({children}:{children:(user:Account)=>ReactNode}){
     try{
       if(me&&invite){
         await call('team/accept',{code:invite});
-        sessionStorage.removeItem('sc.invite');location.assign('/workspace');return;
+        sessionStorage.removeItem('sc.invite');location.assign('/start');return;
       }
       if(page==='login'){
         const result=await call('auth/login',data);
         if(result.recovered){location.assign('/account?recovered');return;}
-        location.assign(invite?'/account':/^\/(designs|projects|locations|catalog|clients|reviews|dashboard|search|drawings|billing|admin)\//.test(location.pathname+'/')?location.pathname:'/workspace');return;
+        location.assign(invite?'/account':/^\/(start|feedback|designs|projects|locations|catalog|clients|reviews|reports|dashboard|search|drawings|billing|admin)\//.test(location.pathname+'/')?location.pathname:'/workspace');return;
       }
+      if(page==='register'&&invite)data.invite=invite;
       const request=['forgot','resend'].includes(page);
       const result=await call('auth/'+(request?'request-link':page),request?{...data,purpose:page==='forgot'?'reset':'verify'}:
         page==='verify'||page==='reset'?{...data,code:link.get(page)}:data);
@@ -47,12 +63,13 @@ export function AccountGate({children}:{children:(user:Account)=>ReactNode}){
     }catch(err){setError((err as Error).message);}
     finally{setBusy(false);}
   }
-  if(me===undefined)return <div className="account-wait">Opening SolarCAD…</div>;
+  if(me===undefined||(!me&&!invite&&page==='register'&&restricted===undefined))return <div className="account-wait">Opening SolarCAD…</div>;
   if(me&&!invite)return children(me);
   const labels:Record<string,string>={login:'Sign in',register:'Create account',verify:'Verify email',reset:'Set new password',forgot:'Send reset link',resend:'Resend verification'};
-  const title=me?'Accept invitation':labels[page];
+  const gated=restricted&&page==='register'&&!invite;
+  const title=me?'Accept invitation':gated?'Invitation required':labels[page];
   return <main className="signin">
-    <div className="signin-brand"><img src="/mark.svg" width="40" alt=""/>SolarCAD</div>
+    <a href="/product" className="signin-brand"><img src="/mark.svg" width="40" alt=""/>SolarCAD</a>
     <section>
       <p className="kicker">Solar engineering workspace</p>
       <h1>{title}</h1>
@@ -65,9 +82,9 @@ export function AccountGate({children}:{children:(user:Account)=>ReactNode}){
       </div>}
       {error&&<p role="alert">{error}</p>}
       {error&&['verify','reset'].includes(page)&&<button onClick={()=>show(page==='verify'?'resend':'forgot')}>Request a new link</button>}
-      {error&&me&&invite&&<p>Check the invited email address or ask your workspace manager to resend the invitation.</p>}
+      {error&&invite&&<p>Check the invited email address or ask your workspace manager to resend the invitation.</p>}
       {['forgot','resend'].includes(page)&&<p>Enter your SolarCAD email. This replaces any previous {page==='forgot'?'reset':'verification'} link.</p>}
-      <form key={page} onSubmit={submit}>
+      {gated?<p>Open your newest workspace invitation to create an account. If you need an invitation, ask your workspace manager.</p>:<form key={page} onSubmit={submit}>
         {!me&&<>
           {page==='register'&&<>
             <label>Full name<input name="name" autoComplete="name" required maxLength={80}/></label>
@@ -82,11 +99,14 @@ export function AccountGate({children}:{children:(user:Account)=>ReactNode}){
           {page==='verify'&&<p>Confirm your email address to activate your account.</p>}
         </>}
         <button className="primary" disabled={busy}>{busy?'Working…':title}</button>
-      </form>
+      </form>}
+      {restricted&&page==='login'&&<p>New to SolarCAD? Open the link in your invitation to join the free private beta.</p>}
       {me?<><button onClick={logout}>Switch account</button><button onClick={()=>{sessionStorage.removeItem('sc.invite');location.assign('/workspace');}}>Dismiss invitation</button></>:
-      page==='login'?<div className="account-links"><button onClick={()=>show('register')}>Create account</button>
+      page==='login'?<div className="account-links">{(invite||restricted===false)&&<button onClick={()=>show('register')}>Create account</button>}
         <button onClick={()=>show('forgot')}>Forgot password?</button>
         <button onClick={()=>show('resend')}>Resend verification</button></div>:<button onClick={()=>show('login')}>Back to sign in</button>}
+      {!me&&invite&&<button onClick={()=>{sessionStorage.removeItem('sc.invite');location.assign('/login');}}>Dismiss invitation</button>}
     </section>
+    <nav className="signin-links" aria-label="SolarCAD information"><a href="/product">Tour</a><a href="/pricing">Pricing</a><a href="/help">Help</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav>
   </main>;
 }

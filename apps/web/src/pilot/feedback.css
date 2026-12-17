@@ -1,0 +1,30 @@
+.pilot-board .card+.card{margin-top:18px}
+.pilot-board .bar,.pilot-task,.pilot-entry summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pilot-board .actions,.start-guide .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pilot-board .bill-row,.start-guide .bill-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pilot-board [role=alert],.start-guide [role=alert]{color:#962c24}
+.pilot-totals,.pilot-filters{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0}
+.pilot-totals>div{padding:16px;background:#edf6f3;color:#28564c;border-radius:9px;font-size:14px}
+.pilot-totals strong{display:block;font-size:21px;color:#10423a;margin-bottom:3px}
+.pilot-totals [data-blocked=true],.pilot-severity:is([data-severity=Critical],[data-severity=High]){background:#fff1e7;color:#932b18}
+.pilot-filters{grid-template-columns:2fr 1fr 1fr;margin:0}
+.pilot-board details{border-top:1px solid #dce5e1;padding:15px 0}
+.pilot-task,.pilot-version{border-top:1px solid #dce5e1;padding:14px 0;font-size:14px}
+.pilot-task>div,.pilot-entry summary b{flex:1 1 230px;min-width:0}
+.pilot-task p{margin:4px 0}
+.pilot-entry summary::before{content:'›';font-size:20px;line-height:1}
+.pilot-entry[open] summary::before{transform:rotate(90deg)}
+.pilot-entry summary b{color:#193944;font-size:15px}
+.pilot-entry small{color:#526467;font-size:13px}
+.pilot-label,.pilot-severity{font-size:12px;border-radius:5px;color:#335773;background:#e8f0f6;padding:4px 8px}
+.pilot-label:is([data-state=Verified],[data-state=Passed]){background:#ddf4e9;color:#116544}
+.pilot-label[data-state=Withdrawn]{background:#eceef0;color:#5d6875}
+.pilot-evidence{display:grid;gap:10px;font-size:14px;padding:14px;background:#f6f9f9;border-radius:8px;margin:12px 0}
+.pilot-evidence dt{font-weight:700}
+.pilot-evidence dd{margin:4px 0;white-space:pre-wrap;line-height:1.5}
+@media(max-width:770px){
+  .pilot-totals,.pilot-filters{grid-template-columns:1fr;gap:5px}
+  .pilot-totals>div{display:flex;align-items:center;gap:12px;padding:10px}
+  .pilot-filters label{margin:5px 0}
+  .pilot-entry summary{justify-content:start}
+}

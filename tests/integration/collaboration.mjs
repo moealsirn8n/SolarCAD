@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {checkPrivateReport,checkPilot} from './pilot.mjs';
 import {mailCode} from './identity.mjs';
 
 export async function checkCollaboration(base,mail,db){
@@ -42,8 +43,10 @@ export async function checkCollaboration(base,mail,db){
   await other(path,{version:1,action:'Duplicate',name:'copy'},404);
   await other(lock,{version:1,action:'acquire'},404,'PUT');
   const {roles}=await owner('team'),role=name=>roles.find(r=>r.name===name).id;
+  await checkPrivateReport(owner,other,account);
   await owner('team/invite',{email,role:role('Viewer')});
   await other('team/accept',{code:await mailCode(mail,email,'invite')});
+  await checkPilot(owner,other,account);
   await other(path,{version:1,action:'Comment',body:'Should be denied'},403);
   await other(estimate,{version:1,revision:1,action:'delete'},403,'PUT');
   console.log('Commercial estimates are isolated across organizations and viewer edits are rejected.');
