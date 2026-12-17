@@ -147,3 +147,39 @@ test('portfolio progress, copy presets, comparison baseline and archive recovery
   await expect(page.locator('.directory-table tbody tr').first()).toContainText('Other project');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
 });
+
+test('compare an earlier revision with a zero yield study and a design without a study',async({page})=>{
+  const project=randomUUID(),id=randomUUID(),run=randomUUID();
+  const put=async(path:string,data:object)=>{
+    const response=await page.request.put('/api/v1/'+path,{data});
+    expect(response.status(),await response.text()).toBe(200);
+  };
+  const data={name:'Revision example',reference:'REV-1',client:'Acme',system:'ON_GRID',brief:'',archived:false};
+  const initialSite={name:'Office',address:'Main Street',latitude:25,longitude:55,elevation:null,timezone:'',source:'Manual'};
+  await put('projects/'+project,{version:0,data,initialSite});
+  const index:Index=await (await page.request.get('/api/v1/projects')).json();
+  const site=index.sites.find(s=>s.project===project)!.id;
+  const panels=[120,320].map(x=>({id:randomUUID(),x,y:100,landscape:false}));
+  const drawing={site,name:'East',inverters:[{id:randomUUID(),x:750,y:350}],panels,strings:[]};
+  const path='drawings/'+id;
+  await put(path,{version:0,drawing});
+  const inputs={latitude:25,longitude:55,timezone:'Asia/Dubai',year:2026,source:'Zero irradiation fixture',loss:12,efficiency:96,
+    gamma:-.35,ac:10,albedo:.2,obstacles:true,weather:Array(12).fill({ghi:0,diffuse:25,cell:32})};
+  await put(path+'/analysis/'+run,{name:'Zero example',version:1,inputs});
+  await put(path,{version:1,drawing:{...drawing,name:'East revised',panels:panels.slice(0,1)}});
+  await put('drawings/'+randomUUID(),{version:0,drawing:{...drawing,name:'West'}});
+  await page.goto('/projects/'+project+'/design-alternatives');
+  await page.getByRole('button',{name:'Compare all'}).click();
+  const table=page.locator('.option-metrics');
+  await expect(table).toContainText('Older revisions only');
+  await expect(table).toContainText('No saved run');
+  await page.getByLabel('Revision for East revised').selectOption('1');
+  await expect(table.getByRole('row').filter({hasText:'Annual AC'})).toContainText('0');
+  await expect(table.getByRole('row').filter({hasText:'Annual AC'})).toContainText('—');
+  await page.getByLabel('Monthly metric').selectOption('shadeLoss');
+  await expect(page.locator('.study-months tbody tr')).toHaveCount(12);
+  await expect(page.locator('.study-months tbody tr').first()).toContainText('0');
+  const [file]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download comparison'}).click()]);
+  expect(await file.failure()).toBeNull();
+  await expect(page.getByRole('link',{name:'Energy report · v1'})).toHaveAttribute('href',new RegExp(run));
+});

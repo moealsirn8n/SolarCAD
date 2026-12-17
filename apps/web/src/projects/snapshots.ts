@@ -29,3 +29,8 @@ const getDrawing=(key:string)=>{
 export function useSnapshot(id:string,version:number){
   return useResource(id&&version>0?id+'/'+version:'',getDrawing);
 }
+
+export const studiesOf=(id:string)=>call<import('../../../api/src/drawings/yield').Run[]>('drawings/'+id+'/analysis');
+export function reportLink(id:string,version:number,run?:string){
+  return '/reports?'+new URLSearchParams({drawing:id,version:String(version),...(run?{run,type:'energy'}:{})});
+}

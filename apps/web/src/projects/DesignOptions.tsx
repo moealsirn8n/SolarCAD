@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {call} from '../session';
 import type {Index,Project,Design} from './Projects';
-import type {Run} from '../../../api/src/drawings/yield';
+import {Comparison} from './SimulationComparison';
 import './design-options.css';
 
 interface Context {
@@ -112,50 +112,6 @@ export function CopyProject({project,sites,rows,put,run,projects,plans}:Context&
 }
 
 const fmt=(n:number)=>n.toLocaleString(undefined,{maximumFractionDigits:2});
-function Comparison({designs}:{designs:Design[]}){
-  const [runs,setRuns]=useState<Record<string,Run[]|null>>({});
-  const [chosen,pick]=useState<Record<string,string>>({});
-  const ids=designs.map(d=>d.id).sort().join(',');
-  useEffect(()=>{
-    let active=true;
-    for(const id of ids.split(',')){
-      call<Run[]>('drawings/'+id+'/analysis').then(data=>{
-        if(active)setRuns(old=>({...old,[id]:data.filter(r=>!r.archived)}));
-      }).catch(()=>{if(active)setRuns(old=>({...old,[id]:null}));});
-    }
-    return ()=>{active=false;};
-  },[ids]);
-  const current=designs.map(d=>{
-    const all=runs[d.id],valid=all?.filter(r=>r.version===d.version);
-    const run=valid?.find(r=>r.id===chosen[d.id])??valid?.[0];
-    return {d,valid,run,state:all===undefined?'Loading…':all===null?'Unavailable':all.length?'Older revisions only':'No saved run'};
-  });
-  const different=new Set(current.filter(c=>c.run).map(c=>JSON.stringify([c.run!.result.method,c.run!.inputs]))).size>1;
-  const base=current[0].run?.result.ac;
-  const first=current[0].d;
-  const capacity=first.watts*first.modules/1000;
-  return <section className="card"><h2>Compare alternatives</h2>
-    <p>Compare current revisions against <b>{first.name}</b>. Choose a saved simulation for each design.</p>
-    {different&&<p role="status">Simulation inputs or methods differ. Check weather, location and loss settings before drawing conclusions.</p>}
-    <div className="scroll"><table className="option-metrics"><thead><tr><th>Design</th>{current.map(({d})=>
-      <th key={d.id}>{d.name} · v{d.version}</th>)}</tr></thead>
-      <tbody><tr><th>DC change (kWp)</th>{current.map(({d},i)=>{
-        const delta=d.watts*d.modules/1000-capacity;
-        return <td key={d.id}>{i? (delta>0?'+':'')+fmt(delta):'Baseline'}</td>;
-      })}</tr>
-      <tr><th>Simulation</th>{current.map(({d,valid,run,state})=><td key={d.id}>
-        {run?<select aria-label={'Simulation for '+d.name} value={run.id} onChange={e=>pick({...chosen,[d.id]:e.target.value})}>
-          {valid?.map(r=><option key={r.id} value={r.id}>{r.name} · {new Date(r.created).toLocaleDateString()}</option>)}</select>:state}
-        <a href={'/designs/'+d.id+'/analysis'}>Open analysis</a></td>)}</tr>
-        {(['DC capacity (kWp)','Modules','Strings','Inverters','AC capacity (kW)','DC / AC','Source','Annual AC (kWh)','Difference (kWh)','Specific yield (kWh/kWp)','Shading loss (kWh)','Clipping (kWh)']).map((label,i)=>
-          <tr key={label}><th>{label}</th>{current.map(({d,run})=>{
-            const ac=d.acKw==null?null:d.acKw*d.inverters,dc=d.modules*d.watts/1000;
-            const n=[dc,d.modules,d.strings,d.inverters,ac,ac?dc/ac:null,run&&run.inputs.source+' · '+run.inputs.year,
-              run?.result.ac,run&&base!=null?run.result.ac-base:null,run?.result.specific,run?.result.shadeLoss,run?.result.clipping][i];
-            return <td key={d.id}>{typeof n==='number'?fmt(n):n??'—'}</td>;
-          })}</tr>)}
-      </tbody></table></div></section>;
-}
 
 export function Alternatives({project,sites,rows,put,run,write}:Context&{write:boolean}){
   const active=rows.filter(r=>!r.archived);

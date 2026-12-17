@@ -61,3 +61,11 @@
  .sc-page .projects .option-metrics tr>:first-child{position:static}
  .sc-page .projects .option-baseline select{display:block;max-width:100%}
 }
+
+.sc-page .projects .simulation-comparison .bar{margin:14px 0}
+.sc-page .projects .simulation-comparison select{display:block;width:210px;max-width:64vw;margin:6px 0}
+.simulation-comparison td a{display:block}
+.study-warning{background:#fff5d8;color:#784400;border-left:3px solid #dc9a26;padding:10px}
+.sc-page .projects .study-months td{min-width:150px;position:relative;text-align:right;font-variant-numeric:tabular-nums;isolation:isolate}
+.study-months td i{position:absolute;inset:15% auto 15% 0;background:#b6e9de;z-index:-1;border-radius:0 4px 4px 0}
+.study-months td:nth-child(odd) i{background:#c0e1fa}

@@ -21,7 +21,7 @@ export function checkDrawing(d:Drawing){
     'DC / AC':ac.acKw?(dc/ac.acKw).toFixed(2):'—',
     'MPPTs / inputs per inverter':trackers+' / '+(d.equipment?.mpptInputs?.reduce((a,b)=>a+b,0)??trackers),
     'Primary modules per string':range?range.min+'–'+range.max+(range.thermal?' · thermal':' · STC'):'—',
-    'Connected strings':strings.filter(r=>r.inv).length+' / '+strings.length,
+    'Connected strings':strings.filter(r=>r.inv>=0&&r.n>0).length+' / '+strings.length,
     'Max applied DC drop':drops.length?Math.max(...drops).toFixed(2)+'%':'—',
     'Limit / missing / review':[limits,missing,findings.length-limits-missing].join(' / ')
   };
