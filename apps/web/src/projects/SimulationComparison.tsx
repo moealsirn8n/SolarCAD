@@ -19,7 +19,7 @@ async function getSnapshots(key:string){
 }
 const fmt=(n:number)=>n.toLocaleString(undefined,{maximumFractionDigits:3});
 const note='Preliminary results. Dashes indicate unavailable values. Losses are reported individually and may use different energy bases.';
-export function Comparison({designs}:{designs:Design[]}){
+export default function Comparison({designs}:{designs:Design[]}){
   const [versions,select]=useState<Record<string,number>>({});
   const [chosen,pick]=useState<Record<string,string>>({});
   const [metric,plot]=useState<Metric>('ac');

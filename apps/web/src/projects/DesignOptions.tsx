@@ -1,8 +1,9 @@
-import {useEffect,useState} from 'react';
+import {lazy,Suspense,useEffect,useState} from 'react';
 import {call} from '../session';
 import type {Index,Project,Design} from './Projects';
-import {Comparison} from './SimulationComparison';
 import './design-options.css';
+
+const Comparison=lazy(()=>import('./SimulationComparison'));
 
 interface Context {
   project:Project;
@@ -177,7 +178,9 @@ export function Alternatives({project,sites,rows,put,run,write}:Context&{write:b
           <button className="primary">Create and open</button></div>
       </form>}
     </section>
-    {selected.length>=2&&<div id="comparison"><Comparison designs={selected}/></div>}
+    {selected.length>=2&&<div id="comparison">
+      <Suspense fallback={<p role="status">Loading comparison…</p>}><Comparison designs={selected}/></Suspense>
+    </div>}
     {!!archived.length&&<details className="card option-archive-list">
       <summary>Archived designs ({archived.length})</summary>
       {archived.map(d=><div className="bar" key={d.id}><span>{d.name} · v{d.version}</span>
