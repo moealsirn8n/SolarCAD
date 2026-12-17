@@ -10,7 +10,7 @@ function design(site){
   const regions=[0,500].map(x=>({id:uuid(),name:'Roof '+x,kind:'Roof face',margin:0,height:300,tilt:10,azimuth:180,
     points:[{x,y:0},{x:x+500,y:0},{x:x+500,y:800},{x,y:800}]}));
   const note=uuid();
-  return {site,name:'Handover test',panels,strings,inverters,roof:{width:1000,height:800,setback:50,regions},
+  return {site,name:'Handover test',numbering:{prefix:'QA-',start:10,digits:3,order:'Columns'},panels,strings,inverters,roof:{width:1000,height:800,setback:50,regions},
     dimensions:[{id:uuid(),kind:'Distance',anchors:[0,1].map(vertex=>({...regions[0].points[vertex],target:regions[0].id,vertex}))}],
     engineering:{schema:1,revision:1,trackers:[],combiners,equipment:[],conductors:[],routes:[]},
     sheet:{title:'Rooftop generation',company:'Test',author:'Designer',number:'D-01',notes:'Check equipment',
@@ -19,7 +19,7 @@ function design(site){
 
 // Called against a disposable Compose project only. Exercise the public JSON contract
 // and compare the persisted associations instead of inspecting the renderer's input.
-export async function checkExports(base,cookie){
+export async function checkExports(base,cookie,compose){
   const project=uuid(),site=uuid(),file='files/'+uuid(),drawing=design(site);
   const path='drawings/'+uuid(),out=path+'/exports';
   const request=(key,data,method=data?'PUT':'GET')=>fetch(base+'/'+key,{method,
@@ -59,6 +59,27 @@ export async function checkExports(base,cookie){
     assert.equal(download.status,200);
     const data=Buffer.from(await download.arrayBuffer());
     assert.equal(createHash('sha256').update(data).digest('hex'),job.sha);
+    assert.equal(job.manifest.engineeringStatus,'Preliminary');
+    if(job.manifest.format==='xlsx'){
+      // Read the delivered workbook, not the payload used to create it.
+      const verify=`
+from io import BytesIO
+from openpyxl import load_workbook
+import sys
+book=load_workbook(BytesIO(sys.stdin.buffer.read()))
+assert book['Panel schedule']['A2'].value=='QA-010'
+assert book['Panel schedule']['A3'].value=='QA-013'
+assert book['String schedule']['I2'].value=='QA-010 > QA-013 > QA-016 > QA-019 > QA-022 > QA-025'
+assert book['Electrical calculations']['B2'].value==294
+assert book['String schedule']['C2'].value==3
+assert all('Preliminary' in sheet.oddFooter.center.text for sheet in book)
+`;
+      compose(['exec','-T','exporter','python','-c',verify],data);
+    }
+    if(['svg','dxf'].includes(job.manifest.format)){
+      assert.match(data.toString(),/QA-013/);
+      assert.match(data.toString(),/Preliminary/);
+    }
     if(job.manifest.format==='svg')assert.doesNotMatch(data.toString(),/https?:\/\/(?:tile|[^/]+\.tile)\./);
     if(job.manifest.format!=='json')continue;
     const archive=JSON.parse(data);

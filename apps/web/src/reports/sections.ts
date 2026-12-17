@@ -29,8 +29,8 @@ export function engineering(r:ElectricalReport,materials:boolean):Table[]{
       ['Inverter',r.equipment?.inverter?.label],['Plant AC kW',r.ac.acKw],['AC current A',r.ac.acA],
       ['Cold module °C',r.climate?.coldC],['Hot module °C',r.climate?.hotC],['Nominal storage kWh',r.summary.nominalKwh],
       ['Feeder change %',r.feeder?.percent],['Feeder loss kW',r.feeder?.lossKw]]},
-    {title:'Strings',heads:['String','Inverter','MPPT','Modules','Voc V','Cold Voc V','Hot Vmp V','Imp A','Isc A'],rows:r.strings.map(({s,n,inv,voc,cold,hot,imp,isc})=>
-      [s.name,inv>=0?'INV-'+(inv+1):'Unassigned',s.mppt,n,voc,cold,hot,imp,isc])},
+    {title:'Strings',heads:['String','Inverter','MPPT','Port','Modules','Voc V','Cold Voc V','Hot Vmp V','Imp A','Isc A'],rows:r.strings.map(({s,n,inv,voc,cold,hot,imp,isc})=>
+      [s.name,inv>=0?'INV-'+(inv+1):'Unassigned',inv>=0?s.mppt:null,inv>=0?s.port??1:null,n,voc,cold,hot,imp,isc])},
     {title:'MPPT headroom',heads:['Inverter','MPPT','Strings','DC kWp','Voc V','Min Vmp V','Max Vmp V','Imp A','Isc A'],
       rows:r.margins.map(v=>[v.name,v.mppt,v.strings,v.kw,v.cold,v.hot,v.upper,v.imp,v.isc])},
     {title:'Cable schedule',heads:['Circuit','One way m','Area mm²','Drop %','Corrected A','Source'],

@@ -7,7 +7,7 @@ type Row=Sizing['rows'][number];
 type Route=Engineering['routes'][number];
 type Conductor=Engineering['conductors'][number];
 type Feed={id:string;label:string;rows:Row[]};
-export const scopeNote='Screening only. DC drop uses STC operating current and equal return length. AC assumes balanced loads. Battery, optimizer and protection coordination require specialist review. No jurisdiction or construction approval.';
+export const scopeNote='Preliminary engineering screening only. DC drop uses STC operating current and equal return length. AC assumes balanced loads. Battery, optimizer and protection coordination require specialist review. No jurisdiction or construction approval.';
 export function circuitFeeds(d:Doc,rows:Row[]){
   const feeds:Feed[]=[],outputs=new Map<string,Feed>();
   for(const row of rows){

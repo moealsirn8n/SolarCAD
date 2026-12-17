@@ -74,7 +74,7 @@ export function SheetCanvas({graph:g,sheet:t,selected,stamp,svg,pick,start,move,
       <text x={g.width-84} textAnchor="end" fontWeight="bold">{short(t.company,29)}</text>
       <text x={g.width-84} y="24" textAnchor="end">{'By '+short(t.author||'—',26)}</text>
       <text x={g.width-84} y="48" textAnchor="end">{g.report.rows.length} string{g.report.rows.length===1?'':'s'} · {g.report.inverters.length} inverter{g.report.inverters.length===1?'':'s'}</text>
-      <text y={height-g.footer-65} fontSize="12" fill={muted}>Green · Drawing circuits     Blue · Manual additions     ! · Review source     /     Schematic only · Verify before use</text>
+      <text y={height-g.footer-65} fontSize="12" fill={muted}>Green · Drawing circuits     Blue · Manual additions     ! · Review source     /     Preliminary schematic · Verify before use</text>
     </g>
   </svg>;
 }

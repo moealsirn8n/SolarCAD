@@ -81,7 +81,7 @@ export async function prepare(tx:Tx,s:Scope,id:string,options:Options){
   const project=await projectFor(tx,d.site);
   const identity=await brand(tx);
   const archive={schema:'solarcad.design/1',source:{id,version},drawing:d,attachments:refs};
-  const manifest={method:'SC-X1',id,version,format,...settings,status,project,...identity,label:rev.label,name:d.name,
+  const manifest={method:'SC-X1',engineeringStatus:'Preliminary',id,version,format,...settings,status,project,...identity,label:rev.label,name:d.name,
     saved:rev.created,generated:new Date(),units:'mm',layoutHash:hash(d),archiveHash:hash(archive),studyHash:run?hash(run):undefined,
     logoHash:logo?hash(logo):undefined,imagery:'Vector geometry only. No third-party basemaps or imagery included.'};
   const suffix={pdf:'drawings',json:'design',xlsx:'schedules',png:'sheet',svg:'sheet',dxf:'layout',report:'report',proposal:'proposal',handover:'handover'}[format];

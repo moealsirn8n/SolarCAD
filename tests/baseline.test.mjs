@@ -6,6 +6,7 @@ import './unit/flow-cases.mjs';
 import {differences} from '../apps/web/src/editor/revisionDiff.ts';
 import './unit/solar-cases.mjs';
 import './unit/engineering-cases.mjs';
+import './unit/phase15c.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { buildSeed } from '../scripts/reference-seed.mjs';

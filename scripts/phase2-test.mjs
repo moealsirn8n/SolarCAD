@@ -107,7 +107,7 @@ try{
   assert.equal(second.data[0].id,id);
   assert.notEqual(first.data[0].id,id);
   console.log('OpenAPI, DTO, request ID, version conflict and transactional events passed.');
-  await (await import('../tests/integration/exports.mjs')).checkExports(base,cookie);
+  await (await import('../tests/integration/exports.mjs')).checkExports(base,cookie,compose);
   await (await import('../tests/integration/platform.mjs')).platformTests(base,mail,db,env.BILLING_WEBHOOK_SECRET);
   if(browser||benchmark){
     compose(['up','-d','--no-deps',images?'--no-build':'--build','--wait','web']);

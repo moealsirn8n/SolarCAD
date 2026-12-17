@@ -140,7 +140,7 @@ class Paper:
         self.text(x,34,m['organization']+'   /   '+series,9,teal,True,span=w*.53-x)
         self.text(x,57,title,18,ink,True,span=w*.58-x)
         self.text(w-26,33,m['name'],12,ink,True,'right',w*.38)
-        self.text(w-26,53,f"{m['status']}   /   v{m['version']}   /   {m['paper']} landscape   /   {m['generated'][:10]}",9,muted,False,'right',w*.38)
+        self.text(w-26,53,f"Preliminary  /  {m['status']}   /   v{m['version']}   /   {m['paper']} landscape   /   {m['generated'][:10]}",9,muted,False,'right',w*.38)
         self.shape([(26,74),(w-26,74)],line,.8)
     def finish(self,caption):
         m,w,h=self.m,self.w,self.h

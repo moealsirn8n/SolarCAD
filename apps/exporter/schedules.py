@@ -7,6 +7,10 @@ from openpyxl.utils import get_column_letter
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 import ezdxf
 
+def panel_label(p):
+    # Older frozen export jobs may predate custom panel numbering.
+    return p.get('panelLabel') or 'P'+str(p['n'])
+
 def tables(m, data):
     d = data['archive']['drawing']
     scene = data['scene']
@@ -15,12 +19,12 @@ def tables(m, data):
         return f"{model['label']} R{model['version']}" if model else default
     equipment = d.get('equipment', {})
     panels, strings, devices, materials, routes = [], [], [], [], []
-    index = {p['id']:p['n'] for p in scene['panels']}
+    index = {p['id']:panel_label(p) for p in scene['panels']}
     frames = {p['id']:p['name'] for p in d.get('structures', [])}
     boxes = {b['id']:b['name'] for b in e['combiners']}
     for p in scene['panels']:
         s = p.get('string')
-        panels.append([f"P{p['n']}", pin(p.get('variant',equipment.get('module')), 'Reference'),
+        panels.append([panel_label(p), pin(p.get('variant',equipment.get('module')), 'Reference'),
                        p.get('variant',e['ratings'])['watts'],round(p['x']*10,3),round(p['y']*10,3),
                        'Landscape' if p['landscape'] else 'Portrait',frames.get(p.get('structureId'),'Free'),
                        d['strings'][s-1]['name'] if s else 'Unassigned',p.get('seq'),p['id']])
@@ -30,7 +34,7 @@ def tables(m, data):
         box = s.get('combiner',{})
         strings.append([s['name'],row['n'],round(row['power'],4),f'INV-{inv+1}' if inv>=0 else 'Unconnected',
                         s['mppt'] if inv>=0 else None,s.get('port',1) if inv>=0 else None,
-                        boxes.get(box.get('id'),'Direct' if inv>=0 else 'Unassigned'),box.get('input','-'),' > '.join('P'+str(index[n]) for n in s['panels'])])
+                        boxes.get(box.get('id'),'Direct' if inv>=0 else 'Unassigned'),box.get('input','-'),' > '.join(index[n] for n in s['panels'])])
     for t in e['trackers']:
         devices.append([t['name'],pin(equipment.get('inverter'),'Reference inverter'),1,
                         str(e['ratings']['acKw'])+' kW AC',str(len(t['inputs']))+' MPPT'])
@@ -96,6 +100,7 @@ def spreadsheet(m,data):
         ws.page_setup.fitToWidth=1
         ws.page_setup.fitToHeight=0
         ws.print_title_rows='1:1'
+        ws.oddFooter.center.text='Preliminary for review / v'+str(m['version'])
         widths=[len(t)+4 for t in headers]
         for i,row in enumerate([headers]+records,1):
             for col,item in enumerate(row,1):
@@ -153,7 +158,7 @@ def cad(m,data):
     for p in scene['panels']:
         rect(p,p['w'],p['h'],'PV')
         if m['sheets'][0]!='clean':
-            label='P'+str(p['n'])
+            label=panel_label(p)
             if m['sheets'][0] in ('strings','wiring') and p.get('string'):
                 label=f"S{p['string']}.{p['seq']}"
             if m['sheets'][0]=='mppt':
@@ -172,7 +177,7 @@ def cad(m,data):
     a=scene['outline']
     for p,q in zip(a,a[1:]+a[:1]):
         text((p['x']+q['x'])/2,(p['y']+q['y'])/2,str(round(10*((p['x']-q['x'])**2+(p['y']-q['y'])**2)**.5,1))+' mm','DIMENSIONS')
-    text(min(p['x'] for p in a),min(p['y'] for p in a)-55,m['name']+' / v'+str(m['version'])+' / mm')
+    text(min(p['x'] for p in a),min(p['y'] for p in a)-55,m['name']+' / v'+str(m['version'])+' / mm / Preliminary for review')
     doc.set_modelspace_vport(max(1000,(max(p['y'] for p in a)-min(p['y'] for p in a))*15),
                              center=(sum(p['x'] for p in a)*10/len(a),-sum(p['y'] for p in a)*10/len(a)))
     buf=StringIO()

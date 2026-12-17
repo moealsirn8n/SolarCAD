@@ -35,7 +35,7 @@ export function Presentation({view,close}:{view:View;close?:()=>void}){
     <section><div><h1>{view.name}</h1><p>{view.label||'Solar PV layout'}　·　{new Date(view.saved).toLocaleDateString()}</p></div>
       <Metrics view={view}/></section>
     <RoofPreview view={view}/>
-    <footer>●　PV array　　◇　Inverter<span>Read only　 /　 Installed capacity estimates</span></footer>
+    <footer>●　PV array　　◇　Inverter<span>Read only　 /　 Preliminary capacity estimates</span></footer>
   </main>;
 }
 export function ClientLink(){
