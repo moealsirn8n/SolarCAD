@@ -11,13 +11,14 @@ import '../../web/src/style.css';
 import '../../web/src/shell.css';
 import {AccountGate} from '../../web/src/AccountGate';
 import {call,logout,type Account} from '../../web/src/session';
-import {date,stamp,money,mb,PlanList,type Feature,type Plan,type Invoice,type Usage} from '../../web/src/Billing';
+import {date,stamp,money,mb,PlanList,Modal,type Feature,type Plan,type Invoice,type Usage} from '../../web/src/Billing';
 import {Edit,type Editor,type Organization,type Announcement,type Model} from './Editors';
 import './admin.css';
 import '../../web/src/platform.css';
 import {useWorkspaceChrome} from '../../web/src/workspace/WorkspaceChrome';
 
-type Log={id:string;created:string;email:string;org:string;org_id:string;action:string;detail?:unknown};
+import {AuditTrail,type Log} from './AuditTrail';
+import {OrganizationLimits,pressure} from './OrganizationLimits';
 type Job={id:string;org_id:string;created:string;progress:number;state:string;version:number;attempts:number;message:string;expires:string;bytes:number};
 type Dashboard={readiness:{overdue:number;mismatches:number;invoices:number;exceptions:number};organizations:Organization[];accounts:{id:string;name:string;email:string;verified:boolean;operator:boolean;disabled:boolean;created:string}[];
   plans:Plan[];features:Feature[];messages:Announcement[];catalog:Model[];invoices:Invoice[];
@@ -39,6 +40,7 @@ function Table({columns,rows}:{columns:string[];rows:ReactNode[][]}){
     <tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table>:<p>No matching records.</p>}</div>;
 }
 function Portal({user}:{user:Account}){
+  const [detail,inspect]=useState(''),[attention,onlyIssues]=useState(false);
   const [navQuery,findTab]=useState('');
   const filterEquipment=useEquipmentFilters();
   const view=useEquipmentView('admin');
@@ -67,15 +69,17 @@ function Portal({user}:{user:Account}){
     </section></div>;
   const d=data,org=(id:string)=>d.organizations.find(o=>o.id===id)?.name??'Platform';
   const match=(...values:unknown[])=>values.join(' ').toLowerCase().includes(search.toLowerCase().trim());
-  const orgs=d.organizations.filter(o=>match(o.name,o.owner,o.plan,o.status,o.id));
+  const orgs=d.organizations.filter(o=>match(o.name,o.owner,o.plan,o.status,o.id)&&(!attention||o.suspended||o.status==='past_due'||pressure(o)!=='Within limits'));
+  const selected=d.organizations.find(o=>o.id===detail);
+  const capacityButton=(o:Organization)=><button aria-label={'Inspect '+o.name+' · '+(o.owner||o.id)} onClick={()=>inspect(o.id)}>{pressure(o)}</button>;
   const sum=(key:keyof Usage)=>d.organizations.reduce((n,o)=>n+o.usage[key],0);
   const newEditor=(e:Editor)=>{fail('');tell('');edit(e);};
   const manage=(change:unknown,label:string)=>void act(change,label+'?');
   const table=(columns:string[],rows:ReactNode[][])=><Table columns={columns} rows={rows}/>;
   const stats=(items:[string,string|number,string][])=> <div className="op-metrics">{items.map(([label,n,page])=>
     <a key={label} href={path(page)}><small>{label}</small><strong>{n}</strong></a>)}</div>;
-  const usage=()=>table(['Organization','Projects','Designs','Seats','File storage','API calls / month'],orgs.map(o=>[
-    pair(o.name,o.plan+' v'+o.version),o.usage.projects,o.usage.designs,o.usage.seats,mb(o.usage.storage)+' MB',o.usage.api]));
+  const usage=()=>table(['Organization','Projects','Designs','Seats','File storage','API calls / month','Capacity'],orgs.map(o=>[
+    pair(o.name,o.plan+' v'+o.version),o.usage.projects,o.usage.designs,o.usage.seats,mb(o.usage.storage)+' MB',o.usage.api,capacityButton(o)]));
   const metrics=d.health.metrics;
   const health=()=> <div className="op-health">{[
     ['API','Responding'],['PostgreSQL','Connected'],['Export worker',d.health.exporter?'Connected':'Disconnected'],
@@ -89,8 +93,8 @@ function Portal({user}:{user:Account}){
         <section className="bill-box"><div className="bill-row"><h2>Platform health</h2><a href={path('System health')}>View system health →</a></div>{health()}</section>
         <section className="bill-box"><div className="bill-row"><h2>Organization activity</h2><a href={path('Organizations')}>Manage organizations →</a></div>{usage()}</section>
         <section className="bill-box"><h2>Recent administration</h2>{audit(d.audit.slice(0,6))}</section></>;
-      case 'Organizations':return table(['Organization','Created','Subscription','Status','Actions'],orgs.map(o=>[
-        pair(o.name,o.owner||'Local workspace'),date(o.created),o.plan+' v'+o.version,badge(o.suspended?'Suspended':'Active',!o.suspended),
+      case 'Organizations':return table(['Organization','Created','Subscription','Status','Capacity','Actions'],orgs.map(o=>[
+        pair(o.name,o.owner||'Local workspace'),date(o.created),o.plan+' v'+o.version,badge(o.suspended?'Suspended':'Active',!o.suspended),capacityButton(o),
         <div className="bill-tools"><button onClick={()=>newEditor({kind:'subscription',data:o})}>Change plan</button>
           <button onClick={()=>manage({action:'organization',id:o.id,suspended:!o.suspended},(o.suspended?'Restore ':'Suspend ')+o.name)}>{o.suspended?'Restore':'Suspend'}</button></div>]));
       case 'Users':return table(['User','Joined','Access','Status','Action'],d.accounts.filter(a=>match(a.email,a.name)).map(a=>[
@@ -166,13 +170,14 @@ function Portal({user}:{user:Account}){
           {metrics.alerts.map(v=><p key={v} className="op-alert" role="alert">{v}</p>)}
           <div className="op-health">{[['Requests',metrics.requests],['Median',metrics.p50+' ms'],['95th percentile',metrics.p95+' ms'],['Heap used',metrics.heapMb+' MB'],['Access denied',metrics.denied],['Rate limited',metrics.throttled],['Server errors',metrics.errors]].map(([label,v])=><div key={label}><small>{label}</small><strong>{v}</strong></div>)}</div>
         </section>}</>;
-      case 'Security events':return audit(d.security);
-      default:return audit(d.audit);
+      case 'Security events':
+      default:return <AuditTrail items={current==='Security events'?d.security:d.audit} organizations={d.organizations}
+        accounts={d.accounts} search={search} security={current==='Security events'}/>;
     }
   }
   function audit(items:Log[]){
-    return table(['When','Action','Organization','Actor'],items.filter(i=>match(i.action,i.email,org(i.org||i.org_id))).map(i=>[
-      stamp(i.created),i.detail?<details><summary>{i.action}</summary><pre>{JSON.stringify(i.detail,null,2)}</pre></details>:i.action,org(i.org||i.org_id),i.email||'System']));
+    return table(['When','Action','Organization','Actor'],items.filter(i=>match(i.action,i.email,org(i.org||i.org_id||''))).map(i=>[
+      stamp(i.created),i.detail?<details><summary>{i.action}</summary><pre>{JSON.stringify(i.detail,null,2)}</pre></details>:i.action,org(i.org||i.org_id||''),i.email||'System']));
   }
   return <div className={'sc-shell op-shell'+chrome.layout}>
     {chrome.skip}
@@ -200,7 +205,21 @@ function Portal({user}:{user:Account}){
         </div>
       </div>
       {error&&!editor&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
+      {(current==='Usage'||current==='Organizations')&&<div className="bill-row">
+        <label className="op-check"><input type="checkbox" checked={attention} onChange={e=>onlyIssues(e.target.checked)}/> Near or over limits, suspended or past due</label>
+        <small role="status">{orgs.length} of {d.organizations.length} organizations</small>
+      </div>}
       {content()}
+      {selected&&<Modal title="Organization details" close={()=>inspect('')}>
+        <div><h3>{selected.name}</h3><p>{selected.owner||'Local workspace'}</p><small>{selected.id}</small></div>
+        <b>{selected.plan} v{selected.version} · {selected.cycle} · {selected.suspended?'Suspended':selected.status}</b>
+        {selected.pending&&<small>Scheduled plan · {selected.pending}</small>}
+        <OrganizationLimits org={selected}/>
+        <div className="bill-tools"><a href={path('Audit log')+'&org='+selected.id}>Audit history</a>
+          <a href={path('Security events')+'&org='+selected.id}>Account history</a>
+          <button className="bill-primary" onClick={()=>{inspect('');newEditor({kind:'subscription',data:selected});}}>Change plan</button>
+        </div>
+      </Modal>}
       {editor&&<Edit editor={editor} close={()=>{if(!busy){edit(undefined);fail('');}}} busy={busy} submit={data=>void act(data)} error={error} plans={d.plans} features={d.features}/>}
     </div></div>
   </div>;

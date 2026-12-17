@@ -62,19 +62,19 @@ export class TeamController {
     return this.store.tx(async tx=>{
       const keys=(await tx.query('SELECT id,name,can_write,expires FROM workspace_keys WHERE account=$1 AND org_id=$2 AND workspace_id=$3 AND expires>now()',[p.id,p.org,p.workspace])).rows;
       if(!p.manage)return {keys,roles:[],members:[],invites:[]};
-      const roles=(await tx.query('SELECT id,name,can_write,can_manage FROM workspace_roles WHERE org_id=$1 ORDER BY name',[p.org])).rows;
+      const roles=(await tx.query('SELECT id,name,can_write,can_manage,can_review FROM workspace_roles WHERE org_id=$1 ORDER BY name',[p.org])).rows;
       const members=(await tx.query(`SELECT a.id,a.email,m.role FROM workspace_members m JOIN accounts a ON m.account=a.id
         JOIN organization_profiles o ON o.org_id=m.org_id WHERE m.org_id=$1 AND m.workspace_id=$2 AND m.account<>o.account`,[p.org,p.workspace])).rows;
-      const invites=(await tx.query('SELECT email,expires FROM workspace_invites WHERE org_id=$1 AND workspace_id=$2 AND expires>now()',[p.org,p.workspace])).rows;
+      const invites=(await tx.query('SELECT email,expires,role FROM workspace_invites WHERE org_id=$1 AND workspace_id=$2 AND expires>now()',[p.org,p.workspace])).rows;
       return {keys,roles,members,invites};
     });
   }
   @Post('role')
   role(@Current() p:Principal,@Body() body:unknown){
-    const data=read(z.object({name,write:z.boolean(),manage:z.boolean()}),body);
+    const data=read(z.object({name,write:z.boolean(),manage:z.boolean(),review:z.boolean().default(false)}),body);
     return this.store.tx(async tx=>{
       await check(tx,p,true);
-      const result=await tx.query('INSERT INTO workspace_roles(org_id,name,can_write,can_manage) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[p.org,data.name,data.write,data.manage]);
+      const result=await tx.query('INSERT INTO workspace_roles(org_id,name,can_write,can_manage,can_review) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',[p.org,data.name,data.write,data.manage,data.review]);
       if(!result.rowCount)throw new ConflictException('Choose a unique role name');
       await audit(tx,p,'role.created',data.name);
       return {ok:true};
@@ -118,12 +118,16 @@ export class TeamController {
   }
   @Post('member')
   member(@Current() p:Principal,@Body() body:unknown){
-    const data=read(z.object({account:id,role:id.nullable()}),body);
+    const data=read(z.object({account:id,role:id.nullable(),expectedRole:id.optional()}),body);
     return this.store.tx(async tx=>{
       const g=await check(tx,p);
       const target=await grant(tx,data.account,p.org,p.workspace);
       if(!target||target.owner||p.id===data.account||(!g.owner&&target.manage))throw new ForbiddenException();
       const args=[p.org,p.workspace,data.account];
+      if(data.expectedRole){
+        const current=await tx.query('SELECT role FROM workspace_members WHERE org_id=$1 AND workspace_id=$2 AND account=$3 FOR UPDATE',args);
+        if(current.rows[0]?.role!==data.expectedRole)throw new ConflictException('This role changed. Refresh the team before continuing.');
+      }
       if(data.role){
         const role=(await tx.query('SELECT * FROM workspace_roles WHERE org_id=$1 AND id=$2',[p.org,data.role])).rows[0];
         if(!role||(!g.owner&&(role.can_manage||role.can_write&&!g.write)))throw new ForbiddenException();

@@ -47,7 +47,13 @@ export async function checkCollaboration(base,mail,db){
   await other(path,{version:1,action:'Comment',body:'Should be denied'},403);
   await other(estimate,{version:1,revision:1,action:'delete'},403,'PUT');
   console.log('Commercial estimates are isolated across organizations and viewer edits are rejected.');
-  await owner('team/member',{account,role:role('Reviewer')});
+  await owner('team/role',{name:'Design verifier',write:false,manage:false,review:true});
+  const verifier=(await owner('team')).roles.find(r=>r.name==='Design verifier');
+  assert.equal(verifier.can_review,true);
+  await owner('team/member',{account,role:verifier.id,expectedRole:role('Viewer')});
+  await owner('team/member',{account,role:role('Designer'),expectedRole:role('Viewer')},409);
+  await other('team/role',{name:'Unapproved',write:true,manage:true,review:true},403);
+  await other('team/member',{account,role:role('Designer')},403);
   await other(design,{version:1,drawing},403,'PUT');
   await other(path,{version:1,action:'Restore',expected:1},403);
   await owner(path,{version:1,action:'Publish',days:2},409);
@@ -59,6 +65,7 @@ export async function checkCollaboration(base,mail,db){
   await other(path,{version:1,action:'Changes requested',note:'Show the inverter',expectedEvent:round});
   await owner(path,{version:1,action:'In review'});
   await other(path,{version:1,action:'Approved',expectedEvent:round},409);
+  await owner('team/member',{account,role:role('Reviewer'),expectedRole:verifier.id});
   await other(path,{version:1,action:'Comment',body:'Check coordinates'});
   assert.equal((await owner('reviews?open=1')).items[0].unresolved,1);
   const comment=(await owner(path+'/1')).comments[0];
@@ -74,6 +81,9 @@ export async function checkCollaboration(base,mail,db){
   await guest('presentations/open',{key},404);
   await owner('team/member',{account,role:role('Designer')});
   const first=await owner(lock,{version:1,action:'acquire'},200,'PUT');
+  const locked=await other('reviews?locked=1');
+  assert.equal(locked.items[0].editor,'A');
+  assert.ok(!JSON.stringify(locked).includes(first.key));
   await other(lock,{version:1,action:'acquire'},409,'PUT');
   await other(design,{version:1,drawing},409,'PUT',first.key);
   await other(design+'/manage',{action:'archive',version:1},409,'PUT');

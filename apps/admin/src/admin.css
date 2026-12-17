@@ -31,3 +31,23 @@
 
 .op-alert{color:#802c13;background:#fff2e6;border-left:3px solid #ce5c1e;padding:10px 12px}
 .op-health strong{font-variant-numeric:tabular-nums;font-size:18px}
+
+.quota-review{padding:12px 14px;border:1px solid #cee1dd;border-radius:8px;background:#f5faf9}
+.quota-review>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:8px 0;font-size:13px}
+.quota-review progress{width:100%;height:8px;accent-color:#14796b}
+.quota-review>div:has([data-state$="limit"]) progress{accent-color:#bf6913}
+.quota-review [data-state$="limit"]{color:#82410c;font-weight:700}
+.quota-review b,.quota-review [data-state]{text-align:right;font-variant-numeric:tabular-nums}
+.op-shell .op-table :is(pre,details){white-space:pre-wrap;overflow-wrap:anywhere;max-width:360px}
+.op-shell .op-table summary{cursor:pointer;color:#075e53}
+.op-shell .op-form label{min-width:0}
+@media(max-width:640px){.op-shell .op-form{grid-template-columns:minmax(0,1fr)}.op-shell .op-table{max-width:100%}}
+
+@media(max-width:650px){
+ .op-shell .op-events table,.op-shell .op-events :is(tbody,tr,td){display:block;width:100%;min-width:0;white-space:normal}
+ .op-shell .op-events thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .op-shell .op-events tr{padding:10px 0;border-top:1px solid #d7e4e4}
+ .op-shell .op-events td{display:grid;grid-template-columns:102px minmax(0,1fr);padding:5px 8px;gap:4px;border:0;overflow-wrap:anywhere}
+ .op-shell .op-events td::before{content:attr(data-label);color:#456066;font-size:12px;font-weight:600}
+ .op-shell .op-events td>small{grid-column:2}
+}

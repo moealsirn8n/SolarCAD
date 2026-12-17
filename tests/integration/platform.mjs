@@ -35,6 +35,10 @@ export async function platformTests(base,mail,db,secret){
   await b.call('platform/manage',{action:'flag',key:'reports',enabled:false},403);
   db("insert into platform_operators(account) values('"+a.me.id+"')");
   const before=await admin();
+  for(const o of before.organizations){
+    assert.ok(o.limits);
+    for(const k of ['storage','designs','seats','projects','api'])assert.equal(typeof o.limits[k],'number');
+  }
   const paid=before.plans.find(p=>p.terms.trial);
   assert.ok(paid);
   const terms={...paid.terms,name:'Meter '+randomUUID().slice(0,8),monthly:4500,annual:47500,trial:4,
