@@ -3,15 +3,18 @@ import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {buildScene,shade,solarPosition,type Location} from '../../../../api/src/drawings/solar';
 import {example,type Inputs} from '../../../../api/src/drawings/yield';
 import {call} from '../../session';
-import {Analysis} from './Analysis';
 import type {CableChoice} from '../electrical/CableSection';
 import type {Spacing} from '../electrical/CableSpacing';
+import {FrameHeight,type HeightPreview} from './FrameHeight';
+import {mountingKinds} from '../layout/structures';
+import {mountBays,type MountView} from './mountGeometry';
 import {PanelOffset} from '../cad/PanelOffset';
 import {expand} from '../cad/cad';
 import type {Drawing} from '../model';
 import {RowTilt,GroupPicker,SelectedTilt,focusTilt} from '../layout/RowTilt';
 import './study.css';
 
+const Analysis=lazy(()=>import('./Analysis').then(m=>({default:m.Analysis})));
 const SiteCableInspector=lazy(()=>import('./SiteCableInspector'));
 const ThreeSite=lazy(()=>import('./ThreeSite'));
 export type StudyProps={
@@ -68,6 +71,9 @@ function usePosition(i:Inputs,date:string,time:number,north:number){
 export function SolarStudy(props:Props&{origin:string}){
   const {input,update,d,selected,select,readOnly,change}=props;
   const [perspective,project]=useState(true),[pose,orient]=useState('Iso'),[reset,fit]=useState(0);
+  const heightPreview:HeightPreview=useRef(undefined);
+  const [mountView,showMount]=useState<MountView>('Solid');
+  const [focus,focusPanels]=useState(0);
   const inspector=useRef<HTMLElement>(null);
   const [choice,pick]=useState<CableChoice>();
   const [filter,setFilter]=useState('');
@@ -85,6 +91,7 @@ export function SolarStudy(props:Props&{origin:string}){
     if(!input.obstacles)m.solids=m.solids.filter(s=>s.kind!=='Obstacle'&&s.kind!=='Parapet');
     return m;
   },[d,input.obstacles]);
+  const bays=useMemo(()=>mountBays(model,new Map(d.structures?.map(f=>[f.id,f.kind]))),[model,d.structures]);
   const sun=usePosition(input,date,time,model.north);
   const fractions=useMemo(()=>sun?shade(model,sun.direction,true,5):model.panels.map(()=>0),[sun,model]);
   useEffect(()=>{
@@ -93,7 +100,7 @@ export function SolarStudy(props:Props&{origin:string}){
       return ()=>clearInterval(timer);
     }
   },[playing,props.analysis]);
-  if(props.analysis)return <Analysis {...props}/>;
+  if(props.analysis)return <Suspense fallback={<p>Opening analysis…</p>}><Analysis {...props}/></Suspense>;
   const mounts=new Set(selected);
   const mounted=d.panels.filter(p=>p.structureId&&mounts.has(p.structureId)).map(p=>p.id);
   const grouped=expand(d,mounted.length?[...selected.filter(id=>!d.structures?.some(s=>s.id===id)),...mounted]:selected);
@@ -112,7 +119,13 @@ export function SolarStudy(props:Props&{origin:string}){
   const region=d.roof.regions?.find(r=>r.id===(panel?.surface??solid?.id));
   const daylight=sun&&sun.elevation>0;
   const members=new Set(rowMembers.map(p=>p.id));
-  const elevations=model.panels.filter(p=>members.has(p.id)).flatMap(p=>p.top.map((v,i)=>v.z-p.feet[i].z));
+  const visiblePanels=model.panels.filter(p=>panel?selectedIds.has(p.id):members.has(p.id));
+  const elevations=visiblePanels.flatMap(p=>p.top.map((v,i)=>v.z-p.feet[i].z));
+  const singleFrame=mount&&visiblePanels.every(p=>p.mount===mount.id)?mount:undefined;
+  const activeFrames=new Set(visiblePanels.map(p=>p.mount));
+  const heightFrames=d.structures?.filter(f=>activeFrames.has(f.id))??[];
+  const supported=singleFrame?model.panels.filter(p=>members.has(p.id)):visiblePanels;
+  const posts=supported.reduce((count,p)=>count+(bays.has(p.id)?bays.get(p.id)!.carrier?2:0:4),0);
   const n=panel?.normal??solid?.normal;
   const clock=String(Math.floor(time/60)).padStart(2,'0')+':'+String(time%60).padStart(2,'0');
   function edit(obj:{id:string;tilt:number;azimuth:number;height?:number},k:'tilt'|'azimuth'|'height',label:string,max:number){
@@ -136,7 +149,11 @@ export function SolarStudy(props:Props&{origin:string}){
         onClick={()=>{setMode(editCables?'orbit':'cable');showWiring(true);if(!editCables)select([]);}}>Edit cables</button>}
       {['Iso','Top','South','East'].map(p=><button key={p} aria-pressed={pose===p} onClick={()=>{orient(p);fit(x=>x+1);}}>{p}</button>)}
       <button onClick={()=>project(!perspective)}>{perspective?'Perspective':'Orthographic'}</button>
-      <button onClick={()=>fit(x=>x+1)}>Fit site</button>
+      <button onClick={()=>{focusPanels(0);fit(x=>x+1);}}>Fit site</button>
+      {!!panel&&<button onClick={()=>focusPanels(n=>n+1)}>Fit selection</button>}
+      <select aria-label="Mounting view" title="Inspect panels and mounting hardware" className="mount-view" value={mountView} onChange={e=>showMount(e.target.value as MountView)}>
+        {['Solid','Transparent','Supports only','Panels only'].map(view=><option key={view}>{view}</option>)}
+      </select>
       <button aria-pressed={wiring} onClick={()=>{if(editCables)setMode('orbit');showWiring(!wiring);}} title="Show DC cables through panels and structures">DC wiring</button>
       {!!d.strings.length&&<select disabled={!wiring} className="sun-circuit" aria-label="3D cable visibility" value={circuit} onChange={e=>{pick(undefined);setFilter(e.target.value);}}>
         <option value="">All strings</option>
@@ -146,7 +163,7 @@ export function SolarStudy(props:Props&{origin:string}){
       <button className="sun-primary" onClick={()=>props.switchView(true)}>Energy analysis →</button>
     </div>
     <div className="sun-board">
-      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={d} wiring={wiring} model={model} selected={grouped} select={choose}
+      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite heightPreview={heightPreview} mountView={mountView} focus={focus} choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={d} wiring={wiring} model={model} selected={grouped} select={choose}
         readOnly={readOnly||props.saving} change={change} message={props.message} step={props.step} heat={heat} fractions={fractions}
         sun={sun?.direction??{x:0,y:0,z:-1}} perspective={perspective} pose={pose} reset={reset}/></Suspense>
       <div className="sun-hud">{!sun?'Check date, local time and location':!daylight?'Sun below horizon':<>
@@ -156,6 +173,24 @@ export function SolarStudy(props:Props&{origin:string}){
     <aside ref={inspector}>
       {editCables&&<Suspense fallback={null}><SiteCableInspector choice={choice} pick={pick} spacing={props.spacing} circuit={circuit}
         drawing={d} model={model} change={change} message={props.message}/></Suspense>}
+      {!editCables&&!!heightFrames.length&&<FrameHeight
+        key={heightFrames.map(s=>s.id+'/'+s.kind+'/'+s.clearanceCm).join(',')}
+        drawing={d} frames={heightFrames} disabled={readOnly||props.saving} preview={heightPreview} change={change}/>}
+      {!editCables&&!!elevations.length&&<details className="mount-inspect" open={mountView==='Supports only'||mountView==='Transparent'}>
+        <summary>Mounting geometry · {visiblePanels.length} {visiblePanels.length===1?'module':'modules'}</summary>
+        {singleFrame&&<label>{singleFrame.name} · Mount type
+          <select aria-label="Mount type" value={singleFrame.kind} disabled={readOnly||props.saving}
+            onChange={e=>change({...d,structures:d.structures?.map(f=>f.id===singleFrame.id?{...f,kind:e.target.value}:f)})}>
+            {[...new Set([...mountingKinds,singleFrame.kind])].map(kind=><option key={kind}>{kind}</option>)}
+          </select>
+        </label>}
+        <div className="mount-height" aria-label="Panel top above roof" aria-live="polite">
+          <span>Low edge<b>{+(Math.min(...elevations)*100).toFixed(2)} cm</b></span>
+          <span>High edge<b>{+(Math.max(...elevations)*100).toFixed(2)} cm</b></span>
+        </div>
+        <p>{singleFrame?'Frame · ':''}{supported.length*2} rails · {posts} posts · {supported.length*4} clamps</p>
+        <small>{singleFrame?'Changing the type affects the whole frame. ':''}Supports illustrate placement only. Verify hardware separately.</small>
+      </details>}
       {!editCables&&<SelectedTilt d={d} model={model} selected={grouped} select={choose} readOnly={readOnly} change={change}/>}
       {!editCables&&!readOnly&&!props.saving&&panel&&!d.panels.some(p=>selectedIds.has(p.id)&&p.locked)&&
         <PanelOffset key={grouped.join('/')} drawing={d} ids={grouped} change={change} message={props.message}/>}
@@ -172,11 +207,6 @@ export function SolarStudy(props:Props&{origin:string}){
         <option value="">Select an object</option>{parts.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       {cabinet&&<p><b>{cabinet.name} · {d.ratings?.acKw??10} kW AC</b><br/>{equipmentName(d,'inverter')}<br/>{d.strings.filter(s=>s.inverter===cabinet.id).length} strings connected · illustrative cabinet</p>}
       {panel&&<p><b>{panel.watts} W · {panel.tilt}° / {panel.azimuth}°</b><br/>Center height {panel.center.z.toFixed(3)} m<br/>Beam shade {daylight?Math.round(fractions[index]*100)+'%':'—'}</p>}
-      {!!elevations.length&&<details><summary>Mounting geometry · {rowMembers.length} modules</summary>
-        <p>Panel top above roof · {Math.round(Math.min(...elevations)*100)}–{Math.round(Math.max(...elevations)*100)} cm</p>
-        <p>3D model · {rowMembers.length*2} rails · {rowMembers.length*4} posts · {rowMembers.length*4} end clamps</p>
-        <small>Schematic supports for the active frame or roof surface. Verify hardware separately.</small>
-      </details>}
       {mount&&<><h3>{mount.name}</h3><div className="sun-pair">{edit(mount,'tilt','Frame tilt (°)',90)}{edit(mount,'azimuth','Frame azimuth (°)',360)}</div></>}
 
       {region&&<><h3>{region.name}</h3><div className="sun-pair">

@@ -13,8 +13,9 @@ export type Run={syntheticEntry?:boolean;points:T.Vector3[];color:string;id:stri
 function underside(p:Panel,m:Module3D,q:Point){
   const {w,h}=dimensions(p);
   const [a,b,,c]=m.top.map(vec);
+  const depth=Math.min(.102,Math.max(.045,Math.min(...m.top.map((v,i)=>v.z-m.feet[i].z))-.024));
   return a.clone().addScaledVector(b.sub(a),(q.x-p.x)/w)
-    .addScaledVector(c.sub(a),(q.y-p.y)/h).addScaledVector(vec(m.normal),-.102);
+    .addScaledVector(c.sub(a),(q.y-p.y)/h).addScaledVector(vec(m.normal),-depth);
 }
 function near(p:Panel,q:Point){
   const {w,h}=dimensions(p);

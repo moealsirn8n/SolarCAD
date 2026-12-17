@@ -5375,6 +5375,11 @@
       "LayoutOptions": {
         "type": "object",
         "properties": {
+          "clearanceCm": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 10000
+          },
           "surface": {
             "anyOf": [
               {
@@ -6019,6 +6024,11 @@
               "options": {
                 "type": "object",
                 "properties": {
+                  "clearanceCm": {
+                    "type": "number",
+                    "minimum": 5,
+                    "maximum": 10000
+                  },
                   "surface": {
                     "anyOf": [
                       {
@@ -6953,6 +6963,11 @@
             "items": {
               "type": "object",
               "properties": {
+                "clearanceCm": {
+                  "type": "number",
+                  "minimum": 5,
+                  "maximum": 10000
+                },
                 "id": {
                   "type": "string",
                   "format": "uuid",

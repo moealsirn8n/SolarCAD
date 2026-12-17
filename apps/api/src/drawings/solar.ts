@@ -1,3 +1,4 @@
+import {mountHeight} from './mounting';
 import {moduleAngles} from './inclination';
 import {SpatialIndex} from './spatial';
 // SolarCAD model space in metres. Right/up on plan are +X/+Y, height is +Z.
@@ -96,7 +97,7 @@ export function buildScene(d:Input){
       return add(center,add(c,add(mul(axis,q*(cos(tilt*rad)-1)),v(0,0,-q*sin(tilt*rad)))));
     });
     const feet=corners.map(c=>({...c,z:Math.max(0,face?.at(c)??0)}));
-    center.z=Math.max(...corners.map((p,i)=>feet[i].z-p.z))+(frame?.kind==='Carport'?2.4:frame?.kind==='Ground mount'?.7:.15);
+    center.z=Math.max(...corners.map((p,i)=>feet[i].z-p.z))+mountHeight(frame?.kind,frame?.clearanceCm)/100;
     const top=corners.map(c=>({...c,z:c.z+center.z}));
     return {id:p.id,kind:'Module',name:'Module '+(i+1),tilt,azimuth,normal:normal(tilt,azimuth+north),top,feet,base:0,center,
       watts:p.variant?.watts??d.ratings?.watts??500,mount:frame?.id,surface:face?.id,inverter:wired.get(p.id)??null};

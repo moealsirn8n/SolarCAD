@@ -308,3 +308,89 @@ test('pick a short panel link in the plan inspector without hitting a neighborin
   expect(saved.strings[0].jumpers).toEqual([{from:a.id,to:b.id,points:[{x:159,y:205},{x:221,y:205}]}]);
   expect(saved.strings[0].positive).toEqual(data.strings[0].positive);
 });
+
+test('inspect and change mounting hardware, fit a selection and save without rewriting cable routes',async({page})=>{
+  const data=cables();
+  const frame={id:randomUUID(),x:50,y:50,w:160,h:650,name:'Canopy A',kind:'Roof mount',tilt:15,azimuth:180,
+    columns:1,gapX:10,gapY:160,edge:10,landscape:false,panelsLocked:true};
+  const panels=data.panels.map((p,i)=>({...p,structureId:frame.id,inclination:{tilt:15,reverse:i===1}}));
+  const {button,save}=await site(page,{...data,panels,structures:[frame]});
+  const view=page.getByLabel('Mounting view');
+  const kind=page.getByLabel('Mount type',{exact:true});
+  const scene=()=>page.getByLabel('Interactive 3D site').evaluate(async(el:HTMLCanvasElement)=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return el.toDataURL();
+  });
+  const solid=await scene();
+  await view.selectOption('Transparent');
+  await expect(page.locator('.mount-height')).toContainText('15 cm');
+  const transparent=await scene();
+  expect(transparent!==solid).toBeTruthy();
+  await view.selectOption('Supports only');
+  expect((await scene())!==transparent).toBeTruthy();
+  await expect(button('Undo')).toBeDisabled();
+  await kind.selectOption('Carport');
+  await expect(page.locator('.mount-height')).toContainText('240 cm');
+  await expect(page.locator('.mount-inspect')).toContainText('4 posts');
+  await button('Undo').click();await expect(kind).toHaveValue('Roof mount');
+  await button('Redo').click();
+  await page.getByLabel('Site object').selectOption(panels[1].id);
+  const before=await scene();
+  await button('Fit selection').click();
+  expect((await scene())!==before).toBeTruthy();
+  await view.selectOption('Solid');
+  await button('2D Layout').click();
+  await expect(page.getByLabel('Structure type',{exact:true})).toHaveValue('Carport');
+  const saved=await save();
+  expect(saved.structures[0].kind).toBe('Carport');
+  expect(saved.panels).toEqual(panels);
+  expect(saved.strings).toEqual(data.strings);
+});
+
+test('lower a carport with live preview, undo one drag, set exact height and reopen',async({page})=>{
+  const data=cables();
+  const frame={id:randomUUID(),x:50,y:50,w:160,h:650,name:'Carport A',kind:'Carport',tilt:15,azimuth:180,
+    columns:1,gapX:10,gapY:160,edge:10,landscape:false,panelsLocked:true};
+  const panels=data.panels.map((p,i)=>({...p,structureId:frame.id,inclination:{tilt:15,reverse:i===1}}));
+  const {button,save}=await site(page,{...data,panels,structures:[frame]});
+  const view=page.getByLabel('Mounting view');
+  await view.selectOption('Transparent');
+  const strength=page.getByLabel('Low-edge height (cm)',{exact:true});
+  const slider=page.getByLabel('Adjust structure height',{exact:true});
+  await expect(strength).toHaveValue('240');
+  const box=(await slider.boundingBox())!;
+  const canvas=page.getByLabel('Interactive 3D site');
+  const read=()=>canvas.evaluate(async(el:HTMLCanvasElement)=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return el.toDataURL();
+  });
+  const before=await read();
+  await page.mouse.move(box.x+.8*box.width,box.y+box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x+.23*box.width,box.y+box.height/2,{steps:6});
+  expect((await read())!==before).toBeTruthy();
+  await expect(button('Undo')).toBeDisabled();
+  await page.mouse.up();
+  expect(Number(await strength.inputValue())).toBeLessThan(100);
+  await button('Undo').click();
+  await expect(strength).toHaveValue('240');
+  await expect(button('Undo')).toBeDisabled();
+  await strength.fill('32.5');await strength.press('Enter');
+  await expect(page.locator('.mount-height')).toContainText('32.5 cm');
+  await button('Reset height').click();
+  await expect(strength).toHaveValue('240');
+  await button('Undo').click();
+  await page.getByLabel('Site object').selectOption(panels[0].id);
+  await button('2D Layout').click();
+  await expect(strength).toHaveValue('32.5');
+  await strength.fill('40');await button('Apply properties').click();
+  const saved=await save();
+  expect(saved.structures[0]).toMatchObject({...frame,clearanceCm:40});
+  expect(saved.panels).toEqual(panels);
+  expect(saved.strings).toEqual(data.strings);
+  await page.reload();
+  await button('3D').click();
+  await expect(strength).toHaveValue('40');
+  await view.selectOption('Supports only');
+  await expect(page.locator('.mount-height')).toContainText('40 cm');
+});

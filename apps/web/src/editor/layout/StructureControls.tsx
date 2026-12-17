@@ -1,8 +1,23 @@
+import {useState} from 'react';
+import {minMountHeight,maxMountHeight,mountHeight} from '../../../../api/src/drawings/mounting';
 import {RowTilt} from './RowTilt';
 import {grid,defaults} from './Arrays';
 import { bounds } from '../cad/cad';
 import { dimensions,uid, moveObjects, removeObjects, type Drawing, type Panel, type Structure } from '../model';
-import { duplicateFrame, fitFrame, frame, layoutFrame, mount, turnFrame, updateFrame } from './structures';
+import { mountingKinds, duplicateFrame, fitFrame, frame, layoutFrame, mount, turnFrame, updateFrame } from './structures';
+
+function MountFields({s}:{s:Structure}){
+  const [kind,set]=useState(s.kind);
+  return <>
+    <label>Structure type<input list="mount-presets" required maxLength={60} name="kind" value={kind} onChange={e=>set(e.target.value)}/></label>
+    <datalist id="mount-presets">{mountingKinds.map(k=><option key={k} value={k}/>)}</datalist>
+    <label>Low-edge height (cm)
+      <input type="number" name="clearanceCm" step="any" min={minMountHeight} max={maxMountHeight}
+        defaultValue={s.clearanceCm??''} placeholder={String(mountHeight(kind.trim()))}/>
+    </label>
+    <small>Above the roof. Leave blank for the {mountHeight(kind.trim())} cm type default.</small>
+  </>;
+}
 
 type Props={readOnly:boolean;drawing:Drawing;selected:string[];panels:Panel[];select:(ids:string[])=>void;
   edit:(d:Drawing)=>boolean;message:(value:string)=>void;fit:()=>void};
@@ -51,7 +66,7 @@ export function StructureControls({readOnly,drawing:d,selected,panels,select,edi
     const data=new FormData(event.currentTarget);
     const action=(event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
     const num=(key:string)=>Number(data.get(key));
-    const f={...s,name:String(data.get('name')).trim(),kind:String(data.get('kind')).trim(),
+    const f={...s,clearanceCm:data.get('clearanceCm')?num('clearanceCm'):undefined,name:String(data.get('name')).trim(),kind:String(data.get('kind')).trim(),
       x:num('x'),y:num('y'),w:num('w'),h:num('h'),gapX:num('gapX'),gapY:num('gapY'),edge:num('edge'),
       columns:num('columns'),tilt:num('tilt'),azimuth:num('azimuth'),landscape:data.get('orientation')==='landscape'};
     if(!f.name||!f.kind)return message('Enter a structure name and type.');
@@ -97,7 +112,7 @@ export function StructureControls({readOnly,drawing:d,selected,panels,select,edi
     </>}
     <p>{members.length} modules · {+(s.w/100).toFixed(3)} × {+(s.h/100).toFixed(3)} m</p>
     <label>Structure name<input required maxLength={60} name="name" defaultValue={s.name}/></label>
-    <label>Structure type<input required maxLength={60} name="kind" defaultValue={s.kind}/></label>
+    <MountFields s={s}/>
     <div className="coords">{field('Tilt (°)','tilt',0,90)}{field('Azimuth (°)','azimuth',0,360)}</div>
     <div className="coords">{field('Frame X (cm)','x',-10000,10000)}{field('Frame Y (cm)','y',-10000,10000)}</div>
     <div className="coords">{field('Width (cm)','w',1,20000)}{field('Height (cm)','h',1,20000)}</div>

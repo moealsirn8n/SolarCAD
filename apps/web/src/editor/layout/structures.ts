@@ -2,6 +2,8 @@ import {panelLimit} from '../../../../api/src/drawings/spatial';
 import { bounds, rotatePanels, equipment, size } from '../cad/cad';
 import { dimensions, uid, type Drawing, type Panel, type Structure } from '../model';
 
+export const mountingKinds=['Roof mount','Fixed tilt','Ground mount','Carport'];
+
 export function frame(d:Drawing, box:Pick<Structure,'x'|'y'|'w'|'h'>):Structure {
   const gap=d.roof.gap??10, landscape=d.roof.landscape??false;
   const columns=Math.max(1,Math.min(100,Math.floor((box.w+gap)/(dimensions({landscape,footprint:d.footprint}).w+gap))));

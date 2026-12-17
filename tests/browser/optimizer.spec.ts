@@ -32,6 +32,7 @@ test('compare and apply bounded layouts, preserve wiring and reject stale or can
   await btn('Panels').click();
   await btn('Open layout planner').click();
   const modal=page.getByRole('dialog');
+  await modal.getByLabel('Low-edge height (cm)').fill('35');
   await btn('Generate panel layout').click();
   await expect(modal.locator('[data-slot]')).toHaveCount(24);
   await expect(modal).toContainText('12.000 kWp');
@@ -50,6 +51,7 @@ test('compare and apply bounded layouts, preserve wiring and reject stale or can
   const {drawing:d,version}=await get();
   expect(version).toBe(1);
   expect(d.panels.length).toBe(24);
+  expect(d.structures[0].clearanceCm).toBe(35);
   for(const [i,p] of d.panels.entries()){
     expect(p.x).toBeGreaterThanOrEqual(50);expect(p.x+100).toBeLessThanOrEqual(950);
     expect(p.y).toBeGreaterThanOrEqual(50);expect(p.y+200).toBeLessThanOrEqual(750);

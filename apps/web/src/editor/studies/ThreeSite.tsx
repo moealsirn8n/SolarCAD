@@ -3,13 +3,15 @@ import * as T from 'three';
 import type {Drawing} from '../model';
 import {sockets,poles} from '../electrical/wiring';
 import {siteWiring,socketPosition} from './siteWiring';
+import type {HeightPreview} from './FrameHeight';
+import {mountBays,mountGeometry,memberColor,maxMembers,type MountView} from './mountGeometry';
 import {panelSelection} from './panelSelection';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {expand,mergeSelection} from '../cad/cad';
 import {dragSite,type DragProps} from './dragSite';
 import {buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{boxSelect:boolean;select:(ids:string[])=>void;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{heightPreview:HeightPreview;mountView:MountView;focus:number;boxSelect:boolean;select:(ids:string[])=>void;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
 function cellTexture(){
@@ -47,6 +49,8 @@ function build(host:HTMLDivElement,props:()=>Props){
   const texture=cellTexture();
   let camera:T.PerspectiveCamera|T.OrthographicCamera,controls:OrbitControls;
   let center=new T.Vector3(),radius=8,model:Scene,parts:T.InstancedMesh<T.BoxGeometry,T.MeshStandardMaterial>;
+  let supports:typeof parts,owners:Uint32Array,viewRadius=radius;
+  let highlightSupports:(ids:Set<string>)=>void;
   let frame=0;
   const draw=()=>{
     if(!frame)frame=requestAnimationFrame(()=>{frame=0;renderer.render(scene,camera);drag.highlight();});
@@ -61,7 +65,7 @@ function build(host:HTMLDivElement,props:()=>Props){
     });
     group.clear();
   }
-  let cables:ReturnType<typeof siteWiring>,position:(current:Scene)=>void,translate:((next:Drawing)=>void)|undefined;
+  let cables:ReturnType<typeof siteWiring>,position:(current:Scene,next?:Drawing)=>void,translate:((next:Drawing)=>void)|undefined;
   function load(m:Scene,d:Drawing,circuit:string){
     model=m;disposeGeometry();
     const box=new T.Box3().setFromPoints([...m.solids,...m.panels].flatMap(p=>p.top.map(vec)));
@@ -107,16 +111,32 @@ function build(host:HTMLDivElement,props:()=>Props){
     const panelMat=material('#ffffff');panelMat.map=texture;
     parts=new T.InstancedMesh(new T.BoxGeometry(1,1,1),panelMat,m.panels.length);
     parts.castShadow=true;parts.receiveShadow=true;
-    const supports=new T.InstancedMesh(new T.BoxGeometry(1,1,1),material('#91a3b4'),m.panels.length*10);
+    const steel=material('#ffffff');
+    steel.roughness=.54;steel.metalness=.22;
+    supports=new T.InstancedMesh(new T.BoxGeometry(1,1,1),steel,m.panels.length*maxMembers);
+    supports.receiveShadow=true;supports.castShadow=true;
     const starts=new Uint32Array(m.panels.length+1);
-    position=(current)=>{
-      let count=0;
-      function rail(a:T.Vector3,b:T.Vector3,width:number){
-        const delta=b.clone().sub(a);
-        if(delta.length()<1e-5)return;
-        const rotation=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),delta.clone().normalize());
-        supports.setMatrixAt(count++,new T.Matrix4().compose(a.clone().lerp(b,.5),rotation,new T.Vector3(width,width,delta.length())));
+    owners=new Uint32Array(m.panels.length*maxMembers);
+    const kinds=new Map(d.structures?.map(s=>[s.id,s.kind]));
+    const surfaces=new Map(m.solids.map(s=>[s.id,s]));
+    const delta=new T.Vector3(),unit=new T.Vector3(0,0,1),middle=new T.Vector3(),scale=new T.Vector3();
+    const rotation=new T.Quaternion(),transform=new T.Matrix4();
+    const colors=Object.fromEntries(Object.entries(memberColor).map(([k,c])=>[k,new T.Color(c)]));
+    const metals:T.Color[]=[];
+    const gold=new T.Color('#ffbb46');
+    let highlighted=new Set<string>();
+    highlightSupports=ids=>{
+      if(ids.size===highlighted.size&&[...ids].every(id=>highlighted.has(id)))return;
+      highlighted=ids;
+      for(let i=0;i<supports.count;i++){
+        supports.setColorAt(i,ids.has(m.panels[owners[i]].id)?gold:metals[i]);
       }
+      if(supports.instanceColor)supports.instanceColor.needsUpdate=true;
+    };
+    position=(current,next)=>{
+      const frames=next?new Map(next.structures?.map(s=>[s.id,s.kind])):kinds;
+      const bays=mountBays(current,frames);
+      let count=0;
       current.panels.forEach((p,i)=>{
         starts[i]=count;
         const [a,b,,c]=p.top.map(vec);
@@ -124,21 +144,21 @@ function build(host:HTMLDivElement,props:()=>Props){
         const basis=x.length()>y.length()?new T.Matrix4().makeBasis(y.negate(),x,n.clone().multiplyScalar(.045)):
           new T.Matrix4().makeBasis(x,y,n.clone().multiplyScalar(.045));
         parts.setMatrixAt(i,basis.setPosition(vec(p.center).addScaledVector(n,-.0225)));
-        for(const [i,j] of [[0,1],[3,2]]){
-          const k=i===0?3:0,l=j===1?2:1;
-          const edge=(s:number)=>vec(p.top[i]).lerp(vec(p.top[k]),.21).lerp(vec(p.top[j]).lerp(vec(p.top[l]),.21),s).addScaledVector(n,-.065);
-          rail(edge(.02),edge(.98),.044);
-          // Schematic end clamps share the rail transforms during a drag.
-          for(const side of [.014,.986]){
-            const start=edge(side);
-            rail(start,start.clone().addScaledVector(n,.079),.046);
-          }
-          for(const s of [.1,.9]){
-            const q=edge(s),foot=vec(p.feet[i]).lerp(vec(p.feet[k]),.21).lerp(vec(p.feet[j]).lerp(vec(p.feet[l]),.21),s);
-            rail(q,foot,.042);
-          }
+        for(const member of mountGeometry(p,frames.get(p.mount??''),surfaces.get(p.surface??''),bays.get(p.id))){
+          const {a,b,width,kind}=member;
+          delta.set(b.x-a.x,b.y-a.y,b.z-a.z);
+          const length=delta.length();
+          if(length<1e-5)continue;
+          rotation.setFromUnitVectors(unit,delta.normalize());
+          middle.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);
+          scale.set(width,width,length);
+          owners[count]=i;
+          metals[count]=colors[kind];
+          supports.setColorAt(count,highlighted.has(p.id)?gold:metals[count]);
+          supports.setMatrixAt(count++,transform.compose(middle,rotation,scale));
         }
       });
+      if(supports.instanceColor)supports.instanceColor.needsUpdate=true;
       starts[current.panels.length]=count;
       supports.count=count;
       for(const mesh of [parts,supports]){mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null;}
@@ -148,10 +168,19 @@ function build(host:HTMLDivElement,props:()=>Props){
     // frame to avoid rebuilding thousands of rails and accumulating rounding errors during drag.
     translate=undefined;
     if(!m.solids.some(s=>s.kind==='Roof face')){
-      const panelBase=parts.instanceMatrix.array.slice(),railBase=supports.instanceMatrix.array.slice();
+      let base=d,panelBase=parts.instanceMatrix.array.slice(),railBase=supports.instanceMatrix.array.slice();
+      const shared=[...kinds.values()].some(k=>k==='Ground mount'||k==='Carport');
       translate=next=>{
+        // Rebuild shared bays once when a gesture splits a frame, and on cancellation.
+        if(shared&&base.structures?.length!==next.structures?.length){
+          position(next===d?m:buildScene(next),next);
+          base=next;
+          panelBase=parts.instanceMatrix.array.slice();
+          railBase=supports.instanceMatrix.array.slice();
+          return;
+        }
         next.panels.forEach((p,i)=>{
-          const dx=(p.x-d.panels[i].x)/100,dy=(d.panels[i].y-p.y)/100;
+          const dx=(p.x-base.panels[i].x)/100,dy=(base.panels[i].y-p.y)/100;
           const j=i*16+12;
           parts.instanceMatrix.array[j]=panelBase[j]+dx;
           parts.instanceMatrix.array[j+1]=panelBase[j+1]+dy;
@@ -179,23 +208,34 @@ function build(host:HTMLDivElement,props:()=>Props){
     renderer.setSize(w,h,false);
     if(!camera)return;
     if(camera instanceof T.OrthographicCamera){
-      const r=radius*1.04/Math.min(1,aspect);
+      const r=viewRadius*1.04/Math.min(1,aspect);
       camera.left=-r*aspect;camera.right=r*aspect;camera.top=r;camera.bottom=-r;
     }else camera.aspect=aspect;
     camera.updateProjectionMatrix();draw();
   }
-  function view(perspective:boolean,pose:string){
+  function view(perspective:boolean,pose:string,focus=false){
     controls?.dispose();
+    viewRadius=radius;
+    const target=center.clone();
+    if(focus){
+      const ids=new Set(props().selected);
+      const pts=model.panels.filter(p=>ids.has(p.id)).flatMap(p=>[...p.top,...p.feet].map(vec));
+      if(pts.length){
+        const bounds=new T.Box3().setFromPoints(pts);
+        bounds.getCenter(target);
+        viewRadius=Math.max(.25,bounds.getSize(new T.Vector3()).length()/2);
+      }
+    }
     camera=perspective?new T.PerspectiveCamera(38,1,.01,radius*100):new T.OrthographicCamera(-1,1,1,-1,.01,radius*100);
     camera.up.set(0,0,1);
     const direction=pose==='Top'?[0,-.0001,1]:pose==='South'?[0,-1,.045]:pose==='East'?[1,0,.045]:[.68,-1,1.12];
-    const distance=3.22*radius/Math.min(1,host.clientWidth/Math.max(1,host.clientHeight));
-    camera.position.copy(center).addScaledVector(new T.Vector3(...direction).normalize(),distance);
+    const distance=3.22*viewRadius/Math.min(1,host.clientWidth/Math.max(1,host.clientHeight));
+    camera.position.copy(target).addScaledVector(new T.Vector3(...direction).normalize(),distance);
     controls=new OrbitControls(camera,canvas);
     controls.mouseButtons.MIDDLE=T.MOUSE.PAN;
     controls.screenSpacePanning=true;
     controls.zoomToCursor=true;
-    controls.target.copy(center);controls.minDistance=.08*radius;controls.maxDistance=40*radius;
+    controls.target.copy(target);controls.minDistance=.08*viewRadius;controls.maxDistance=40*radius;
     controls.maxPolarAngle=Math.PI/2-.012;controls.minZoom=.12;controls.maxZoom=65;
     controls.addEventListener('change',draw);controls.update();resize();
   }
@@ -209,7 +249,7 @@ function build(host:HTMLDivElement,props:()=>Props){
     const geometry=movingPanels&&next!==p.drawing&&(!translate||wires)?buildScene(next):model;
     if(movingPanels){
       if(translate)translate(next);
-      else position(geometry);
+      else position(geometry,next);
     }
     if(wires)cables.update(next,geometry);
     // The pointer controller already runs on the animation frame.
@@ -230,8 +270,10 @@ function build(host:HTMLDivElement,props:()=>Props){
   function hit(e:MouseEvent){
     const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),camera);
-    const hit=ray.intersectObjects(group.children.filter(x=>x===parts||x instanceof T.Mesh&&x.userData.id),false)[0];
-    const id=hit?.instanceId!==undefined?model.panels[hit.instanceId]?.id:hit?.object.userData.id;
+    const pickMesh=parts.visible?parts:supports;
+    const hit=ray.intersectObjects(group.children.filter(x=>x===pickMesh||x instanceof T.Mesh&&x.userData.id),false)[0];
+    const index=hit?.instanceId;
+    const id=index!==undefined?model.panels[pickMesh===parts?index:owners[index]]?.id:hit?.object.userData.id;
     return {id,point:hit?.point};
   }
   canvas.onclick=e=>{
@@ -241,10 +283,31 @@ function build(host:HTMLDivElement,props:()=>Props){
     if(!id||id==='deck'){if(!multi)select([]);return;}
     select(mergeSelection(selected,expand(drawing,[id]),false,multi));
   };
-  return {load,view,paint(p:Props){
+  let previewing=false;
+  function height(draft?:Drawing){
+    if(!draft&&!previewing)return;
+    previewing=!!draft;
+    const current=draft??props().drawing;
+    const next=draft?buildScene(draft):model;
+    position(next,current);
+    if(props().wiring)cables.update(current,next);
+    draw();
+  }
+  return {load,view,height,paint(p:Props){
     drag.hide();
     cables.object.visible=p.wiring;
+    const ghost=p.mountView==='Transparent';
+    supports.visible=p.mountView!=='Panels only';
+    parts.visible=p.mountView!=='Supports only';
+    parts.castShadow=!ghost;
+    if(parts.material.transparent!==ghost){
+      parts.material.transparent=ghost;
+      parts.material.opacity=ghost?.24:1;
+      parts.material.depthWrite=!ghost;
+      parts.material.needsUpdate=true;
+    }
     const ids=new Set(p.selected);
+    highlightSupports(ids);
     const dir=vec(p.sun);
     sun.position.copy(center).addScaledVector(dir,radius*3);sun.visible=dir.z>0;
     sky.intensity=dir.z>0?1.62:.64;
@@ -267,11 +330,12 @@ export default function ThreeSite(props:Props){
   const engine=useRef<ReturnType<typeof build>>(),current=useRef(props);current.current=props;
   const [failed,fail]=useState(false);
   useEffect(()=>{
-    try{engine.current=build(ref.current!,()=>current.current);}catch{fail(true);}
-    return ()=>engine.current?.dispose();
+    const refPreview=props.heightPreview;
+    try{engine.current=build(ref.current!,()=>current.current);refPreview.current=engine.current.height;}catch{fail(true);}
+    return ()=>{refPreview.current=undefined;engine.current?.dispose();};
   },[]);
   useEffect(()=>{engine.current?.load(props.model,props.drawing,props.circuit);},[props.model,props.drawing,props.circuit]);
-  useEffect(()=>{engine.current?.view(props.perspective,props.pose);},[props.perspective,props.pose,props.reset]);
+  useEffect(()=>{engine.current?.view(props.perspective,props.pose,props.focus>0);},[props.perspective,props.pose,props.reset,props.focus]);
   useEffect(()=>engine.current?.paint(props),[props]);
   return <div ref={ref} className={'sun-stage'+(props.boxSelect||props.editCables?' selecting':'')}>{failed&&<p role="alert">WebGL 2 unavailable. Enable hardware acceleration to view 3D. Analysis remains available.</p>}</div>;
 }

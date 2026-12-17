@@ -1,6 +1,7 @@
 export const orientations=['Portrait','Landscape','Optimize','Mixed'] as const;
 export const mounts=['Roof','Pitched roof','Ground mount','Carport','East-west'] as const;
 export type Options={
+  clearanceCm?:number;
   orientation:typeof orientations[number];mount:typeof mounts[number];surface:string;
   objective:'Panels'|'DC capacity';gapX:number;gapY:number;edge:number;
   tilt:number;azimuth:number;alternate:boolean;secondary?:{id:string;version:number};

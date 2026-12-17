@@ -78,3 +78,20 @@
 .flow-chart i{background:#45c7ba;width:35%;max-width:12px}
 .flow-chart i+i{background:#ecb862}
 .flow-chart span{position:absolute;bottom:-18px;font-size:11px}
+
+.workbench .study .sun-bar .mount-view{width:136px;flex:none;background:#1a3146;border-color:#4e7898}
+.workbench .study details.mount-inspect{margin:10px 0;padding:8px;background:#1b2a3b;border:1px solid #42566c;border-radius:5px}
+.mount-inspect summary{font:600 12px/1.55 "Segoe UI",sans-serif}
+.mount-inspect small{color:#b4c9dc;font:12px/1.45 "Segoe UI",sans-serif}
+.mount-height{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;color:#bfd5e9;font:12px/1.45 "Segoe UI",sans-serif}
+.mount-height span{padding:7px 10px;border-left:2px solid #69b5eb;background:#253a50}
+.mount-height span:last-child{border-color:#53d5c1}
+.mount-height b{display:block;font:600 16px/1.5 "Segoe UI",sans-serif;color:#fff}
+
+.workbench .study .frame-height{padding:10px 11px;min-width:0;display:grid;gap:7px;margin:10px 0 0;border-radius:6px;background:#192f42;border:1px solid #406788}
+.frame-height strong{color:#bce4ff;font-size:12px;overflow-wrap:anywhere}
+.workbench .study .frame-height label,.frame-height>div{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0}
+.workbench .study .frame-height input[type=number]{width:82px;flex:none;padding:4px;color:#9bf4ea;font-weight:600}
+.workbench .study .frame-height input[type=range]{padding:0;height:20px;min-height:20px;margin:0;cursor:ew-resize;accent-color:#49d6c6;touch-action:none}
+.frame-height small{font-size:11px;color:#b4c9dc}
+.workbench .study .frame-height button{font-size:11px;min-height:24px;padding:2px 6px}

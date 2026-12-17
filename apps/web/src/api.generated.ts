@@ -1254,6 +1254,7 @@ export interface components {
             drawing: components["schemas"]["Drawing"];
         };
         LayoutOptions: {
+            clearanceCm?: number;
             surface: string | "roof" | "all";
             /** @enum {string} */
             orientation: "Portrait" | "Landscape" | "Optimize" | "Mixed";
@@ -1386,6 +1387,7 @@ export interface components {
                 version: number;
                 option: number;
                 options: {
+                    clearanceCm?: number;
                     surface: string | "roof" | "all";
                     /** @enum {string} */
                     orientation: "Portrait" | "Landscape" | "Optimize" | "Mixed";
@@ -1574,6 +1576,7 @@ export interface components {
             };
             name: string;
             structures?: {
+                clearanceCm?: number;
                 /** Format: uuid */
                 id: string;
                 x: number;

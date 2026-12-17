@@ -83,7 +83,7 @@ export function applyProposal(d:Doc,p:Proposal,version:number,id:string,option:n
     const x=Math.min(...group.map(s=>s.x)),y=Math.min(...group.map(s=>s.y));
     const frame=randomUUID(),east=o.mount==='East-west',side=first.row%2;
     const label=(area?.name??o.mount).slice(0,40);
-    structures.push({id:frame,name:label+' · '+(structures.length+1),kind:o.mount,x,y,
+    structures.push({id:frame,name:label+' · '+(structures.length+1),kind:o.mount,x,y,clearanceCm:o.clearanceCm,
       w:Math.max(...group.map(s=>s.x+s.w))-x,h:Math.max(...group.map(s=>s.y+s.h))-y,
       columns:Math.min(100,new Set(group.map(s=>s.x)).size),gapX:o.gapX,gapY:o.gapY,edge:0,landscape:first.landscape,panelsLocked:false,
       tilt:o.mount==='Pitched roof'?area?.tilt??o.tilt:o.tilt,azimuth:east?(side?270:90):o.mount==='Pitched roof'?area?.azimuth??o.azimuth:o.azimuth});

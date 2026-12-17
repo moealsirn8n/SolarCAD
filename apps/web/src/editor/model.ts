@@ -15,6 +15,7 @@ import type {Engineering,Connection} from '../../../api/src/drawings/topology';
 export type Circuit = Connection & { jumpers?:{from:string;to:string;points:Point[]}[]; id: string; name: string; panels: string[]; inverter: string | null; mppt: number; positive?:Point[]; negative?:Point[] };
 export const defaultRoof = { width: 1000, height: 800, setback: 50 };
 export type Structure = Point & {
+  clearanceCm?:number;
   id:string; w:number; h:number; name:string; kind:string; tilt:number; azimuth:number;
   columns:number; gapX:number; gapY:number; edge:number; landscape:boolean; panelsLocked:boolean;
 };

@@ -1,3 +1,4 @@
+import {minMountHeight,maxMountHeight} from './mounting';
 import {maxTrackers} from '../projects/equipment-types';
 import {panelLimit} from './spatial';
 import {engineering,terminal} from './engineering-schema';
@@ -17,7 +18,9 @@ const bends=z.array(z.object({x:position,y:position})).max(64).optional();
 const polygon = z.array(z.object({ x: position, y: position })).min(3).max(60).refine(simplePolygon);
 const gap=z.number().min(0).max(10000);
 const extent=z.number().positive().max(20000);
+const clearanceCm=z.number().min(minMountHeight).max(maxMountHeight).optional();
 const structure=z.object({
+  clearanceCm,
   id,x:position,y:position,w:extent,h:extent,name:z.string().trim().min(1).max(60),kind:z.string().trim().min(1).max(60),
   tilt:z.number().min(0).max(90),azimuth:z.number().min(0).max(360),columns:z.number().int().min(1).max(100),
   gapX:gap,gapY:gap,edge:gap,landscape:z.boolean(),panelsLocked:z.boolean()
@@ -46,6 +49,7 @@ const anchor=z.object({x:position,y:position,target:id.optional(),vertex:z.numbe
 const title=z.string().trim().min(1).max(60);
 const region=z.object({id,name:title,kind:z.enum(kinds),points:polygon,height:gap,margin:gap,tilt:z.number().min(0).max(89),azimuth:z.number().min(0).max(360),layer:id.optional()});
 export const settings=z.object({
+  clearanceCm,
   surface:z.union([id,z.literal('roof'),z.literal('all')]),orientation:z.enum(orientations),mount:z.enum(mounts),
   objective:z.enum(['Panels','DC capacity']),gapX:gap,gapY:gap,edge:gap,alternate:z.boolean(),
   tilt:z.number().min(0).max(89),azimuth:z.number().min(0).max(360),
