@@ -148,7 +148,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const study=useStudy(drawing);
   const solar=mode==='3D'||mode==='Analysis';
   useEffect(()=>{
-    if(version&&/^\/designs\//.test(location.pathname)&&!location.search)
+    if(version&&/^\/designs\//.test(location.pathname)&&(!location.search||mode!=='Revisions'&&/^\?version=\d+$/.test(location.search)))
       window.history.replaceState(null,'',drawingUrl(documentId,mode));
   },[mode,documentId,version]);
   const canvasMode=mode===modes[0]||mode===modes[1];
@@ -512,7 +512,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       <span>{screening.findings.filter(f=>f.level==='Limit').length} errors</span>
       <span>{issues.length+screening.findings.filter(f=>f.level==='Review').length} warnings</span>
     </div>
-    {mode==='Exports'?<Exports key={documentId} id={documentId} version={version} dirty={dirty} write={!readOnly} saving={saving} save={()=>void save()} current={display} requested={exportVersion}/>:mode==='Revisions'?<Reviews onExport={v=>switchMode('Exports',v)} id={documentId} user={user} version={version} archived={archived}
+    {mode==='Exports'?<Exports key={documentId} id={documentId} version={version} dirty={dirty} write={!readOnly} saving={saving} save={()=>void save()} current={display} requested={exportVersion}/>:mode==='Revisions'?<Reviews key={documentId} editingState={editing} onExport={v=>switchMode('Exports',v)} id={documentId} user={user} version={version} archived={archived}
       blocked={dirty||saving||!!recovery.pending||conflict} headers={editing.headers} leave={editing.leave}
       restore={(next,v)=>{
         setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);

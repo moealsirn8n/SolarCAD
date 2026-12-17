@@ -1361,6 +1361,25 @@
         ]
       }
     },
+    "/api/v1/reviews": {
+      "get": {
+        "operationId": "ReviewQueueController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "Design revisions"
+        ]
+      }
+    },
     "/api/v1/drawings/{drawing}/estimates": {
       "get": {
         "operationId": "EstimatesController_list",
@@ -2752,6 +2771,12 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 1600
+                      },
+                      "expectedEvent": {
+                        "nullable": true,
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       }
                     },
                     "required": [

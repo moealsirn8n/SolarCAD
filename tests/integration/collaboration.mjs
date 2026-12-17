@@ -35,6 +35,8 @@ export async function checkCollaboration(base,mail,db){
   assert.deepEqual(await other(design+'/estimates'),[]);
   assert.deepEqual(await other(estimate),[]);
   await other(estimate,quote,404,'PUT');
+  assert.equal((await other('reviews')).items.length,0);
+  assert.equal((await owner('reviews?state=Draft')).items[0].id,id);
   await other(path,null,404);
   await other(path+'/1',null,404);
   await other(path,{version:1,action:'Duplicate',name:'copy'},404);
@@ -50,9 +52,15 @@ export async function checkCollaboration(base,mail,db){
   await other(path,{version:1,action:'Restore',expected:1},403);
   await owner(path,{version:1,action:'Publish',days:2},409);
   await owner(path,{version:1,action:'In review'});
-  await other(path,{version:1,action:'Changes requested',note:'Show the inverter'});
+  const queue=await other('reviews?state=In%20review');
+  assert.equal(queue.items[0].state,'In review');
+  const round=(await other(path)).revisions[0].decisionId;
+  assert.ok(round);
+  await other(path,{version:1,action:'Changes requested',note:'Show the inverter',expectedEvent:round});
   await owner(path,{version:1,action:'In review'});
+  await other(path,{version:1,action:'Approved',expectedEvent:round},409);
   await other(path,{version:1,action:'Comment',body:'Check coordinates'});
+  assert.equal((await owner('reviews?open=1')).items[0].unresolved,1);
   const comment=(await owner(path+'/1')).comments[0];
   assert.equal(comment.author,'B');
   await owner(path,{version:1,action:'Edit',body:'No',id:comment.id},403);

@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {active,scopedFetch,type Account} from '../../session';
 import type {Drawing} from '../model';
 import {Metrics,RoofPreview,Presentation} from './Presentation';
@@ -7,14 +7,14 @@ import {reportLink} from '../../projects/snapshots';
 import {differences} from './revisionDiff';
 import {electricalReport} from '../../../../api/src/drawings/engineering';
 
-type Revision={version:number;name:string;created:string;author:string;label:string;status:string;template:boolean};
+type Revision={decisionId:string|null;version:number;name:string;created:string;author:string;label:string;status:string;template:boolean};
 type Entry={id:string;version:number;name:string;label?:string};
 type History={revisions:Revision[];alternatives:Entry[];templates:Entry[];
   events:{id:string;version:number;author:string;created:string;action:string;detail:string}[];
   links:{id:string;version:number;expires:string;revoked:boolean}[]};
 type Detail={version:number;drawing:Drawing;presentation:View;
   comments:{id:string;author:string;body:string;created:string;updated?:string;resolved:boolean;mine:boolean}[]};
-type Props={onExport:(v:number)=>void;id:string;user:Account;version:number;blocked:boolean;archived:boolean;headers:()=>Record<string,string>;restore:(d:Drawing,v:number)=>void;leave:()=>Promise<void>};
+type Props={editingState:ReturnType<typeof import('../cad/useEditing').useEditing>;onExport:(v:number)=>void;id:string;user:Account;version:number;blocked:boolean;archived:boolean;headers:()=>Record<string,string>;restore:(d:Drawing,v:number)=>void;leave:()=>Promise<void>};
 const date=(s:string)=>new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const url=(id:string)=>'/api/v1/drawings/'+id+'/revisions';
 const tabs=['Overview','Compare','Alternatives','Share','Activity'];
@@ -55,9 +55,11 @@ function Comparison({id,v,selected,history}:{id:string;v:number;selected:Detail;
   </>:<p>Comparing…</p>}</>;
 }
 
-export function Reviews({onExport,id,user,version,blocked,archived,headers,restore,leave}:Props){
+export function Reviews({editingState,onExport,id,user,version,blocked,archived,headers,restore,leave}:Props){
   const [history,setHistory]=useState<History>(),[detail,setDetail]=useState<Detail>();
-  const [v,select]=useState(version),[tab,choose]=useState('Overview'),[refresh,update]=useState(0);
+  const loadedVersion=useRef(0);
+  const [openOnly,filterOpen]=useState(false),[thisRevision,filterEvents]=useState(false);
+  const [v,select]=useState(0),[tab,choose]=useState('Overview'),[refresh,update]=useState(0);
   const [error,fail]=useState(''),[busy,wait]=useState(false),[present,show]=useState(false);
   const [comment,write]=useState(''),[editing,edit]=useState(''),[reason,note]=useState('');
   const [name,rename]=useState(''),[source,pick]=useState(''),[draft,title]=useState('');
@@ -79,7 +81,17 @@ export function Reviews({onExport,id,user,version,blocked,archived,headers,resto
     const ticker=setInterval(()=>{if(!document.hidden)void load();},15000);
     return ()=>{open=false;clearInterval(ticker);};
   },[id,v,refresh]);
-  useEffect(()=>{if(version)select(version);},[version]);
+  useEffect(()=>{
+    if(!version||loadedVersion.current===version)return;
+    const requested=loadedVersion.current?0:Number(new URLSearchParams(location.search).get('version'));
+    loadedVersion.current=version;
+    select(Number.isSafeInteger(requested)&&requested>0?requested:version);
+  },[version]);
+  useEffect(()=>{
+    if(!v||!version||!location.pathname.endsWith('/revisions'))return;
+    const target=location.pathname+(v===version?'':'?version='+v);
+    if(location.pathname+location.search!==target)window.history.replaceState(null,'',target);
+  },[version,v]);
   useEffect(()=>{title(revision?.label??'');},[v,revision?.label]);
   useEffect(()=>{
     write('');edit('');note('');setLink('');pick('');copy(false);fail('');
@@ -89,7 +101,9 @@ export function Reviews({onExport,id,user,version,blocked,archived,headers,resto
     if(busy)return;
     fail('');wait(true);
     try{
-      const saved=await request<{id:string;drawing:Drawing;version:number;key?:string}>(url(id),headers(),{action,version:v,...args});
+      const decision=['Approved','Changes requested','In review'].includes(action);
+      const expectedEvent=decision?revision?.decisionId:undefined;
+      const saved=await request<{id:string;drawing:Drawing;version:number;key?:string}>(url(id),headers(),{action,version:v,expectedEvent,...args});
       if(action==='Restore'){restore(saved.drawing,saved.version);select(saved.version);choose('Overview');}
       if(action==='Duplicate'){await leave();location.assign('/designs/'+saved.id+'/layout');return;}
       if(action==='Comment'||action==='Edit'){write('');edit('');}
@@ -108,6 +122,12 @@ export function Reviews({onExport,id,user,version,blocked,archived,headers,resto
   const isApproved=revision?.status==='Approved';
   return <div className="review-work" aria-label="Revision workspace">
     <aside><header><h2>Revision history</h2><button onClick={()=>update(n=>n+1)} aria-label="Refresh revisions">↻</button></header>
+      <div className="review-lock">
+        <a href="/reviews">All design reviews →</a>
+        <span>{editingState.held?'You hold the edit lock':editingState.other?'Editing · '+editingState.other:editingState.remote?'No edit lock':'Checking edit lock…'}</span>
+        {editingState.remote?.lock&&<small>Expires {new Date(editingState.remote.lock.expires).toLocaleTimeString()} unless renewed</small>}
+        {canEdit&&!editingState.other&&<button disabled={editingState.busy||editingState.stale} onClick={editingState.toggle}>{editingState.held?'Release editing reservation':'Reserve for editing'}</button>}
+      </div>
       {history?.revisions.map(r=><button className="revision-row" key={r.version} disabled={busy} onClick={()=>select(r.version)} aria-pressed={r.version===v}>
         <span><b>v{r.version}</b>{r.version===head&&<small>Latest</small>}{status(r.status)}</span>
         <strong>{r.label||r.name}{r.template?'　◇':''}</strong>
@@ -118,7 +138,8 @@ export function Reviews({onExport,id,user,version,blocked,archived,headers,resto
       <nav>{tabs.map(t=><button key={t} onClick={()=>choose(t)} aria-pressed={t===tab}>{t}</button>)}</nav>
       {error&&<p role="alert">{error}</p>}
       {blocked&&<p className="review-warning">Showing saved revisions. Finish or save your local edits before restoring or switching designs.</p>}
-      {!history||!detail||detail.version!==v||!revision?<p>Loading revision…</p>:<>
+      {error&&(!detail||detail.version!==v)&&<button onClick={()=>{fail('');select(version);update(n=>n+1);}}>Open latest saved revision</button>}
+      {!history||!detail||detail.version!==v||!revision?(!error&&<p>Loading revision…</p>):<>
       <header><div><small>DESIGN　/　V{v}</small><h2>{revision.label||detail.drawing.name}</h2></div>
         <div><a href={reportLink(id,v)} target="_blank" rel="noreferrer">Reports · v{v} ↗</a><button onClick={()=>onExport(v)}>Export revision</button><button onClick={()=>show(true)}>▶　Present</button></div></header>
       {tab==='Overview'&&<>
@@ -162,13 +183,22 @@ export function Reviews({onExport,id,user,version,blocked,archived,headers,resto
         {history.links.filter(l=>l.version===v).map(l=><article key={l.id}>Link {l.id.slice(0,8)} · {l.revoked?'Revoked':(Date.parse(l.expires)<Date.now()?'Expired ':'Expires ')+date(l.expires)}
           {canEdit&&!l.revoked&&Date.parse(l.expires)>Date.now()&&<button disabled={busy} onClick={()=>{if(confirm('Revoke access for this link?'))void run('Revoke',{id:l.id});}}>Revoke link</button>}</article>)}
       </>}
-      {tab==='Activity'&&history.events.map(e=><article key={e.id}><small>{date(e.created)} · {e.author}</small>
+      {tab==='Activity'&&<div className="review-row">
+        <button aria-pressed={thisRevision} onClick={()=>filterEvents(!thisRevision)}>{thisRevision?'Show all revisions':'Only v'+v}</button>
+        <small>Most recent 250 events</small></div>}
+      {tab==='Activity'&&history.events.filter(e=>!thisRevision||e.version===v).map(e=><article key={e.id}><small>{date(e.created)} · {e.author}</small>
         <b>v{e.version}　{e.action}</b>{e.detail&&<p>{e.detail}</p>}</article>)}
       </>}
     </section>
     <aside>
       {revision&&detail?.version===v&&<>
         <header><h2>Review · v{v}</h2>{status(revision.status)}</header>
+        <div className="review-guide" role="status">
+          {v<head&&<strong>Reviewing v{v} · Latest is v{head}</strong>}
+          {revision.status==='Changes requested'?'Address the feedback and resubmit this version, or save edits as a new draft.':
+            revision.status==='In review'?open?'Resolve outstanding comments before approval.':'Ready for a review decision.':
+            isApproved?'Approval applies to this saved version only.':'Submit this saved version when ready.'}
+        </div>
         {decisions?.slice(0,2).map(e=><article key={e.id}><small>{e.author} · {date(e.created)}</small><b>{e.action}</b>{e.detail&&<p>{e.detail}</p>}</article>)}
         {!isApproved&&<fieldset disabled={busy}>
           {(revision.status==='In review'?review:canEdit)?<>
@@ -177,15 +207,17 @@ export function Reviews({onExport,id,user,version,blocked,archived,headers,resto
               <button className="accent" disabled={!!open} onClick={()=>run('Approved',{note:reason.trim()||undefined})}>Approve revision</button>
               <button disabled={!reason.trim()} onClick={()=>run('Changes requested',{note:reason.trim()})}>Request changes</button>
               {!!open&&<small>Resolve open comments before approval.</small>}
-            </>:<button className="accent" onClick={()=>run('In review',{note:reason.trim()||undefined})}>Submit for review</button>}
+            </>:<button className="accent" onClick={()=>run('In review',{note:reason.trim()||undefined})}>{revision.status==='Changes requested'?'Resubmit for review':'Submit for review'}</button>}
           </>:<p>{revision.status==='In review'?'Waiting for a reviewer or manager.':'Waiting for a designer to submit.'}</p>}
         </fieldset>}
-        <h3>Comments · {open} open</h3>
+        <div className="review-row"><h3>Comments · {open} open</h3>
+          <button aria-pressed={openOnly} onClick={()=>filterOpen(!openOnly)}>Open only</button>
+        </div>
         {(review||canEdit)&&<fieldset disabled={busy}><textarea aria-label="Revision comment" placeholder="Add a comment to this revision" maxLength={1600} value={comment} onChange={e=>write(e.target.value)}/>
           <button disabled={!comment.trim()} onClick={()=>run(editing?'Edit':'Comment',{body:comment.trim(),id:editing||undefined})}>{editing?'Update comment':'Post comment'}</button>
           {editing&&<button onClick={()=>{edit('');write('');}}>Cancel edit</button>}
         </fieldset>}
-        {detail.comments.map(c=><article key={c.id}><b>{c.author}{c.resolved?'　✓ Resolved':''}</b><small>{date(c.created)}{c.updated?' · Edited':''}</small>
+        {detail.comments.filter(c=>!openOnly||!c.resolved).map(c=><article key={c.id}><b>{c.author}{c.resolved?'　✓ Resolved':''}</b><small>{date(c.created)}{c.updated?' · Edited':''}</small>
           <p>{c.body}</p>{(canEdit||review)&&<fieldset disabled={busy}>
             <button onClick={()=>run(c.resolved?'Reopen':'Resolve',{id:c.id})}>{c.resolved?'Reopen':'Resolve'}</button>
             {c.mine&&<><button onClick={()=>{edit(c.id);write(c.body);}}>Edit</button>

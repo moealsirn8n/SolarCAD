@@ -57,13 +57,15 @@ function App() {
   </>;
 }
 
+const Reviews=lazy(()=>import('./workspace/ReviewQueue'));
 const Reports=lazy(()=>import('./reports/Reports').then(m=>({default:m.Reports})));
 const path=location.pathname;
 createRoot(document.getElementById('root')!).render(<StrictMode>
   {path==='/present'?<ClientLink/>:path==='/overview'?<App/>:<AccountGate>{user=>
-    /^\/(projects|locations|catalog|reports|dashboard|clients|search|workspace|drawings|login|register|billing|team|account)(\/|$)/.test(path)?
+    /^\/(projects|locations|catalog|reviews|reports|dashboard|clients|search|workspace|drawings|login|register|billing|team|account)(\/|$)/.test(path)?
       <Shell user={user}>
         {path.replace(/\/$/,'')==='/billing'?<Billing user={user}/>:path==='/team'||path==='/account'?<Settings user={user}/>:
+          /^\/reviews\/?$/.test(path)?<Suspense fallback={<p>Loading reviews…</p>}><Reviews user={user}/></Suspense>:
           /^\/reports\/?$/.test(path)?<Suspense fallback={<p>Loading reports…</p>}><Reports user={user}/></Suspense>:
           path==='/drawings'?<Workspace user={user}/>:<Projects user={user}/>}
       </Shell>:

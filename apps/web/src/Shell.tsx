@@ -8,6 +8,7 @@ const icons={
   dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   projects:'M3 6a1 1 0 011-1h6l2 2h8a1 1 0 011 1v11H3zM3 10h18',
   locations:'M12 22Q4 14 4 10a8 8 0 1116 0q0 4-8 12zM15 10a3 3 0 11-6 0 3 3 0 016 0',
+  reviews:'M8 5H4v16h16V5h-4M8 3h8v5H8zM8 14l3 3 5-6',
   reports:'M4 3h11l5 5v13H4zM14 3v6h6M8 17v-4m4 4v-7m4 7v-5',
   drawings:'M4 3h13v5M4 3v18h16v-6M9 17l1-4L20 3l3 3-10 10z',
   search:'M17 10a7 7 0 11-14 0 7 7 0 0114 0M15 15l6 6',
@@ -25,7 +26,7 @@ function Glyph({name}:{name:Icon}){
     strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]}/></svg>;
 }
 const groups:[string,[Icon,string][]][]=[
-  ['Workspace',[['dashboard','Dashboard'],['projects','Projects'],['locations','Locations'],['drawings','Drawings'],['reports','Reports'],['search','Search']]],
+  ['Workspace',[['dashboard','Dashboard'],['projects','Projects'],['locations','Locations'],['drawings','Drawings'],['reviews','Reviews'],['reports','Reports'],['search','Search']]],
   ['Resources',[['catalog','Equipment'],['clients','Clients']]],
   ['Company settings',[['team','Team'],['billing','Billing'],['account','Profile']]]
 ];

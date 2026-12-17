@@ -516,6 +516,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReviewQueueController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drawings/{drawing}/estimates": {
         parameters: {
             query?: never;
@@ -2412,6 +2428,23 @@ export interface operations {
             };
         };
     };
+    ReviewQueueController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     EstimatesController_list: {
         parameters: {
             query?: never;
@@ -3065,6 +3098,8 @@ export interface operations {
                     action: "In review" | "Changes requested" | "Approved";
                     version: number;
                     note?: string;
+                    /** Format: uuid */
+                    expectedEvent?: string | null;
                 } | {
                     /** @enum {string} */
                     action: "Comment";

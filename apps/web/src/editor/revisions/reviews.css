@@ -63,3 +63,9 @@
 .client-plan .rev-roof{flex:1;min-height:280px;background-color:#192b3b}
 @media(max-width:1150px){.workbench .design-list nav a:nth-child(n+3){display:none}.studio.workbench .review-work{grid-template-columns:200px minmax(0,1fr) 249px}.studio.workbench .review-work>aside,.studio.workbench .review-work>section{padding:10px}.studio.workbench .review-work .rev-metrics{gap:14px}}
 @media(max-width:850px){.studio.workbench .review-work{display:flex;flex-direction:column}.studio.workbench .review-work>aside:first-child{max-height:235px}.review-main{min-height:440px}.workbench .design-list{overflow:auto}.client-plan .rev-metrics{gap:14px}}
+
+.review-work .review-lock,.review-work .review-guide{display:grid;gap:6px;margin:10px 0 14px;padding:10px 12px;border-radius:6px;border:1px solid #40596c;background:#172838;color:#dfeaf5;font-size:13px}
+.review-work .review-guide{border-left:3px solid #4ad2be}
+.review-work .review-lock a{color:#88d7ff;font-weight:600}
+.review-work .review-lock small{color:#c0d2e1}
+.studio.workbench .review-work button[aria-pressed=true]:not(.revision-row){color:white;background:#215c82;border-color:#61bafa}
