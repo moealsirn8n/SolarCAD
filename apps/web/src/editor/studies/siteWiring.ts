@@ -7,7 +7,7 @@ import {poles,sockets,type Pole} from '../electrical/wiring';
 import {wireColor} from '../electrical/wireColors';
 
 const vec=(p:{x:number;y:number;z:number})=>new T.Vector3(p.x,p.y,p.z);
-export type Run={points:T.Vector3[];color:string;id:string;pole:Pole;path:Point[];link?:{from:string;to:string}};
+export type Run={syntheticEntry?:boolean;points:T.Vector3[];color:string;id:string;pole:Pole;path:Point[];link?:{from:string;to:string}};
 
 // Map the drawn terminal and nearby bends to the actual underside, including reversed rows.
 function underside(p:Panel,m:Module3D,q:Point){
@@ -67,9 +67,11 @@ export function siteRuns(d:Drawing,m:Scene,only=''){
       // bend returns to the schematic port in 2D and the gland plate here.
       const path=[route[0]],port=route.at(-1)!;
       const custom=s[pole];
+      let entry:Point|undefined;
       if(custom?.length){
         const last=custom.at(-1)!,prev=custom.at(-2);
         const stub=prev&&prev.x===last.x&&(last.y===port.y||(last.y-prev.y)*(-approach*100-last.y)<0);
+        if(stub)entry=last;
         path.push(...(stub?custom.slice(0,-1):custom));
       }else{
         const {h}=dimensions(p);
@@ -80,10 +82,10 @@ export function siteRuns(d:Drawing,m:Scene,only=''){
         path.push({x:path.at(-1)!.x,y},{x,y});
       }
       const points=path.map((q,i)=>!i?from:i===1&&near(p,q)?on(p,q):new T.Vector3(q.x/100,-q.y/100,z));
-      path.push({x:path.at(-1)!.x,y:port.y},port);
+      path.push(entry??{x:path.at(-1)!.x,y:port.y},port);
       points.push(new T.Vector3(points.at(-1)!.x,approach,z),new T.Vector3(to.x,approach,z),
         new T.Vector3(to.x,to.y,z),to);
-      runs.push({points,color,path,id:s.id,pole});
+      runs.push({points,color,path,id:s.id,pole,syntheticEntry:!!custom?.length&&!entry});
     }
   });
   return runs;

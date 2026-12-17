@@ -262,3 +262,49 @@ test('exact placement preserves the chosen anchor, cable and selection across vi
   expect(saved.strings[0].positive[0]).toEqual({x:340.5,y:180});
   expect(saved.strings[1]).toMatchObject(drawing.strings[1]);
 });
+
+test('route beside a named lead on either side in 3D and 2D, preserving MPPT and string IDs',async({page})=>{
+  const data=cables();
+  const {button,save}=await site(page,data);
+  await button('Edit cables').click();
+  const cable=page.getByLabel('DC cable',{exact:true});
+  const section=page.getByLabel('Cable section',{exact:true});
+  const ref=page.getByLabel('Route beside');
+  const y=page.getByLabel('Y position (cm)',{exact:true});
+  const choose=async()=>{
+    await cable.selectOption({label:'String 2 · Positive +'});
+    await section.selectOption('2');
+    await ref.selectOption(data.strings[0].id+'/positive/2');
+  };
+  await choose();
+  await expect(page.getByText('INV-1 · MPPT 2 · Port 1')).toBeVisible();
+  await page.getByRole('button',{name:/↑ Above/}).click();
+  await expect(y).toHaveValue('290');
+  await button('Electrical Design').click();await button('String 2').click();await button('Edit cable').click();
+  await choose();
+  await expect(y).toHaveValue('290');
+  await page.getByRole('button',{name:/↓ Below/}).click();
+  await expect(y).toHaveValue('310');
+  await button('Undo').click();
+  await expect(y).toHaveValue('290');
+  await button('Redo').click();
+  const saved=await save();
+  expect(saved.strings[0]).toMatchObject(data.strings[0]);
+  expect(saved.strings[1]).toMatchObject({...data.strings[1],positive:data.strings[1].positive.map((p,i)=>
+    i===1||i===2?{...p,y:310}:p)});
+});
+
+test('pick a short panel link in the plan inspector without hitting a neighboring lead',async({page})=>{
+  const {strings,panels,inverters}=cables();
+  const a=panels[0],b={...panels[1],x:200,y:a.y};
+  const data={panels:[a,b],inverters,strings:[{...strings[0],panels:[a.id,b.id]}]};
+  const {button,save}=await site(page,data);
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  await page.getByLabel('DC cable',{exact:true}).selectOption({label:'String 1 · Link 1'});
+  await page.getByLabel('Y position (cm)',{exact:true}).fill('205');
+  await button('Set position').click();
+  await expect(page.locator('[data-selected-section]')).toHaveAttribute('points',/159,205 221,205/);
+  const saved=await save();
+  expect(saved.strings[0].jumpers).toEqual([{from:a.id,to:b.id,points:[{x:159,y:205},{x:221,y:205}]}]);
+  expect(saved.strings[0].positive).toEqual(data.strings[0].positive);
+});

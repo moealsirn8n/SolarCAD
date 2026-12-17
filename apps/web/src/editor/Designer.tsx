@@ -47,6 +47,7 @@ import {exportPlan} from './exports/exportPlan';
 import {cleanLabel} from '../names';
 
 import {StudioToolbar} from './workspace/StudioToolbar';
+import {PlanRoute} from './electrical/PlanRoute';
 import {PanelOffset} from './cad/PanelOffset';
 import {StudioInspector,StudioSelection,StudioShortcuts} from './workspace/StudioInspector';
 import {StudioIcon} from './workspace/StudioIcon';
@@ -658,7 +659,10 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
         <PanelOffset key={selected.join('/')} drawing={drawing} ids={selected} change={change} message={setMessage}/>}
       <GroupPicker d={drawing} selected={selected} select={ids=>{select(ids);setActive('');}}/>
     </>}
-    {!compact&&tool==='Drag cables'&&!readOnly&&<CableSpacing spacing={wire.spacing} only={current?.id}/>}
+    {!compact&&tool==='Drag cables'&&!readOnly&&<>
+      <CableSpacing spacing={wire.spacing} only={current?.id}/>
+      <PlanRoute drawing={drawing} wire={wire}/>
+    </>}
     {compact&&<>
       {arrays.area&&arrays.controls}
       {!arrays.area&&!inputs&&(!current||mode===modes[0])&&!drawing.inverters.some(v=>selectedIds.has(v.id))&&['Select','Pan','Brush select'].includes(tool)&&

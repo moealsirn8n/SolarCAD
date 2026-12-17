@@ -1,4 +1,4 @@
-import {CableSection} from '../electrical/CableSection';
+import {PlanRoute} from '../electrical/PlanRoute';
 import {CableSpacing} from '../electrical/CableSpacing';
 import {StudioIcon,type StudioSymbol} from './StudioIcon';
 import type {Drawing} from '../model';
@@ -7,7 +7,7 @@ import type {Tool} from '../cad/Plan';
 import {kw} from '../sizing';
 import {sockets,type Pole} from '../electrical/wiring';
 import {cardLead} from '../electrical/inverterCard';
-import {longestSection,mainRun,slideSection,squarePath} from '../electrical/cablePaths';
+import {mainRun,slideSection,squarePath} from '../electrical/cablePaths';
 import {useState} from 'react';
 
 function CableMoves({d,w}:{d:Drawing;w:Wiring}){
@@ -80,10 +80,6 @@ export function StudioInspector({drawing:d,wire:w,tool,free,readOnly,quick,place
       <button onClick={w.reset}>Cancel</button></>:free.length?<button className="studio-action" disabled={readOnly||!!w.trace.length} onClick={quick}><StudioIcon name="string"/>Preview next row</button>:<button onClick={exit}>Finish stringing</button>}
   </section>;
   const part=w.cablePart;
-  const picked=w.section?.id===current?.id?w.section:undefined;
-  const lead=part==='positive'||part==='negative'?part:part==='all'&&!w.link?picked?.pole:undefined;
-  const path=current&&lead?cardLead(d,current,lead):[];
-  const index=picked?.pole===lead&&picked?Math.min(picked.index,path.length-2):longestSection(path);
   const resetDisabled=part==='all'?!current?.positive?.length&&!current?.negative?.length&&!current?.jumpers?.length:!current?.[part]?.length;
   if(!cable&&!showInverter&&!current&&tool!=='Inverter')return null;
   const available=current&&!current.inverter&&d.inverters.flatMap(v=>sockets(d,v.id).map(p=>({...p,id:v.id})))
@@ -96,18 +92,13 @@ export function StudioInspector({drawing:d,wire:w,tool,free,readOnly,quick,place
       <option value="" disabled>Choose string</option>{d.strings.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
     {current&&<>
       {cable&&<>
-        <label>Show cables<select value={part} onChange={e=>{w.pickLink('');w.selectPart(e.target.value as typeof part)}}>
+        <label>Show cables<select value={part} onChange={e=>{w.pickLink('');w.selectSection(undefined);w.selectPart(e.target.value as typeof part)}}>
           <option value="all">All cables</option><option value="positive">Positive + only</option>
           <option value="negative">Negative − only</option><option value="jumpers">Panel links only</option>
         </select></label>
         <div className="studio-actions"><button aria-pressed={!w.insertBend} onClick={()=>w.setInsertBend(false)}>Move section</button>
           <button aria-pressed={w.insertBend} onClick={()=>w.setInsertBend(true)}>Add bend</button></div>
-        {!readOnly&&lead&&path.length>1&&<>
-          <small>{current.name} · {lead==='positive'?'Positive +':'Negative −'}</small>
-          <CableSection path={path} index={index} spacing={w.spacing.cm}
-            neighbors={d.strings.flatMap(s=>(['positive','negative'] as const).filter(p=>s.id!==current.id||p!==lead).map(p=>cardLead(d,s,p)))} select={index=>w.selectSection({id:current.id,pole:lead,index})}
-            apply={points=>w.route(lead,points,current)}/>
-        </>}
+        {!readOnly&&<PlanRoute drawing={d} wire={w} compact/>}
         {!readOnly&&current.inverter&&part!=='jumpers'&&<CableMoves d={d} w={w}/>}
       </>}
       <div className="studio-fact">Modules <b>{current.panels.length}</b></div>

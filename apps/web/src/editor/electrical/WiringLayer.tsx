@@ -35,7 +35,8 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
   const [rubber,line]=useState<Point[]>();
   const active=drag?.string??w.current;
   const editing=compact&&adjust;
-  const filter=editing?w.cablePart:'all';
+  const filter=adjust?w.cablePart:'all';
+  const pinned=filter==='jumpers'&&w.section?.pinned?w.link:undefined;
   const showLinks=filter==='all'||filter==='jumpers';
   const pathFor=compact?cardLead:lead;
   const at=(e:PointerEvent)=>({x:e.clientX,y:e.clientY});
@@ -82,7 +83,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
       for(const pole of poles)if(filter==='all'||filter===pole)check(s,pathFor(d,s,pole),pole);
       if(showLinks)for(let i=1;i<s.panels.length;i++){
         const a=panels.get(s.panels[i-1]),b=panels.get(s.panels[i]);
-        if(a&&b)check(s,routeFor(s,a,b,i-1),'positive',{from:a.id,to:b.id});
+        if(a&&b&&(!pinned||a.id===pinned))check(s,routeFor(s,a,b,i-1),'positive',{from:a.id,to:b.id});
       }
     }
     if(pick)bend(e,pick.s,pick.path,pick.pole,pick.link);
@@ -151,9 +152,12 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
       return;
     }
     if(direct&&drag) {
-      if(finish&&drag.segment&&!drag.link)w.selectSection({id:drag.string.id,pole:drag.pole,index:drag.index});
+      if(finish){
+        w.pickLink(drag.link?.from??'');
+        w.selectSection({id:drag.string.id,pole:drag.pole,from:drag.link?.from,index:drag.index,pinned:!!pinned});
+      }
       if(drag.at&&Math.hypot(e.clientX-drag.at.x,e.clientY-drag.at.y)<4){
-        if(finish){render.clear();setDrag(undefined);w.pickLink(drag.link?.from??'');w.focus(drag.string.id);}
+        if(finish){render.clear();setDrag(undefined);w.focus(drag.string.id);}
         return;
       }
       const vertex=drag.offset?{x:pt.x+drag.offset.x,y:pt.y+drag.offset.y}:pt;
@@ -189,7 +193,6 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
       if(finish){
         render.clear();
         if(drag.link){
-          w.pickLink(drag.link.from);
           w.jumperRoute(drag.string,drag.link.from,drag.link.to,points);
         }
         else w.route(drag.pole,points,drag.string);
@@ -231,14 +234,18 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
   }
   const choice=w.section;
   const pole=filter==='positive'||filter==='negative'?filter:filter==='all'&&choice?.id===active?.id?choice?.pole:undefined;
-  const selectedPath=active&&pole&&!w.link?pathFor(d,active,pole):[];
-  const selectedIndex=choice?.id===active?.id&&choice?.pole===pole&&choice?Math.min(choice.index,selectedPath.length-2):longestSection(selectedPath);
+  const linkIndex=w.link&&active?active.panels.indexOf(w.link):-1;
+  const first=active&&panels.get(active.panels[linkIndex]),second=active&&panels.get(active.panels[linkIndex+1]);
+  const selectedPath=active&&first&&second&&showLinks?routeFor(active,first,second,linkIndex):
+    active&&pole&&!w.link?pathFor(d,active,pole):[];
+  const selectedIndex=choice&&choice.id===active?.id&&choice.from===w.link&&(w.link||choice.pole===pole)?
+    Math.min(choice.index,selectedPath.length-2):longestSection(selectedPath);
   return <g data-wiring="" onPointerDownCapture={nearest} onPointerDown={begin} onPointerMove={e=>move(e)} onPointerUp={e=>move(e,true)}
     onPointerCancel={()=>{render.clear();if(quick)w.reset();}} onLostPointerCapture={()=>{if(quick&&last.current)w.reset();render.clear();setDrag(undefined);last.current=undefined;connection.current=undefined;line(undefined);}}>
     {w.enabled&&<rect x="-100000" y="-100000" width="200000" height="200000" fill="transparent" cursor="crosshair"/>}
-    {editing&&active&&(filter==='positive'||filter==='negative')&&<g pointerEvents="none" opacity=".3" aria-hidden="true">
+    {adjust&&active&&(filter==='positive'||filter==='negative')&&<g pointerEvents="none" opacity=".3" aria-hidden="true">
       {d.strings.flatMap((s,i)=>poles.map(pole=>s===active&&pole===filter?null:
-        <polyline key={s.id+pole} points={coords(pathFor(d,s,pole))} fill="none" stroke={wireColor(i)}
+        <polyline key={s.id+pole} points={coords(pathFor(d,s,pole))} fill="none" stroke={compact?wireColor(i):ink[pole]}
           strokeWidth={weight} strokeDasharray={pole==='negative'?'10 5':undefined}/>))}
     </g>}
     {d.strings.map((s,i)=>({s,i})).sort((a,b)=>Number(a.s===active)-Number(b.s===active)).map(({s,i})=>filter!=='all'&&active&&active.id!==s.id?null:<g key={s.id} pointerEvents="none" opacity={active&&active.id!==s.id ? (editing ? .14 : .42) : 1}>
@@ -253,7 +260,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
             return <g>
               {chosen&&<polyline points={coords(path)} fill="none" stroke="#112531" strokeWidth={weight+7} strokeLinejoin="round"/>}
               <polyline points={coords(path)} fill="none" stroke={chosen?'#7af6ff':compact?wireColor(i):'#ffdf8b'} strokeWidth={chosen?weight+2:weight} strokeLinejoin="round"/>
-              {direct&&<polyline className={editing?'cable-pick':''} vectorEffect={editing?'non-scaling-stroke':undefined} aria-label={s.name+' jumper '+(j+1)} points={coords(path)} fill="none" stroke="transparent"
+              {direct&&(!pinned||chosen)&&<polyline className={editing?'cable-pick':''} vectorEffect={editing?'non-scaling-stroke':undefined} aria-label={s.name+' jumper '+(j+1)} points={coords(path)} fill="none" stroke="transparent"
                 strokeWidth={editing?17:Math.max(12,weight+5)} cursor="move" pointerEvents="stroke" onPointerDown={e=>bend(e,s,path,'positive',{from:id,to:next.id})}/>}
               {adjust&&chosen&&!drag&&path.slice(1).map((b,k)=>{
                 const a=path[k];
@@ -320,7 +327,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
         </g>;
       })}
     </g>})}
-    {editing&&!drag&&selectedPath.length>1&&<polyline data-selected-section="" points={coords(selectedPath.slice(selectedIndex,selectedIndex+2))}
+    {adjust&&!drag&&selectedPath.length>1&&<polyline data-selected-section="" points={coords(selectedPath.slice(selectedIndex,selectedIndex+2))}
       vectorEffect="non-scaling-stroke" fill="none" stroke="#77e4ff" strokeWidth="5" strokeOpacity=".8" pointerEvents="none"/>}
     {adjust&&active&&!w.link&&poles.map(pole=>{
       if(filter!=='all'&&filter!==pole)return null;

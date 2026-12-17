@@ -30,3 +30,19 @@ test('2D drag previews, frame moves and typed offsets carry cable bends without 
   assert.throws(()=>checkEdit(d,gesture.at({x:9800,y:0})),/cable bends/);
   assert.equal(s.positive[0].x,211);
 });
+
+import {laneChoices} from '../../apps/web/src/editor/electrical/cableSnap.ts';
+
+test('parallel sections skip occupied lanes on either side and ignore disjoint spans',()=>{
+  const routes=[80,90,100,110,230].map((y,i)=>({key:String(i),name:'run '+i,path:[{x:0,y},{x:50,y}]}));
+  routes.push({key:'outside',name:'outside',path:[{x:65,y:120},{x:95,y:120}]});
+  for(const swap of [false,true]){
+    const project=({x,y})=>swap?{x:y,y:x}:{x,y};
+    const options=laneChoices(project({x:10,y:99}),project({x:60,y:99}),routes.map(r=>({...r,path:r.path.map(project)})),10);
+    assert.equal(options.refs[0].key,'2/0');
+    assert.equal(options.refs.length,5);
+    assert.equal(options.besideLevel(100,1),120);
+    assert.equal(options.besideLevel(100,-1),70);
+    assert.equal(options.besideLevel(9995,1),undefined);
+  }
+});

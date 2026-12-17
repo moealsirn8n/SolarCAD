@@ -39,18 +39,26 @@ export function pickCable(runs:Run[],view:T.Camera,b:DOMRect,e:MouseEvent,choice
   return hit;
 }
 
+export function span(r:Run){
+  if(r.link)return r.path;
+  const visible=r.path.slice(0,-1),k=visible.length-1;
+  visible[k]={x:visible[k].x,y:-r.points[k].y*100};
+  return visible;
+}
+
+// A purely visual approach must not introduce a new saved bend when another section moves.
+export function editPath(run:Run,index:number){
+  const path=run.path;
+  return run.syntheticEntry&&index<path.length-3?[...path.slice(0,-2),path.at(-1)!]:path;
+}
+
 export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number){
-  const {link,path,pole,id}=run;
+  const {link,pole,id}=run;
+  const path=editPath(run,index);
   const a=path[index],b=path[index+1];
   const axis=Math.abs(a.x-b.x)>=Math.abs(a.y-b.y)?'y':'x';
   // Physical approach depth differs from the schematic port. Use the visible span for
   // comparisons and retain the plan stub when saving the cable.
-  function span(r:Run){
-    if(r.link)return r.path;
-    const visible=r.path.slice(0,-1),k=visible.length-1;
-    visible[k]={x:visible[k].x,y:-r.points[k].y*100};
-    return visible;
-  }
   const visible=span(run);
   const targets=axes(runs.filter(r=>(link||!r.link)&&(r.id!==id||r.pole!==pole||r.link?.from!==link?.from)).map(span));
   const name=d.strings.find(s=>s.id===id)!.name+' '+(link?'jumper':pole==='positive'?'+':'−');
