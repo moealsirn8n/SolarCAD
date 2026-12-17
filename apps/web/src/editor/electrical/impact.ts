@@ -1,7 +1,6 @@
 import type {Model} from '../../../../api/src/catalog';
 import {electricalReport} from '../../../../api/src/drawings/engineering';
 import {networkError,newEngineering} from '../../../../api/src/drawings/topology';
-import type {FitOptions} from '../layout/moduleFit';
 import type {Drawing} from '../model';
 import {kw,sizing} from '../sizing';
 import {replacePrimary} from './replacement';
@@ -28,7 +27,7 @@ export function checkDrawing(d:Drawing){
   return {metrics,limits,missing,issues:findings.map(f=>f.level+' · '+f.text)};
 }
 
-export function previewReplacement(d:Drawing,module?:Model,inverter?:Model,options:FitOptions={}){
+export function previewReplacement(d:Drawing,module?:Model,inverter?:Model,options:Parameters<typeof replacePrimary>[3]={}){
   try{
     const candidate=replacePrimary(d,module,inverter,options);
     const next={...candidate,engineering:candidate.engineering??newEngineering()};

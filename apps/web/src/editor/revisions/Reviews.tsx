@@ -3,6 +3,7 @@ import {active,scopedFetch,type Account} from '../../session';
 import type {Drawing} from '../model';
 import {Metrics,RoofPreview,Presentation} from './Presentation';
 import type {Presentation as View} from '../../../../api/src/drawings/presentation';
+import {reportLink} from '../../projects/snapshots';
 import {differences} from './revisionDiff';
 import {electricalReport} from '../../../../api/src/drawings/engineering';
 
@@ -119,7 +120,7 @@ export function Reviews({onExport,id,user,version,blocked,archived,headers,resto
       {blocked&&<p className="review-warning">Showing saved revisions. Finish or save your local edits before restoring or switching designs.</p>}
       {!history||!detail||detail.version!==v||!revision?<p>Loading revision…</p>:<>
       <header><div><small>DESIGN　/　V{v}</small><h2>{revision.label||detail.drawing.name}</h2></div>
-        <div><button onClick={()=>onExport(v)}>Export revision</button><button onClick={()=>show(true)}>▶　Present</button></div></header>
+        <div><a href={reportLink(id,v)} target="_blank" rel="noreferrer">Reports · v{v} ↗</a><button onClick={()=>onExport(v)}>Export revision</button><button onClick={()=>show(true)}>▶　Present</button></div></header>
       {tab==='Overview'&&<>
         <Metrics view={detail.presentation}/><RoofPreview view={detail.presentation}/>
         <div className="review-row"><strong>Engineering review</strong><span>{report?.findings.length??0} findings</span></div>

@@ -154,8 +154,8 @@ export function EquipmentPicker({drawing,initial,disabled,change,close,spacing}:
   },[request,current.module,current.inverter]);
   const base=useMemo(()=>checkDrawing(drawing),[drawing]);
   const result=useMemo(()=>ready?previewReplacement(drawing,panelChanged?module:undefined,inverterChanged?inverter:undefined,
-    {spacing,arrange:fit?.arrange,expand:!!fit?.proposed&&fit.proposed.roof!==drawing.roof}):undefined,
-    [ready,drawing,panelChanged,module,inverterChanged,inverter,spacing,fit]);
+    {fit}):undefined,
+    [ready,drawing,panelChanged,module,inverterChanged,inverter,fit]);
   function apply(){
     if(!result)return;
     try{

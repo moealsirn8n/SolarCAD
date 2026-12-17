@@ -12,7 +12,7 @@ function save(name:string,blob:Blob){
 export function saveHtml(node:HTMLElement){
   // Only React-rendered report text and tables are serialized.
   const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SolarCAD report</title>'+
-    '<style>body{margin:3%;color:#153536;font:14px system-ui}table{border-collapse:collapse;width:100%;font-size:12px}td,th{text-align:left;border:1px solid #cbdada;padding:7px;overflow-wrap:anywhere}th{background:#edf6f3}h3{margin-top:24px;break-after:avoid}tr{break-inside:avoid}p{white-space:pre-line}img{max-height:56px;max-width:180px}@page{size:A4 landscape}</style><body>'+node.outerHTML+'</body></html>';
+    '<style>body{margin:3%;color:#153536;font:14px system-ui}table{border-collapse:collapse;width:100%;font-size:12px}td,th{text-align:left;border:1px solid #cbdada;padding:7px;overflow-wrap:anywhere}th{background:#edf6f3}h3{margin-top:24px;break-after:avoid}tr{break-inside:avoid}p{white-space:pre-line}img{max-height:56px;max-width:180px}.proposal-plan svg{width:100%;height:340px;background:#15202c}.proposal-plan>div{display:flex;flex-wrap:wrap;justify-content:space-around;margin:12px;color:#076957;font-size:18px}.proposal-plan{break-inside:avoid}@page{size:A4 landscape}</style><body>'+node.outerHTML+'</body></html>';
   save('SolarCAD-report.html',new Blob([html],{type:'text/html;charset=utf-8'}));
 }
 

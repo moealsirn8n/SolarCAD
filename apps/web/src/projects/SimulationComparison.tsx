@@ -41,6 +41,7 @@ export function Comparison({designs}:{designs:Design[]}){
   return <section className="card simulation-comparison">
     <div className="bar"><h2>Compare alternatives</h2><button onClick={download} disabled={!ready}>Download comparison</button></div>
     <p>Baseline · <b>{cols[0].label}</b>. Select a saved revision and its simulation for each design.</p>
+    {cols.some(c=>history?.[c.design.id].runs?.length===100)&&<p role="status">Only the 100 most recent simulations per drawing are listed. Earlier results may be absent.</p>}
     {caution&&<p className="study-warning" role="status">{caution}</p>}
     <div className="scroll"><table className="option-metrics">
       <thead><tr><th>Design</th>{cols.map(({design:d,label,version})=>{

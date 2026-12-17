@@ -1,6 +1,6 @@
 import type {Model} from '../../../../api/src/catalog';
 import {keyOf,pinOf} from '../../../../api/src/projects/catalog-links';
-import {moduleFit,type FitOptions} from '../layout/moduleFit';
+import {moduleFit,type FitOptions,type ModuleFit} from '../layout/moduleFit';
 import {type Drawing} from '../model';
 import {reference} from '../../../../api/src/drawings/ratings';
 
@@ -9,10 +9,11 @@ export function primaryKeys(d:Drawing){
   return {module:pins?.module?keyOf(pins.module):'',inverter:pins?.inverter?keyOf(pins.inverter):''};
 }
 
-function replaceModule(d:Drawing,mod:Model,options:FitOptions):Drawing{
+type ReplacementOptions=FitOptions&{fit?:ModuleFit};
+function replaceModule(d:Drawing,mod:Model,options:ReplacementOptions):Drawing{
   if(mod.data.kind!=='module')throw Error('Choose a PV module.');
   const {widthMm,heightMm,watts,voc,vmp,imp,isc,vocCoeff,vmpCoeff,systemV}=mod.data;
-  const {proposed,problem}=moduleFit(d,{widthMm,heightMm},options);
+  const {proposed,problem}=options.fit??moduleFit(d,{widthMm,heightMm},options);
   if(!proposed)throw Error(problem);
   return {...proposed,
     equipment:{trackers:2,...d.equipment,module:pinOf(mod)},
@@ -20,7 +21,7 @@ function replaceModule(d:Drawing,mod:Model,options:FitOptions):Drawing{
 }
 
 // A missing choice keeps that side's exact profile, including legacy ports and manual ratings.
-export function replacePrimary(d:Drawing,mod:Model|undefined,inv:Model|undefined,options:FitOptions={}):Drawing{
+export function replacePrimary(d:Drawing,mod:Model|undefined,inv:Model|undefined,options:ReplacementOptions={}):Drawing{
   if(!mod&&!inv)throw Error('Choose a PV module or an inverter.');
   const current=primaryKeys(d);
   const next=mod&&keyOf(mod)!==current.module?replaceModule(d,mod,options):d;

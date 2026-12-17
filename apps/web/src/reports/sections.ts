@@ -1,6 +1,8 @@
 import type {ElectricalReport} from '../../../api/src/drawings/engineering';
 import type {Run} from '../../../api/src/drawings/yield';
-import type {Priced} from '../../../api/src/projects/pricing';
+import {equipmentName,type Drawing} from '../editor/model';
+import {kw} from '../editor/sizing';
+import type {Estimate,Priced} from '../../../api/src/projects/pricing';
 import type {Index} from '../projects/Projects';
 import type {Table} from './export';
 
@@ -50,8 +52,9 @@ export function production(run:Run):Table[]{
       ['Usable storage kWh',f.capacity],['Storage power kW',run.inputs.flow?.storage?.power],['Round-trip efficiency %',run.inputs.flow?.storage?.roundTrip],
       ['Annual curtailed kWh',f.total.curtailed],['Electrical limits flagged',f.limits]]},
     {title:'Inverters',heads:['Unit','DC kWp','AC kW','DC kWh','AC kWh','Clipping kWh','DC cable kWh'],rows:f.inverters.map(i=>[i.name,i.kw,i.limit,i.dc,i.ac,i.clipping,i.wire])},
-    {title:'Energy balance',heads:['Month','Load','Direct','Charge','Discharge','Import','Export','Curtailed','AC wire','DC wire'],
+    {title:'Energy balance',heads:['Month','Load kWh','Direct kWh','Charge kWh','Discharge kWh','Import kWh','Export kWh','Curtailed kWh','AC wire kWh','DC wire kWh'],
       rows:f.monthly.map((m,i)=>[r.monthly[i].month,m.load,m.direct,m.charge,m.discharge,m.imported,m.exported,m.curtailed,m.acWire,m.dcWire])});
+  sections.push(...studyInputs(run));
   return sections;
 }
 export function commercial(p:Priced):Table[]{
@@ -61,5 +64,74 @@ export function commercial(p:Priced):Table[]{
   if(p.energy)tables.push({title:'Annual scenario',heads:['Input','Value'],rows:[['Study',p.energy.name],['Weather source',p.energy.source],['Energy used on site (kWh)',p.energy.onsite],
     ['Exported (kWh)',p.energy.exported],['Avoided purchase (AED/kWh)',o.retail],['Export credit (AED/kWh)',o.credit],
     ['Maintenance (AED)',o.maintenance],['Net annual value (AED)',p.annual],['Simple payback (years)',p.payback??'Unavailable']]});
+  return tables;
+}
+
+export function sourceTables(d:Drawing,version:number,r:ElectricalReport):Table[]{
+  const a=r.ratings,pin=(kind:'module'|'inverter')=>equipmentName(d,kind)+(d.equipment?.[kind]?' · R'+d.equipment[kind]!.version:'');
+  const counts=new Map<string,number>();
+  for(const {variant:m} of d.panels){
+    const key=m?m.id+'/'+m.version:'primary';
+    counts.set(key,(counts.get(key)??0)+1);
+  }
+  return [
+    {title:'System overview',heads:['Saved design','Value'],rows:[
+      ['Drawing',d.name+' · v'+version],['DC capacity (kWp)',kw(d.panels,d)],['AC nameplate (kW)',r.ac.acKw],
+      ['Modules',d.panels.length],['Strings',d.strings.length],['Primary PV module',pin('module')],
+      ['Primary size (mm)',(d.footprint?.widthMm??1000)+' × '+(d.footprint?.heightMm??2000)],
+      ['Inverters',d.inverters.length],['Inverter',pin('inverter')],['Per inverter (kW AC)',a.acKw],
+      ['MPPTs per inverter',d.equipment?.trackers??2],['DC maximum (V)',a.maxV],
+      ['MPPT minimum (V)',a.minMppt],['MPPT maximum (V)',a.maxMppt],
+      ['Cold module (°C)',r.climate?.coldC],['Hot module (°C)',r.climate?.hotC],
+      ['Engineering screening',r.method+' · '+r.findings.length+' findings · '+r.findings.filter(f=>f.level==='Limit').length+' limits']
+    ]},
+    {title:'Module ratings',heads:['Model','Quantity','W','Voc V','Vmp V','Imp A','Isc A','System max V','Voc %/°C','Vmp %/°C'],
+      rows:[{...a,key:'primary',model:pin('module')},...r.variants.map(v=>({...v,key:v.id+'/'+v.version,model:v.label+' · R'+v.version}))]
+        .map(m=>[m.model,counts.get(m.key)??0,m.watts,m.voc,m.vmp,m.imp,m.isc,m.systemV,m.vocCoeff,m.vmpCoeff])}
+  ];
+}
+
+function studyInputs(run:Run):Table[]{
+  const {inputs:i,result:r}=run;
+  const tables:Table[]=[
+    {title:'Simulation inputs',heads:['Parameter','Value'],rows:[
+      ['Saved simulation',run.name+' · v'+run.version+' · '+r.method],['Saved at',run.created],['Weather source',i.source],['Year',i.year],
+      ['Latitude (°)',i.latitude],['Longitude (°)',i.longitude],['Time zone',i.timezone],['Albedo (fraction)',i.albedo],
+      ['Obstacles and parapets',i.obstacles?'Included':'Excluded'],['Power coefficient (%/°C)',i.gamma],['Loss (%)',i.loss],
+      ['Efficiency (%)',i.efficiency],['Simulation AC limit (kW)',i.ac],
+      ...(i.flow?[
+        ['Series sensitivity',i.flow.series?'Enabled':'Off'],['DC wiring',i.flow.cables?'Enabled':'Off'],
+        ['AC feeder',i.flow.feeder?'Enabled':'Off'],['Grid export limit (kW)',i.flow.gridLimit??'Unrestricted'],
+        ['Usable storage (kWh)',i.flow.storage?.usable],['Storage limit (kW)',i.flow.storage?.power],
+        ['Round trip (%)',i.flow.storage?.roundTrip]
+      ]:[])
+    ]},
+    {title:'Weather profile',heads:['Month','GHI (kWh/m²/day)','Diffuse (%)','Cell (°C)'],
+      rows:i.weather.map((w,n)=>[r.monthly[n].month,w.ghi,w.diffuse,w.cell])}
+  ];
+  if(i.flow)tables.push({title:'Daily demand',heads:['Local hour','Demand (kW)'],rows:i.flow.demand.map((v,n)=>[n,v])});
+  return tables;
+}
+
+// Construct the customer document from an allowlist. Internal cost lines, markup and estimate notes stay in Estimates.
+export function proposal(source:Table[],run?:Run,estimate?:Estimate):Table[]{
+  const [overview,ratings]=source;
+  const tables=[overview];
+  if(run){
+    const r=run.result;
+    tables.push({title:'Expected production',heads:['Annual estimate','Value'],rows:[
+      ['AC energy (kWh)',r.ac],['Specific yield (kWh/kWp)',r.specific],['Shading loss (kWh)',r.shadeLoss],
+      ['Clipping (kWh)',r.clipping],['Performance ratio (%)',r.pr==null?null:r.pr*100]
+    ]},{title:'Monthly production',heads:['Month','Energy (kWh)'],rows:r.monthly.map(m=>[m.month,m.ac])});
+  }
+  if(estimate){
+    const p=estimate.data;
+    tables.push({title:'Project price',heads:['Estimate R'+estimate.revision,'Value'],rows:[
+      ['Subtotal (AED)',Math.round((p.total-p.tax)*100)/100],['Tax (%)',p.offer.tax],['Tax (AED)',p.tax],['Total (AED)',p.total]
+    ]});
+    if(p.energy)tables.push(...commercial(p).filter(t=>t.title==='Annual scenario'));
+  }
+  tables.push(ratings);
+  if(run)tables.push(...studyInputs(run));
   return tables;
 }
