@@ -333,7 +333,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
       return <g key={s.id} data-object={s.id} aria-label={s.name}>
         <rect x={s.x} y={s.y} width={s.w} height={s.h} fill={ink} fillOpacity=".09" stroke={ink} strokeWidth={active?6:4}/>
         {s.edge>0&&<rect x={s.x+s.edge} y={s.y+s.edge} width={Math.max(0,s.w-2*s.edge)} height={Math.max(0,s.h-2*s.edge)} fill="none" stroke={ink} strokeDasharray="8 5" strokeWidth="2"/>}
-        <text x={s.x} y={s.y-9} fill={ink} fontWeight="600" fontSize="19">{s.name} · {s.plane?'One plane '+s.tilt+'°':scene.panels.some(p=>p.structureId===s.id&&p.inclination)?'Row tilt':s.tilt+'° / '+s.azimuth+'°'}{s.panelsLocked?' · Locked':''}</text>
+        <text x={s.x} y={s.y-9} fill={ink} fontWeight="600" fontSize="19">{s.name} · {s.plane?'One plane '+Number(s.tilt.toFixed(2))+'°':scene.panels.some(p=>p.structureId===s.id&&p.inclination)?'Row tilt':s.tilt+'° / '+s.azimuth+'°'}{s.panelsLocked?' · Locked':''}</text>
       </g>;
     })}
     {modules&&blocks.map(block=>

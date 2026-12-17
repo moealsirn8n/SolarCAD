@@ -18,6 +18,7 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
   const all=single?d.panels.filter(p=>p.structureId===single.id):[];
   const whole=single&&all.length===items.length;
   const plane=single?.plane;
+  const shownTilt=single&&Number(single.tilt.toFixed(4));
   const locked=disabled||items.some(p=>p.locked);
   const outside=single&&all.some(p=>!insideFrame(single,p));
   const first=items.find(p=>p.structureId===frames[0]?.id)??items[0];
@@ -56,12 +57,12 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
       onChange={e=>update({panelsLocked:e.target.checked})}/> Lock panels to structure</label>}
     {plane&&single&&<div className="assembly-angle">
       <label>Full tilt (°)<input type="number" aria-label="Full structure tilt (°)" name="planeTilt" min={0} max={90} step="any"
-        key={single.id+'/'+single.tilt} defaultValue={single.tilt} disabled={disabled||all.some(p=>p.locked)}
-        onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();if(e.key==='Escape'){e.currentTarget.value=String(single.tilt);e.currentTarget.blur();}}}
+        key={single.id+'/'+single.tilt} defaultValue={shownTilt} disabled={disabled||all.some(p=>p.locked)}
+        onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();if(e.key==='Escape'){e.currentTarget.value=String(shownTilt);e.currentTarget.blur();}}}
         onBlur={e=>{
           const field=e.currentTarget;
-          if(!field.value||!field.validity.valid){field.value=String(single.tilt);return;}
-          if(field.valueAsNumber!==single.tilt)update({tilt:field.valueAsNumber});
+          if(!field.value||!field.validity.valid){field.value=String(shownTilt);return;}
+          if(field.valueAsNumber!==shownTilt)update({tilt:field.valueAsNumber});
         }}/></label>
       <div>{(['front','back'] as const).map(dir=><button type="button" key={dir} disabled={disabled||all.some(p=>p.locked)}
         onClick={()=>{if(plane!==dir)update({plane:dir});}} aria-pressed={plane===dir}>{dir==='front'?'Front':'Back'}</button>)}</div>

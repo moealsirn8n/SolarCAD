@@ -71,6 +71,7 @@ test('double-click structure gap, align on a row and pin dimensions, then merge 
   await field('Top gap to Roof edge (mm)').press('Enter');
   await expect(page.locator('.frame-spacing [role=alert]')).toContainText('setback');
   await button('Rack 2').click({modifiers:['Control']});
+  await expect(page.locator('.studio-fact').filter({hasText:'Selected'})).toContainText('12 modules');
   await field('Uniform gap (mm)').fill('400');
   await button('Align row').click();
   await expect(gap.locator('text')).toHaveText('400 mm');

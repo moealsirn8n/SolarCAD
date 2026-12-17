@@ -23,7 +23,7 @@ export function FrameSpacing({d,selected,change,disabled}:Props){
       <small>Outer edges · roof setback {mm(d.roof.setback)} mm. Double-click a dimension on the plan to edit.</small>
       <label className="assembly-lock"><input type="checkbox" checked={!!s.showGaps} onChange={e=>change({...d,
         structures:d.structures?.map(f=>frames.includes(f)?{...f,showGaps:e.target.checked||undefined}:f)})}/> Keep dimensions visible</label>
-      {multi?<small>{s.name} stays fixed. The other {frames.length-1} selected frames move.</small>:<>
+      {multi?<small>{s.name} stays fixed. {frames.length===2?frames[1].name+' moves.':'The other '+(frames.length-1)+' frames move.'}</small>:<>
         {measured.map(g=><label key={g.side+g.target+g.distance} className="gap-field">
           <span>{g.side} · {g.name}</span>
           <input type="number" step="any" min="0" aria-label={g.side+' gap to '+g.name+' (mm)'} defaultValue={mm(g.distance)}

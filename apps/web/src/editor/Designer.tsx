@@ -354,6 +354,9 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     return counts;
   },[drawing.panels]);
   const panelFrames=new Set(panels.map(p=>p.structureId));
+  const selectedModules=useMemo(()=>drawing.structures?.some(s=>selectedIds.has(s.id))
+    ? drawing.panels.filter(p=>selectedIds.has(p.id)||!!p.structureId&&selectedIds.has(p.structureId))
+    : panels,[drawing.panels,drawing.structures,panels,selectedIds]);
   const treeRow=(id:string,label:string,action:(multi:boolean,toggle:boolean)=>void,chosen:boolean,mark?:string,count?:string)=>label.toLowerCase().includes(query.toLowerCase()) &&
     <button aria-label={label} draggable={mode==='Electrical Design'&&drawing.strings.some(s=>s.id===id)}
       onDoubleClick={()=>{requestAnimationFrame(()=>controls.current?.locate());focusCanvas();}} onDragStart={e=>e.dataTransfer.setData('application/x-solarcad-string',id)} className={'tree-row '+(chosen?'chosen':'')} key={id} onClick={e=>action(e.shiftKey,e.ctrlKey||e.metaKey)}>{compact&&mark&&<i style={{color:mark}}/>}{label}{compact&&count&&<small>{count}</small>}</button>;
@@ -684,7 +687,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {compact&&<>
       {arrays.area&&arrays.controls}
       {!arrays.area&&!inputs&&(!current||mode===modes[0])&&!drawing.inverters.some(v=>selectedIds.has(v.id))&&['Select','Pan','Brush select'].includes(tool)&&
-        <StudioSelection drawing={drawing} panels={panels} tool={tool} unassigned={available.length} selectFree={selectFree}/>}
+        <StudioSelection drawing={drawing} panels={selectedModules} tool={tool} unassigned={available.length} selectFree={selectFree}/>}
 
       {mode===modes[1]&&<>
         <StudioInspector drawing={drawing} wire={wire} tool={tool} free={available} readOnly={readOnly} showInverter={inputs}
