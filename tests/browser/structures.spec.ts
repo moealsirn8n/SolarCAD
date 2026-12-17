@@ -58,6 +58,27 @@ test('draw, populate, move, turn and duplicate a mounting structure',async({page
   await expect(field('Width (cm)')).toHaveValue('225');
 });
 
+test('drawing a locked frame captures only the enclosed free panels',async({page})=>{
+  await page.goto('/');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const module=(n:number)=>page.locator('[data-object][aria-label="Module '+n+'"]');
+  await button('Structures').click();
+  await button('Draw structure').click();
+  const a=(await module(1).boundingBox())!,b=(await module(2).boundingBox())!;
+  await page.mouse.move(a.x-5,a.y-5);
+  await page.mouse.down();
+  await page.mouse.move(b.x+b.width+5,b.y+b.height+5,{steps:6});
+  await page.mouse.up();
+  await expect(page.getByLabel('Lock panels to structure')).toBeChecked();
+  await expect(page.locator('.assembly-caption')).toContainText('2 of 2 panels');
+  const old=await module(2).getAttribute('transform');
+  const other=await module(3).getAttribute('transform');
+  await button('Module 1').click();
+  await page.keyboard.press('ArrowRight');
+  await expect(module(2)).not.toHaveAttribute('transform',old!);
+  await expect(module(3)).toHaveAttribute('transform',other!);
+});
+
 test('mount wired panels, reject collisions and persist layout with original strings',async({page})=>{
   await page.goto('/');
   const button=(name:string)=>page.getByRole('button',{name,exact:true});

@@ -56,7 +56,7 @@ function inside(p:V,poly:V[]){
   return hit;
 }
 export type Solid={id:string;name:string;kind:string;top:V[];base:number;normal:V;tilt:number;azimuth:number};
-export type Module3D=Solid&{watts:number;mount?:string;surface?:string;feet:V[];center:V;inverter:string|null};
+export type Module3D=Solid&{table?:{x:number;y:number;w:number;h:number;clearance:number};watts:number;mount?:string;surface?:string;feet:V[];center:V;inverter:string|null};
 type Input=Pick<Doc,'roof'|'structures'|'panels'|'strings'|'inverters'|'ratings'>;
 export function buildScene(d:Input){
   const {roof}=d,north=roof.north??0;
@@ -85,23 +85,50 @@ export function buildScene(d:Input){
       top:points.map(p=>({...p,z:physical?base+r.height/100:surface(p).z+.012}))});
   }
   const wired=new Map(d.strings.flatMap(s=>s.panels.map(id=>[id,s.inverter] as const)));
+  const frames=new Map(d.structures?.map(s=>[s.id,s]));
+  const tables=new Map<string,{origin:V;lift:number}>();
   const panels:Module3D[]=d.panels.map((p,i)=>{
     const w=(p.footprint?.widthMm??1000)/1000,h=(p.footprint?.heightMm??2000)/1000;
     const a=(p.landscape?h:w)/2,b=(p.landscape?w:h)/2;
-    const center=add(planar(p),v(a,-b,0)),{face}=surface(center);
-    const frame=d.structures?.find(s=>s.id===p.structureId);
-    const {tilt,azimuth}=moduleAngles(p,frame??face);
+    const center=add(planar(p),v(a,-b,0));
+    const frame=frames.get(p.structureId??'');
+    const original=surface(center);
+    const {tilt,azimuth}=moduleAngles(p,frame??original.face);
     const axis=heading(azimuth+north);
+    const clearance=mountHeight(frame?.kind,frame?.clearanceCm)/100;
+    // Rotate all distances, including gaps, around one frame axis. Keep the
+    // original plan coordinates for layout, cable endpoints and support spacing.
+    let shared:ReturnType<typeof tables.get>;
+    if(frame?.plane){
+      shared=tables.get(frame.id);
+      if(!shared){
+        shared={origin:add(planar(frame),v(frame.w/200,-frame.h/200,0)),lift:-Infinity};
+        tables.set(frame.id,shared);
+      }
+      const q=dot(sub(center,shared.origin),axis);
+      Object.assign(center,add(center,add(mul(axis,q*(cos(tilt*rad)-1)),v(0,0,-q*sin(tilt*rad)))));
+    }
+    const {face}=shared?surface(center):original;
     const corners=[v(-a,b,0),v(a,b,0),v(a,-b,0),v(-a,-b,0)].map(c=>{
       const q=dot(c,axis);
       return add(center,add(c,add(mul(axis,q*(cos(tilt*rad)-1)),v(0,0,-q*sin(tilt*rad)))));
     });
-    const feet=corners.map(c=>({...c,z:Math.max(0,face?.at(c)??0)}));
-    center.z=Math.max(...corners.map((p,i)=>feet[i].z-p.z))+mountHeight(frame?.kind,frame?.clearanceCm)/100;
-    const top=corners.map(c=>({...c,z:c.z+center.z}));
+    const feet=corners.map(c=>({...c,z:shared?surface(c).z:Math.max(0,face?.at(c)??0)}));
+    const lift=Math.max(...corners.map((p,i)=>feet[i].z-p.z))+clearance;
+    if(shared)shared.lift=Math.max(shared.lift,lift);
+    else center.z=lift;
+    const top=shared?corners:corners.map(c=>({...c,z:c.z+center.z}));
     return {id:p.id,kind:'Module',name:'Module '+(i+1),tilt,azimuth,normal:normal(tilt,azimuth+north),top,feet,base:0,center,
+      ...(shared&&{table:{x:p.x/100,y:p.y/100,w:2*a,h:2*b,clearance}}),
       watts:p.variant?.watts??d.ratings?.watts??500,mount:frame?.id,surface:face?.id,inverter:wired.get(p.id)??null};
   });
+  // One vertical translation puts the lowest corner above the supporting roof
+  // while retaining a common plane across every row, even on a sloping deck.
+  for(const p of panels)if(p.table){
+    const {lift}=tables.get(p.mount!)!;
+    p.center.z+=lift;
+    for(const q of p.top)q.z+=lift;
+  }
   const inverters=d.inverters.map((inv,i)=>{
     const p=add(planar(inv),v(.5,-.48,0));
     return {id:inv.id,name:'INV-'+(i+1),center:{...p,z:surface(p).z},connected:d.strings.some(s=>s.inverter===inv.id)};

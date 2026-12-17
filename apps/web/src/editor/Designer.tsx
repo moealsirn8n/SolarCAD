@@ -17,6 +17,9 @@ import { useWiring } from './electrical/useWiring';
 import { newCircuit } from './electrical/wiring';
 import { ElectricalControls, InverterInputs, wireHint } from './electrical/ElectricalControls';
 import {focusTilt,GroupPicker,SelectedTilt,FreeRowTilt} from './layout/RowTilt';
+import {capturePanels} from './layout/assembly';
+import {FrameSpacing} from './layout/FrameSpacing';
+import {AssemblyControls} from './layout/AssemblyControls';
 import { StructureControls } from './layout/StructureControls';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { checkEdit, equipment, expand, mergeSelection } from './cad/cad';
@@ -239,7 +242,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
          (drawing.ratings!==next.ratings||drawing.climate!==next.climate||next.engineering.routes.length!==drawing.engineering.routes.length||next.engineering.trackers.length!==drawing.engineering.trackers.length))
         next={...next,engineering:{...next.engineering,revision:next.engineering.revision+1}};
     }
-    if(!restoring)next=recordEdit(drawing,next);
+    if(!restoring)next=recordEdit(drawing,capturePanels(drawing,next));
     if(!restoring&&next.sheet)next={...next,sheet:reconcile(next.sheet,next)};
     setMessage('');
     selections.current.set(drawing,selected);
@@ -345,6 +348,12 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const matches=useMemo(()=>drawing.panels.map((p,i)=>({id:p.id,label:'Module '+(i+1)})).filter(p=>p.label.toLowerCase().includes(query.toLowerCase())),[drawing.panels,query]);
   const page=Math.min(modulePage,Math.max(0,Math.ceil(matches.length/200)-1));
   useEffect(()=>setModulePage(0),[query,documentId]);
+  const frameCounts=useMemo(()=>{
+    const counts=new Map<string,number>();
+    for(const p of drawing.panels)if(p.structureId)counts.set(p.structureId,(counts.get(p.structureId)??0)+1);
+    return counts;
+  },[drawing.panels]);
+  const panelFrames=new Set(panels.map(p=>p.structureId));
   const treeRow=(id:string,label:string,action:(multi:boolean,toggle:boolean)=>void,chosen:boolean,mark?:string,count?:string)=>label.toLowerCase().includes(query.toLowerCase()) &&
     <button aria-label={label} draggable={mode==='Electrical Design'&&drawing.strings.some(s=>s.id===id)}
       onDoubleClick={()=>{requestAnimationFrame(()=>controls.current?.locate());focusCanvas();}} onDragStart={e=>e.dataTransfer.setData('application/x-solarcad-string',id)} className={'tree-row '+(chosen?'chosen':'')} key={id} onClick={e=>action(e.shiftKey,e.ctrlKey||e.metaKey)}>{compact&&mark&&<i style={{color:mark}}/>}{label}{compact&&count&&<small>{count}</small>}</button>;
@@ -598,7 +607,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       {matches.length>200&&<div className="module-pages"><button aria-label="Previous modules" disabled={!page} onClick={()=>setModulePage(page-1)}>‹</button>
         <span>{page*200+1}–{Math.min(page*200+200,matches.length)} of {matches.length}</span>
         <button aria-label="Next modules" disabled={page*200+200>=matches.length} onClick={()=>setModulePage(page+1)}>›</button></div>}</details>
-    {!!drawing.structures?.length&&<details className="tree-frames" open><summary>Structures</summary><div className="tree-scroll">{drawing.structures.map(s=>treeRow(s.id,s.name,()=>{select([s.id]);setActive('');chooseTool('Select');showRight(true);},selected.includes(s.id)))}</div></details>}
+    {!!drawing.structures?.length&&<details className="tree-frames" open><summary>Structures</summary><div className="tree-scroll">{drawing.structures.map(s=>treeRow(s.id,s.name,(add,toggle)=>{pick(s.id,add,toggle);setActive('');chooseTool('Select');showRight(true);},selectedIds.has(s.id)||panelFrames.has(s.id),undefined,String(frameCounts.get(s.id)??0)))}</div></details>}
     <details className="studio-inverters" open><summary>Inverters</summary>{drawing.inverters.map((v,i)=>treeRow(v.id,'INV-'+(i+1),(multi,toggle)=>{chooseTool('Select');pick(v.id,multi,toggle);showRight(true)},selected.includes(v.id),'#a5bad1',new Set(drawing.strings.filter(s=>s.inverter===v.id).map(s=>s.mppt+'/'+(s.port??1))).size+'/'+report.inverters[i].inputs.reduce((total,t)=>total+t.limit.ports,0)))}</details>
     <details open><summary>Strings {compact&&<small>{drawing.strings.length}</small>}</summary>
       {drawing.strings.map((s,i)=>treeRow(s.id,s.name,()=>{if(wire.trace.length)return setMessage('Confirm or cancel the pending string first.');if(compact&&mode===modes[0])inspectString(s.id);else focusString(s.id)},active===s.id,wireColor(i),String(s.panels.length)))}
@@ -661,6 +670,8 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     <div className="selection-box"><small>{selected.length?'SELECTION':'DRAWING'}</small><b>{drawing.name}</b></div>
     <div className="summary-grid">Panels<b>{drawing.panels.length}</b>Structures<b>{drawing.structures?.length??0}</b>DC capacity<b>{dcCapacity.toFixed(3)} kWp</b></div></div>
     {mode==='2D Layout'&&!arrays.area&&<>
+      <AssemblyControls drawing={drawing} selected={selected} select={select} change={edit} disabled={disabled}/>
+      <FrameSpacing d={drawing} selected={selected} change={edit} disabled={disabled}/>
       <SelectedTilt plan d={drawing} selected={selected} select={select} readOnly={readOnly} change={change}/>
       {!disabled&&!locked&&panels.length>0&&panels.length===selected.length&&
         <PanelOffset key={selected.join('/')} drawing={drawing} ids={selected} change={change} message={setMessage}/>}

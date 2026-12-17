@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {outline} from '../../../../api/src/drawings/plan-geometry';
 import {placementIssue} from '../../../../api/src/drawings/geometry';
 import {bounds} from './cad';
-import {preparePanelMove,selectedPanels} from './panelMove';
+import {preparePanelMove,movingPanels} from './panelMove';
 import {dimensions,type Drawing,type Panel} from '../model';
 import './precision.css';
 
@@ -12,7 +12,7 @@ const axes=['x','y'] as const;
 
 export function PanelOffset(props:Props){
   const [open,toggle]=useState(false);
-  const panels=open?selectedPanels(props.drawing,props.ids):[];
+  const panels=open?movingPanels(props.drawing,props.ids):[];
   const box=bounds(panels);
   return <details className="panel-offset" onToggle={e=>toggle(e.currentTarget.open)}>
     <summary>Move by exact distance</summary>

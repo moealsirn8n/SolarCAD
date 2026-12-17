@@ -95,3 +95,8 @@
 .workbench .study .frame-height input[type=range]{padding:0;height:20px;min-height:20px;margin:0;cursor:ew-resize;accent-color:#49d6c6;touch-action:none}
 .frame-height small{font-size:11px;color:#b4c9dc}
 .workbench .study .frame-height button{font-size:11px;min-height:24px;padding:2px 6px}
+
+.workbench .study .column-editor{margin:6px 0 10px;padding:8px 10px;border-radius:5px;background:#1c3446;border:1px solid #365870}
+.workbench .study .column-editor summary{font-size:12px;color:#a5ebdb}
+.column-editor small{display:block;font-size:11px;line-height:1.5;margin-top:6px;color:#c2d4e7}
+.workbench .study .column-editor [role=alert]{color:#ffc192}

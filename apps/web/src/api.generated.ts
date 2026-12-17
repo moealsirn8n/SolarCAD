@@ -1641,6 +1641,9 @@ export interface components {
             name: string;
             structures?: {
                 clearanceCm?: number;
+                /** @enum {string} */
+                plane?: "front" | "back";
+                showGaps?: boolean;
                 /** Format: uuid */
                 id: string;
                 x: number;

@@ -1,4 +1,5 @@
 import {roofBox} from './roofGeometry';
+import {FrameDimensions} from '../layout/FrameSpacing';
 import {RoofEditor} from './RoofEditor';
 import {Dimensions,Regions,reference,hidden,outline as roofOutline,measures} from './Site';
 import {kinds} from '../../../../api/src/drawings/geometry';
@@ -88,21 +89,24 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     if(!edges)return;
     const items=equipment(drawing);
     const moving=items.filter(p=>keys.has(p.id));
-    if(!moving.length)return;
-    const box=bounds(moving);
+    const frames=drawing.structures?.filter(f=>keys.has(f.id))??[];
+    if(!moving.length&&!frames.length)return;
+    const box=frames.length===1?frames[0]:moving.length?bounds(moving):frames[0];
     const targets:{x:number;y:number;w:number;h:number}[]=items.filter(p=>!keys.has(p.id)).map(p=>({...p,...size(p)}));
+    if(frames.length)targets.unshift(...drawing.structures?.filter(s=>!keys.has(s.id))??[]);
     const {width,height,setback,boundary}=drawing.roof;
     if(!boundary)targets.push({x:setback,y:setback,w:width-2*setback,h:height-2*setback});
     for(const p of [...roofOutline(drawing),...drawing.roof.regions?.flatMap(r=>r.points)??[]])targets.push({...p,w:0,h:0});
     for(const axis of ['x','y'] as const){
       const dimension=axis==='x'?'w':'h';
-      let best=step+1;
+      const limit=frames.length?Math.min(20,Math.max(step,6*unitsPerPixel)):step;
+      let best=limit+1;
       for(const target of targets)for(const from of [box[axis],box[axis]+box[dimension]])
         for(const to of [target[axis],target[axis]+target[dimension]]){
           const offset=to-from-delta[axis];
           if(Math.abs(offset)<Math.abs(best))best=offset;
         }
-      if(Math.abs(best)<=step)delta[axis]+=best;
+      if(Math.abs(best)<=limit)delta[axis]+=best;
     }
   }
   function zoom(factor:number, anchor?:Point) {
@@ -191,7 +195,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     const hits=id?expand(drawing,[id]):[];
     const keep=!toggle && !e.shiftKey && id && selected.includes(id);
     const frameHit=drawing.structures?.some(s=>s.id===id);
-    const ids=frameHit?[id!]:keep?selected:mergeSelection(selected,hits,e.shiftKey,toggle);
+    const ids=frameHit&&!keep&&!toggle&&!e.shiftKey?[id!]:keep?selected:mergeSelection(selected,hits,e.shiftKey,toggle);
     if (!pan && !box) select(ids);
     if (!pan && !box && (toggle || e.shiftKey || equipment(drawing).some(p=>p.locked && ids.includes(p.id)))) return;
     const motion=pan||box?undefined:prepareObjectMove(drawing,ids);
@@ -329,7 +333,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
       return <g key={s.id} data-object={s.id} aria-label={s.name}>
         <rect x={s.x} y={s.y} width={s.w} height={s.h} fill={ink} fillOpacity=".09" stroke={ink} strokeWidth={active?6:4}/>
         {s.edge>0&&<rect x={s.x+s.edge} y={s.y+s.edge} width={Math.max(0,s.w-2*s.edge)} height={Math.max(0,s.h-2*s.edge)} fill="none" stroke={ink} strokeDasharray="8 5" strokeWidth="2"/>}
-        <text x={s.x} y={s.y-9} fill={ink} fontWeight="600" fontSize="19">{s.name} · {scene.panels.some(p=>p.structureId===s.id&&p.inclination)?'Row tilt':s.tilt+'° / '+s.azimuth+'°'}</text>
+        <text x={s.x} y={s.y-9} fill={ink} fontWeight="600" fontSize="19">{s.name} · {s.plane?'One plane '+s.tilt+'°':scene.panels.some(p=>p.structureId===s.id&&p.inclination)?'Row tilt':s.tilt+'° / '+s.azimuth+'°'}{s.panelsLocked?' · Locked':''}</text>
       </g>;
     })}
     {modules&&blocks.map(block=>
@@ -393,6 +397,8 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     <RoofEditor d={previewDrawing} dimensions={visible('Dimensions')} editable={tool==='Select'&&resizeRoof}
       handles={visible('Roof boundary')&&tool==='Select'&&resizeRoof&&!electrical} step={snap?step:0} pixel={unitsPerPixel}
       message={message} commit={change} fit={next=>setCamera(fit(next,studio))}/>
+    {!electrical&&visible('Dimensions')&&visible('Mounting frames')&&(tool==='Select'||tool==='Draw structure')&&!!scene.structures?.length&&
+      <FrameDimensions d={scene} selected={selected} pixel={unitsPerPixel} disabled={!resizeRoof||!!drag.current?.motion} change={change}/>}
     {vertices.length>0 && <g pointerEvents="none">
       <polygon points={coords(vertices)} fill="#d0a435" fillOpacity=".25" stroke="#d48311" strokeWidth="4" strokeDasharray="10 5"/>
       {vertices.map((v,i)=><circle key={i} cx={v.x} cy={v.y} r="7" fill="#af6016" stroke="#fff" strokeWidth="2"/>)}

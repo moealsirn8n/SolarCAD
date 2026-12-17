@@ -167,7 +167,7 @@ function build(host:HTMLDivElement,props:()=>Props){
     // On a flat deck only translations change. Reuse the original instance transforms on each
     // frame to avoid rebuilding thousands of rails and accumulating rounding errors during drag.
     translate=undefined;
-    if(!m.solids.some(s=>s.kind==='Roof face')){
+    if(!m.solids.some(s=>s.kind==='Roof face')&&!m.panels.some(p=>p.table)){
       let base=d,panelBase=parts.instanceMatrix.array.slice(),railBase=supports.instanceMatrix.array.slice();
       const shared=[...kinds.values()].some(k=>k==='Ground mount'||k==='Carport');
       translate=next=>{

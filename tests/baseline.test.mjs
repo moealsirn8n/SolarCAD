@@ -120,3 +120,5 @@ test('parallel routing offers an unoccupied lane on either axis',()=>{
   const vertical=axes([[{x:70,y:100},{x:70,y:30}]]);
   assert.equal(parallelLanes({x:69,y:0},{x:69,y:40},vertical,15).best,55);
 });
+
+import './unit/structure-cases.mjs';

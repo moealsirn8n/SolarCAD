@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import {test} from 'vitest';
+import {buildScene,dot,sub,shade,v} from '../../apps/api/src/drawings/solar.ts';
+import {assemble,attachToFrame,capturePanels} from '../../apps/web/src/editor/layout/assembly.ts';
+import {measureGaps,setGap,alignFrames} from '../../apps/web/src/editor/layout/spacing.ts';
+import {preparePanelMove} from '../../apps/web/src/editor/cad/panelMove.ts';
+import {measurePosts,setColumnHeights} from '../../apps/web/src/editor/studies/columnHeights.ts';
+import {mountBays,mountGeometry,maxMembers} from '../../apps/web/src/editor/studies/mountGeometry.ts';
+import {siteRuns} from '../../apps/web/src/editor/studies/siteWiring.ts';
+
+function setup(){
+  const frame={id:'a',kind:'Carport',name:'Canopy',x:100,y:100,w:410,h:320,edge:0,landscape:true,
+    tilt:15,azimuth:180,columns:2,gapX:10,gapY:10,panelsLocked:true,clearanceCm:80};
+  const panels=Array.from({length:6},(_,i)=>({id:'p'+i,x:100+210*(i%2),y:100+110*Math.floor(i/2),
+    landscape:true,structureId:'a',inclination:{reverse:i===2,tilt:15}}));
+  const strings=[{id:'s',name:'A',panels:panels.map(p=>p.id),mppt:1,inverter:null}];
+  return {name:'Test',roof:{width:1600,height:950,setback:25},panels,strings,inverters:[],structures:[frame]};
+}
+const near=(actual,value)=>assert.ok(Math.abs(value-actual)<.0001,actual+' vs '+value);
+
+test('whole frame tilts with rigid spacing, shared steel, connected wiring and no self-shading',()=>{
+  const d=setup();
+  for(const angle of [0,15,38])for(const back of [false,true]){
+    const next=assemble(d,['a'],'plane',angle,back);
+    const model=buildScene(next);
+    assert.equal(next.strings,d.strings);
+    const a=model.panels[0];
+    assert.equal(a.azimuth,back?0:180);
+    for(const p of model.panels)for(const q of p.top)near(dot(sub(q,a.center),a.normal),0);
+    near(Math.hypot(...Object.values(sub(a.top[3],model.panels[2].top[0]))),.1);
+    near(model.panels[4].center.z-a.center.z,(back?1:-1)*2.2*Math.sin(angle*Math.PI/180));
+    near(Math.min(...model.panels.flatMap(p=>p.top.map(q=>q.z))),.8);
+    assert.deepEqual(shade(model,v(0,0,1)),[0,0,0,0,0,0]);
+    const bays=mountBays(model,new Map([['a','Carport']]));
+    const hardware=model.panels.flatMap(p=>{
+      const parts=mountGeometry(p,'Carport',undefined,bays.get(p.id));
+      assert.ok(parts.length<=maxMembers);return parts;
+    });
+    const posts=hardware.filter(m=>m.kind==='post');
+    assert.equal(posts.length,9);
+    for(const post of posts){
+      near(post.a.z,0);
+      near(dot(sub(post.b,a.center),a.normal),-.067);
+    }
+    const leads=siteRuns(next,model);
+    assert.equal(leads.length,5);
+    for(const run of leads)for(const q of [run.points[0],run.points.at(-1)])
+      near(dot(sub(q,a.center),a.normal),-.102);
+    const split=assemble(next,['a'],'rows',angle,back);
+    assert.equal(split.structures.length,3);
+    assert.ok(split.structures.every(s=>!s.plane&&s.panelsLocked));
+    assert.equal(split.strings,d.strings);
+    const separate=buildScene(split);
+    near(separate.panels[4].center.z,separate.panels[0].center.z);
+    assert.equal(separate.panels[4].azimuth,a.azimuth);
+  }
+});
+
+test('derive an exact tilt from post lengths across arbitrary axes, and reject impossible spans',()=>{
+  for(const azimuth of [0,90,135,180,230]){
+    const d=setup();d.structures[0].azimuth=azimuth;
+    const next=assemble(d,['a'],'plane',12,true);
+    const kinds=new Map([['a','Carport']]);
+    const posts=d=>{const m=buildScene(d);return measurePosts(m,m.panels,kinds);};
+    const before=posts(next);
+    const after=setColumnHeights(next,next.structures[0],before,55,110);
+    near(posts(after).low,55);near(posts(after).high,110);
+    assert.equal(after.strings,d.strings);
+    assert.throws(()=>setColumnHeights(next,next.structures[0],before,55,800),/exceeds/);
+  }
+});
+
+test('capture only free enclosed modules, lock movement and allow intentional frame splits',()=>{
+  const d=setup();
+  const free={...d,structures:[],panels:d.panels.map(p=>({...p,structureId:undefined}))};
+  free.panels[5].y+=10;
+  const next=capturePanels(free,{...free,structures:d.structures});
+  assert.equal(next.panels[5].structureId,undefined);
+  assert.equal(next.panels[0].structureId,'a');
+  const joined=attachToFrame(next,next.structures[0],[next.panels[5]]);
+  assert.equal(joined.structures[0].h,330);
+  const moved=preparePanelMove(joined,['p0']).finish({x:100,y:0});
+  assert.equal(moved.structures.length,1);
+  assert.equal(moved.panels[5].x,410);
+  const split=assemble(joined,['p0','p1'],'plane',20,false);
+  assert.equal(split.structures.length,2);
+  assert.notEqual(split.panels[1].structureId,split.panels[2].structureId);
+  const combined=assemble(split,split.structures.map(s=>s.id),'plane',25,false);
+  assert.equal(combined.structures.length,1);
+  assert.equal(new Set(combined.panels.map(p=>p.structureId)).size,1);
+  assert.equal(combined.strings,d.strings);
+  assert.throws(()=>assemble({...d,panels:d.panels.map(p=>({...p,locked:true}))},['a'],'rows',15,true),/Unlock/);
+});
+
+test('edge spacing and alignment follow roof polygons, parapets, setbacks and locked panels',()=>{
+  const d=setup(),a=d.structures[0];
+  const b={...a,id:'b',x:610,y:130};
+  d.structures.push(b);
+  d.roof.regions=[{id:'wall',kind:'Parapet',name:'Wall',margin:0,points:[{x:0,y:0},{x:60,y:0},{x:60,y:600},{x:0,y:600}]}];
+  const gap=(d,side)=>measureGaps(d,d.structures[0]).find(g=>g.side===side);
+  assert.equal(gap(d,'Left').name,'Wall');
+  near(gap(d,'Left').distance,40);
+  near(gap(d,'Right').distance,100);
+  const moved=setGap(d,a,gap(d,'Right'),60);
+  near(moved.panels[0].x,140);near(gap(moved,'Right').distance,60);
+  assert.throws(()=>setGap(d,a,gap(d,'Top'),5),/setback/);
+  const row=alignFrames(d,b,[a],'row',0,20);
+  near(row.panels[0].y,130);near(gap(row,'Right').distance,20);
+  const col=alignFrames(d,a,[b],'column',.5,40);
+  near(col.structures[1].x,100);near(col.structures[1].y,460);
+  d.roof.boundary=[{x:0,y:0},{x:1600,y:0},{x:1600,y:950},{x:0,y:790}];
+  near(gap(d,'Bottom').distance,380);
+});

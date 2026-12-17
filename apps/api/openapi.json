@@ -7071,6 +7071,16 @@
                   "minimum": 5,
                   "maximum": 10000
                 },
+                "plane": {
+                  "type": "string",
+                  "enum": [
+                    "front",
+                    "back"
+                  ]
+                },
+                "showGaps": {
+                  "type": "boolean"
+                },
                 "id": {
                   "type": "string",
                   "format": "uuid",

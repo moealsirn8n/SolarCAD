@@ -2,6 +2,7 @@ import {panelLimit} from '../../../../api/src/drawings/spatial';
 import {useMemo,useState} from 'react';
 import {dimensions,equipmentName,uid,type Drawing,type Point,type Panel} from '../model';
 import {bounds} from '../cad/cad';
+import {insideFrame} from './assembly';
 import {frame,mount} from './structures';
 import {roofBox} from '../cad/roofGeometry';
 import {kw} from '../sizing';
@@ -35,11 +36,16 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
   const fitInfo=expanded?fits+' of '+slots.length+' fit now · Roof → '+roofDimensions(roof):'';
   const count=slots.filter(s=>!s.invalid).length;
   const problem=issue||(slots.length+d.panels.length>panelLimit?panelLimit+' panel limit':!count?'No panels fit here':count!==slots.length?'Red panels are blocked':null);
+  const containing=useMemo(()=>slots.length?d.structures?.filter(s=>s.panelsLocked&&slots.every(p=>
+    insideFrame(s,{...p,id:'',footprint:d.footprint})))??[]:[],[slots,d.structures,d.footprint]);
   function commit(){
     if(problem)return;
     const items=slots.map(({x,y,landscape,flipped})=>({id:uid(),x,y,landscape,flipped,footprint:d.footprint}));
     let next:Drawing={...d,roof,panels:[...d.panels,...items]};
-    if(o.mount){
+    if(containing.length===1){
+      const id=containing[0].id;
+      next.panels=[...d.panels,...items.map(p=>({...p,structureId:id}))];
+    }else if(o.mount){
       const f=frame(d,bounds(items));
       next=mount(next,{...f,landscape:o.landscape,gapX:o.gapX,gapY:o.gapY,columns:Math.min(100,new Set(items.map(p=>p.x)).size),
         tilt:zone?.tilt??0,azimuth:zone?.azimuth??180},items);
@@ -62,7 +68,8 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
     <div className="pair">{['Portrait','Landscape'].map((label,i)=><button key={label} aria-pressed={o.landscape===!!i} onClick={()=>set({...o,landscape:!!i})}>{label}</button>)}</div>
     <button onClick={()=>set({...o,flipped:!o.flipped})}>Flip sides · + {o.landscape?(o.flipped?'top':'bottom'):(o.flipped?'left':'right')}</button>
     <label><input type="checkbox" checked={o.alternate} onChange={()=>set({...o,alternate:!o.alternate})}/> Alternate row polarity</label>
-    <label><input type="checkbox" checked={o.mount} onChange={()=>set({...o,mount:!o.mount})}/> Create structure</label>
+    {containing.length===1?<small>Locks to {containing[0].name}</small>:
+      <label><input type="checkbox" checked={o.mount} onChange={()=>set({...o,mount:!o.mount})}/> Create structure</label>}
     <select aria-label="Placement surface" value={zone?.id??''} onChange={e=>{target(e.target.value);choose('Select');}}><option value="">Whole roof</option>
     {d.roof.regions?.filter(f=>['Roof face','Mounting area'].includes(f.kind)).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>
     {canGrow&&<label><input type="checkbox" checked={autoGrow} onChange={e=>setAutoGrow(e.target.checked)}/> Auto-expand roof</label>}

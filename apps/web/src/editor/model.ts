@@ -16,6 +16,8 @@ export type Circuit = Connection & { jumpers?:{from:string;to:string;points:Poin
 export const defaultRoof = { width: 1000, height: 800, setback: 50 };
 export type Structure = Point & {
   clearanceCm?:number;
+  plane?:'front'|'back';
+  showGaps?:boolean;
   id:string; w:number; h:number; name:string; kind:string; tilt:number; azimuth:number;
   columns:number; gapX:number; gapY:number; edge:number; landscape:boolean; panelsLocked:boolean;
 };

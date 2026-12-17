@@ -59,6 +59,13 @@ test('3D mounted groups move with their frame, custom leads and jumpers in one u
   const tilt=page.getByLabel('Selected panels tilt (°)');
   await expect(tilt).toBeFocused();
   await tilt.fill('17');await button('Apply tilt').click();
+  // A locked frame now moves as one unit, even when only a group was picked.
+  const linked=page.getByLabel('Lock panels to structure');
+  await expect(linked).toBeChecked();
+  await drag(500,400,600,400);await page.mouse.up();
+  await expect(button('Select whole frame')).toBeVisible();
+  await button('Undo').click();
+  await linked.uncheck();
   await drag(500,400,600,400);
   await page.keyboard.press('Escape');await page.mouse.up();
   await expect(button('Select whole frame')).toBeVisible();
@@ -68,6 +75,7 @@ test('3D mounted groups move with their frame, custom leads and jumpers in one u
   await expect(button('Select whole frame')).toBeVisible();
   await button('Redo').click();
   await expect(button('Select whole frame')).toHaveCount(0);
+  await linked.check();
   await drag(600,400,650,400);await page.mouse.up();
   const saved=await save();
   const by=saved.panels[0].x-450;

@@ -6,7 +6,10 @@ import {call} from '../../session';
 import type {CableChoice} from '../electrical/CableSection';
 import type {Spacing} from '../electrical/CableSpacing';
 import {FrameHeight,type HeightPreview} from './FrameHeight';
+import {AssemblyControls} from '../layout/AssemblyControls';
 import {mountingKinds} from '../layout/structures';
+import {measurePosts} from './columnHeights';
+import {ColumnEditor} from './ColumnEditor';
 import {mountBays,type MountView} from './mountGeometry';
 import {PanelOffset} from '../cad/PanelOffset';
 import {expand} from '../cad/cad';
@@ -120,12 +123,13 @@ export function SolarStudy(props:Props&{origin:string}){
   const daylight=sun&&sun.elevation>0;
   const members=new Set(rowMembers.map(p=>p.id));
   const visiblePanels=model.panels.filter(p=>panel?selectedIds.has(p.id):members.has(p.id));
-  const elevations=visiblePanels.flatMap(p=>p.top.map((v,i)=>v.z-p.feet[i].z));
   const singleFrame=mount&&visiblePanels.every(p=>p.mount===mount.id)?mount:undefined;
   const activeFrames=new Set(visiblePanels.map(p=>p.mount));
   const heightFrames=d.structures?.filter(f=>activeFrames.has(f.id))??[];
   const supported=singleFrame?model.panels.filter(p=>members.has(p.id)):visiblePanels;
-  const posts=supported.reduce((count,p)=>count+(bays.has(p.id)?bays.get(p.id)!.carrier?2:0:4),0);
+  const elevations=supported.flatMap(p=>p.top.map((v,i)=>v.z-p.feet[i].z));
+  const posts=measurePosts(model,supported,new Map(d.structures?.map(f=>[f.id,f.kind])),bays);
+  const immutable=readOnly||props.saving||d.panels.some(p=>p.locked&&activeFrames.has(p.structureId));
   const n=panel?.normal??solid?.normal;
   const clock=String(Math.floor(time/60)).padStart(2,'0')+':'+String(time%60).padStart(2,'0');
   function edit(obj:{id:string;tilt:number;azimuth:number;height?:number},k:'tilt'|'azimuth'|'height',label:string,max:number){
@@ -173,13 +177,17 @@ export function SolarStudy(props:Props&{origin:string}){
     <aside ref={inspector}>
       {editCables&&<Suspense fallback={null}><SiteCableInspector choice={choice} pick={pick} spacing={props.spacing} circuit={circuit}
         drawing={d} model={model} change={change} message={props.message}/></Suspense>}
+      {!editCables&&<AssemblyControls spatial drawing={d} selected={panel?grouped:mount?[mount.id]:[]} select={choose}
+        change={change} disabled={readOnly||props.saving}/>}
       {!editCables&&!!heightFrames.length&&<FrameHeight
         key={heightFrames.map(s=>s.id+'/'+s.kind+'/'+s.clearanceCm).join(',')}
-        drawing={d} frames={heightFrames} disabled={readOnly||props.saving} preview={heightPreview} change={change}/>}
+        drawing={d} frames={heightFrames} disabled={immutable} preview={heightPreview} change={change}/>}
+      {!editCables&&singleFrame&&<ColumnEditor key={[singleFrame.id,posts.low,posts.high,posts.count].join('/')}
+        drawing={d} frame={singleFrame} posts={posts} disabled={immutable} change={change}/>}
       {!editCables&&!!elevations.length&&<details className="mount-inspect" open={mountView==='Supports only'||mountView==='Transparent'}>
         <summary>Mounting geometry · {visiblePanels.length} {visiblePanels.length===1?'module':'modules'}</summary>
         {singleFrame&&<label>{singleFrame.name} · Mount type
-          <select aria-label="Mount type" value={singleFrame.kind} disabled={readOnly||props.saving}
+          <select aria-label="Mount type" value={singleFrame.kind} disabled={immutable}
             onChange={e=>change({...d,structures:d.structures?.map(f=>f.id===singleFrame.id?{...f,kind:e.target.value}:f)})}>
             {[...new Set([...mountingKinds,singleFrame.kind])].map(kind=><option key={kind}>{kind}</option>)}
           </select>
@@ -188,14 +196,14 @@ export function SolarStudy(props:Props&{origin:string}){
           <span>Low edge<b>{+(Math.min(...elevations)*100).toFixed(2)} cm</b></span>
           <span>High edge<b>{+(Math.max(...elevations)*100).toFixed(2)} cm</b></span>
         </div>
-        <p>{singleFrame?'Frame · ':''}{supported.length*2} rails · {posts} posts · {supported.length*4} clamps</p>
+        <p>{singleFrame?'Frame · ':''}{posts.rails} rails · {posts.count} posts · {supported.length*4} clamps</p>
         <small>{singleFrame?'Changing the type affects the whole frame. ':''}Supports illustrate placement only. Verify hardware separately.</small>
       </details>}
       {!editCables&&<SelectedTilt d={d} model={model} selected={grouped} select={choose} readOnly={readOnly} change={change}/>}
       {!editCables&&!readOnly&&!props.saving&&panel&&!d.panels.some(p=>selectedIds.has(p.id)&&p.locked)&&
         <PanelOffset key={grouped.join('/')} drawing={d} ids={grouped} change={change} message={props.message}/>}
       <GroupPicker d={d} selected={grouped} select={choose}/>
-      {!editCables&&<RowTilt d={d} select={choose} members={rowMembers} base={mount??d.roof.regions?.find(r=>r.id===reference?.surface)}
+      {!editCables&&!mount?.plane&&<RowTilt d={d} select={choose} members={rowMembers} base={mount??d.roof.regions?.find(r=>r.id===reference?.surface)}
         selected={grouped} readOnly={readOnly} change={change}/>}
       <h3>Sun position</h3>
       <p>{props.origin} · NOAA approximation</p>
@@ -207,7 +215,7 @@ export function SolarStudy(props:Props&{origin:string}){
         <option value="">Select an object</option>{parts.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       {cabinet&&<p><b>{cabinet.name} · {d.ratings?.acKw??10} kW AC</b><br/>{equipmentName(d,'inverter')}<br/>{d.strings.filter(s=>s.inverter===cabinet.id).length} strings connected · illustrative cabinet</p>}
       {panel&&<p><b>{panel.watts} W · {panel.tilt}° / {panel.azimuth}°</b><br/>Center height {panel.center.z.toFixed(3)} m<br/>Beam shade {daylight?Math.round(fractions[index]*100)+'%':'—'}</p>}
-      {mount&&<><h3>{mount.name}</h3><div className="sun-pair">{edit(mount,'tilt','Frame tilt (°)',90)}{edit(mount,'azimuth','Frame azimuth (°)',360)}</div></>}
+      {mount&&<><h3>{mount.name}</h3><div className="sun-pair">{!mount.plane&&edit(mount,'tilt','Frame tilt (°)',90)}{edit(mount,'azimuth','Frame azimuth (°)',360)}</div></>}
 
       {region&&<><h3>{region.name}</h3><div className="sun-pair">
         {region.kind==='Roof face'&&<>{edit(region,'tilt','Slope (°)',89)}{edit(region,'azimuth','Azimuth (°)',360)}</>}

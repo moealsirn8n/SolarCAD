@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {minMountHeight,maxMountHeight,mountHeight} from '../../../../api/src/drawings/mounting';
+import {attachToFrame} from './assembly';
 import {RowTilt} from './RowTilt';
 import {grid,defaults} from './Arrays';
 import { bounds } from '../cad/cad';
@@ -23,12 +24,16 @@ type Props={readOnly:boolean;drawing:Drawing;selected:string[];panels:Panel[];se
   edit:(d:Drawing)=>boolean;message:(value:string)=>void;fit:()=>void};
 
 export function StructureControls({readOnly,drawing:d,selected,panels,select,edit,message,fit}:Props) {
+  if((d.structures?.filter(f=>selected.includes(f.id)).length??0)>1)return null;
   const s=d.structures?.find(f=>selected.includes(f.id) || (panels.length && panels.every(p=>p.structureId===f.id)));
   if(!s) {
     if(!panels.length || panels.some(p=>p.structureId)) return null;
     return <>{!!d.structures?.length&&<label>Mount on structure<select value="" disabled={panels.some(p=>p.locked)} onChange={e=>{
       const structureId=e.target.value;
-      if(edit({...d,panels:d.panels.map(p=>panels.includes(p)?{...p,structureId}:p)}))select([structureId]);
+      const target=d.structures?.find(f=>f.id===structureId);
+      if(!target)return;
+      try{if(edit(attachToFrame(d,target,panels)))select([structureId]);}
+      catch(e){message((e as Error).message);}
     }}><option disabled value="">Choose structure…</option>{d.structures.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>}
     <button disabled={panels.some(p=>p.locked)} onClick={()=>{
       const f=frame(d,bounds(panels));
@@ -101,7 +106,8 @@ export function StructureControls({readOnly,drawing:d,selected,panels,select,edi
     } catch(error){message((error as Error).message);}
   }}>
     <h3>Mounting structure</h3>
-    <RowTilt d={d} select={select} members={members} base={s} selected={selected} readOnly={readOnly} change={edit}/>
+    {!s.plane&&<RowTilt d={d} select={select} members={members} base={s} selected={selected} readOnly={readOnly} change={edit}/>}
+    <small>{s.panelsLocked?'Drag a member to move this frame and its panels together.':'Unlocked · members can move individually.'} Free panels fully inside a new locked frame attach automatically.</small>
     {has&&<><b>{new Set(members.map(p=>p.y)).size} rows · {new Set(members.map(p=>p.x)).size} columns</b>
       {(['row','column'] as const).map(axis=><div key={axis} className="pair">
         <button disabled={locked} type="button" onClick={()=>edge(axis,true)}>+ {axis}</button>
@@ -116,7 +122,7 @@ export function StructureControls({readOnly,drawing:d,selected,panels,select,edi
     <div className="coords">{field('Tilt (°)','tilt',0,90)}{field('Azimuth (°)','azimuth',0,360)}</div>
     <div className="coords">{field('Frame X (cm)','x',-10000,10000)}{field('Frame Y (cm)','y',-10000,10000)}</div>
     <div className="coords">{field('Width (cm)','w',1,20000)}{field('Height (cm)','h',1,20000)}</div>
-    <label className="frame-lock"><input type="checkbox" checked={s.panelsLocked} onChange={e=>edit(updateFrame(d,{...s,panelsLocked:e.target.checked}))}/> Lock panels to structure</label>
+    {!has&&<label className="frame-lock"><input type="checkbox" checked={s.panelsLocked} onChange={e=>edit(updateFrame(d,{...s,panelsLocked:e.target.checked}))}/> Lock panels to structure</label>}
     <button value="apply">Apply properties</button>
     <h3>Panel layout</h3>
     <label>Panel orientation<select name="orientation" defaultValue={s.landscape?'landscape':'portrait'}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>

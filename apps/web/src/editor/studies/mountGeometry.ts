@@ -5,17 +5,28 @@ export const memberColor={
   rail:'#d1dee9',clamp:'#eef3f6',post:'#93aabd',plate:'#637e93',beam:'#a2bccc',brace:'#80a6b8'
 };
 export type Member={kind:keyof typeof memberColor;a:V;b:V;width:number};
-export const maxMembers=18;
+export const maxMembers=22;
 const mix=(a:V,b:V,t:number)=>add(a,mul(sub(b,a),t));
 
-type Bay={first:Module3D;last:Module3D;carrier:boolean;next?:Module3D};
+type Bay={first:Module3D;last:Module3D;carrier:boolean;next?:Module3D;above?:Module3D;below?:Module3D};
 
 // A contiguous run on a single raised frame shares the supports under its rails.
 // Keep rows separate at changes in tilt, surface, setback gaps or elevation.
 export function mountBays(model:Scene,kinds:Map<string,string>){
   const bays=new Map<string,Bay>();
   const rows=new Map<string,Module3D[]>();
+  const horizontal=new Map<string,Module3D[]>(),vertical=new Map<string,Module3D[]>();
   for(const p of model.panels){
+    if(p.table){
+      bays.set(p.id,{first:p,last:p,carrier:true});
+      const {x,y,w,h}=p.table;
+      const row=[p.mount,y.toFixed(4),h.toFixed(4)].join('/');
+      const col=[p.mount,x.toFixed(4),w.toFixed(4)].join('/');
+      if(!horizontal.has(row))horizontal.set(row,[]);
+      if(!vertical.has(col))vertical.set(col,[]);
+      horizontal.get(row)!.push(p);vertical.get(col)!.push(p);
+      continue;
+    }
     const kind=kinds.get(p.mount??'');
     if(kind!=='Carport'&&kind!=='Ground mount')continue;
     const key=[p.mount,p.surface,p.tilt,p.azimuth,p.top[0].y.toFixed(3),p.top[3].y.toFixed(3)].join('/');
@@ -36,6 +47,24 @@ export function mountBays(model:Scene,kinds:Map<string,string>){
       start=i+1;
     }
   }
+  // Connect matching edges in plan coordinates, before the common rotation.
+  for(const run of horizontal.values()){
+    run.sort((a,b)=>a.table!.x-b.table!.x);
+    run.forEach((p,i)=>{
+      const q=run[i+1];
+      if(q&&q.table!.x-p.table!.x-p.table!.w<=.8)bays.get(p.id)!.next=q;
+    });
+  }
+  for(const run of vertical.values()){
+    run.sort((a,b)=>a.table!.y-b.table!.y);
+    run.forEach((p,i)=>{
+      const q=run[i+1];
+      if(q&&q.table!.y-p.table!.y-p.table!.h<=.8){
+        bays.get(p.id)!.below=q;
+        bays.get(q.id)!.above=p;
+      }
+    });
+  }
   return bays;
 }
 
@@ -51,7 +80,7 @@ export function mountGeometry(p:Module3D,kind?:string,face?:Solid,bay?:Bay){
   const contact=(q:V)=>v(q.x,q.y,Math.max(0,origin.z-
     (up.x*(q.x-origin.x)+up.y*(q.y-origin.y))/Math.max(1e-6,up.z)));
   // A very low frame has less space beneath the 45 mm panel body.
-  const room=Math.max(.005,Math.min(...p.top.map((q,i)=>q.z-p.feet[i].z))-.045);
+  const room=Math.max(.005,(p.table?.clearance??Math.min(...p.top.map((q,i)=>q.z-p.feet[i].z)))-.045);
   const railWidth=Math.min(.044,room*.65),depth=.045+railWidth/2;
   const rows=[.21,.79].map(t=>{
     const a=mix(p.top[0],p.top[3],t),b=mix(p.top[1],p.top[2],t);
@@ -61,6 +90,7 @@ export function mountGeometry(p:Module3D,kind?:string,face?:Solid,bay?:Bay){
       const start=edge(u);
       member('clamp',start,add(start,mul(p.normal,depth+.012)),.047);
     }
+    if(p.table)return [];
     if(bay?.next){
       const next=mix(bay.next.top[0],bay.next.top[3],t);
       member('rail',edge(.985),add(next,mul(bay.next.normal,-depth)),railWidth);
@@ -80,6 +110,28 @@ export function mountGeometry(p:Module3D,kind?:string,face?:Solid,bay?:Bay){
     });
     return legs;
   });
+  if(p.table){
+    // A common rafter follows each aligned column through all rows. The last
+    // column also carries the outer edge. Posts stop at the sloping rafter.
+    const at=(m:Module3D,u:number,t:number)=>add(mix(mix(m.top[0],m.top[1],u),mix(m.top[3],m.top[2],u),t),mul(p.normal,-depth));
+    const right=bay?.next;
+    if(right)for(const t of [.21,.79])member('rail',at(p,.985,t),at(right,.015,t),railWidth);
+    const beam=Math.min(room*.65,carport?.087:raised?.068:.048);
+    for(const u of right?[.1]:[.1,.9]){
+      const start=at(p,u,.21),end=at(p,u,.79);
+      member('beam',start,end,beam);
+      if(bay?.below)member('beam',end,at(bay.below,u,.21),beam);
+      const positions=bay?.above&&bay.below?[.5]:bay?.above?[.79]:bay?.below?[.21]:[.21,.79];
+      for(const t of positions){
+        const top=at(p,u,t),foot=contact(top);
+        if(top.z<=foot.z)continue;
+        member('plate',foot,add(foot,mul(up,Math.min(room*.32,.035))),carport?.26:raised?.19:.12);
+        member('post',foot,top,carport?.11:raised?.078:.046);
+        if(top.z-foot.z>.48)member('brace',mix(foot,top,.78),t>.5?start:end,carport?.054:.032);
+      }
+    }
+    return members;
+  }
   rows[0].forEach((a,i)=>{
     const b=rows[1][i];
     member('beam',a.top,b.top,Math.min(room*.65,carport?.087:raised?.058:.034));

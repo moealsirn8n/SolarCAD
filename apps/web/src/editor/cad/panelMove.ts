@@ -17,9 +17,19 @@ export function selectedPanels(d:Drawing,selected:string[]){
   return d.panels.filter(p=>all.has(p.id));
 }
 
+// Movement follows frame locks, while panel selection remains precise for wiring and tilt.
+export function movingPanels(d:Drawing,selected:string[]){
+  const picked=selectedPanels(d,selected);
+  const parents=new Set(picked.map(p=>p.structureId));
+  const locked=new Set(d.structures?.filter(s=>s.panelsLocked&&parents.has(s.id)).map(s=>s.id));
+  if(!locked.size)return picked;
+  const ids=new Set(picked.map(p=>p.id));
+  return d.panels.filter(p=>ids.has(p.id)||p.structureId&&locked.has(p.structureId));
+}
+
 // Compute memberships once per gesture. All previews and the final edit derive from the same snapshot.
 export function preparePanelMove(d:Drawing,selected:string[]){
-  const panels=selectedPanels(d,selected);
+  const panels=movingPanels(d,selected);
   const ids=new Set(panels.map(p=>p.id));
   if(!ids.size)throw Error('Select panels to move.');
   if(panels.some(p=>p.locked))throw Error('Unlock the selected panels before moving them.');
