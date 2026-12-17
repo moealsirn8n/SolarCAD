@@ -39,6 +39,14 @@ Use the matching API and web builds together. The optional `clearanceCm` field i
 4. For example, click Structure 1, then Ctrl-click Structure 2 in the explorer. Choose **Top / Left**, type **600** in **Uniform gap (mm)** and click **Align row**. Structure 1 stays put. Structure 2 moves to match its top edge with a 600 mm gap. Use **Align column** for a vertical stack. You can match centers or the far edges instead. Leave the gap blank to keep the existing positions along the row or column.
 5. With a single structure selected, **Align to** lets you choose a fixed reference. **Keep dimensions visible** saves the annotations on the drawing. Turn on the **Dimensions** and **Mounting frames** layers to see them in Select mode. The numbers update with the layout and appear in the visible plan's SVG export. They record measurements, not fixed constraints on future drags.
 
+### Drag spacing in 2D and 3D
+
+In **Select** on the plan or **Orbit** in 3D, drag a locked panel to move its structure. For an unlocked structure, select the entire frame first. Drag empty space to orbit in 3D. Use **Box select** for a new selection.
+
+- Select a structure and pull a gold wall distance or a teal aisle distance. The named structure moves along that plan axis. The other frame or wall stays fixed. Double-click for exact millimeters.
+- A dashed blue line shows when matching edges or centers snap onto the same row or column. This works with grid snapping off. Hold **Alt** through release for free movement. **Escape** cancels the preview. **Undo** reverses one completed drag.
+- Dimensions measure the frame outline in plan, even in perspective. If a move would violate the roof setback, hit a parapet or overlap another structure, release leaves the original placement intact. Use **Top** for closely spaced labels.
+
 ## Continuous and separate mounting structures
 
 - Draw a locked structure around free panels or place panels fully inside its usable outline. They attach automatically when there is one unambiguous locked frame. Panels already mounted elsewhere keep their original structure. For an existing loose row outside the outline, select it and use **Mount on structure** in 2D or **Attach and expand** in 3D.

@@ -1,5 +1,6 @@
 import {roofBox} from './roofGeometry';
 import {FrameDimensions} from '../layout/FrameSpacing';
+import {frameDrag,type FramePreview,type Grip} from '../layout/frameDrag';
 import {RoofEditor} from './RoofEditor';
 import {Dimensions,Regions,reference,hidden,outline as roofOutline,measures} from './Site';
 import {kinds} from '../../../../api/src/drawings/geometry';
@@ -54,7 +55,8 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
   const placing=useRef<{origin:Point;grab:Point;matrix:DOMMatrix}>();
   const ghost=useRef<SVGGElement>(null);
   const brush=useRef<{last:Point;matrix:DOMMatrix;ids:Set<string>;subtract:boolean}>();
-  const drag = useRef<{ motion?:ReturnType<typeof prepareObjectMove>; box:boolean; add:boolean; toggle:boolean; start:Point; camera:Camera; ids:string[]; pan:boolean; matrix:DOMMatrix }>();
+  const [preview,showFrames]=useState<FramePreview>();
+  const drag = useRef<{ frames?:ReturnType<typeof frameDrag>;grip?:Grip;motion?:ReturnType<typeof prepareObjectMove>; box:boolean; add:boolean; toggle:boolean; start:Point; camera:Camera; ids:string[]; pan:boolean; matrix:DOMMatrix }>();
   const point = (x:number,y:number,matrix:DOMMatrix) => new DOMPoint(x,y).matrixTransform(matrix);
   const [measure,setMeasure]=useState<Point[]>([]);
   useEffect(()=>{if(tool!=='Ruler')setMeasure([]);},[tool]);
@@ -121,10 +123,20 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     framePaint.clear();pointer.current=undefined;
     placing.current=undefined;ghost.current?.removeAttribute('transform');
     drag.current=undefined;brush.current=undefined;
+    showFrames(undefined);
     setMarquee(undefined);
     setOffset({x:0,y:0});
   }
   useEffect(cancel,[tool,drawing,electrical]);
+  useEffect(()=>{
+    function escape(e:KeyboardEvent){
+      if(e.key!=='Escape'||!drag.current?.frames)return;
+      e.stopImmediatePropagation();e.preventDefault();cancel();
+    }
+    window.addEventListener('keydown',escape,true);
+    window.addEventListener('blur',cancel);
+    return ()=>{window.removeEventListener('keydown',escape,true);window.removeEventListener('blur',cancel);};
+  },[]);
   useImperativeHandle(controls,()=>({
     fit:()=>{setCamera(extent);if(wire.trace.length)ref.current?.focus({preventScroll:true});}, cancel, zoom,
     locate:()=>{
@@ -151,6 +163,16 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     stroke.last=at;
     if(finish){framePaint.clear();select([...stroke.ids]);}
     else if(changed)framePaint.paint(()=>select([...stroke.ids]));
+  }
+  function grab(e:PointerEvent<SVGGElement>,grip:Grip){
+    if(!e.isPrimary||pointer.current!==undefined||drag.current||!resizeRoof)return;
+    const matrix=ref.current!.getScreenCTM()!.inverse(),start=point(e.clientX,e.clientY,matrix);
+    const ids=[grip.frame],motion=prepareObjectMove(drawing,ids);
+    const frames=frameDrag(drawing,motion.moving,grip);
+    drag.current={start,camera,ids,pan:false,box:false,add:false,toggle:false,matrix,motion,frames,grip};
+    pointer.current=e.pointerId;
+    // Leave a click on the label for native double-click editing.
+    e.currentTarget.setPointerCapture(e.pointerId);
   }
   function down(e:PointerEvent<SVGSVGElement>) {
     if (e.button===1)e.preventDefault();
@@ -193,13 +215,15 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     const box=!pan && (tool==='Fill area'||tool==='Draw structure'||tool==='Box select'||!id);
     const toggle=e.ctrlKey||e.metaKey;
     const hits=id?expand(drawing,[id]):[];
-    const keep=!toggle && !e.shiftKey && id && selected.includes(id);
+    const parent=id&&drawing.panels.find(p=>p.id===id)?.structureId;
+    const keep=!toggle && !e.shiftKey && id && (selected.includes(id)||!!parent&&selected.includes(parent));
     const frameHit=drawing.structures?.some(s=>s.id===id);
     const ids=frameHit&&!keep&&!toggle&&!e.shiftKey?[id!]:keep?selected:mergeSelection(selected,hits,e.shiftKey,toggle);
     if (!pan && !box) select(ids);
     if (!pan && !box && (toggle || e.shiftKey || equipment(drawing).some(p=>p.locked && ids.includes(p.id)))) return;
     const motion=pan||box?undefined:prepareObjectMove(drawing,ids);
-    drag.current={start,camera,ids,pan,box,add:e.shiftKey,toggle,matrix,motion};
+    const frames=motion&&!electrical&&resizeRoof?frameDrag(drawing,motion.moving):undefined;
+    drag.current={start,camera,ids,pan,box,add:e.shiftKey,toggle,matrix,motion,frames};
     pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);
   }
   function move(e:PointerEvent<SVGSVGElement>,finish=false) {
@@ -244,13 +268,32 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
       } else setMarquee({a:d.start,b:at});
       return;
     }
+    if(d.grip&&!ref.current!.hasPointerCapture(e.pointerId)){
+      if(Math.hypot(at.x-d.start.x,at.y-d.start.y)<3*unitsPerPixel){
+        if(finish)cancel();
+        return;
+      }
+      if(!finish)ref.current!.setPointerCapture(e.pointerId);
+    }
     if(!d.pan&&!e.altKey&&(delta.x||delta.y)){
-      if(d.motion)snapEdge(delta,d.motion.moving);
-      if(ortho||polar){
+      if(d.motion&&!d.grip)snapEdge(delta,d.motion.moving);
+      if((ortho||polar)&&!d.grip){
         const a=Math.atan2(delta.y,delta.x),step=ortho?Math.PI/2:Math.PI/4;
         const dir=Math.round(a/step)*step;
         const n=delta.x*Math.cos(dir)+delta.y*Math.sin(dir);
         delta.x=align(n*Math.cos(dir));delta.y=align(n*Math.sin(dir));
+      }
+    }
+    if(d.frames&&d.motion){
+      const axis=ortho&&!d.grip?(delta.x?'x':'y'):undefined;
+      const guides=d.frames.align(delta,e.altKey||!delta.x&&!delta.y?0:Math.min(20,8*unitsPerPixel),axis);
+      const next=d.motion.at(delta);
+      const live=d.frames.preview(next,guides);
+      if(!finish)showFrames(live);
+      else{
+        if(live.issue)message(live.issue);
+        else if(next!==drawing&&change(next)&&d.grip)select(d.ids);
+        cancel();return;
       }
     }
     if(d.pan){
@@ -306,7 +349,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
         readout.current.value=(10*(pos.x-(drawing.roof.origin?.x??0))).toFixed(1)+', '+(10*(pos.y-(drawing.roof.origin?.y??0))).toFixed(1)+', 0.0';
       }
       move(e)
-    }} onPointerUp={e=>move(e,true)} onPointerCancel={e=>{if(pointer.current===e.pointerId)cancel()}} onLostPointerCapture={e=>{if(pointer.current===e.pointerId)cancel()}}
+    }} onPointerUp={e=>move(e,true)} onPointerCancel={e=>{if(pointer.current===e.pointerId)cancel()}} onLostPointerCapture={e=>{if(pointer.current===e.pointerId&&!e.currentTarget.hasPointerCapture(e.pointerId))cancel()}}
     onWheel={e=>pointer.current===undefined&&zoom(e.deltaY>0?1.12:1/1.12,point(e.clientX,e.clientY,ref.current!.getScreenCTM()!.inverse()))}>
     <defs><pattern id="grid" x={drawing.roof.origin?.x} y={drawing.roof.origin?.y} width={studio?35:50} height={studio?35:50} patternUnits="userSpaceOnUse"><path d={studio?'M35 0H0V35':'M50 0H0V50'} fill="none" stroke={studio?'#1d2b39':'#394959'} strokeWidth="1"/></pattern>
     <pattern id="major" x={drawing.roof.origin?.x} y={drawing.roof.origin?.y} width="175" height="175" patternUnits="userSpaceOnUse">
@@ -398,7 +441,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
       handles={visible('Roof boundary')&&tool==='Select'&&resizeRoof&&!electrical} step={snap?step:0} pixel={unitsPerPixel}
       message={message} commit={change} fit={next=>setCamera(fit(next,studio))}/>
     {!electrical&&visible('Dimensions')&&visible('Mounting frames')&&(tool==='Select'||tool==='Draw structure')&&!!scene.structures?.length&&
-      <FrameDimensions d={scene} selected={selected} pixel={unitsPerPixel} disabled={!resizeRoof||!!drag.current?.motion} change={change}/>}
+      <FrameDimensions d={scene} selected={selected} pixel={unitsPerPixel} disabled={!resizeRoof||!!preview} preview={preview} grab={grab} change={change}/>}
     {vertices.length>0 && <g pointerEvents="none">
       <polygon points={coords(vertices)} fill="#d0a435" fillOpacity=".25" stroke="#d48311" strokeWidth="4" strokeDasharray="10 5"/>
       {vertices.map((v,i)=><circle key={i} cx={v.x} cy={v.y} r="7" fill="#af6016" stroke="#fff" strokeWidth="2"/>)}
@@ -422,9 +465,13 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
       <button onClick={wire.confirm}>Confirm string</button><button onClick={wire.reset}>Cancel string</button>
     </div>}
     <div className="pointer-guide" ref={pointerGuide}/>
-    {drag.current&&!drag.current.pan&&!drag.current.box&&!!(offset.x||offset.y)&&<div className="live-size" role="status">ΔX {Math.round(offset.x*10)} · ΔY {Math.round(offset.y*10)} mm</div>}
+    {drag.current&&!drag.current.pan&&!drag.current.box&&!!(preview||offset.x||offset.y)&&
+      <div className={'live-size'+(preview?.issue?' blocked':'')} role="status">
+        {preview?.issue||<>{preview?.caption&&<strong>{preview.caption} · </strong>}
+          ΔX {+(offset.x*10).toFixed(1)} · ΔY {+(offset.y*10).toFixed(1)} mm{preview&&' · Alt for free movement'}
+        </>}
+      </div>}
     {marquee&&<div className="live-size">{picking&&(directional?(windowing?'Window':'Crossing'):'Center')+' · '+hitsInBox(marquee.a,marquee.b).length+' objects · '}{Math.round(Math.abs(marquee.a.x-marquee.b.x)*10)} × {Math.round(Math.abs(marquee.a.y-marquee.b.y)*10)} mm</div>}
-    {(offset.x!==0||offset.y!==0)&&<div className="live-size">ΔX {+(offset.x*10).toFixed(1)}　ΔY {+(offset.y*10).toFixed(1)} mm</div>}
     <div className="top-hud">[−]　[Top]　[2D Wireframe]<small>Roof 01　/　{tool}</small></div>
     {studio?<svg className="studio-compass" width="46" height="54" viewBox="0 0 46 54" aria-label="North" style={{transform:'rotate('+(drawing.roof.north??0)+'deg)'}}><circle cx="23" cy="31" r="19" fill="#152231" stroke="#4e657f"/><path fill="#b6cce1" d="M23 15l7 24-7-5-7 5z"/><path fill="#6583a0" d="M23 15v19l-7 5z"/><text x="23" y="9" textAnchor="middle" fontSize="10" fill="#cde4fc">N</text></svg>:<div className="cad-north" style={{transform:'rotate('+(drawing.roof.north??0)+'deg)'}}>N<span>TOP</span></div>}
     <div className="ucs"><i>Y</i><b>X</b>WCS</div>

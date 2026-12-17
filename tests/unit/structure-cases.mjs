@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import {buildScene,dot,sub,shade,v} from '../../apps/api/src/drawings/solar.ts';
 import {assemble,attachToFrame,capturePanels} from '../../apps/web/src/editor/layout/assembly.ts';
+import {frameDrag} from '../../apps/web/src/editor/layout/frameDrag.ts';
+import {moveObjects} from '../../apps/web/src/editor/model.ts';
 import {measureGaps,setGap,alignFrames} from '../../apps/web/src/editor/layout/spacing.ts';
 import {preparePanelMove} from '../../apps/web/src/editor/cad/panelMove.ts';
 import {measurePosts,setColumnHeights} from '../../apps/web/src/editor/studies/columnHeights.ts';
@@ -110,4 +112,35 @@ test('edge spacing and alignment follow roof polygons, parapets, setbacks and lo
   near(col.structures[1].x,100);near(col.structures[1].y,460);
   d.roof.boundary=[{x:0,y:0},{x:1600,y:0},{x:1600,y:950},{x:0,y:790}];
   near(gap(d,'Bottom').distance,380);
+});
+
+test('structure drag matches centers and edges while respecting narrow aisles and Alt',()=>{
+  const d=setup(),a=d.structures[0],b={...a,id:'b',x:515,y:160,h:220};
+  d.structures.push(b);
+  const drag=frameDrag(d,new Set(['a']));
+  const center={x:1,y:8};
+  assert.equal(drag.align(center,6)[0].label,'Row · Center');
+  assert.deepEqual(center,{x:1,y:10});
+  const edge={x:0,y:-35};
+  assert.equal(drag.align(edge,6)[0].label,'Row · Bottom');
+  assert.deepEqual(edge,{x:0,y:-40});
+  const free={x:0,y:55};
+  assert.deepEqual(drag.align(free,0),[]);
+  assert.equal(free.y,55);
+  const both=frameDrag(d,new Set(['a','b']));
+  assert.deepEqual(both.align({x:0,y:0},20),[]);
+});
+
+test('dragging a parapet dimension fixes its axis and blocks walls and adjacent structures',()=>{
+  const d=setup(),a=d.structures[0];
+  d.structures.push({...a,id:'b',x:610});
+  d.roof.regions=[{id:'wall',kind:'Parapet',name:'Wall',margin:0,points:[{x:0,y:0},{x:60,y:0},{x:60,y:600},{x:0,y:600}]}];
+  const gap=measureGaps(d,a).find(g=>g.target==='wall');
+  const drag=frameDrag(d,new Set(['a']),{frame:'a',gap});
+  const by={x:20,y:-40};
+  const guides=drag.align(by,10);
+  assert.deepEqual(by,{x:20,y:0});
+  assert.equal(drag.preview(moveObjects(d,['a'],by),guides).caption,'Left gap · 600 mm');
+  assert.match(drag.preview(moveObjects(d,['a'],{x:-50,y:0}),[]).issue,/parapets/);
+  assert.match(drag.preview(moveObjects(d,['a'],{x:110,y:0}),[]).issue,/overlap/);
 });

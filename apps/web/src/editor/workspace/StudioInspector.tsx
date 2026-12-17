@@ -50,7 +50,7 @@ export function StudioSelection({tool,drawing,panels,unassigned,selectFree}:Sele
     <div className="studio-title"><StudioIcon name={pan?'pan':brush?'brush':'select'}/>
       <b>{pan?'Pan':brush?'Brush select':'Select'}</b><kbd>{pan?'H':brush?'P':'V'}</kbd></div>
     <p>{pan?'Drag the drawing to pan. Scroll to zoom.':brush?'Sweep over modules to select them. Shift adds and Ctrl removes.':'Click a module or drag a selection box. Hold Shift to add to the selection.'}</p>
-    <div className="studio-fact">Selected <b>{panels.length} modules</b></div>
+    <div className="studio-fact">Selected <b>{panels.length} {panels.length===1?'module':'modules'}</b></div>
     <div className="studio-fact">DC capacity <b>{kw(panels,drawing).toFixed(2)} kWp</b></div>
     {!!unassigned&&<button onClick={selectFree}><StudioIcon name="select"/>Select unassigned</button>}
   </section>;

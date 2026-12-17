@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import type {Drawing,Structure} from '../model';
+import type {Drawing,Structure,Point} from '../model';
+import {gapAxis,type Grip,type FramePreview} from './frameDrag';
 import {alignFrames,chosenFrames,measureGaps,mm,setGap,type Gap} from './spacing';
 
 type Props={d:Drawing;selected:string[];change:(d:Drawing)=>boolean;disabled:boolean};
@@ -20,7 +21,7 @@ export function FrameSpacing({d,selected,change,disabled}:Props){
   return <details className="frame-spacing" open={multi||selected.includes(s.id)}>
     <summary>Spacing &amp; alignment</summary>
     <fieldset disabled={disabled}>
-      <small>Outer edges · roof setback {mm(d.roof.setback)} mm. Double-click a dimension on the plan to edit.</small>
+      <small>Outer edges · roof setback {mm(d.roof.setback)} mm. Drag a dimension to move the frame or double-click for an exact gap. Alt bypasses alignment.</small>
       <label className="assembly-lock"><input type="checkbox" checked={!!s.showGaps} onChange={e=>change({...d,
         structures:d.structures?.map(f=>frames.includes(f)?{...f,showGaps:e.target.checked||undefined}:f)})}/> Keep dimensions visible</label>
       {multi?<small>{s.name} stays fixed. {frames.length===2?frames[1].name+' moves.':'The other '+(frames.length-1)+' frames move.'}</small>:<>
@@ -82,12 +83,26 @@ function ExactGap({s,g,d,change,close}:{s:Structure;g:Gap;d:Drawing;change:Props
   </dialog>,document.body);
 }
 
-export function FrameDimensions({d,selected,disabled,change,pixel}:{pixel:number}&Props){
+type DimensionProps=Props&{
+  pixel:number;preview?:FramePreview;project?:(p:Point)=>Point|undefined;
+  grab:(e:React.PointerEvent<SVGGElement>,grip:Grip)=>void;
+};
+
+export function FrameDimensions({d,selected,disabled,change,pixel,preview,project,grab}:DimensionProps){
   const [active,edit]=useState<{s:Structure;g:Gap;d:Drawing}>();
-  const picked=chosenFrames(d,selected);
-  const pins=d.structures?.filter(s=>s.showGaps&&!picked.includes(s))??[];
+  const picked=preview?d.structures?.filter(s=>preview.ids.has(s.id))??[]:chosenFrames(d,selected);
+  const pins=preview?[]:d.structures?.filter(s=>s.showGaps&&!picked.includes(s))??[];
+  const pos=project??((p:Point)=>p);
   const seen=new Set<string>();
-  return <g className="frame-dimensions">
+  return <g className="frame-dimensions" data-dragging={!!preview}>
+    {preview?.guides.map(g=>{
+      const a=pos(g.from),b=pos(g.to);
+      if(!a||!b)return null;
+      return <g key={g.axis} data-frame-snap={g.axis} aria-label={g.label} pointerEvents="none" stroke="#73deff" strokeWidth={2*pixel}>
+        <path d={'M'+a.x+' '+a.y+'L'+b.x+' '+b.y} strokeDasharray={6*pixel+' '+4*pixel}/>
+        {[a,b].map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={3*pixel} fill="#142936"/>)}
+      </g>;
+    })}
     {[...picked,...pins].map(s=>{
       const nearest=new Set<string>();
       return measureGaps(d,s).map(g=>{
@@ -96,23 +111,27 @@ export function FrameDimensions({d,selected,disabled,change,pixel}:{pixel:number
         const key=g.frame?[s.id,g.target].sort().join('/'):s.id+g.side;
         if(seen.has(key))return null;
         seen.add(key);
-        const {from:a,to:b}=g,x=(a.x+b.x)/2,y=(a.y+b.y)/2;
-        const vertical=g.side==='Top'||g.side==='Bottom';
-        const color=g.frame?'#6cf4d0':'#ffcd7a';
+        const a=pos(g.from),b=pos(g.to);
+        if(!a||!b)return null;
+        const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+        const vertical=gapAxis(g)==='y';
+        const grabbed=preview?.grip?.frame===s.id&&preview.grip.gap.side===g.side;
+        const color=preview?.issue?'#ff9683':g.frame?'#6cf4d0':'#ffcd7a';
         const text=mm(g.distance)+' mm';
         const width=7*text.length+12;
-        const angle=vertical===(g.distance/pixel>=width+6)?-90:0;
+        const angle=project?0:vertical===(g.distance/pixel>=width+6)?-90:0;
         const label=s.name+' · '+g.side+' gap to '+g.name;
         return <g key={key} stroke={color} pointerEvents="none" strokeWidth={1.25*pixel}>
-          <path d={vertical?'M'+x+' '+a.y+'V'+b.y:'M'+a.x+' '+y+'H'+b.x}/>
+          <path d={'M'+a.x+' '+a.y+'L'+b.x+' '+b.y}/>
           {[a,b].map((p,i)=><path key={i} d={'M'+(p.x-5*pixel)+' '+(p.y+5*pixel)+'l'+10*pixel+' '+(-10*pixel)}/>)}
           <g transform={'translate('+x+' '+y+') scale('+pixel+') rotate('+angle+')'}
             aria-label={label} role={disabled?undefined:'button'} tabIndex={disabled?undefined:0} pointerEvents={disabled?'none':'all'}
-            onPointerDown={e=>{if(e.button===0)e.stopPropagation();}}
+            data-gap-axis={gapAxis(g)}
+            onPointerDown={e=>{if(!disabled&&e.button===0){e.stopPropagation();grab(e,{frame:s.id,gap:g});}}}
             onDoubleClick={e=>{e.stopPropagation();if(!disabled)edit({s,g,d});}}
             onKeyDown={e=>{if(!disabled&&e.key==='Enter'){e.stopPropagation();edit({s,g,d});}}}>
-            <title>{label} · Double-click to edit</title>
-            <rect x={-width/2} y="-10" width={width} height="20" fill="#102634" rx="4" strokeWidth=".85"/>
+            <title>{label} · Drag to move {s.name} · Double-click to edit</title>
+            <rect x={-width/2} y="-10" width={width} height="20" fill={grabbed?'#275477':'#102634'} rx="4" strokeWidth=".85"/>
             <text y="4" stroke="none" fill={color} fontSize="12" fontWeight="600" textAnchor="middle">{text}</text>
           </g>
         </g>;

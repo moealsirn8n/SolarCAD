@@ -72,5 +72,5 @@ export function preparePanelMove(d:Drawing,selected:string[]){
     checkEdit(d,next);
     return next;
   }
-  return {ids,at,finish};
+  return {ids,frames,at,finish};
 }

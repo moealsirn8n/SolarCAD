@@ -92,3 +92,80 @@ test('double-click structure gap, align on a row and pin dimensions, then merge 
   await page.reload();
   await expect(gap.locator('text')).toHaveText('400 mm');
 });
+
+for(const view of ['2D','3D'])test(view+' drag a structure, snap its row and column and pull a wall or aisle dimension',async({page})=>{
+  const {button,field,save,drawing}=await rooftop(page);
+  let scale:number,origin:{x:number;y:number};
+  async function calibrate(){
+    if(view==='3D'){
+      const b=(await field('Interactive 3D site').boundingBox())!;
+      scale=Math.min(b.width,b.height)/Math.hypot(1200,950,106)/1.04;
+      origin={x:b.x+b.width/2-600*scale,y:b.y+b.height/2-475*scale};
+    }else{
+      const matrix=await field('Interactive roof plan').evaluate(el=>{
+        const m=(el as SVGSVGElement).getScreenCTM()!;
+        return {x:m.e,y:m.f,scale:m.a};
+      });
+      origin=matrix;scale=matrix.scale;
+    }
+  }
+  if(view==='3D'){
+    await button('3D').click();
+    await expect(field('Interactive 3D site')).toBeVisible();
+    await button('Top').click();
+    await button('Perspective').click();
+    await expect(button('Orthographic')).toBeVisible();
+  }
+  await calibrate();
+  const gap=(name:string)=>page.locator('.frame-dimensions [aria-label="Rack 2 · '+name+'"]');
+  const guides=page.locator('[data-frame-snap]');
+  const aisle=gap('Left gap to Rack 1'),top=gap('Top gap to Roof edge');
+  async function drag(x:number,y:number,dx:number,dy:number){
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+dx*scale,y+dy*scale,{steps:6});
+    await expect(page.locator('.frame-dimensions[data-dragging=true]')).toBeVisible();
+  }
+  async function grip(item:ReturnType<typeof gap>,dx:number,dy:number){
+    const box=(await item.boundingBox())!;
+    await drag(box.x+box.width/2,box.y+box.height/2,dx,dy);
+  }
+  const move=(x:number,y:number,dx:number,dy:number)=>drag(origin.x+x*scale,origin.y+y*scale,dx,dy);
+  await move(670,180,0,-25);
+  await expect(guides).toHaveAttribute('data-frame-snap','y');
+  await expect(top.locator('text')).toHaveText('1000 mm');
+  await page.mouse.up();
+  await expect(guides).toHaveCount(0);
+  await expect(aisle.locator('text')).toHaveText('800 mm');
+  await grip(aisle,40,70);
+  await expect(aisle.locator('text')).toHaveText('1200 mm');
+  await expect(top.locator('text')).toHaveText('1000 mm');
+  await page.mouse.up();
+  await expect(aisle.locator('text')).toHaveText('1200 mm');
+  await grip(top,15,50);
+  await expect(top.locator('text')).toHaveText('1500 mm');
+  await page.keyboard.press('Escape');await page.mouse.up();
+  await expect(top.locator('text')).toHaveText('1000 mm');
+  await grip(top,0,-90);
+  await expect(page.locator('.blocked').filter({hasText:'setback'})).toBeVisible();
+  await page.mouse.up();
+  await expect(top.locator('text')).toHaveText('1000 mm');
+  // A rejected drop displays a notice, resizing the plan viewport.
+  await calibrate();
+  await move(710,150,-525,405);
+  await expect(guides).toHaveAttribute('data-frame-snap','x');
+  await expect(gap('Left gap to Roof edge').locator('text')).toHaveText('800 mm');
+  await page.mouse.up();
+  await button('Undo').click();
+  await expect(aisle.locator('text')).toHaveText('1200 mm');
+  await page.keyboard.down('Alt');
+  await grip(top,0,10);
+  await expect(guides).toHaveCount(0);
+  await page.mouse.up();await page.keyboard.up('Alt');
+  const saved=await save();
+  expect(saved.structures[1].x).toBe(610);
+  expect(saved.structures[1].y).toBeCloseTo(110,-1);
+  expect(saved.panels[6].y).toBe(saved.structures[1].y);
+  expect(saved.panels[6].x).toBe(610);
+  expect(saved.strings).toEqual(drawing.strings);
+});

@@ -24,5 +24,9 @@
 .workbench .frame-spacing small[role=alert]{display:block;color:#ffc389;margin:7px 0}
 .workbench .frame-spacing .gap-field input{margin:0}
 .workbench .frame-spacing .assembly-actions button{width:auto;flex:1;padding:5px 2px}
-.frame-dimensions [role=button]{cursor:text;outline:none}
+.frame-dimensions [role=button]{outline:none;touch-action:none;user-select:none}
+.frame-dimensions [data-gap-axis=x]{cursor:ew-resize}
+.frame-dimensions [data-gap-axis=y]{cursor:ns-resize}
+.live-size strong{color:#74efde}
+.live-size.blocked,.sun-drag.blocked{color:#ffc2b0;border-color:#ff9174}
 .frame-dimensions [role=button]:is(:hover,:focus-visible) rect{fill:#214961;stroke-width:2}

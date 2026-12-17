@@ -1,5 +1,8 @@
 import * as T from 'three';
-import type {Drawing,Point} from '../model';
+import {prepareObjectMove,type Drawing,type Point} from '../model';
+import {checkEdit} from '../cad/cad';
+import {frameDrag,type FramePreview,type Grip} from '../layout/frameDrag';
+import {deckPoint} from './SiteDimensions';
 import type {Scene} from '../../../../api/src/drawings/solar';
 import {preparePanelMove} from '../cad/panelMove';
 import type {Spacing} from '../electrical/CableSpacing';
@@ -10,7 +13,7 @@ import {matches,pickCable,prepareCableMove,projectPoint} from './cableDrag';
 
 export type DragProps={
   choice?:CableChoice;pick:(choice?:CableChoice)=>void;
-  drawing:Drawing;model:Scene;selected:string[];editCables:boolean;wiring:boolean;circuit:string;
+  drawing:Drawing;model:Scene;selected:string[];select:(ids:string[])=>void;boxSelect:boolean;editCables:boolean;wiring:boolean;circuit:string;
   readOnly:boolean;spacing:Spacing;step:number;change:(d:Drawing)=>boolean;message:(text:string)=>void;
 };
 
@@ -42,7 +45,8 @@ function projector(camera:T.Camera,b:DOMRect,point:T.Vector3,e:MouseEvent){
 }
 
 export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragProps,view:()=>T.Camera,routes:()=>Run[],
-  hit:(e:MouseEvent)=>{id?:string;point?:T.Vector3},preview:(d:Drawing,panels:boolean)=>void,suppress:()=>void){
+  hit:(e:MouseEvent)=>{id?:string;point?:T.Vector3},preview:(d:Drawing,panels:boolean)=>void,suppress:()=>void,
+  dimensions:(d:Drawing,preview?:FramePreview)=>void){
   const stop=new AbortController(),options={capture:true,signal:stop.signal};
   const hud=document.createElement('div'),line=document.createElement('div');
   hud.className='sun-drag';line.className='sun-snap';
@@ -90,12 +94,13 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
   canvas.addEventListener('pointerleave',hide,options);
   canvas.addEventListener('pointermove',hover,options);
   canvas.addEventListener('wheel',hide,options);
-  function start(e:PointerEvent){
+  function start(e:PointerEvent,grip?:Grip){
     const p=get(),d=p.drawing;
-    if(p.readOnly||!e.isPrimary||e.button!==0||e.shiftKey||e.metaKey||e.ctrlKey)return;
+    if(p.readOnly||p.boxSelect||!e.isPrimary||e.button!==0||e.shiftKey||e.metaKey||e.ctrlKey)return;
     const b=canvas.getBoundingClientRect(),camera=view();
     camera.updateMatrixWorld();
     let point:T.Vector3,move:ReturnType<typeof preparePanelMove>|undefined,cable:ReturnType<typeof prepareCableMove>|undefined;
+    let owner=grip?.frame;
     if(p.editCables&&p.wiring){
       const runs=routes();
       const pick=pickCable(runs,camera,b,e,p.choice);
@@ -108,12 +113,32 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
       point=pick.point;
       cable=prepareCableMove(d,p.circuit?siteRuns(d,p.model):runs,pick.run,pick.index);
     }else{
-      if(!p.selected.length)return;
-      const target=hit(e);
-      if(!target.point||!target.id||!p.selected.includes(target.id)||!p.model.panels.some(q=>q.id===target.id))return;
-      point=target.point;
-      move=preparePanelMove(d,p.selected);
+      if(grip){
+        const {from,to}=grip.gap;
+        point=deckPoint({x:(from.x+to.x)/2,y:(from.y+to.y)/2},p.model.solids);
+      }else{
+        const target=hit(e);
+        if(!target.point||!target.id)return;
+        const panel=p.model.panels.find(q=>q.id===target.id);
+        if(!panel)return;
+        point=target.point;
+        if(p.selected.includes(target.id))move=preparePanelMove(d,p.selected);
+        else owner=d.structures?.find(s=>s.panelsLocked&&s.id===panel.mount)?.id;
+      }
+      if(owner){
+        const frame=owner;
+        const items=d.panels.filter(q=>q.structureId===frame);
+        if(items.some(q=>q.locked))throw Error('Unlock the panels before moving this structure.');
+        const {at}=prepareObjectMove(d,[frame]);
+        move={ids:new Set(items.map(q=>q.id)),frames:new Set([frame]),at,finish(by){
+          const next=at(by);
+          checkEdit(d,next);
+          return next;
+        }};
+      }
+      if(!move)return;
     }
+    const frames=move&&frameDrag(d,move.frames,grip);
     const {delta,unit}=projector(camera,b,point,e);
     function showGuide(g?:Alignment){
       line.hidden=!g;
@@ -124,7 +149,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     }
     function apply(event:PointerEvent,finish:boolean){
       const live=get();
-      if(live.drawing!==d||live.readOnly||live.circuit!==p.circuit||live.editCables!==p.editCables||live.model!==p.model||view()!==camera)return false;
+      if(live.drawing!==d||live.readOnly||live.boxSelect||live.circuit!==p.circuit||live.editCables!==p.editCables||live.model!==p.model||view()!==camera)return false;
       const raw=delta(event.clientX,event.clientY);
       const step=event.altKey||cable||!p.step?0.1:p.step;
       const round=(n:number)=>+(Math.round(n/step)*step).toFixed(4);
@@ -137,15 +162,25 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
         hud.textContent=cable.name+'  ·  '+cable.axis.toUpperCase()+' '+mm(level)+(guide?'  ·  '+guide.spacing+' cm apart':'');
         next=route;
       }else{
-        hud.textContent=move!.ids.size+' selected  ·  ΔX '+mm(by.x)+'  ΔY '+mm(by.y);
+        const guides=frames?.align(by,event.altKey?0:Math.min(20,8*unit))??[];
         next=finish?move!.finish(by):move!.at(by);
+        const feedback=frames?.preview(next,guides);
+        if(finish&&feedback?.issue)throw Error(feedback.issue);
+        if(!finish&&feedback)dimensions(next,feedback);
+        const status=feedback?.caption||move!.ids.size+' moving';
+        hud.classList.toggle('blocked',!!feedback?.issue);
+        hud.textContent=feedback?.issue||status+'  ·  ΔX '+mm(by.x)+'  ΔY '+mm(by.y);
       }
-      if(finish)return next!==d&&live.change(next);
+      if(finish){
+        const applied=next!==d&&live.change(next);
+        if(applied&&owner)live.select([owner]);
+        return applied;
+      }
       hud.hidden=false;
       preview(next,!!move);
       return true;
     }
-    return {id:e.pointerId,x:e.clientX,y:e.clientY,moving:false,apply,restore(){
+    return {id:e.pointerId,grip,x:e.clientX,y:e.clientY,moving:false,apply,restore(){
       if(get().drawing===d&&get().model===p.model&&get().circuit===p.circuit)preview(d,!!move);
     }};
   }
@@ -156,7 +191,8 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     if(!drag)return;
     active=undefined;
     cancelAnimationFrame(frame);frame=0;
-    hud.hidden=line.hidden=true;canvas.style.cursor='';
+    hud.hidden=line.hidden=true;hud.classList.remove('blocked');canvas.style.cursor='';
+    if(drag.moving&&!get().editCables)dimensions(get().drawing);
     if(drag.moving&&restore){drag.restore();highlight();}
     if(canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id);
   }
@@ -164,20 +200,22 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     clear();
     get().message(error instanceof Error?error.message:'Unable to move selection.');
   }
-  canvas.addEventListener('pointerdown',e=>{
+  function begin(e:PointerEvent,grip?:Grip){
     hide();
     if(active){e.stopImmediatePropagation();return;}
-    try{active=start(e);}catch(error){suppress();fail(error);e.stopImmediatePropagation();return;}
+    try{active=start(e,grip);}catch(error){suppress();fail(error);e.stopImmediatePropagation();return;}
     if(!active)return;
     e.stopImmediatePropagation();
     canvas.focus({preventScroll:true});
-    canvas.setPointerCapture(e.pointerId);
-  },options);
+    if(!grip)canvas.setPointerCapture(e.pointerId);
+  }
+  canvas.addEventListener('pointerdown',e=>begin(e),options);
   function update(e:PointerEvent){
     if(!active||e.pointerId!==active.id)return;
     e.stopImmediatePropagation();
     const finish=e.type==='pointerup';
     if(!active.moving&&Math.hypot(e.clientX-active.x,e.clientY-active.y)<4){if(finish)clear();return;}
+    if(!finish&&active.grip&&!active.moving)canvas.setPointerCapture(e.pointerId);
     active.moving=true;selected.hidden=true;suppress();canvas.style.cursor='grabbing';
     cancelAnimationFrame(frame);
     function paint(){
@@ -188,16 +226,16 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     }
     if(finish)paint();else frame=requestAnimationFrame(paint);
   }
-  canvas.addEventListener('pointermove',update,options);
-  canvas.addEventListener('pointerup',update,options);
+  host.addEventListener('pointermove',update,options);
+  host.addEventListener('pointerup',update,options);
   canvas.addEventListener('wheel',e=>{if(active){e.stopImmediatePropagation();e.preventDefault();}},{...options,passive:false});
   for(const type of ['pointercancel','lostpointercapture'] as const)
-    canvas.addEventListener(type,e=>{if(e.pointerId===active?.id)clear();},options);
+    host.addEventListener(type,e=>{if(e.pointerId===active?.id&&(type==='pointercancel'||!canvas.hasPointerCapture(e.pointerId)))clear();},options);
   window.addEventListener('blur',()=>clear(),{signal:stop.signal});
   window.addEventListener('keydown',e=>{
     if(!active)return;
     if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();suppress();clear();}
     else if(e.ctrlKey||e.metaKey||e.key==='Delete')clear();
   },options);
-  return {hide,highlight,dispose(){selected.remove();stop.abort();hide();clear(false);hud.remove();line.remove();focus.remove();}};
+  return {hide,highlight,begin,dispose(){selected.remove();stop.abort();hide();clear(false);hud.remove();line.remove();focus.remove();}};
 }

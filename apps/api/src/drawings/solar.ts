@@ -47,7 +47,7 @@ export function solarPosition(site:Location,date:string,minutes:number,north=0){
 export function projectShadow(p:V,sun:V){
   return sun.z>0?sub(p,mul(sun,p.z/sun.z)):undefined;
 }
-function inside(p:V,poly:V[]){
+export function inside(p:V,poly:V[]){
   let hit=false;
   for(let i=0,j=poly.length-1;i<poly.length;j=i++){
     const a=poly[i],b=poly[j];

@@ -1,6 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import * as T from 'three';
 import type {Drawing} from '../model';
+import {SiteDimensions,type DimensionDisplay} from './SiteDimensions';
+import type {FramePreview} from '../layout/frameDrag';
 import {sockets,poles} from '../electrical/wiring';
 import {siteWiring,socketPosition} from './siteWiring';
 import type {HeightPreview} from './FrameHeight';
@@ -11,7 +13,7 @@ import {expand,mergeSelection} from '../cad/cad';
 import {dragSite,type DragProps} from './dragSite';
 import {buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{heightPreview:HeightPreview;mountView:MountView;focus:number;boxSelect:boolean;select:(ids:string[])=>void;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
 function cellTexture(){
@@ -31,7 +33,7 @@ function cellTexture(){
   const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
   return texture;
 }
-function build(host:HTMLDivElement,props:()=>Props){
+function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<DimensionDisplay>){
   const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
   const canvas=renderer.domElement;
   host.appendChild(canvas);
@@ -52,8 +54,11 @@ function build(host:HTMLDivElement,props:()=>Props){
   let supports:typeof parts,owners:Uint32Array,viewRadius=radius;
   let highlightSupports:(ids:Set<string>)=>void;
   let frame=0;
+  function dimensions(d:Drawing,preview?:FramePreview){
+    overlay.current?.show({d,camera,bounds:canvas.getBoundingClientRect(),preview});
+  }
   const draw=()=>{
-    if(!frame)frame=requestAnimationFrame(()=>{frame=0;renderer.render(scene,camera);drag.highlight();});
+    if(!frame)frame=requestAnimationFrame(()=>{frame=0;renderer.render(scene,camera);drag.highlight();dimensions(props().drawing);});
   };
   function disposeGeometry(){
     group.traverse(o=>{
@@ -167,9 +172,9 @@ function build(host:HTMLDivElement,props:()=>Props){
     // On a flat deck only translations change. Reuse the original instance transforms on each
     // frame to avoid rebuilding thousands of rails and accumulating rounding errors during drag.
     translate=undefined;
-    if(!m.solids.some(s=>s.kind==='Roof face')&&!m.panels.some(p=>p.table)){
+    if(!m.solids.some(s=>s.kind==='Roof face')){
       let base=d,panelBase=parts.instanceMatrix.array.slice(),railBase=supports.instanceMatrix.array.slice();
-      const shared=[...kinds.values()].some(k=>k==='Ground mount'||k==='Carport');
+      const shared=m.panels.some(p=>p.table)||[...kinds.values()].some(k=>k==='Ground mount'||k==='Carport');
       translate=next=>{
         // Rebuild shared bays once when a gesture splits a frame, and on cancellation.
         if(shared&&base.structures?.length!==next.structures?.length){
@@ -255,7 +260,7 @@ function build(host:HTMLDivElement,props:()=>Props){
     // The pointer controller already runs on the animation frame.
     cancelAnimationFrame(frame);frame=0;
     renderer.render(scene,camera);
-  },()=>{start={x:Infinity,y:Infinity};});
+  },()=>{start={x:Infinity,y:Infinity};},dimensions);
   const destroyBox=panelSelection(canvas,host,()=>props().boxSelect,()=>camera,()=>model,(ids,add)=>{
     start={x:Infinity,y:Infinity};
     const {select,selected}=props();
@@ -293,7 +298,7 @@ function build(host:HTMLDivElement,props:()=>Props){
     if(props().wiring)cables.update(current,next);
     draw();
   }
-  return {load,view,height,paint(p:Props){
+  return {load,view,height,grab:drag.begin,paint(p:Props){
     drag.hide();
     cables.object.visible=p.wiring;
     const ghost=p.mountView==='Transparent';
@@ -327,15 +332,19 @@ function build(host:HTMLDivElement,props:()=>Props){
 }
 export default function ThreeSite(props:Props){
   const ref=useRef<HTMLDivElement>(null);
+  const overlay=useRef<DimensionDisplay>(null);
   const engine=useRef<ReturnType<typeof build>>(),current=useRef(props);current.current=props;
   const [failed,fail]=useState(false);
   useEffect(()=>{
     const refPreview=props.heightPreview;
-    try{engine.current=build(ref.current!,()=>current.current);refPreview.current=engine.current.height;}catch{fail(true);}
+    try{engine.current=build(ref.current!,()=>current.current,overlay);refPreview.current=engine.current.height;}catch{fail(true);}
     return ()=>{refPreview.current=undefined;engine.current?.dispose();};
   },[]);
   useEffect(()=>{engine.current?.load(props.model,props.drawing,props.circuit);},[props.model,props.drawing,props.circuit]);
   useEffect(()=>{engine.current?.view(props.perspective,props.pose,props.focus>0);},[props.perspective,props.pose,props.reset,props.focus]);
   useEffect(()=>engine.current?.paint(props),[props]);
-  return <div ref={ref} className={'sun-stage'+(props.boxSelect||props.editCables?' selecting':'')}>{failed&&<p role="alert">WebGL 2 unavailable. Enable hardware acceleration to view 3D. Analysis remains available.</p>}</div>;
+  return <div ref={ref} className={'sun-stage'+(props.boxSelect||props.editCables?' selecting':'')}>
+    <SiteDimensions ref={overlay} selected={props.selected} model={props.model} readOnly={props.readOnly}
+      hidden={props.editCables||props.boxSelect} change={props.change} start={(e,grip)=>engine.current?.grab(e,grip)}/>
+    {failed&&<p role="alert">WebGL 2 unavailable. Enable hardware acceleration to view 3D. Analysis remains available.</p>}</div>;
 }

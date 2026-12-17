@@ -16,6 +16,9 @@
 .sun-board{position:relative;grid-row:2;background:#182432;min-height:0;overflow:hidden}
 .sun-stage,.sun-stage canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .sun-stage canvas:active{cursor:grabbing}
+.sun-stage .site-dimensions{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:1;font:12px "Segoe UI",sans-serif}
+.site-dimensions .frame-dimensions [role=button]{cursor:grab}
+.site-dimensions .frame-dimensions path{filter:drop-shadow(0 1px 1px #102634)}
 .sun-drag,.sun-snap{position:absolute;pointer-events:none;z-index:2}
 .sun-drag{left:50%;top:12%;transform:translateX(-50%);padding:6px 10px;background:#0d2438f2;border:1px solid #48dfc8;color:#a0f8e8;font:600 12px/1.4 "IBM Plex Mono",monospace;border-radius:4px;white-space:nowrap}
 .sun-picked{position:absolute;z-index:1;pointer-events:none;transform-origin:left center;height:5px;margin-top:-2.5px;border-radius:4px;background:#73edff;box-shadow:0 0 0 1px #183345,0 0 6px #31d3fe}

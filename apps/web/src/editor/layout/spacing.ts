@@ -73,17 +73,22 @@ function relocate(d:Drawing,positions:Map<string,Point>){
   }
   if(next===d)return d;
   checkEdit(d,next);
-  for(const s of next.structures??[])if(positions.has(s.id)){
-    const wall=placementIssue({...d.roof,setback:0,exclusions:[],regions:d.roof.regions?.filter(r=>r.kind==='Parapet')},s);
+  checkFramePlacement(next,new Set(positions.keys()));
+  return next;
+}
+
+export function checkFramePlacement(next:Drawing,ids:Set<string>){
+  const roof={...next.roof,setback:0,exclusions:[],regions:next.roof.regions?.filter(r=>r.kind==='Parapet')};
+  for(const s of next.structures??[])if(ids.has(s.id)){
+    const wall=placementIssue(roof,s);
     if(wall)throw Error('Keep the frame inside the roof and clear of parapets.');
     for(const f of next.structures??[])if(s!==f&&s.x<f.x+f.w-epsilon&&s.x+s.w>f.x+epsilon&&
       s.y<f.y+f.h-epsilon&&s.y+s.h>f.y+epsilon)throw Error('The structures would overlap. Choose a different gap.');
   }
-  for(const p of next.panels)if(p.structureId&&positions.has(p.structureId)){
+  for(const p of next.panels)if(p.structureId&&ids.has(p.structureId)){
     const issue=placementIssue(next.roof,{...p,...dimensions(p)});
     if(issue)throw Error(issue==='boundary'?'The panels would cross the roof setback.':'A panel would enter a restricted area.');
   }
-  return next;
 }
 
 export function setGap(d:Drawing,s:Structure,gap:Gap,value:number){
