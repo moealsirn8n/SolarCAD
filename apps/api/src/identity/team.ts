@@ -6,6 +6,11 @@ import {Current,SessionGuard} from './access';
 import {audit,createOrganization,digest,grant,IdentityStore,token,type Client,type Principal} from './store';
 
 const id=z.uuid();
+type Manager=Pick<Principal,'owner'|'manage'|'write'|'review'>;
+function authorizeRole(manager:Manager,role:{can_manage:boolean;can_write:boolean;can_review:boolean}){
+  if(!manager?.manage||!role||(!manager.owner&&(role.can_manage||role.can_write&&!manager.write||role.can_review&&!manager.review)))
+    throw new ForbiddenException('This role requires additional permissions.');
+}
 async function activate(tx:Client,p:Principal,org:string,workspace:string){
   if(!await grant(tx,p.id,org,workspace))throw new ForbiddenException();
   await tx.query('UPDATE device_sessions SET org_id=$1,workspace_id=$2 WHERE id=$3 AND account=$4',[org,workspace,p.sid,p.id]);
@@ -86,13 +91,17 @@ export class TeamController {
     const raw=token();
     await this.store.tx(async tx=>{
       const g=await check(tx,p);
+      const existing=await tx.query(`SELECT r.can_manage,r.can_write,r.can_review FROM workspace_invites i
+        JOIN workspace_roles r ON r.id=i.role AND r.org_id=i.org_id
+        WHERE i.org_id=$1 AND i.workspace_id=$2 AND i.email=$3`,[p.org,p.workspace,data.email]);
+      if(existing.rowCount)authorizeRole(g,existing.rows[0]);
       if(!data.role){
         await tx.query('DELETE FROM workspace_invites WHERE org_id=$1 AND workspace_id=$2 AND email=$3',[p.org,p.workspace,data.email]);
         await audit(tx,p,'invite.cancelled',data.email);
         return;
       }
       const role=(await tx.query('SELECT * FROM workspace_roles WHERE org_id=$1 AND id=$2',[p.org,data.role])).rows[0];
-      if(!role||(!g.owner&&(role.can_manage||role.can_write&&!g.write)))throw new ForbiddenException();
+      authorizeRole(g,role);
       if(data.email===p.email)throw new BadRequestException('Choose a different email');
       await tx.query(`INSERT INTO workspace_invites(org_id,workspace_id,email,role,digest,account,expires)
         VALUES($1,$2,$3,$4,$5,$6,now()+interval '7 days')
@@ -107,10 +116,17 @@ export class TeamController {
   accept(@Current() p:Principal,@Body() body:unknown){
     const data=read(z.object({code:z.string().length(64)}),body);
     return this.store.tx(async tx=>{
+      // Serialize acceptance with role changes and cancellations for this organization.
+      await tx.query(`SELECT org_id FROM organization_profiles WHERE org_id=(
+        SELECT org_id FROM workspace_invites WHERE digest=$1 AND email=$2 AND expires>now()) FOR UPDATE`,[digest(data.code),p.email]);
       const i=(await tx.query('DELETE FROM workspace_invites WHERE digest=$1 AND email=$2 AND expires>now() RETURNING *',[digest(data.code),p.email])).rows[0];
       if(!i)throw new ForbiddenException('Invitation invalid, already accepted or for another email');
       const sender=await grant(tx,i.account,i.org_id,i.workspace_id);
-      if(!sender?.manage)throw new ForbiddenException();
+      const role=await tx.query(`SELECT r.can_manage,r.can_write,r.can_review FROM workspace_roles r
+        JOIN accounts a ON a.id=$3 AND NOT a.disabled
+        JOIN subscriptions s ON s.org=r.org_id AND NOT s.suspended
+        WHERE r.org_id=$1 AND r.id=$2`,[i.org_id,i.role,i.account]);
+      authorizeRole(sender,role.rows[0]);
       await tx.query('INSERT INTO workspace_members(org_id,workspace_id,account,role) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[i.org_id,i.workspace_id,p.id,i.role]);
       await audit(tx,{id:p.id,org:i.org_id,workspace:i.workspace_id},'invite.accepted');
       return activate(tx,p,i.org_id,i.workspace_id);
@@ -122,7 +138,7 @@ export class TeamController {
     return this.store.tx(async tx=>{
       const g=await check(tx,p);
       const target=await grant(tx,data.account,p.org,p.workspace);
-      if(!target||target.owner||p.id===data.account||(!g.owner&&target.manage))throw new ForbiddenException();
+      if(!target||target.owner||p.id===data.account||(!g.owner&&(target.manage||target.write&&!g.write||target.review&&!g.review)))throw new ForbiddenException();
       const args=[p.org,p.workspace,data.account];
       if(data.expectedRole){
         const current=await tx.query('SELECT role FROM workspace_members WHERE org_id=$1 AND workspace_id=$2 AND account=$3 FOR UPDATE',args);
@@ -130,7 +146,7 @@ export class TeamController {
       }
       if(data.role){
         const role=(await tx.query('SELECT * FROM workspace_roles WHERE org_id=$1 AND id=$2',[p.org,data.role])).rows[0];
-        if(!role||(!g.owner&&(role.can_manage||role.can_write&&!g.write)))throw new ForbiddenException();
+        authorizeRole(g,role);
         await tx.query('UPDATE workspace_members SET role=$4 WHERE org_id=$1 AND workspace_id=$2 AND account=$3',[...args,data.role]);
       }else{
         await tx.query('DELETE FROM workspace_members WHERE org_id=$1 AND workspace_id=$2 AND account=$3',args);

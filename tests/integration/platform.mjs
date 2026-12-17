@@ -47,6 +47,12 @@ export async function platformTests(base,mail,db,secret){
   const plan=(await admin()).plans.find(p=>p.plan===id);
   const path='drawings/'+randomUUID(),drawing={name:'Quota',panels:[],inverters:[],strings:[]};
   await b.call(path,{drawing,version:0},200,'PUT');
+  // Operator capability is independent of drawing membership.
+  await a.call(path,null,404);
+  await a.call(path+'/engineering',null,404);
+  await a.call(path+'/revisions/1',null,404);
+  await a.call(path,{version:1,drawing},404,'PUT');
+  assert.ok(!(await a.call('reviews')).items.some(i=>path==='drawings/'+i.id));
   const engineering=await b.call(path+'/engineering');
   const change=async(action,offer=plan.id,cycle='monthly')=>b.call('subscriptions/change',{action,cycle,offer,revision:(await billing()).state.revision});
   await change('trial');

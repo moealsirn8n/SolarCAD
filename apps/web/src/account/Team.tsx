@@ -48,7 +48,7 @@ export function Settings({user}:{user:Account}){
   const pass=<label>Confirm password<input name="password" type="password" autoComplete="current-password" required/></label>;
   const name=(label:string,initial='')=><label>{label}<input required maxLength={80} name="name" defaultValue={initial}/></label>;
   const toggle=(key:string,label:string)=><label>{label}<select name={key}><option value="no">No</option><option value="yes">Yes</option></select></label>;
-  const allowed=team?.roles.filter(r=>w.owner||!r.can_manage&&(!r.can_write||w.write))??[];
+  const allowed=team?.roles.filter(r=>w.owner||!r.can_manage&&(!r.can_write||w.write)&&(!r.can_review||w.review))??[];
   const invited=allowed.find(r=>r.id===inviteRole)??allowed.find(r=>r.name==='Viewer')??allowed[0];
   const current=team?.roles.find(r=>r.id===pending?.member.role);
   const roleOptions=allowed.map(r=><option key={r.id} value={r.id}>{r.name}</option>);
@@ -87,11 +87,11 @@ export function Settings({user}:{user:Account}){
           {invited&&<p className="member-permissions">{Object.entries(rightsOf(invited)).filter(([,enabled])=>enabled).map(([name])=>name).join(' · ')}</p>}
           <p>This invitation grants access only to this workspace.</p></>,'Send invitation')}
         <section className="card"><h2>Workspace members</h2><div className="team-tools"><input type="search" placeholder="Find a member or invite" aria-label="Search members and invitations" value={query} onChange={e=>filter(e.target.value)}/><button disabled={busy} onClick={load}>Refresh team</button></div><p>{user.email} · {w.role}</p>
-          {team.members.filter(m=>matches(m.email)&&m.id!==user.id&&(w.owner||!team.roles.some(r=>r.id===m.role&&r.can_manage))).map(m=><div className="team-row" key={m.id}><span>{m.email}</span>
+          {team.members.filter(m=>matches(m.email)&&m.id!==user.id&&allowed.some(r=>r.id===m.role)).map(m=><div className="team-row" key={m.id}><span>{m.email}</span>
             <select aria-label={'Role for '+m.email} value={m.role} disabled={busy} onChange={e=>stage({member:m,next:allowed.find(r=>r.id===e.target.value)})}>
               {!allowed.some(r=>r.id===m.role)&&<option value={m.role} disabled>{team.roles.find(r=>r.id===m.role)?.name}</option>}{roleOptions}</select>
             <button disabled={busy} onClick={()=>stage({member:m})}>Remove</button></div>)}
-          {team.invites.filter(i=>matches(i.email)).map(i=><div className="team-row" key={i.email}><span>{i.email} · Pending · {team.roles.find(r=>r.id===i.role)?.name} · Expires {new Date(i.expires).toLocaleDateString()}</span>
+          {team.invites.filter(i=>matches(i.email)&&allowed.some(r=>r.id===i.role)).map(i=><div className="team-row" key={i.email}><span>{i.email} · Pending · {team.roles.find(r=>r.id===i.role)?.name} · Expires {new Date(i.expires).toLocaleDateString()}</span>
             <button disabled={busy} onClick={()=>{if(confirm('Cancel the invitation for '+i.email+'?'))void run('team/invite',{email:i.email,role:null});}}>Cancel invitation</button></div>)}
         </section>
       </>}
