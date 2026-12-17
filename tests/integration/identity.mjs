@@ -111,8 +111,9 @@ export async function identityTests(base,mail){
   console.log('Project isolation, site validation, private equipment and signed file checks passed.');
   await a.call('team/workspace',{name:'Studio 2'});
   await a.call('locations/'+site,null,404);
-  for(const {file,link} of uploads){
-    await a.call(file+'/link',null,404);
+  for(const {file,link,parent} of uploads){
+    // Plans belong to one workspace. Equipment sheets are organization-wide.
+    await a.call(file+'/link',null,parent.kind==='sheet'?200:404);
     assert.equal((await fetch(link,{headers:{cookie:a.cookies()}})).status,403);
   }
   assert.ok((await a.call('catalog')).models.some(m=>m.id===model));
