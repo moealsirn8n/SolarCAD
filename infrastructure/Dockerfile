@@ -25,10 +25,11 @@ FROM build AS api-build
 RUN npm run build -w @solarcad/api
 
 FROM manifests AS api
+ENV NODE_ENV=production API_PORT=3000 API_HOST=0.0.0.0
+# Reuse the lockfile-verified package cache from the full workspace install.
+RUN --mount=type=bind,from=build,source=/root/.npm,target=/root/.npm,rw npm ci --workspace @solarcad/api --omit=dev --prefer-offline --no-audit --no-fund
 ARG SOLARCAD_BUILD_ID=local
 ENV SOLARCAD_BUILD_ID=$SOLARCAD_BUILD_ID
-ENV NODE_ENV=production API_PORT=3000 API_HOST=0.0.0.0
-RUN npm ci --workspace @solarcad/api --omit=dev --no-audit --no-fund
 COPY apps/api/drizzle ./apps/api/drizzle
 COPY --from=api-build /app/apps/api/dist ./apps/api/dist
 USER node
