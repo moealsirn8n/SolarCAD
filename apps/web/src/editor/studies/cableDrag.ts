@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type {Drawing,Point} from '../model';
+import {moveTray} from '../electrical/trays';
 import {axes,alignCable} from '../electrical/cableSnap';
 import {slideSection,splitSection} from '../electrical/cablePaths';
 import type {CableChoice} from '../electrical/CableSection';
@@ -27,7 +28,10 @@ export function pickCable(runs:Run[],view:T.Camera,b:DOMRect,e:MouseEvent,choice
       const dx=c.x-a.x,dy=c.y-a.y,length=dx*dx+dy*dy;
       if(length>9&&Math.abs(a.z)<=1&&Math.abs(c.z)<=1){
         const t=T.MathUtils.clamp(((x-a.x)*dx+(y-a.y)*dy)/length,0,1);
-        const gap=Math.hypot(x-a.x-t*dx,y-a.y-t*dy)-(chosen&&choice.index===i?2:0);
+        const tray=run.shared?.index===i?run.shared.tray:undefined;
+        const across=tray&&new T.Vector3(tray.a.x===tray.b.x?tray.widthMm/2000:0,tray.a.y===tray.b.y?tray.widthMm/2000:0,0);
+        const reach=across?projectPoint(points[i].clone().add(across),view,b).distanceTo(a):0;
+        const gap=Math.hypot(x-a.x-t*dx,y-a.y-t*dy)-(chosen&&choice.index===i?2:0)-Math.max(0,reach-9);
         if(gap<best){
           best=gap;
           // Recover the world-space fraction under perspective projection.
@@ -81,8 +85,11 @@ export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number){
   // comparisons and retain the plan stub when saving the cable.
   const visible=span(run);
   const targets=axes(runs.filter(r=>(link||!r.link)&&(r.id!==id||r.pole!==pole||r.link?.from!==link?.from)).map(span));
-  const name=d.strings.find(s=>s.id===id)!.name+' '+(link?'jumper':pole==='positive'?'+':'−');
+  const tray=run.shared?.index===index?run.shared.tray:undefined;
+  const name=tray?tray.name+' · '+tray.members.length+' cables':d.strings.find(s=>s.id===id)!.name+' '+(link?'jumper':pole==='positive'?'+':'−');
   function at(delta:Point,tolerance:number,spacing:number){
+    if(tray)return {next:moveTray(d,tray,delta),level:a[axis]+delta[axis],guide:undefined,snap:undefined,
+      choice:{id,pole,from:link?.from,index}};
     const guide=alignCable(visible,index,delta,targets,tolerance,spacing);
     const level=guide?.level??((a[axis]+b[axis])/2+delta[axis]);
     const points=slideSection(path,index,delta,guide?.level);
@@ -92,5 +99,5 @@ export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number){
       (axis==='x'?p.y===a.y&&points[i+1].y===b.y:p.x===a.x&&points[i+1].x===b.x));
     return {guide,next,level,snap,choice:{id,pole,from:link?.from,index:moved<0?index:moved+1}};
   }
-  return {name,axis,at};
+  return {name,axis,at,tray};
 }

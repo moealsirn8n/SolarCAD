@@ -13,7 +13,7 @@ import {expand,mergeSelection} from '../cad/cad';
 import {dragSite,type DragProps} from './dragSite';
 import {buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
 function cellTexture(){
@@ -47,6 +47,15 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
   sky.position.set(0,0,1);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00018;
   scene.add(sky,sun,sun.target);
+  // A scaled sky dome shares the light direction, but is excluded from
+  // camera fitting, picking, shadows and irradiance.
+  const dome=new T.Group();
+  const arc=new T.Line(new T.BufferGeometry(),new T.LineDashedMaterial({color:0xffcc65,dashSize:.032,gapSize:.014,
+    transparent:true,opacity:.84,depthWrite:false,depthTest:false}));
+  const orb=new T.Mesh(new T.SphereGeometry(.033,24,16),new T.MeshBasicMaterial({color:0xffdf76,depthTest:false,depthWrite:false}));
+  const halo=new T.Mesh(new T.SphereGeometry(.062,24,16),new T.MeshBasicMaterial({color:0xffb222,transparent:true,opacity:.28,depthTest:false,depthWrite:false}));
+  let sampled:V[]|undefined;
+  dome.add(arc,orb,halo);scene.add(dome);dome.visible=false;
   const group=new T.Group();scene.add(group);
   const texture=cellTexture();
   let camera:T.PerspectiveCamera|T.OrthographicCamera,controls:OrbitControls;
@@ -314,6 +323,14 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     const ids=new Set(p.selected);
     highlightSupports(ids);
     const dir=vec(p.sun);
+    dome.visible=!!p.path?.length;
+    if(p.path&&sampled!==p.path){
+      sampled=p.path;arc.geometry.dispose();
+      arc.geometry=new T.BufferGeometry().setFromPoints(p.path.map(vec));arc.computeLineDistances();
+    }
+    dome.position.copy(center);dome.scale.setScalar(radius*.89);
+    orb.visible=halo.visible=dir.z>0;
+    orb.position.copy(dir);halo.position.copy(dir);
     sun.position.copy(center).addScaledVector(dir,radius*3);sun.visible=dir.z>0;
     sky.intensity=dir.z>0?1.62:.64;
     for(const o of group.children)if(o instanceof T.Mesh&&o.userData.id)o.material.color.set(ids.has(o.userData.id)?'#ffd063':o.userData.color);
@@ -327,6 +344,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     draw();
   },dispose(){
     cancelAnimationFrame(frame);drag.dispose();destroyBox();obs.disconnect();controls?.dispose();disposeGeometry();texture.dispose();sun.shadow.dispose();
+    for(const mesh of [arc,orb,halo]){mesh.geometry.dispose();mesh.material.dispose();}
     renderer.dispose();canvas.remove();
   }};
 }

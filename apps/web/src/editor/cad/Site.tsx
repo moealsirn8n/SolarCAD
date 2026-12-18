@@ -35,9 +35,9 @@ export function Regions({d}:{d:Drawing}){
   return <g pointerEvents="none">
     {d.roof.regions?.map(r=>{
       if(hidden(d,r))return null;
-      const color=r.kind==='Roof face'?'#4862a3':r.kind==='Mounting area'?'#0c8664':r.kind==='Walkway'?'#be7007':'#b33940';
+      const color=r.kind==='Roof face'?'#4862a3':r.kind==='Mounting area'?'#0c8664':r.kind==='Walkway'?'#be7007':r.kind==='Parapet'?'#b7cadd':'#e26751';
       const points=r.points.map(p=>p.x+','+p.y).join(' ');
-      return <g key={r.id}><polygon points={points} fill={color} fillOpacity=".13" stroke={color} strokeWidth={3}/>
+      return <g key={r.id}><polygon points={points} fill={color} fillOpacity={r.kind==='Parapet'?.76:.18} stroke={color} strokeWidth={3}/>
         {r.margin>0&&<polygon points={points} fill="none" stroke={color} strokeWidth={2*r.margin} strokeOpacity=".12" strokeLinejoin="round"/>}
         <text x={r.points[0].x} y={r.points[0].y-6} fontSize={18} fill={color}>{r.name}</text></g>
     })}
@@ -73,6 +73,8 @@ export function Site({d,change,selected,select,start,message}:Props){
     <strong>Roof · {area(outline(d)).toFixed(2)} m²</strong>
     {number('North clockwise (°)',roof.north??0,north=>patch({north}),360)}
     <div className="pair">{(['x','y'] as const).map(axis=><div key={axis}>{number('Origin '+axis+' (cm)',roof.origin?.[axis]??0,n=>patch({origin:{...roof.origin??{x:0,y:0},[axis]:n}}),10000,-10000)}</div>)}</div>
+    <div className="pair"><button onClick={()=>start('Wall')}>Create wall</button>
+      <button onClick={()=>start('Box obstacle')}>Box obstacle</button></div>
     <select aria-label="Site feature" value={kind} onChange={e=>setKind(e.target.value as Region['kind'])}>{kinds.map(k=><option key={k}>{k}</option>)}</select>
     <button disabled={regions.length>=60} onClick={()=>start(kind)}>Draw {kind.toLowerCase()}</button>
     <b>Anchored measurements</b>
@@ -82,6 +84,7 @@ export function Site({d,change,selected,select,start,message}:Props){
     {regions.map(r=>{
       const update=(delta:Partial<Region>)=>patch({regions:regions.map(v=>v===r?{...v,...delta}:v)});
       return <details className="site-item" key={r.id}><summary>{r.name}</summary>
+        {['Obstacle','Parapet'].includes(r.kind)&&<button onClick={()=>{select([r.id]);start('Select');}}>Edit dimensions &amp; gaps</button>}
         {rename(r.name,name=>update({name}))}
         <small>Plan {area(r.points).toFixed(2)} m² · Surface {(area(r.points)/Math.cos(r.tilt*Math.PI/180)).toFixed(2)} m²</small>
         {number('Height (cm)',r.height,height=>update({height}))}

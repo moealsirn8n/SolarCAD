@@ -6,6 +6,8 @@ import {call} from '../../session';
 import type {CableChoice} from '../electrical/CableSection';
 import type {Spacing} from '../electrical/CableSpacing';
 import {FrameHeight,type HeightPreview} from './FrameHeight';
+import {FeatureControls} from '../cad/FeatureControls';
+import {isFeature} from '../cad/features';
 import {AssemblyControls} from '../layout/AssemblyControls';
 import {mountingKinds} from '../layout/structures';
 import {measureFramePosts,measurePosts} from './columnHeights';
@@ -24,7 +26,7 @@ export type StudyProps={
   d:Drawing;id:string;version:number;dirty:boolean;readOnly:boolean;saving:boolean;save:()=>void;
   input:Inputs;update:(i:Inputs)=>void;
 };
-type Props=StudyProps&{analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
+type Props=StudyProps&{featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
 export function useStudy(d:Drawing){
   const [input,update]=useState(()=>example());
   const [origin,mark]=useState('Example coordinates');
@@ -40,7 +42,7 @@ export function useStudy(d:Drawing){
       if(!active)return;
       if(data.latitude==null||data.longitude==null){mark('No site coordinates · example');return;}
       const {latitude,longitude,timezone}=data;
-      update(p=>({...p,latitude,longitude,timezone}));mark('Project location');
+      update(p=>({...p,latitude,longitude,timezone:timezone??''}));mark('Project location');
     }).catch(()=>{if(active)mark('Site unavailable · example');});
     return ()=>{active=false;};
   },[d.site]);
@@ -50,7 +52,7 @@ export function useStudy(d:Drawing){
   }};
 }
 export function validZone(value:string){
-  if(!value.trim())return false;
+  if(!value?.trim())return false;
   try{new Intl.DateTimeFormat('en',{timeZone:value.trim()});return true;}catch{return false;}
 }
 export function Geo({input:i,update}:Pick<StudyProps,'input'|'update'>){
@@ -67,8 +69,8 @@ export function Geo({input:i,update}:Pick<StudyProps,'input'|'update'>){
 }
 function usePosition(i:Inputs,date:string,time:number,north:number){
   return useMemo(()=>{
-    if(!date||!(Math.abs(i.latitude)<=90&&Math.abs(i.longitude)<=180))return;
-    try{const s=solarPosition(i,date,time,north);if(s.valid)return s;}catch{return;}
+    if(!date||!validZone(i.timezone)||!(Math.abs(i.latitude)<=90&&Math.abs(i.longitude)<=180))return;
+    try{const s=solarPosition({...i,timezone:i.timezone.trim()},date,time,north);if(s.valid)return s;}catch{return;}
   },[i.latitude,i.longitude,i.timezone,date,time,north]);
 }
 export function SolarStudy(props:Props&{origin:string}){
@@ -85,7 +87,7 @@ export function SolarStudy(props:Props&{origin:string}){
   const boxSelect=mode==='box',editCables=mode==='cable'&&!readOnly&&!!d.strings.length;
   useEffect(()=>{
     if(inspector.current)inspector.current.scrollTop=0;
-  },[mode,choice,props.analysis]);
+  },[mode,choice,props.analysis,props.featureEdits.active?.id]);
   const [wiring,showWiring]=useState(true);
   const [heat,map]=useState(false),[time,hour]=useState(900),[playing,play]=useState(false);
   const [date,day]=useState(()=>new Date().toLocaleDateString('sv-SE'));
@@ -97,12 +99,28 @@ export function SolarStudy(props:Props&{origin:string}){
   const bays=useMemo(()=>mountBays(model,new Map(d.structures?.map(f=>[f.id,f.kind]))),[model,d.structures]);
   const sun=usePosition(input,date,time,model.north);
   const fractions=useMemo(()=>sun?shade(model,sun.direction,true,5):model.panels.map(()=>0),[sun,model]);
+  const [pathVisible,setPathVisible]=useState(false);
+  const path=useMemo(()=>{
+    const samples=[];
+    if(!date||!validZone(input.timezone)||!(Math.abs(input.latitude)<=90&&Math.abs(input.longitude)<=180))return [];
+    const location={...input,timezone:input.timezone.trim()};
+    for(let t=0;t<1440;t+=10){
+      const sample=solarPosition(location,date,t,model.north);
+      if(sample.valid&&sample.elevation>0)samples.push({time:t,direction:sample.direction});
+    }
+    return samples;
+  },[date,input.latitude,input.longitude,input.timezone,model.north]);
+  const directions=useMemo(()=>path.map(v=>v.direction),[path]);
+  const zoneMissing=!validZone(input.timezone);
+  const nearDubai=input.latitude>=24.6&&input.latitude<=25.5&&input.longitude>=54.8&&input.longitude<=55.8;
+  const canPlay=!!sun&&!!path.length;
   useEffect(()=>{
-    if(playing&&!props.analysis){
-      const timer=setInterval(()=>hour(n=>n>=1200?300:n+10),180);
+    if(!canPlay||props.analysis){play(false);return;}
+    if(playing){
+      const timer=setInterval(()=>hour(n=>path.find(v=>v.time>n)?.time??path[0].time),210);
       return ()=>clearInterval(timer);
     }
-  },[playing,props.analysis]);
+  },[playing,props.analysis,path,canPlay]);
   if(props.analysis)return <Suspense fallback={<p>Opening analysis…</p>}><Analysis {...props}/></Suspense>;
   const mounts=new Set(selected);
   const mounted=d.panels.filter(p=>p.structureId&&mounts.has(p.structureId)).map(p=>p.id);
@@ -176,14 +194,22 @@ export function SolarStudy(props:Props&{origin:string}){
     <div className="sun-board">
       <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite heightPreview={heightPreview} mountView={mountView} focus={focus} choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={d} wiring={wiring} model={model} selected={grouped} select={choose}
         readOnly={readOnly||props.saving} change={change} message={props.message} step={props.step} heat={heat} fractions={fractions}
-        sun={sun?.direction??{x:0,y:0,z:-1}} perspective={perspective} pose={pose} reset={reset}/></Suspense>
-      <div className="sun-hud">{!sun?'Check date, local time and location':!daylight?'Sun below horizon':<>
+        path={pathVisible||playing?directions:undefined} sun={sun?.direction??{x:0,y:0,z:-1}} perspective={perspective} pose={pose} reset={reset}/></Suspense>
+      <div className="sun-hud" data-playing={playing&&canPlay}>{!sun?<span role="alert">
+        {zoneMissing?'Set the site time zone to show sunlight and shadows.':'Check the date, coordinates and local time.'}
+        {zoneMissing&&nearDubai&&<button onClick={()=>{update({...input,timezone:'Asia/Dubai'});setPathVisible(true);}}>Use Asia/Dubai</button>}
+        <button onClick={()=>{
+          const field=inspector.current?.querySelector<HTMLInputElement>(zoneMissing?'input[list=study-zones]':'.sun-pair input');
+          field?.scrollIntoView({block:'center'});field?.focus();
+        }}>Sun settings</button>
+      </span>:!daylight?'Sun below horizon':<>
         <b>☀ {sun.elevation.toFixed(1)}°</b> elevation　{sun.azimuth.toFixed(1)}° azimuth　{fractions.filter(n=>n>0).length} / {model.panels.length} shaded</>}</div>
       <div className="sun-help">{heat?'Teal 0% · Red 100% beam shade · ':''}{editCables?'Double-click to break · Drag to route · Alt bypasses snap · Esc cancels':positionLocked?'Position locked · Unlock in Structure layout to move':!boxSelect&&!readOnly&&singleFrame?'Drag a structure or gap · Alt bypasses snap · Esc cancels':panel&&!readOnly?'Drag selection to move · Ctrl-click toggles · Esc cancels':boxSelect?'Drag over panel centres · Ctrl-drag adds · Ctrl-click toggles':'Drag to orbit · Ctrl-drag to select'} · Middle-drag to pan · Scroll to zoom</div>
     </div>
     <aside ref={inspector}>
       {editCables&&<Suspense fallback={null}><SiteCableInspector choice={choice} pick={pick} spacing={props.spacing} circuit={circuit}
         drawing={d} model={model} change={change} message={props.message}/></Suspense>}
+      {!editCables&&<FeatureControls edits={props.featureEdits} d={d} selected={selected} select={choose} change={change} disabled={readOnly||props.saving}/>}
       {!editCables&&<AssemblyControls spatial drawing={d} selected={panel?grouped:mount?[mount.id]:[]} select={choose}
         change={change} disabled={readOnly||props.saving}/>}
       {targets.length>1&&columns}
@@ -224,7 +250,7 @@ export function SolarStudy(props:Props&{origin:string}){
       {panel&&<p><b>{panel.watts} W · {panel.tilt}° / {panel.azimuth}°</b><br/>Center height {panel.center.z.toFixed(3)} m<br/>Beam shade {daylight?Math.round(fractions[index]*100)+'%':'—'}</p>}
       {mount&&<><h3>{mount.name}</h3><div className="sun-pair">{!mount.plane&&edit(mount,'tilt','Frame tilt (°)',90)}{edit(mount,'azimuth','Frame azimuth (°)',360)}</div></>}
 
-      {region&&<><h3>{region.name}</h3><div className="sun-pair">
+      {region&&!isFeature(region)&&<><h3>{region.name}</h3><div className="sun-pair">
         {region.kind==='Roof face'&&<>{edit(region,'tilt','Slope (°)',89)}{edit(region,'azimuth','Azimuth (°)',360)}</>}
         {!['Walkway','Mounting area'].includes(region.kind)&&edit(region,'height','Height (cm)',10000)}
       </div></>}
@@ -235,10 +261,12 @@ export function SolarStudy(props:Props&{origin:string}){
     </aside>
     <div className="sun-clock">
       <input aria-label="Sun date" type="date" value={date} onChange={e=>day(e.target.value)}/>
-      <button onClick={()=>play(!playing)}>{playing?'Pause':'Play day'}</button>
+      <button disabled={!canPlay} title={!canPlay?'Check the date, time zone and coordinates for daylight.':'Animate daylight and shadows'}
+        onClick={()=>{if(!playing){setPathVisible(true);if(!daylight)hour(path[0].time);}play(!playing);}}>{playing?'Pause':'Play day'}</button>
+      <button aria-pressed={pathVisible||playing} disabled={!path.length||playing} onClick={()=>setPathVisible(!pathVisible)}>Sun path</button>
       <strong>{clock}</strong>
       <input aria-label="Local solar study time" type="range" min="0" max="1435" step="5" value={time} onChange={e=>{play(false);hour(+e.target.value)}}/>
-      <span>Local time</span>
+      <span>{zoneMissing?'Time zone required':input.timezone}</span>
     </div>
   </section>;
 }

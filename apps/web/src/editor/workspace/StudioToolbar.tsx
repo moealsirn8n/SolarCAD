@@ -24,6 +24,8 @@ export function StudioToolbar(p:Props){
     [{icon:'string',label:'Fast string',key:'S',active:p.tool==='Quick connect',disabled:p.readOnly,run:p.fast},
      {icon:'connect',label:'Inverter',key:'I',active:p.tool==='Inverter'||p.connecting,run:p.inverter},
      {icon:'cable',label:'Edit cable',key:'C',active:p.tool==='Drag cables',disabled:p.readOnly||!p.hasStrings,run:p.editCable}],
+    [{icon:'wall',label:'Wall',disabled:p.readOnly,active:p.tool==='Wall',run:()=>p.choose('Wall')},
+     {icon:'obstacle',label:'Obstacle',name:'Box obstacle',disabled:p.readOnly,active:p.tool==='Box obstacle',run:()=>p.choose('Box obstacle')}],
     [{icon:'fit',label:'Fit view',key:'F2',run:p.fit},
      {icon:'undo',label:'Undo',key:'Ctrl+Z',disabled:!p.undo,run:()=>p.undo?.()},
      {icon:'redo',label:'Redo',key:'Ctrl+Y',disabled:!p.redo,run:()=>p.redo?.()}]
@@ -32,7 +34,7 @@ export function StudioToolbar(p:Props){
   const more=useRef<HTMLDialogElement>(null);
   const current:StudioSymbol[]=p.placing?['rotate','flip']:p.electrical?['string','connect','cable']:
     p.selection?['rotate','tilt','flip']:['array','area'];
-  const priority:StudioSymbol[]=['select','pan',...current,'undo','fit','brush','array','area','string','connect','cable','tilt','redo','rotate','flip'];
+  const priority:StudioSymbol[]=['select','pan',...current,'undo','fit','brush','array','area','string','connect','cable','tilt','redo','rotate','flip','wall','obstacle'];
   const order=[...new Set(priority)];
   // Keep the active command visible as the available space changes.
   const active=groups.flat().find(c=>c.active);
@@ -42,13 +44,13 @@ export function StudioToolbar(p:Props){
     if(order.indexOf(c.icon)>=count)return false;
     if(c.active)return true;
     if(p.placing)return ['select','pan','rotate','flip','fit','undo','redo'].includes(c.icon);
-    if(p.electrical&&['area','array','flip','rotate','tilt'].includes(c.icon))return false;
+    if(p.electrical&&['wall','obstacle','area','array','flip','rotate','tilt'].includes(c.icon))return false;
     if(c.icon==='cable'&&!p.hasStrings)return false;
     if(c.icon==='tilt'&&!p.tilt)return false;
     if(['flip','rotate'].includes(c.icon)&&!p.selection)return false;
     return true;
   };
-  const labels=['Selection','Panel layout','Electrical','View and history'];
+  const labels=['Selection','Panel layout','Electrical','Site','View and history'];
   function actions(extra:boolean){
     return groups.map((group,i)=>{
       const items=group.filter(c=>visible(c)!==extra);

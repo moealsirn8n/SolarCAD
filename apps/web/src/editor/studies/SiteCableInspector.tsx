@@ -1,5 +1,6 @@
 import {useMemo} from 'react';
 import {longestSection} from '../electrical/cablePaths';
+import {TrayEditor} from '../electrical/TrayEditor';
 import {CableSection} from '../electrical/CableSection';
 import {CableSpacing} from '../electrical/CableSpacing';
 import {RouteLengths} from './RouteLengths';
@@ -19,7 +20,7 @@ export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,
   const index=Math.min(choice?.index??0,count-1);
   function select(i:number,index?:number){
     const r=runs[i];
-    pick(r?{id:r.id,pole:r.pole,from:r.link?.from,index:index??longestSection(r.path,r.path.length-(r.link?1:2)),pinned:true}:undefined);
+    pick(r?{id:r.id,pole:r.pole,from:r.link?.from,index:r.shared?.index??index??longestSection(r.path,r.path.length-(r.link?1:2)),pinned:true}:undefined);
   }
   function apply(points:typeof run.path){
     try{change(routeDrawing(d,run,points));}
@@ -42,12 +43,14 @@ export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,
       {connection&&<small>{connection.inverter?'INV-'+(1+d.inverters.findIndex(v=>v.id===connection.inverter))+' · MPPT '+connection.mppt+' · Port '+(connection.port??1):'Unassigned string'}</small>}
       <small>{run.link?(run.tray?'Cable tray · Between structures':'Panel link · Under modules'):run.tray?'Cable tray · To inverter':'Direct inverter lead'}</small>
       <RouteLengths run={run} runs={all} index={index}/>
-      <CableSection plan={run.plan} limit={run.link?32:64} key={slot} path={editPath(run,index)} visible={span(run)} count={count} spacing={spacing.cm}
+      {run.tray&&<TrayEditor d={d} run={{stringId:run.id,pole:run.pole,...run.link}} path={span(run)} sourcePath={editPath(run,index)} index={index} change={change}
+        pick={i=>select(slot,i)}/>}
+      {!run.shared&&<CableSection plan={run.plan} limit={run.link?32:64} key={slot} path={editPath(run,index)} visible={span(run)} count={count} spacing={spacing.cm}
         neighbors={all.filter(r=>r!==run&&(run.link||!r.link)).map(r=>({
           key:r.id+'/'+(r.link?.from??r.pole),name:labels.get(r)!,path:span(r)
-        }))} index={index} select={index=>select(slot,index)} apply={apply}/>
+        }))} index={index} select={index=>select(slot,index)} apply={apply}/>}
     </>}
     <CableSpacing spacing={spacing} only={run?.id??circuit}/>
-    <small>{run?'Double-click a section to break it here. Drag each part separately.':'Click a cable or choose one above to reach overlapping runs.'} Socket connections stay fixed.</small>
+    <small>{run?.shared?'Drag the shared section to move the tray.':run?'Double-click a section to break it here. Drag each part separately.':'Click a cable or choose one above to reach overlapping runs.'} Socket connections stay fixed.</small>
   </div>;
 }

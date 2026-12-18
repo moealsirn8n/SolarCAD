@@ -59,7 +59,15 @@ const variant=z.object({id,version:z.int().positive(),label:z.string().max(210),
 const accepted=z.object({id,version:z.int().nonnegative(),option:z.int().min(0).max(1),options:settings,added:z.array(id).max(panelLimit),
   structures:z.array(id).max(500),usable:z.number().nonnegative(),kw:z.number().nonnegative(),excluded:z.array(z.string().max(110)).max(80),
   approximate:z.boolean(),limit:z.int(),checks:z.int(),tries:z.int(),limited:z.boolean()});
+const trayPoint=z.object({x:position,y:position});
+const cableTray=z.object({
+  id,name:title,a:trayPoint,b:trayPoint,widthMm:z.number().min(60).max(2000),heightMm:z.number().min(40).max(1000),
+  baseCm:z.number().min(0).max(1000),
+  members:z.array(z.object({stringId:id,pole:z.enum(['positive','negative']),from:id.optional(),to:id.optional(),
+    at:z.int().min(1).max(61),reverse:z.boolean()})).min(1).max(32)
+});
 export const drawing = z.object({
+  cableTrays:z.array(cableTray).max(100).optional(),
   numbering:z.object({prefix:z.string().regex(/^[a-zA-Z0-9_-]{0,8}$/),start:z.int().min(0).max(99999),digits:z.int().min(1).max(5),order:z.enum(['Drawing','Rows','Columns'])}).optional(),
   engineering:engineering.optional(), layout:accepted.optional(),
   cadHistory:z.array(z.object({action:z.enum(cadActions),time:z.number().int().nonnegative().max(8640000000000000),
@@ -99,7 +107,25 @@ export function validateSave(raw:unknown){
       throw new BadRequestException('Inconsistent module dimensions');
     if(doc.strings.some(s=>s.mppt>(doc.equipment?.trackers??2)))throw new BadRequestException("Tracker unavailable");
     if([...doc.panels,...doc.roof.regions??[]].some(p=>p.layer&&!doc.layers?.some(l=>l.id===p.layer)))throw new BadRequestException('Unknown drawing layer');
-    const ids = [...doc.layers??[],...doc.dimensions??[],...doc.roof.regions??[],...doc.structures??[], ...doc.panels, ...doc.inverters, ...doc.strings].map(obj => obj.id);
+    const assignedRuns=new Set<string>();
+    const mounted=new Map(doc.panels.map(p=>[p.id,p.structureId]));
+    const circuits=new Map(doc.strings.map(s=>[s.id,s]));
+    for(const tray of doc.cableTrays??[]){
+      if((tray.a.x!==tray.b.x&&tray.a.y!==tray.b.y)||Math.hypot(tray.a.x-tray.b.x,tray.a.y-tray.b.y)<1||
+         tray.widthMm<30*tray.members.length+20)throw new BadRequestException('Invalid cable tray dimensions');
+      for(const member of tray.members){
+        const s=circuits.get(member.stringId);
+        const {from,to,pole,at}=member;
+        const key=member.stringId+'/'+(from??pole);
+        const bends=from?s?.jumpers?.find(j=>j.from===from&&j.to===to)?.points:s?.[pole];
+        if(!s||!bends||at+2>=bends.length||assignedRuns.has(key)||
+          (from?pole!=='positive'||!to||!mounted.get(from)||!mounted.get(to)||mounted.get(from)===mounted.get(to):
+            !!to||!s.inverter||!mounted.get(s.panels[pole==='positive'?s.panels.length-1:0])))
+          throw new BadRequestException('Invalid shared cable tray membership');
+        assignedRuns.add(key);
+      }
+    }
+    const ids = [...doc.cableTrays??[],...doc.layers??[],...doc.dimensions??[],...doc.roof.regions??[],...doc.structures??[], ...doc.panels, ...doc.inverters, ...doc.strings].map(obj => obj.id);
     const e=doc.engineering;
     if(e)ids.push(...[...e.combiners,...e.conductors,...e.equipment].map(c=>c.id));
     const error=networkError(doc);

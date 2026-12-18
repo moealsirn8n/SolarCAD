@@ -19,9 +19,9 @@ export function chosenFrames(d:Drawing,ids:string[]){
 
 // Clip each wall segment to the side's perpendicular span. The smallest
 // positive horizontal/vertical gap is the limiting distance for that move.
-export function measureGaps(d:Drawing,s:Structure){
-  const walls=[{id:'roof',name:'Roof edge',points:roofBox(d.roof).points},
-    ...d.roof.regions?.filter(r=>r.kind==='Parapet')??[]];
+export function measureGaps(d:Drawing,s:Structure,featuresOnly=false){
+  const walls=[...featuresOnly?[]:[{id:'roof',name:'Roof edge',points:roofBox(d.roof).points}],
+    ...d.roof.regions?.filter(r=>r.kind==='Parapet'||r.kind==='Obstacle')??[]];
   const result:Gap[]=[];
   for(const side of sides){
     const horizontal=side==='Left'||side==='Right';

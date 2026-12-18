@@ -53,6 +53,7 @@ export function Ribbon(p:Props){
     <Key icon="cross" text="Ruler" label="Ruler / dimension" active={p.tool==='Ruler'} run={act(p.tool==='Ruler'?'Select':'Ruler')}/></div></Group>;
   const site=<Group name="Site model"><Key large icon="roof" text="Roof settings" run={p.roof}/>
     <div>{tool('Obstacle','rect','Obstacle',false,gold)}{tool('Walkway','line','Walkway')}{tool('Parapet','poly','Parapet',false,green)}</div>
+    <div>{tool('Wall','rect','Wall',false,green)}{tool('Box obstacle','rect','Box obstacle',false,gold)}</div>
     <Key icon="layers" text="Site tools" run={p.site} large/></Group>;
   const view=<Group name="Navigate">{tool('Pan','move','Pan',true)}<div>
     <Key icon="fit" text="Reset view" label="100% / Reset" run={p.fit}/>

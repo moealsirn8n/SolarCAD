@@ -1339,6 +1339,34 @@ export interface components {
             };
         };
         Drawing: {
+            cableTrays?: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                a: {
+                    x: number;
+                    y: number;
+                };
+                b: {
+                    x: number;
+                    y: number;
+                };
+                widthMm: number;
+                heightMm: number;
+                baseCm: number;
+                members: {
+                    /** Format: uuid */
+                    stringId: string;
+                    /** @enum {string} */
+                    pole: "positive" | "negative";
+                    /** Format: uuid */
+                    from?: string;
+                    /** Format: uuid */
+                    to?: string;
+                    at: number;
+                    reverse: boolean;
+                }[];
+            }[];
             numbering?: {
                 prefix: string;
                 start: number;

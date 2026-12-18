@@ -16,6 +16,7 @@ import {Inverter} from '../electrical/Inverter';
 import {cardBounds} from '../electrical/inverterCard';
 import {sockets} from '../electrical/wiring';
 import {panelLabels} from '../../../../api/src/drawings/numbering';
+import {TrayOverlay} from '../electrical/TrayOverlay';
 import { StringPaths,WiringLayer } from '../electrical/WiringLayer';
 import type { Wiring } from '../electrical/useWiring';
 import type { WireTool } from '../electrical/wiring';
@@ -25,7 +26,9 @@ import { useEffect, useMemo, useImperativeHandle, useRef, type Ref, useState, ty
 import { placementIssue } from '../../../../api/src/drawings/geometry';
 import { colors, dimensions, prepareObjectMove, uid, type Drawing, type Point } from '../model';
 
-export type Tool = WireTool | typeof kinds[number] | typeof measures[number] | 'Place grid' | 'Fill area' | 'Brush select' | 'Ruler' | 'Draw structure' | 'Box select' | 'Select' | 'Pan' | 'Module' | 'Inverter' | 'Draw roof' | 'Exclusion zone';
+import {FeatureOverlay} from './FeatureOverlay';
+import {isFeature,type WallSettings} from './features';
+export type Tool = 'Wall'|'Box obstacle'|WireTool | typeof kinds[number] | typeof measures[number] | 'Place grid' | 'Fill area' | 'Brush select' | 'Ruler' | 'Draw structure' | 'Box select' | 'Select' | 'Pan' | 'Module' | 'Inverter' | 'Draw roof' | 'Exclusion zone';
 type Camera = { x: number; y: number; width: number; height: number };
 function fit(d: Drawing,studio=false): Camera {
   const points = [...(d.roof.regions??[]).flatMap(r=>r.points),...(d.structures??[]).flatMap(s=>[s,{x:s.x+s.w,y:s.y+s.h}]),...(d.roof.boundary??[{x:0,y:0},{x:d.roof.width,y:d.roof.height}]),...(d.roof.exclusions??[]).flat()];
@@ -42,8 +45,8 @@ function fit(d: Drawing,studio=false): Camera {
   return {x:left-mx,y:top-my,width:right-left+2*mx,height:bottom-top+2*my};
 }
 export type PlanControls = { isDragging:()=>boolean; fit:()=>void; locate:()=>void; cancel:()=>void; zoom:(factor:number)=>void };
-type Props = { resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
-export function Plan({resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
+type Props = { wallSettings:WallSettings;resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
+export function Plan({wallSettings,resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
   const framePaint=useFrame(),pointer=useRef<number>();
   const visible=(name:string)=>!layers.includes(name);
   const modules=visible('PV modules');
@@ -312,7 +315,8 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     else setOffset(old=>old.x===delta.x&&old.y===delta.y?old:delta);
     if(finish){drag.current=undefined;setOffset({x:0,y:0});}
   }
-  const scene = drag.current?.motion?.at(offset)??drawing;
+  const [trayPreview,previewTray]=useState<Drawing>();
+  const scene = trayPreview??drag.current?.motion?.at(offset)??drawing;
   const selection=useMemo(()=>new Set(selected),[selected]);
   const selectedFrames=useMemo(()=>new Set(scene.panels.filter(p=>selection.has(p.id)).map(p=>p.structureId)),[scene.panels,selection]);
   // Include the extra area visible around the viewBox on wide or tall screens.
@@ -429,6 +433,8 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     {display==='strings'&&visible('DC wiring')&&<StringPaths scene={scene} active={wire.current} weight={weight}/>}
     {electrical&&display==='wiring'&&visible('DC wiring')&&<WiringLayer pixel={unitsPerPixel} compact={studio} step={step} inView={inView} weight={weight} labels={labels} ends={ends} key={tool+wire.current?.id} wire={wire} scene={scene} snap={snap}/>}
     {visible('Dimensions')&&<Dimensions d={scene}/>}
+    {electrical&&display==='wiring'&&visible('DC wiring')&&!!drawing.cableTrays?.length&&
+      <TrayOverlay drawing={drawing} wire={wire} pixel={unitsPerPixel} preview={previewTray}/>}
     {arrays.area&&<g ref={ghost} pointerEvents="none">
       {!!arrays.area.w&&<rect x={arrays.area.x} y={arrays.area.y} width={arrays.area.w} height={arrays.area.h} fill="#08978c" fillOpacity=".05" stroke="#078676" strokeDasharray="8 6" strokeWidth={3}/>}
       {arrays.slots.map((p,i)=><g key={i} transform={'translate('+p.x+' '+p.y+')'}>
@@ -443,8 +449,12 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     {marquee && <rect x={Math.min(marquee.a.x,marquee.b.x)} y={Math.min(marquee.a.y,marquee.b.y)}
       width={Math.abs(marquee.a.x-marquee.b.x)} height={Math.abs(marquee.a.y-marquee.b.y)}
       stroke={windowing?'#67c4ff':'#60e4bb'} fill={windowing?'#3493de':'#37a496'} fillOpacity=".2" strokeDasharray={windowing?undefined:'6 4'} vectorEffect="non-scaling-stroke"/>}
+    {!electrical&&resizeRoof&&(tool==='Select'||tool==='Wall'||tool==='Box obstacle')&&<FeatureOverlay key={tool}
+      d={drawing} selected={selected} select={select} settings={wallSettings} step={snap?step:0} pixel={unitsPerPixel}
+      change={change} message={message} tool={tool}/>}
     <RoofEditor d={previewDrawing} dimensions={visible('Dimensions')} editable={tool==='Select'&&resizeRoof}
-      handles={visible('Roof boundary')&&tool==='Select'&&resizeRoof&&!electrical} step={snap?step:0} pixel={unitsPerPixel}
+      handles={visible('Roof boundary')&&tool==='Select'&&resizeRoof&&!electrical&&
+        !drawing.roof.regions?.some(r=>r.id===selected[0]&&isFeature(r))} step={snap?step:0} pixel={unitsPerPixel}
       message={message} commit={change} fit={next=>setCamera(fit(next,studio))}/>
     {!electrical&&visible('Dimensions')&&visible('Mounting frames')&&(tool==='Select'||tool==='Draw structure')&&!!scene.structures?.length&&
       <FrameDimensions d={scene} selected={selected} pixel={unitsPerPixel} disabled={!resizeRoof||!!preview} preview={preview} grab={grab} change={change}/>}

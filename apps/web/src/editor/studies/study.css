@@ -36,6 +36,8 @@
 .workbench .sun-clock input{width:auto}
 .workbench .sun-clock input[type=range]{flex:1;min-width:90px}
 .sun-clock strong,.sun-hud b{color:#ffd580;font:600 15px "IBM Plex Mono",monospace}
+.workbench .sun-hud [role=alert]{display:flex;align-items:center;flex-wrap:wrap;gap:6px;pointer-events:auto;color:#ffd794;max-width:min(460px,68vw)}
+.workbench .sun-hud [role=alert] button{border:1px solid #589bbc;background:#204563;color:white;padding:4px 9px}
 .sun-hud,.sun-help{position:absolute;left:14px;top:14px;color:#dce8f7;padding:8px 12px;pointer-events:none;background:#101a28da;border:1px solid #455669;border-radius:3px}
 .sun-help{top:auto;bottom:14px;font-size:12px;color:#abc1d7}
 .sun-pair{display:grid;grid-template-columns:1fr 1fr;gap:0 9px}

@@ -1,0 +1,158 @@
+import {randomUUID} from 'node:crypto';
+import {test,expect,type Page} from './authenticated';
+
+async function studio(page:Page){
+  await page.setViewportSize({width:1600,height:960});
+  const path='/api/v1/drawings/'+randomUUID();
+  const structures=[80,600].map((x,i)=>({id:randomUUID(),name:'Frame '+(i+1),x,y:80,w:210,h:200,kind:'Roof mount',
+    tilt:0,azimuth:180,clearanceCm:75,columns:2,edge:0,gapX:10,gapY:10,landscape:false,panelsLocked:true,positionLocked:true}));
+  const panels=structures.flatMap(s=>[0,110].map(dx=>({id:randomUUID(),x:s.x+dx,y:s.y,landscape:false,structureId:s.id})));
+  const inv={id:randomUUID(),x:820,y:565};
+  const strings=structures.map((s,i)=>({id:randomUUID(),name:'String '+(i+1),panels:panels.filter(p=>p.structureId===s.id).map(p=>p.id),
+    inverter:inv.id,mppt:i+1,positive:[{x:s.x+189,y:360+i*70},{x:770,y:360+i*70},{x:770,y:670}]}));
+  const drawing={name:'Tray route',roof:{width:1000,height:800,setback:10},panels,structures,strings,inverters:[inv]};
+  expect((await page.request.put(path,{data:{version:0,drawing}})).status()).toBe(200);
+  await page.goto('/designs/'+path.split('/').at(-1)+'/layout');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const field=(name:string)=>page.getByLabel(name,{exact:true});
+  const plan=field('Interactive roof plan');
+  await expect(plan).toBeVisible();
+  const xy=async(x:number,y:number)=>plan.evaluate((svg:SVGSVGElement,[x,y])=>{
+    const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM()!);return [p.x,p.y] as const;
+  },[x,y]);
+  async function save(v=2){
+    await button('Save drawing').click();await expect(page.getByText('Saved · v'+v)).toBeVisible();
+    return (await (await page.request.get(path)).json()).drawing;
+  }
+  return {field,button,xy,save,drawing};
+}
+
+test('draw and resize an obstacle, set gaps against fixed frames, copy, rotate and add perimeter walls',async({page})=>{
+  const {field,button,xy,save,drawing}=await studio(page);
+  await button('Box obstacle').click();
+  await page.mouse.move(...await xy(405,80));await page.mouse.down();
+  await page.mouse.move(...await xy(440,400),{steps:5});await page.mouse.up();
+  const panel=field('Site feature properties');
+  await expect(panel).toBeVisible();
+  const prop=(name:string)=>panel.getByLabel(name,{exact:true});
+  await prop('X (cm)').fill('400');await prop('Width (cm)').fill('40');
+  await prop('Depth (cm)').fill('325');await prop('Height (cm)').fill('170');
+  await button('Apply dimensions').click();
+  const gap=prop('Gap to Frame 1 right (mm)');
+  await expect(gap).toHaveValue('1100');
+  await gap.fill('900');await gap.press('Enter');
+  await expect(prop('X (cm)')).toHaveValue('380');
+  await expect(prop('Gap to Frame 2 left (mm)')).toHaveValue('1800');
+  await page.mouse.move(...await xy(420,242.5));await page.mouse.down();
+  await page.mouse.move(...await xy(450,242.5),{steps:3});await page.mouse.up();
+  expect(Number(await prop('Width (cm)').inputValue())).toBeCloseTo(70,0);
+  await page.mouse.click(...await xy(400,150));
+  await page.keyboard.press('Control+c');await page.keyboard.press('Control+v');
+  await expect(prop('Feature name')).toHaveValue(/copy/);
+  await button('Rotate 90°').last().click();
+  await expect(prop('Width (cm)')).toHaveValue('325');
+  await expect(prop('Height (cm)')).toHaveValue('170');
+  await page.keyboard.press('Shift+r');
+  await expect(prop('Width (cm)')).toHaveValue('70');
+  await page.keyboard.press('Control+d');
+  await expect(prop('Feature name')).toHaveValue(/copy 1 copy/);
+  await prop('Rotate by (°)').fill('45');await button('Apply dimensions').click();
+  expect(Number(await prop('Width (cm)').inputValue())).toBeCloseTo(395/Math.SQRT2,2);
+  await button('Delete obstacle').click();
+  await page.mouse.click(...await xy(495,170));
+  await expect(prop('Feature name')).toHaveValue(/copy/);
+  await button('Delete obstacle').click();
+  await button('Wall').click();
+  await field('Wall settings').getByLabel('Thickness (cm)').fill('12');
+  await field('Wall settings').getByLabel('Height (cm)').fill('120');
+  await button('Apply roof walls').click();
+  await expect(prop('Feature name')).toHaveValue('Wall · Top');
+  const saved=await save();
+  expect(saved.roof.regions).toHaveLength(5);
+  expect(saved.roof.regions.slice(1).every((r:{kind:string;height:number})=>r.kind==='Parapet'&&r.height===120)).toBe(true);
+  expect(saved.structures).toEqual(drawing.structures);
+  await button('3D').click();
+  await page.getByRole('combobox',{name:'Site object',exact:true}).selectOption({label:'Obstacle 1'});
+  await expect(prop('Height (cm)')).toHaveValue('170');
+  await panel.getByRole('button',{name:'Copy',exact:true}).click();
+  await panel.getByRole('button',{name:'Paste',exact:true}).click();
+  await expect(prop('Feature name')).toHaveValue(/copy/);
+  await expect(prop('Depth (cm)')).toHaveValue('325');
+  await expect(prop('Height (cm)')).toHaveValue('170');
+});
+
+test('a single wall follows the dragged axis and can be converted to an obstacle',async({page})=>{
+  const {button,field,xy,save}=await studio(page);
+  await button('Wall').click();
+  await field('Wall settings').getByLabel('Thickness (cm)').fill('18');
+  await page.mouse.move(...await xy(325,440));await page.mouse.down();
+  await page.mouse.move(...await xy(690,452),{steps:4});await page.mouse.up();
+  const panel=field('Site feature properties');
+  await expect(panel.getByLabel('Thickness (cm)')).toHaveValue('18');
+  expect(Number(await panel.getByLabel('Length (cm)').inputValue())).toBeCloseTo(365,0);
+  await button('Make obstacle').click();
+  await expect(panel.getByLabel('Depth (cm)')).toHaveValue('18');
+  const saved=await save();
+  expect(saved.roof.regions).toHaveLength(1);
+  expect(saved.roof.regions[0].kind).toBe('Obstacle');
+});
+
+test('one shared tray carries two leads through drag, undo, save, reload, plan drag and removal',async({page})=>{
+  const {button,field,xy,save,drawing}=await studio(page);
+  await button('3D').click();const canvas=field('Interactive 3D site');await expect(canvas).toBeVisible();
+  await button('Top').click();await button('Perspective').click();await button('Edit cables').click();
+  const cable=field('DC cable');
+  await cable.selectOption({label:'String 1 · Positive +'});
+  await field('Cable section').selectOption('1');
+  await button('Share cable tray').click();
+  const tray=field('Shared cable tray');
+  await tray.getByLabel('String 2 · Positive +').check();
+  await field('Tray width (mm)').fill('240');await field('Tray height (mm)').fill('80');
+  await field('Base above roof (cm)').fill('9');
+  await button('Create tray').click();
+  await expect(tray).toContainText('Shared tray · 2 cables');
+  await field('Tray height (mm)').fill('75');await button('Update tray').click();
+  await expect(field('Tray height (mm)')).toHaveValue('75');
+  const mark=page.locator('.sun-picked');
+  const box=(await mark.boundingBox())!;
+  const x=box.x+box.width/2,y=box.y+box.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+13,y+36,{steps:6});
+  await expect(page.locator('.sun-drag')).toContainText('2 cables');
+  await page.mouse.up();await button('Undo').click();
+  await expect(tray).toContainText('2 cables');await button('Redo').click();
+  const saved=await save(),t=saved.cableTrays[0];
+  expect(t).toMatchObject({widthMm:240,heightMm:75,baseCm:9});
+  expect(t.a.y).toBeGreaterThan(380);
+  expect(t.members).toHaveLength(2);
+  for(const [i,s] of saved.strings.entries()){
+    const m=t.members.find((v:{stringId:string})=>v.stringId===s.id);
+    expect(Math.abs(s.positive[m.at].y-t.a.y)).toBeCloseTo(1.5);
+    expect(s.inverter).toBe(drawing.inverters[0].id);expect(s.panels).toEqual(drawing.strings[i].panels);
+  }
+  await page.reload();await expect(canvas).toBeVisible();await button('Edit cables').click();
+  await cable.selectOption({label:'String 2 · Positive +'});await expect(tray).toContainText('2 cables');
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  await cable.selectOption({label:'String 1 · Positive +'});
+  const cx=(t.a.x+t.b.x)/2;
+  await page.mouse.move(...await xy(cx,t.a.y));await page.mouse.down();
+  await page.mouse.move(...await xy(cx,t.a.y+80),{steps:6});await page.mouse.up();
+  const final=await save(3);
+  expect(final.cableTrays[0].a.y).toBeCloseTo(t.a.y+80,0);
+  await button('Remove tray · keep cables').click();
+  await expect(field('Shared cable tray')).toHaveCount(0);
+  await button('Undo').click();await expect(tray).toContainText('2 cables');
+});
+
+test('sun playback guides missing time zone and updates daylight',async({page})=>{
+  const {button,field}=await studio(page);
+  await button('3D').click();await expect(field('Interactive 3D site')).toBeVisible();
+  await field('Latitude').fill('25.2');await field('Longitude').fill('55.27');await field('Time zone').fill('');
+  await expect(button('Play day')).toBeDisabled();
+  await button('Use Asia/Dubai').click();
+  await button('Play day').click();
+  await expect(page.locator('.sun-hud')).toHaveAttribute('data-playing','true');
+  await expect(page.locator('.sun-hud')).toContainText('azimuth');
+  const time=field('Local solar study time'),initial=await time.inputValue();
+  await expect(time).not.toHaveValue(initial);await button('Pause').click();
+  await expect(button('Sun path')).toHaveAttribute('aria-pressed','true');
+});

@@ -1,3 +1,4 @@
+import {trayFor} from './trays';
 import type {CableChoice} from './CableSection';
 import {useCableSpacing} from './CableSpacing';
 import {useFrame} from '../cad/useFrame';
@@ -105,6 +106,7 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
     save(d.strings.includes(s)?d.strings.map(c=>c===s?next:c):[...d.strings,next],next);
   }
   function jumperRoute(s:Circuit,from:string,to:string,points:Point[]){
+    if(trayFor(d,{stringId:s.id,pole:'positive',from}))return message('Remove this link from its tray to route it separately.');
     if(points.length>32||points.some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>10000))
       return message('Use up to 32 bends within 100 m of the origin.');
     const other=s.jumpers?.filter(j=>j.from!==from)??[];
@@ -112,10 +114,11 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
   }
   function route(pole:Pole,points:Point[],s=current) {
     if(!s?.inverter||!s.panels.length)return message('Select a string with modules and an inverter input first.');
+    if(trayFor(d,{stringId:s.id,pole}))return message('Remove this lead from its tray to route it separately.');
     if(points.length>64||points.some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>10000))
       return message('Use up to 64 bends within 100 m of the origin.');
     patch(s,{[pole]:points});
   }
-  return {enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:tool==='Quick connect'&&review&&trace.length>0,preview,start,confirm,backtrack,beginTrace,tracing,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
+  return {commit,enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:tool==='Quick connect'&&review&&trace.length>0,preview,start,confirm,backtrack,beginTrace,tracing,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
 }
 export type Wiring=ReturnType<typeof useWiring>;

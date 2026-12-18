@@ -1,0 +1,90 @@
+import {useEffect,useRef,useState,type PointerEvent} from 'react';
+import type {Region} from '../../../../api/src/drawings/geometry';
+import type {Drawing,Point} from '../model';
+import {mm} from '../layout/spacing';
+import {hidden} from './Site';
+import {drawFeature,featureBox,featureGaps,isFeature,resizeFeature,setFeatures,type WallSettings} from './features';
+
+type Props={d:Drawing;selected:string[];select:(ids:string[])=>void;tool:string;pixel:number;step:number;
+  change:(d:Drawing)=>boolean;message:(s:string)=>void;settings:WallSettings};
+type Gesture={matrix:DOMMatrix;id:number;start:Point;r?:Region;handle:string};
+function point(e:PointerEvent,m:DOMMatrix){
+  const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return {x,y};
+}
+const coords=(r:Region)=>r.points.map(p=>p.x+','+p.y).join(' ');
+export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message,settings}:Props){
+  const drag=useRef<Gesture|undefined>(undefined);
+  const [draft,show]=useState<Region>();
+  const creating=tool==='Wall'||tool==='Box obstacle';
+  function cancel(){drag.current=undefined;show(undefined);}
+  useEffect(()=>{
+    function escape(e:KeyboardEvent){if(e.key==='Escape')cancel();}
+    window.addEventListener('keydown',escape);
+    return ()=>window.removeEventListener('keydown',escape);
+  },[]);
+  function start(e:PointerEvent<SVGElement>,r?:Region,handle=''){
+    if(e.button!==0||!e.isPrimary)return;
+    e.stopPropagation();e.preventDefault();
+    const svg=e.currentTarget.ownerSVGElement!,matrix=svg.getScreenCTM()!.inverse();
+    svg.focus({preventScroll:true});
+    if(r)select([r.id]);
+    drag.current={matrix,start:point(e,matrix),r,handle,id:e.pointerId};
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function update(e:PointerEvent,finish=false){
+    const g=drag.current;
+    if(!g||e.pointerId!==g.id)return;
+    e.stopPropagation();
+    const {r,handle,start:a}=g,b=point(e,g.matrix);
+    const grid=(n:number)=>step&&!e.altKey?Math.round(n/step)*step:Math.round(n*100)/100;
+    const dx=grid(b.x-a.x),dy=grid(b.y-a.y);
+    let next:Region|undefined;
+    if(!r){
+      const origin={x:grid(a.x),y:grid(a.y)};
+      next=drawFeature(origin,{x:origin.x+dx,y:origin.y+dy},tool==='Wall',settings,(d.roof.regions?.length??0)+1);
+    }else if(dx||dy){
+      const box=featureBox(r);
+      if(!handle){box.x+=dx;box.y+=dy;}
+      if(handle==='l'){box.x+=dx;box.w-=dx;}
+      if(handle==='r')box.w+=dx;
+      if(handle==='t'){box.y+=dy;box.h-=dy;}
+      if(handle==='b')box.h+=dy;
+      if(box.w>=1&&box.h>=1)next=resizeFeature(r,box);
+    }
+    if(!finish){show(next);return;}
+    cancel();
+    if(!next){if(!r)message('Drag on the plan to set the size.');return;}
+    if(!r&&tool==='Wall'&&(!(settings.height>=1)||!(settings.thickness>=1&&settings.thickness<=1000))){message('Check wall thickness and height.');return;}
+    try{if(change(setFeatures(d,[next]))){message('');select([next.id]);}}
+    catch(e){message((e as Error).message);}
+  }
+  const features=d.roof.regions?.filter(r=>isFeature(r)&&!hidden(d,r))??[];
+  const r=draft??features.find(r=>selected.includes(r.id));
+  const box=r&&featureBox(r);
+  const ink='#6ce4e2';
+  // Keep the live size label clear of the roof dimension and structure names.
+  const labelY=box&&Math.abs(box.y)<16*pixel?-52*pixel:(box?.y??0)-31*pixel;
+  const grips=box?{l:[box.x,box.y+box.h/2],r:[box.x+box.w,box.y+box.h/2],t:[box.x+box.w/2,box.y],b:[box.x+box.w/2,box.y+box.h]}:{};
+  return <g onPointerMove={e=>update(e)} onPointerUp={e=>update(e,true)} onPointerCancel={cancel} onLostPointerCapture={cancel}>
+    {creating?<rect x="-20000" y="-20000" width="40000" height="40000" fill="transparent" cursor="crosshair" onPointerDown={e=>start(e)}/>:
+      features.map(f=><polygon key={f.id} aria-label={'Edit '+f.name} points={coords(f)} fill="transparent"
+        stroke="transparent" strokeWidth={pixel*5} cursor="move" onPointerDown={e=>start(e,f)}/>)}
+    {r&&box&&<g pointerEvents="none">
+      <polygon fill={ink} fillOpacity=".15" stroke={ink} strokeWidth={2*pixel} points={coords(r)}/>
+      <text x={box.x+box.w/2} y={labelY} fontSize={pixel*12} textAnchor="middle" paintOrder="stroke" stroke="#122133" strokeWidth={pixel*4} fill="white">
+        {mm(box.w)} × {mm(box.h)} mm · H {mm(r.height)} mm</text>
+      {featureGaps(d,r).map(g=>{
+        const x=(g.from.x+g.to.x)/2,y=(g.from.y+g.to.y)/2;
+        return <g key={g.target+g.side} aria-label={g.name+' '+g.side+' clearance'}>
+          <path d={'M'+g.from.x+' '+g.from.y+'L'+g.to.x+' '+g.to.y} stroke={ink} strokeWidth={pixel*1.5}/>
+          {[g.from,g.to].map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={pixel*2.5} fill={ink}/>)}
+          <text x={x} y={y-7*pixel} fontSize={12*pixel} fill={ink} textAnchor="middle" stroke="#0c2033"
+            paintOrder="stroke" strokeWidth={4*pixel}>{mm(g.distance)} mm</text>
+        </g>;
+      })}
+      {!creating&&Object.entries(grips).map(([k,pt])=>pt&&<rect key={k} aria-label={'Resize '+r.name+' '+({l:'left',r:'right',t:'top',b:'bottom'}[k])} x={pt[0]-5*pixel} y={pt[1]-5*pixel}
+        width={10*pixel} height={10*pixel} stroke="white" strokeWidth={pixel} fill="#1572a3" pointerEvents="all"
+        cursor={k==='l'||k==='r'?'ew-resize':'ns-resize'} onPointerDown={e=>start(e,r,k)}/>)}
+    </g>}
+  </g>;
+}

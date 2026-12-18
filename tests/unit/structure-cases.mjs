@@ -10,6 +10,10 @@ import {measurePosts,setColumnHeights,measureFramePosts,setFrameColumnHeights} f
 import {mountBays,mountGeometry,maxMembers} from '../../apps/web/src/editor/studies/mountGeometry.ts';
 import {siteRuns,siteWiring,routeLength} from '../../apps/web/src/editor/studies/siteWiring.ts';
 
+import {newTray,setTray,candidates,moveTray,reconcileTrays,lane} from '../../apps/web/src/editor/electrical/trays.ts';
+import {perimeter,featureBox,drawFeature,setFeatures,featureGaps,moveForGap} from '../../apps/web/src/editor/cad/features.ts';
+import {cloneFeature,rotateFeature} from '../../apps/web/src/editor/cad/featureEdits.ts';
+
 function setup(){
   const frame={id:'a',kind:'Carport',name:'Canopy',x:100,y:100,w:410,h:320,edge:0,landscape:true,
     tilt:15,azimuth:180,columns:2,gapX:10,gapY:10,panelsLocked:true,clearanceCm:80};
@@ -19,6 +23,66 @@ function setup(){
   return {name:'Test',roof:{width:1600,height:950,setback:25},panels,strings,inverters:[],structures:[frame]};
 }
 const near=(actual,value)=>assert.ok(Math.abs(value-actual)<.0001,actual+' vs '+value);
+
+test('shared cable tray keeps internal links free, adds the risers once and drops obsolete members',()=>{
+  const d=setup();
+  d.structures.push({...d.structures[0],id:'second',name:'Second',x:600});
+  for(const p of d.panels.slice(4)){p.x+=500;p.structureId='second';}
+  d.inverters=[{id:'inv',x:1080,y:650}];
+  d.strings[0].inverter='inv';
+  const [a,b]=[{x:420,y:500},{x:970,y:500}];
+  const paths=candidates(d);
+  assert.deepEqual(paths.map(p=>p.from??p.pole).sort(),['negative','p3','positive']);
+  const base=newTray(d,[a,b],0);
+  assert.throws(()=>setTray(d,{...base,widthMm:70},paths),/width/);
+  const plan=setTray(d,base,paths);
+  const changed=moveTray(plan,plan.cableTrays[0],{x:-20,y:60});
+  const t=changed.cableTrays[0];
+  assert.deepEqual(t.a,{x:400,y:560});
+  assert.deepEqual(t.b,{x:950,y:560});
+  assert.equal(t.members.length,3);
+  for(const [i,m] of t.members.entries()){
+    const s=changed.strings[0],points=m.from?s.jumpers[0].points:s[m.pole];
+    assert.deepEqual(points.slice(m.at,m.at+2),lane(t,i));
+    near(points[m.at].y,557+3*i);
+  }
+  const raised=setTray(changed,{...t,baseCm:t.baseCm+20});
+  const low=siteRuns(changed,buildScene(changed));
+  const {object,runs}=siteWiring(raised,buildScene(raised));
+  assert.equal(runs.filter(r=>r.shared).length,3);
+  for(const [i,r] of runs.entries()){
+    near(routeLength(r.points)-routeLength(low[i].points),r.shared?.tray.id===t.id ? .4 : 0);
+    if(r.shared)near(r.sections[r.shared.index].z,.255);
+  }
+  const segments=runs.filter(r=>r.tray).reduce((n,r)=>n+r.points.length-1,0);
+  assert.equal(object.getObjectByName('DC cable trays').count,segments-2);
+  const reconnected=reconcileTrays(raised,{...raised,strings:[{...raised.strings[0],inverter:null}],inverters:[]});
+  assert.deepEqual(reconnected.cableTrays[0].members.map(m=>m.from),['p3']);
+  const removed=reconcileTrays(reconnected,{...reconnected,strings:[]});
+  assert.deepEqual(removed.cableTrays,[]);
+});
+
+test('site walls close around the roof and an obstacle can be spaced, duplicated and rotated independently',()=>{
+  const d=setup(),edges=[0,1,2,3],settings={thickness:12,height:140,outside:false};
+  const walls=perimeter(d,settings,edges);
+  walls.forEach((w,i)=>assert.deepEqual(w.points[2],walls[(i+1)%4].points[3]));
+  assert.deepEqual(featureBox(walls[0]),{x:0,y:0,w:1600,h:12});
+  const plan=setFeatures(d,walls);
+  const updated=setFeatures(plan,perimeter(plan,{...settings,outside:true},edges));
+  assert.deepEqual(updated.roof.regions.map(r=>r.id),walls.map(r=>r.id));
+  assert.equal(featureBox(updated.roof.regions[0]).y,-12);
+  const r=drawFeature({x:600,y:100},{x:625,y:410},false,settings,1);
+  const [gap]=featureGaps(plan,r);
+  near(gap.distance,90);
+  const moved=moveForGap(plan,r,gap,55);
+  near(featureBox(moved).x,565);
+  const copy=cloneFeature(setFeatures(plan,[moved]),moved);
+  assert.notEqual(copy.id,moved.id);
+  const turned=rotateFeature(copy,90);
+  near(featureBox(turned).w,310);near(featureBox(turned).h,25);
+  near(featureBox(moved).w,25);near(turned.height,moved.height);
+  assert.deepEqual(rotateFeature(turned,-90).points,copy.points);
+});
 
 test('tray only on crossings and inverter leads, with genuine drops in measured length',()=>{
   const d=setup();

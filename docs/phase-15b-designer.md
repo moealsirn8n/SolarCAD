@@ -10,6 +10,23 @@ Select panels on the plan or in 3D. In the row controls, Ctrl toggles rows and S
 
 Dragging a locked member in 2D or 3D, or using an exact offset, moves the whole structure. Unlock first to move individual panels. An exact move or 3D drag of part of an unlocked frame splits its supports. When edge alignment is enabled, rectangular roof setbacks are also snap targets. Custom cable bends follow their moving ends. The drawing keeps the original panel, group, dimension and string references.
 
+## Obstacles and walls
+
+1. In **2D Layout**, choose **Obstacle** and drag a rectangle. With the full ribbon use **Site → Box obstacle**. Select an existing obstacle to open its properties. If it is hard to pick, expand its name under **Site & dimensions** and click **Edit dimensions & gaps**.
+2. Drag the body to move it or a blue side handle to resize it. For exact dimensions enter **Width**, **Depth** and **Height** in centimeters and choose **Apply dimensions**. X and Y locate the upper left of the plan bounding box. A height of zero makes an existing obstacle flat. New box obstacles start at 100 cm.
+3. **Structure gaps** lists clearances in millimeters measured from facing structure edges. Enter a gap and press **Enter**. This moves the obstacle or wall and leaves the frames fixed. **Setback** is extra reserved space for panels.
+4. Use **Duplicate** or **Ctrl+D** for a new independent copy. **Ctrl+C** and **Ctrl+V** also work. Drag the copy into place. Press **R** for a clockwise quarter turn or **Shift+R** for the opposite direction. **Rotate by** adds an angle about the center when you apply the dimensions. Width and depth show the aligned plan bounds after rotation.
+5. For a single wall, choose **Wall**, set **Thickness** and **Height**, and drag a line horizontally or vertically. For a perimeter, choose inside or outside, check the roof edges and click **Apply roof walls**. For an existing obstacle, click **Make wall** to reuse its outline. Walls are stored as parapets.
+6. In **3D**, use **Site object** to pick an obstacle or wall, then edit its properties. To see the shadow, enable **Include obstacles and parapets**, verify **Sun position** and select **Play day**. The gold marker follows the daylight path. If the time zone is missing, select the correct zone for this study. Near Dubai, **Use Asia/Dubai** is a shortcut. Save the time zone in the site record to use it on future visits.
+
+## Shared cable trays
+
+In **Electrical Design → Edit cable** or **3D → Edit cables**, choose a **DC cable** and a straight **Cable section**. Click **Share cable tray**, check each cable to include, set the width and side height in millimeters and the base elevation above the roof in centimeters. Click **Create tray**.
+
+Drag the channel in either editing view to move the shared section and adjust the approaches to its fixed connections. Use **Update tray** to change membership or dimensions. To reroute a cable independently, uncheck it and update the tray. **Remove tray · keep cables** leaves the cable routes in place.
+
+Each eligible lead or link can use one straight shared section. The picker includes leads from mounted panels to inverters and links between different structures. Links within the same structure keep their original routing. The model uses 30 mm spacing between cable centers in the shared section for visibility. Tray width limits in the editor are for display. Verify the installation requirements separately.
+
 ## Route a lead beside another cable
 
 1. In **Electrical Design**, choose a string and click **Edit cable**. In **3D**, click **Edit cables**.

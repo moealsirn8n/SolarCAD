@@ -8,6 +8,7 @@ import { dimensions, moveObjects, type Structure, type Drawing } from '../model'
 import type { PlanControls, Tool } from './Plan';
 
 type Props = {
+  features:ReturnType<typeof import('./featureEdits').useFeatureEdits>;
   drawing: Drawing;
   selected: string[];
   select: (ids:string[])=>void;
@@ -19,7 +20,7 @@ type Props = {
   enabled: boolean;
 };
 
-export function CadTools({drawing,selected,select,change,edit,message,choose,controls,enabled}:Props) {
+export function CadTools({features,drawing,selected,select,change,edit,message,choose,controls,enabled}:Props) {
   const frame=selected.length===1?drawing.structures?.find(f=>f.id===selected[0]):undefined;
   const members=frame?drawing.panels.filter(p=>p.structureId===frame.id):[];
   type Clip={frame:Structure;members:typeof members}|Item[];
@@ -45,7 +46,7 @@ export function CadTools({drawing,selected,select,change,edit,message,choose,con
   const source:Clip=frame?{frame,members}:items;
   const canCopy=!!frame||!!items.length;
   function copy() {
-    if(canCopy)setClipboard(source);
+    if(canCopy){features.clear();setClipboard(source);}
   }
   function insert(source?:Clip) {
     if(!source || (Array.isArray(source)&&!source.length))return;
@@ -108,15 +109,15 @@ export function CadTools({drawing,selected,select,change,edit,message,choose,con
     <Group name="Modify">
       <Key large icon="move" text="Move" run={()=>choose('Select')}/>
       <div>
-        <Key icon="copy" text="Copy" run={copy} disabled={!canCopy}/>
-        <Key icon="rotate" text="Rotate" label="Rotate 90°" color={green} run={()=>rotate(1)} disabled={frame?members.some(p=>p.locked):!editable}/>
-        <Key icon="copy" text="Paste" run={()=>insert(clipboard)} disabled={!clipboard}/>
+        <Key icon="copy" text="Copy" run={features.active?features.copy:copy} disabled={!canCopy&&!features.active}/>
+        <Key icon="rotate" text="Rotate" label="Rotate 90°" color={green} run={()=>features.active?features.rotate(90):rotate(1)} disabled={features.active?false:frame?members.some(p=>p.locked):!editable}/>
+        <Key icon="copy" text="Paste" run={()=>features.clipboard?features.insert():insert(clipboard)} disabled={!clipboard&&!features.clipboard}/>
       </div>
     </Group>
       <div className="cad-strip" role="group" aria-label="CAD editing tools">
 
 
-      <button disabled={!canCopy} title="Duplicate unwired (Ctrl+D)" onClick={()=>insert(source)}>Duplicate</button>
+      <button disabled={!canCopy&&!features.active} title="Duplicate (Ctrl+D)" onClick={()=>features.active?features.insert(features.active):insert(source)}>Duplicate</button>
       <span/>
       <button disabled={!canGroup || blocks.length<2} onClick={()=>group(true)}>Group</button>
       <button disabled={!canGroup || !grouped} onClick={()=>group(false)}>Ungroup</button>

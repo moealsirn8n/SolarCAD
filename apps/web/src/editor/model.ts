@@ -34,7 +34,9 @@ export function equipmentName(d:Pick<Drawing,'equipment'|'ratings'>,kind:keyof t
 }
 export type Anchor=Point & {target?:string;vertex?:number};
 export type Dimension={id:string;kind:'Distance'|'Area'|'Angle';anchors:Anchor[]};
-export type Drawing = { numbering?:import('../../../api/src/drawings/numbering').Numbering; engineering?:Engineering; layout?:Accepted; cadHistory?:CadEntry[]; dimensions?:Dimension[];layers?:{id:string;name:string;hidden:boolean}[];groupNames?:Record<string,string>; footprint?:Footprint; site?:string; equipment?:EquipmentSelection; sheet?:Sheet; ratings?:Ratings; climate?:Climate; structures?:Structure[]; roof: Roof; name: string; panels: Panel[]; inverters: Device[]; strings: Circuit[] };
+export type TrayMember={stringId:string;pole:'positive'|'negative';from?:string;to?:string;at:number;reverse:boolean};
+export type CableTray={id:string;name:string;a:Point;b:Point;widthMm:number;heightMm:number;baseCm:number;members:TrayMember[]};
+export type Drawing = { cableTrays?:CableTray[]; numbering?:import('../../../api/src/drawings/numbering').Numbering; engineering?:Engineering; layout?:Accepted; cadHistory?:CadEntry[]; dimensions?:Dimension[];layers?:{id:string;name:string;hidden:boolean}[];groupNames?:Record<string,string>; footprint?:Footprint; site?:string; equipment?:EquipmentSelection; sheet?:Sheet; ratings?:Ratings; climate?:Climate; structures?:Structure[]; roof: Roof; name: string; panels: Panel[]; inverters: Device[]; strings: Circuit[] };
 export const uid = () => crypto.randomUUID();
 export function initialDrawing(blank = false): Drawing {
   if (blank) return { roof: { ...defaultRoof }, name: 'Untitled rooftop', panels: [], inverters: [], strings: [] };
@@ -108,6 +110,7 @@ export function findings(d: Drawing) {
   return issues;
 }
 export function removeObjects(d: Drawing, ids: string[]): Drawing {
+  if(d.roof.regions?.some(r=>ids.includes(r.id)))return {...d,roof:{...d.roof,regions:d.roof.regions.filter(r=>!ids.includes(r.id))}};
   return { ...d, structures:d.structures?.filter(s=>!ids.includes(s.id)),
     panels: d.panels.filter(p => !ids.includes(p.id)).map(p=>p.structureId && ids.includes(p.structureId)?{...p,structureId:undefined}:p), inverters: d.inverters.filter(i => !ids.includes(i.id)),
     strings: d.strings.filter(s => !ids.includes(s.id)).map(s => ({ ...s, panels: s.panels.filter(id => !ids.includes(id)), ...(s.inverter && ids.includes(s.inverter) ? {inverter:null,port:undefined,combiner:undefined,positive:undefined,negative:undefined} : {}) })) };

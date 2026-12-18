@@ -1,5 +1,7 @@
 import {lazy,Suspense,useMemo} from 'react';
 import type {Drawing} from '../model';
+import {TrayEditor} from './TrayEditor';
+import {trayFor} from './trays';
 import {CableSection} from './CableSection';
 import {cardLead} from './inverterCard';
 import {longestSection,routeFor} from './cablePaths';
@@ -53,7 +55,9 @@ export function PlanRoute({drawing:d,wire:w,compact=false}:{drawing:Drawing;wire
       </select>
     </label>}
     {route&&<Suspense fallback={null}><PlanLengths d={d} id={s.id} pole={route.pole} from={route.from}/></Suspense>}
-    {route&&<CableSection limit={route.from?32:64} key={route.key} path={route.path} index={index} spacing={w.spacing.cm}
+    {route&&<TrayEditor d={d} run={{stringId:s.id,pole:route.pole,from:route.from,to:route.to}} path={route.path} index={index} change={w.commit}
+      pick={i=>w.selectSection({id:s.id,pole:route.pole,from:route.from,index:i,pinned:true})}/>}
+    {route&&!trayFor(d,{stringId:s.id,pole:route.pole,from:route.from})&&<CableSection limit={route.from?32:64} key={route.key} path={route.path} index={index} spacing={w.spacing.cm}
       neighbors={all.filter(r=>r!==route&&(!!route.from||!r.from))}
       select={index=>w.selectSection({id:s.id,pole:route.pole,from:route.from,index,pinned:pick?.pinned})}
       apply={points=>route.from&&route.to?w.jumperRoute(s,route.from,route.to,points):w.route(route.pole,points,s)}/>}

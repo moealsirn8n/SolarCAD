@@ -98,6 +98,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     if(!hit)return;
     e.stopImmediatePropagation();
     const {run,index,t}=hit;
+    if(run.shared){p.message('Remove the cable from its shared tray before breaking it.');return;}
     if(t<=.001||t>=.999){p.message('Double-click between the two ends to break the section.');return;}
     try{
       if(p.change(breakAt(p.drawing,run,index,t)))
@@ -123,6 +124,9 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
         return;
       }
       p.pick({id:pick.run.id,pole:pick.run.pole,from:pick.run.link?.from,index:pick.index,pinned:p.choice?.pinned});
+      if(pick.run.shared&&pick.run.shared.index!==pick.index){
+        e.stopImmediatePropagation();return;
+      }
       point=pick.point;
       cable=prepareCableMove(d,p.circuit?siteRuns(d,p.model):runs,pick.run,pick.index);
     }else{
@@ -179,7 +183,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
         const {guide,next:route,level,snap,choice}=cable.at(by,event.altKey?-1:Math.min(25,8*unit),live.spacing.cm);
         if(finish&&snap&&route!==d)live.spacing.remember(snap);
         showGuide(guide);
-        hud.textContent=cable.name+'  ·  '+cable.axis.toUpperCase()+' '+mm(level)+(guide?'  ·  '+guide.spacing+' cm apart':'');
+        hud.textContent=cable.tray?cable.name+' · ΔX '+mm(by.x)+' · ΔY '+mm(by.y):cable.name+'  ·  '+cable.axis.toUpperCase()+' '+mm(level)+(guide?'  ·  '+guide.spacing+' cm apart':'');
         next=route;moved=choice;
       }else{
         const guides=frames?.align(by,event.altKey?0:Math.min(20,8*unit))??[];

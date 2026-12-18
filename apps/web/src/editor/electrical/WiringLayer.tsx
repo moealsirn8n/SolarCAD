@@ -1,3 +1,4 @@
+import {trayFor} from './trays';
 import {cardBounds,cardLead,cardPort} from './inverterCard';
 import {alignCable,axes,type Alignment,type Target} from './cableSnap';
 import {longestSection,routeFor,slideSection,slideCorner} from './cablePaths';
@@ -90,6 +91,13 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
   function bend(e:PointerEvent<SVGGraphicsElement>,s:Circuit,path:Point[],pole:Pole,link?:Handle['link']){
     if(!direct||e.button!==0)return;
     e.stopPropagation();
+    const tray=trayFor(d,{stringId:s.id,pole,...link});
+    if(tray){
+      w.focus(s.id);w.pickLink(link?.from??'');w.selectPart(link?'jumpers':pole);
+      w.selectSection({id:s.id,pole,from:link?.from,index:0,pinned:true});
+      w.message('Drag '+tray.name+' to move all its cables. Remove a cable from the tray to edit it separately.');
+      return;
+    }
     const root=e.currentTarget.ownerSVGElement!;
     const pt=position(e);
     const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(root.getScreenCTM()!.inverse());
@@ -252,12 +260,13 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
             const path=routeFor(s,p,next,j,drag?.link?.from===id?drag.points:undefined);
             const inner=path.slice(1,-1);
             const chosen=active===s&&w.link===id;
+            const canDrag=adjust&&!trayFor(d,{stringId:s.id,pole:'positive',from:id});
             return <g>
               {chosen&&<polyline points={coords(path)} fill="none" stroke="#112531" strokeWidth={weight+7} strokeLinejoin="round"/>}
               <polyline points={coords(path)} fill="none" stroke={chosen?'#7af6ff':compact?wireColor(i):'#ffdf8b'} strokeWidth={chosen?weight+2:weight} strokeLinejoin="round"/>
               {direct&&(!pinned||chosen)&&<polyline className={editing?'cable-pick':''} vectorEffect={editing?'non-scaling-stroke':undefined} aria-label={s.name+' jumper '+(j+1)} points={coords(path)} fill="none" stroke="transparent"
                 strokeWidth={editing?17:Math.max(12,weight+5)} cursor="move" pointerEvents="stroke" onPointerDown={e=>bend(e,s,path,'positive',{from:id,to:next.id})}/>}
-              {adjust&&chosen&&!drag&&path.slice(1).map((b,k)=>{
+              {canDrag&&chosen&&!drag&&path.slice(1).map((b,k)=>{
                 const a=path[k];
                 if((a.x!==b.x&&a.y!==b.y)||Math.hypot(b.x-a.x,b.y-a.y)<16)return null;
                 const horizontal=a.y===b.y;
@@ -265,7 +274,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
                   cx={(a.x+b.x)/2} cy={(a.y+b.y)/2} r={compact?8*pixel:9} stroke="#05a8b5" strokeWidth={3} fill="white"
                   cursor={horizontal?'ns-resize':'ew-resize'} onPointerDown={e=>segment(s,path,k,'positive',e,{from:id,to:next.id})}><title>Move {horizontal?'vertically':'horizontally'}</title></circle>;
               })}
-              {adjust&&active===s&&(!w.link||chosen)&&inner.map((q,k)=><rect data-grip="" key={k} aria-label={'Jumper '+(j+1)+' bend '+(k+1)} x={q.x-(compact?7*pixel:7)} y={q.y-(compact?7*pixel:7)} width={compact?14*pixel:14} height={compact?14*pixel:14} fill="#e29f21" stroke="white" pointerEvents="all" cursor="move"
+              {canDrag&&active===s&&(!w.link||chosen)&&inner.map((q,k)=><rect data-grip="" key={k} aria-label={'Jumper '+(j+1)+' bend '+(k+1)} x={q.x-(compact?7*pixel:7)} y={q.y-(compact?7*pixel:7)} width={compact?14*pixel:14} height={compact?14*pixel:14} fill="#e29f21" stroke="white" pointerEvents="all" cursor="move"
                 onDoubleClick={()=>w.jumperRoute(s,id,next.id,inner.filter((_,i)=>i!==k))}
                 onPointerDown={e=>corner(s,path,k,'positive',e,{from:id,to:next.id})}/>)}
             </g>;
@@ -327,6 +336,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
     {adjust&&active&&!w.link&&poles.map(pole=>{
       if(filter!=='all'&&filter!==pole)return null;
       const path=pathFor(d,active,pole);
+      if(trayFor(d,{stringId:active.id,pole}))return null;
       const bends=drag?.string.id===active.id&&!drag.link&&drag.pole===pole?drag.points:path.slice(1,-1);
       const full=path.length?[path[0],...bends,path[path.length-1]]:[];
       return <g key={pole}>
