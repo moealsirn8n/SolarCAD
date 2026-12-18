@@ -1351,6 +1351,10 @@ export interface components {
                     x: number;
                     y: number;
                 };
+                bends?: {
+                    x: number;
+                    y: number;
+                }[];
                 widthMm: number;
                 heightMm: number;
                 baseCm: number;

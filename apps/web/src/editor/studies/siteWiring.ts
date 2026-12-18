@@ -1,6 +1,8 @@
 import * as T from 'three';
 import type {Scene,Module3D} from '../../../../api/src/drawings/solar';
-import {lane,same,trayKey} from '../electrical/trays';
+import {trayPoints,trayKey} from '../electrical/trays';
+import {laneStart} from '../electrical/traySections';
+import {trayChannel} from './trayChannel';
 import {dimensions,type CableTray,type Drawing,type Point,type Panel} from '../model';
 import {cardLead} from '../electrical/inverterCard';
 import {routeFor} from '../electrical/cablePaths';
@@ -9,7 +11,7 @@ import {deckPoint} from './deckPoint';
 import {wireColor} from '../electrical/wireColors';
 
 const vec=(p:{x:number;y:number;z:number})=>new T.Vector3(p.x,p.y,p.z);
-type Shared={tray:CableTray;index:number;center:T.Vector3;length:number;direction:T.Vector3};
+type Shared={tray:CableTray;index:number;slot:number;center:T.Vector3[]};
 export type Run={shared?:Shared;syntheticEntry?:boolean;tray:boolean;plan:Point[];sections:T.Vector3[];points:T.Vector3[];color:string;id:string;pole:Pole;path:Point[];link?:{from:string;to:string}};
 
 // Map the drawn terminal and nearby bends to the actual underside, including reversed rows.
@@ -51,19 +53,23 @@ function trayRun(m:Scene,path:Point[],from:T.Vector3,to:T.Vector3,entry?:{tray:C
   const physical=[...sections];
   if(entry){
     const {tray,slot}=entry;
-    const [a,b]=lane(tray,slot);
-    const index=path.findIndex((p,i)=>same(p,a)&&same(path[i+1],b));
+    const index=laneStart(tray,slot,path);
     if(index>=0){
-      const bottom=deckPoint(tray.a,m.solids),end=deckPoint(tray.b,m.solids);
-      const direction=end.clone().sub(bottom);
-      const length=direction.length(),center=bottom.clone().lerp(end,.5);
-      center.z+=tray.baseCm/100+.023;
-      shared={tray,index,center,length,direction:direction.normalize()};
-      const start=sections[index].clone(),finish=sections[index+1].clone();
-      start.z=(tray.members[slot].reverse?end:bottom).z+tray.baseCm/100+.023;
-      finish.z=(tray.members[slot].reverse?bottom:end).z+tray.baseCm/100+.023;
-      sections[index]=start;sections[index+1]=finish;
-      physical.splice(index+1,0,start,finish);
+      const center=trayPoints(tray).map(p=>{
+        const q=deckPoint(p,m.solids);
+        q.z+=tray.baseCm/100+.023;
+        return q;
+      });
+      shared={tray,index,slot,center};
+      const reverse=tray.members[slot].reverse;
+      const elevated=center.map((_,k)=>{
+        const q=sections[index+k].clone();
+        q.z=center[reverse?center.length-1-k:k].z;
+        return q;
+      });
+      sections.splice(index,center.length,...elevated);
+      // A single riser at each end, never a drop at intermediate turns.
+      physical.splice(index+1,center.length-2,...elevated);
     }
   }
   const points=[...riser(from,sections[0]),...physical,...riser(to,sections.at(-1)!).reverse()]
@@ -203,6 +209,7 @@ function wireLayer(group:T.Group,size:number,tray:boolean){
   const tubes=pair(new T.CylinderGeometry(1,1,1,8));
   const joints=pair(new T.SphereGeometry(1,8,6));
   const channel=tray?trayMesh(size):undefined;
+  let turns:ReturnType<typeof trayChannel>|undefined;
   if(channel)group.add(channel.mesh);
   const axis=new T.Vector3(0,1,0),rotation=new T.Quaternion(),matrix=new T.Matrix4();
   const radius=tray?.013:.019;
@@ -212,8 +219,17 @@ function wireLayer(group:T.Group,size:number,tray:boolean){
     for(const {points,color,shared,sections} of runs){
       if(shared&&channel&&!built.has(shared.tray.id)){
         built.add(shared.tray.id);
-        channel.place(channels++,shared.center,shared.direction,shared.length,shared.tray);
+        if(shared.center.length>2){
+          // At most 100 trays with 61 sections each. Allocate on first use only.
+          turns??=trayChannel(group,Math.min(size,6100));
+          turns.sweep(shared.tray,shared.center);
+        }
+        else{
+          const [a,b]=shared.center,direction=b.clone().sub(a),length=direction.length();
+          channel.place(channels++,a.clone().lerp(b,.5),direction.normalize(),length,shared.tray);
+        }
       }
+      let bundledIndex=shared?.index??-1;
       const ink=new T.Color(color);
       for(const [i,b] of points.entries()){
         const end=!i||i===points.length-1;
@@ -225,13 +241,16 @@ function wireLayer(group:T.Group,size:number,tray:boolean){
         if(length<1e-5)continue;
         rotation.setFromUnitVectors(axis,delta.normalize());
         const mid=a.clone().lerp(b,.5);
-        const bundled=shared&&a.distanceToSquared(sections[shared.index])<1e-12&&b.distanceToSquared(sections[shared.index+1])<1e-12;
+        const bundled=shared&&bundledIndex<shared.index+shared.center.length-1&&
+          a.distanceToSquared(sections[bundledIndex])<1e-12&&b.distanceToSquared(sections[bundledIndex+1])<1e-12;
+        if(bundled)bundledIndex++;
         if(channel&&!bundled)channel.place(channels++,mid,delta,length);
         tubes.mesh.setMatrixAt(lines,matrix.compose(mid,rotation,new T.Vector3(radius,length,radius)));
         tubes.mesh.setColorAt(lines++,ink);
       }
     }
     if(channel){channel.mesh.count=channels;channel.mesh.instanceMatrix.needsUpdate=true;}
+    turns?.finish();
     tubes.update(lines);joints.update(dots);
   };
 }
@@ -249,8 +268,9 @@ export function siteWiring(d:Drawing,m:Scene,only=''){
       const count=list.reduce((n,r)=>n+r.points.length,0);
       // A live drag can add elbows or turn a link into a crossing.
       if(count>capacity){
-        for(const mesh of root.children as T.InstancedMesh<T.BufferGeometry,T.Material>[]){
-          mesh.dispose();mesh.material.dispose();mesh.geometry.dispose();
+        for(const mesh of root.children as T.Mesh<T.BufferGeometry,T.Material>[]){
+          if(mesh instanceof T.InstancedMesh)mesh.dispose();
+          mesh.material.dispose();mesh.geometry.dispose();
         }
         root.clear();
         capacity=count+Math.max(12,list.length*2);

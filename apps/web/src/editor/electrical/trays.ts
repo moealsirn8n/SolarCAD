@@ -1,13 +1,14 @@
 import {uid,type CableTray,type Circuit,type Drawing,type Point,type TrayMember} from '../model';
+import {lane,samePoint as same,trayError,trayPoints} from '../../../../api/src/drawings/trayGeometry';
 import {cardLead} from './inverterCard';
 import {poles,terminal} from './wiring';
 import {routeFor} from './cablePaths';
 
+export {lane,same,trayPoints};
 export type RunId=Pick<TrayMember,'stringId'|'pole'|'from'|'to'>;
 export type Candidate=RunId&{name:string;path:Point[]};
 export const trayKey=(r:RunId)=>r.stringId+'/'+(r.from??r.pole);
 export const minimumWidth=(n:number)=>Math.max(60,30*n+20);
-export const same=(a?:Point,b?:Point)=>!!a&&!!b&&Math.abs(a.x-b.x)<1e-6&&Math.abs(a.y-b.y)<1e-6;
 const horizontal=(a:Point,b:Point)=>Math.abs(b.x-a.x)>=Math.abs(b.y-a.y);
 export function trayFor(d:Drawing,run:RunId){
   const key=trayKey(run);
@@ -38,12 +39,6 @@ export function newTray(d:Drawing,path:Point[],index:number):CableTray{
   const names=new Set(d.cableTrays?.map(t=>t.name));
   let i=1;while(names.has('Tray '+i))i++;
   return {id:uid(),name:'Tray '+i,a,b,widthMm:150,heightMm:60,baseCm:3.2,members:[]};
-}
-export function lane(t:CableTray,i:number){
-  const offset=(i-(t.members.length-1)/2)*3,across=t.a.y===t.b.y;
-  const shift=(p:Point)=>({x:p.x+(across?0:offset),y:p.y+(across?offset:0)});
-  const ends=[shift(t.a),shift(t.b)];
-  return t.members[i].reverse?ends.reverse():ends;
 }
 function interior(s:Circuit,m:RunId){
   return m.from?s.jumpers?.find(j=>j.from===m.from&&j.to===m.to)?.points:s[m.pole];
@@ -78,9 +73,9 @@ export function setTray(d:Drawing,t:CableTray,selection?:Candidate[],anchor?:{ke
   if(!(t.heightMm>=40&&t.heightMm<=1000&&t.baseCm>=0&&t.baseCm<=1000))
     throw Error('Use a tray height of 40–1000 mm and a base height of 0–1000 cm.');
   if(!current&&(d.cableTrays?.length??0)>=100)throw Error('Use up to 100 shared trays.');
-  if(Math.hypot(t.b.x-t.a.x,t.b.y-t.a.y)<1||t.a.x!==t.b.x&&t.a.y!==t.b.y)
-    throw Error('Choose a horizontal or vertical section at least 1 cm long.');
-  if([t.a,t.b].some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>10000))throw Error('Keep trays within 100 m of the origin.');
+  const error=trayError(t);
+  if(error)throw Error(error);
+  if(trayPoints(t).some(p=>!Number.isFinite(p.x+p.y)||Math.max(Math.abs(p.x),Math.abs(p.y))>10000))throw Error('Keep trays within 100 m of the origin.');
   const additions=new Map<string,ReturnType<typeof attach>>();
   if(selection){
     const keys=new Set(selection.map(trayKey));
@@ -102,12 +97,13 @@ export function setTray(d:Drawing,t:CableTray,selection?:Candidate[],anchor?:{ke
   for(const [i,m] of t.members.entries()){
     const s=strings.get(m.stringId)!;
     const add=additions.get(trayKey(m)),old=interior(s,m)??[];
-    const before=add?.before??old.slice(0,m.at-1),after=add?.after??old.slice(m.at+3);
+    const before=add?.before??old.slice(0,m.at-1),after=add?.after??old.slice(m.at+3+(current?.bends?.length??0));
     const ends=m.from?[terminal(panels.get(m.from)!,'positive'),terminal(panels.get(m.to!)!,'negative')]:cardLead(d,s,m.pole);
     if(!ends.length)throw Error('Check the inverter connection first.');
-    const [a,b]=lane(t,i);
-    const elbow=(q:Point,p:Point)=>t.a.y===t.b.y?{x:q.x,y:p.y}:{x:p.x,y:q.y};
-    const points=[...before,elbow(a,before.at(-1)??ends[0]),a,b,elbow(b,after[0]??ends.at(-1)!),...after];
+    const route=lane(t,i);
+    const elbow=(q:Point,neighbor:Point,p:Point)=>q.y===neighbor.y?{x:q.x,y:p.y}:{x:p.x,y:q.y};
+    const points=[...before,elbow(route[0],route[1],before.at(-1)??ends[0]),...route,
+      elbow(route.at(-1)!,route.at(-2)!,after[0]??ends.at(-1)!),...after];
     strings.set(m.stringId,write(s,m,points));
   }
   return {...d,strings:d.strings.map(s=>strings.get(s.id)!),
@@ -116,7 +112,7 @@ export function setTray(d:Drawing,t:CableTray,selection?:Candidate[],anchor?:{ke
 export function moveTray(d:Drawing,t:CableTray,delta:Point){
   if(!delta.x&&!delta.y)return d;
   const shift=(p:Point)=>({x:p.x+delta.x,y:p.y+delta.y});
-  return setTray(d,{...t,a:shift(t.a),b:shift(t.b)});
+  return setTray(d,{...t,a:shift(t.a),b:shift(t.b),bends:t.bends?.map(shift)});
 }
 
 // Removing or rewiring equipment must not leave dangling tray references.
@@ -129,9 +125,9 @@ export function reconcileTrays(previous:Drawing,d:Drawing){
   for(const t of d.cableTrays){
     const members=t.members.filter((m,i)=>{
       const s=strings.get(m.stringId),bends=s&&interior(s,m);
-      if(!eligible.has(trayKey(m))||!bends||m.at+2>=bends.length)return false;
-      const [a,b]=lane(t,i);
-      return moved||same(bends[m.at],a)&&same(bends[m.at+1],b);
+      const route=lane(t,i);
+      if(!eligible.has(trayKey(m))||!bends||m.at+route.length>=bends.length)return false;
+      return moved||route.every((p,k)=>same(bends[m.at+k],p));
     });
     if(!members.length)next={...next,cableTrays:next.cableTrays!.filter(v=>v.id!==t.id)};
     else if(moved||members.length!==t.members.length)next=setTray(next,{...t,members});

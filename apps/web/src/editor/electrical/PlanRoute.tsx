@@ -1,7 +1,8 @@
 import {lazy,Suspense,useMemo} from 'react';
 import type {Drawing} from '../model';
 import {TrayEditor} from './TrayEditor';
-import {trayFor} from './trays';
+import {trayFor,trayKey} from './trays';
+import {laneStart} from './traySections';
 import {CableSection} from './CableSection';
 import {cardLead} from './inverterCard';
 import {longestSection,routeFor} from './cablePaths';
@@ -45,7 +46,10 @@ export function PlanRoute({drawing:d,wire:w,compact=false}:{drawing:Drawing;wire
   function choose(r?:Route){
     w.pickLink(r?.from??'');
     w.selectPart(!r?'all':r.from?'jumpers':r.pole);
-    w.selectSection(r?{id:s!.id,from:r.from,pole:r.pole,index:longestSection(r.path),pinned:true}:undefined);
+    if(!r){w.selectSection(undefined);return;}
+    const t=trayFor(d,{stringId:s!.id,pole:r.pole,from:r.from});
+    const start=t?laneStart(t,t.members.findIndex(m=>trayKey(m)===r.key),r.path):-1;
+    w.selectSection({id:s!.id,from:r.from,pole:r.pole,index:start<0?longestSection(r.path):start,pinned:true});
   }
   return <>
     {options.length>0&&<label className="route-select">DC cable

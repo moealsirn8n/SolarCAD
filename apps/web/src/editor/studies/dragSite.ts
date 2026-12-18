@@ -9,7 +9,7 @@ import type {Spacing} from '../electrical/CableSpacing';
 import type {Alignment} from '../electrical/cableSnap';
 import {siteRuns,type Run} from './siteWiring';
 import type {CableChoice} from '../electrical/CableSection';
-import {breakAt,matches,pickCable,prepareCableMove,projectPoint} from './cableDrag';
+import {breakAt,breakTrayAt,sectionEnds,matches,pickCable,prepareCableMove,projectPoint} from './cableDrag';
 
 export type DragProps={
   choice?:CableChoice;pick:(choice?:CableChoice)=>void;
@@ -59,7 +59,10 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
   }
   const selected=document.createElement('div');
   selected.className='sun-picked';selected.hidden=true;host.append(selected);
+  const knots=document.createElement('div');
+  knots.className='sun-tray-knots';host.append(knots);
   function highlight(){
+    knots.hidden=true;
     const {choice,editCables}=get();
     const run=editCables&&choice&&routes().find(r=>matches(r,choice));
     selected.hidden=true;
@@ -67,9 +70,20 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     const i=Math.min(choice.index,run.path.length-(run.link?2:3));
     if(i<0)return;
     const camera=view(),b=canvas.getBoundingClientRect();
-    const a=projectPoint(run.sections[i],camera,b),end=projectPoint(run.sections[i+1],camera,b);
+    const [a,end]=sectionEnds(run,i).map(v=>projectPoint(v,camera,b));
     if(Math.abs(a.z)>1||Math.abs(end.z)>1)return;
     segment(selected,a,end);selected.hidden=false;
+    if(run.shared&&run.shared.center.length>2){
+      const path=run.shared.center;
+      while(knots.childElementCount<path.length-2)knots.append(document.createElement('span'));
+      while(knots.childElementCount>path.length-2)knots.lastElementChild!.remove();
+      for(let k=1;k<path.length-1;k++){
+        const q=projectPoint(path[k],camera,b),dot=knots.children[k-1] as HTMLElement;
+        dot.hidden=Math.abs(q.z)>1;
+        dot.style.transform='translate('+q.x+'px,'+q.y+'px)';
+      }
+      knots.hidden=false;
+    }
   }
   let hoverFrame=0;
   function hide(){
@@ -85,7 +99,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
       const pick=pickCable(routes(),camera,b,e,p.choice);
       if(!pick)return hide();
       const {run,index}=pick;
-      const a=projectPoint(run.sections[index],camera,b),end=projectPoint(run.sections[index+1],camera,b);
+      const [a,end]=sectionEnds(run,index).map(v=>projectPoint(v,camera,b));
       segment(focus,a,end);
       focus.style.backgroundColor=run.color;
       focus.hidden=false;
@@ -98,11 +112,11 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     if(!hit)return;
     e.stopImmediatePropagation();
     const {run,index,t}=hit;
-    if(run.shared){p.message('Remove the cable from its shared tray before breaking it.');return;}
     if(t<=.001||t>=.999){p.message('Double-click between the two ends to break the section.');return;}
     try{
-      if(p.change(breakAt(p.drawing,run,index,t)))
-        p.pick({id:run.id,pole:run.pole,from:run.link?.from,index:index+1,pinned:p.choice?.pinned});
+      const result=run.shared?breakTrayAt(p.drawing,run,index,t):{next:breakAt(p.drawing,run,index,t),index:index+1};
+      if(p.change(result.next))
+        p.pick({id:run.id,pole:run.pole,from:run.link?.from,index:result.index,pinned:p.choice?.pinned});
     }catch(error){fail(error);}
   },options);
   canvas.addEventListener('pointerleave',hide,options);
@@ -110,7 +124,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
   canvas.addEventListener('wheel',hide,options);
   function start(e:PointerEvent,grip?:Grip){
     const p=get(),d=p.drawing;
-    if(p.readOnly||p.boxSelect||!e.isPrimary||e.button!==0||e.shiftKey||e.metaKey||e.ctrlKey)return;
+    if(p.readOnly||p.boxSelect||!e.isPrimary||e.button!==0||(e.shiftKey&&!p.editCables)||e.metaKey||e.ctrlKey)return;
     const b=canvas.getBoundingClientRect(),camera=view();
     camera.updateMatrixWorld();
     let point:T.Vector3,move:ReturnType<typeof preparePanelMove>|undefined,cable:ReturnType<typeof prepareCableMove>|undefined;
@@ -124,11 +138,9 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
         return;
       }
       p.pick({id:pick.run.id,pole:pick.run.pole,from:pick.run.link?.from,index:pick.index,pinned:p.choice?.pinned});
-      if(pick.run.shared&&pick.run.shared.index!==pick.index){
-        e.stopImmediatePropagation();return;
-      }
+      if(e.shiftKey&&!pick.run.shared)return;
       point=pick.point;
-      cable=prepareCableMove(d,p.circuit?siteRuns(d,p.model):runs,pick.run,pick.index);
+      cable=prepareCableMove(d,p.circuit?siteRuns(d,p.model):runs,pick.run,pick.index,e.shiftKey);
     }else{
       if(grip){
         const {from,to}=grip.gap;
@@ -183,7 +195,8 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
         const {guide,next:route,level,snap,choice}=cable.at(by,event.altKey?-1:Math.min(25,8*unit),live.spacing.cm);
         if(finish&&snap&&route!==d)live.spacing.remember(snap);
         showGuide(guide);
-        hud.textContent=cable.tray?cable.name+' · ΔX '+mm(by.x)+' · ΔY '+mm(by.y):cable.name+'  ·  '+cable.axis.toUpperCase()+' '+mm(level)+(guide?'  ·  '+guide.spacing+' cm apart':'');
+        hud.classList.remove('blocked');
+        hud.textContent=cable.tray&&cable.whole?cable.name+' · ΔX '+mm(by.x)+' · ΔY '+mm(by.y):cable.name+'  ·  '+cable.axis.toUpperCase()+' '+mm(level)+(guide?'  ·  '+guide.spacing+' cm apart':'');
         next=route;moved=choice;
       }else{
         const guides=frames?.align(by,event.altKey?0:Math.min(20,8*unit))??[];
@@ -205,7 +218,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
       preview(next,!!move);
       return true;
     }
-    return {id:e.pointerId,grip,x:e.clientX,y:e.clientY,moving:false,apply,restore(){
+    return {tray:cable?.tray,id:e.pointerId,grip,x:e.clientX,y:e.clientY,moving:false,apply,restore(){
       if(get().drawing===d&&get().model===p.model&&get().circuit===p.circuit)preview(d,!!move);
     }};
   }
@@ -241,13 +254,17 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     const finish=e.type==='pointerup';
     if(!active.moving&&Math.hypot(e.clientX-active.x,e.clientY-active.y)<4){if(finish)clear();return;}
     if(!finish&&active.grip&&!active.moving)canvas.setPointerCapture(e.pointerId);
-    active.moving=true;selected.hidden=true;suppress();canvas.style.cursor='grabbing';
+    active.moving=true;knots.hidden=selected.hidden=true;suppress();canvas.style.cursor='grabbing';
     cancelAnimationFrame(frame);
     function paint(){
       try{
         const ok=active?.apply(e,finish);
         if(finish||!ok)clear(!ok);
-      }catch(error){fail(error);}
+      }catch(error){
+        if(!finish&&active?.tray&&error instanceof Error){
+          hud.textContent=error.message;hud.hidden=false;hud.classList.add('blocked');
+        }else fail(error);
+      }
     }
     if(finish)paint();else frame=requestAnimationFrame(paint);
   }
@@ -262,5 +279,5 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();suppress();clear();}
     else if(e.ctrlKey||e.metaKey||e.key==='Delete')clear();
   },options);
-  return {hide,highlight,begin,dispose(){selected.remove();stop.abort();hide();clear(false);hud.remove();line.remove();focus.remove();}};
+  return {hide,highlight,begin,dispose(){knots.remove();selected.remove();stop.abort();hide();clear(false);hud.remove();line.remove();focus.remove();}};
 }

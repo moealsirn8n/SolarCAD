@@ -10,6 +10,9 @@ import {measurePosts,setColumnHeights,measureFramePosts,setFrameColumnHeights} f
 import {mountBays,mountGeometry,maxMembers} from '../../apps/web/src/editor/studies/mountGeometry.ts';
 import {siteRuns,siteWiring,routeLength} from '../../apps/web/src/editor/studies/siteWiring.ts';
 
+import {trayError,trayPoints} from '../../apps/api/src/drawings/trayGeometry.ts';
+import {bypassTray,removeTrayBend,slideTray,splitTray,trayLength,sectionOf} from '../../apps/web/src/editor/electrical/traySections.ts';
+import {breakTrayAt,prepareCableMove} from '../../apps/web/src/editor/studies/cableDrag.ts';
 import {newTray,setTray,candidates,moveTray,reconcileTrays,lane} from '../../apps/web/src/editor/electrical/trays.ts';
 import {perimeter,featureBox,drawFeature,setFeatures,featureGaps,moveForGap} from '../../apps/web/src/editor/cad/features.ts';
 import {cloneFeature,rotateFeature} from '../../apps/web/src/editor/cad/featureEdits.ts';
@@ -60,6 +63,64 @@ test('shared cable tray keeps internal links free, adds the risers once and drop
   assert.deepEqual(reconnected.cableTrays[0].members.map(m=>m.from),['p3']);
   const removed=reconcileTrays(reconnected,{...reconnected,strings:[]});
   assert.deepEqual(removed.cableTrays,[]);
+});
+
+test('offsets follow every turn without swapping the order of reversed conductors',()=>{
+  const t={a:{x:0,y:0},b:{x:200,y:100},bends:[{x:100,y:0},{x:100,y:100}],widthMm:140,members:[{reverse:false},{reverse:true}]};
+  assert.equal(trayError(t),undefined);
+  assert.deepEqual(lane(t,0),[{x:0,y:-1.5},{x:101.5,y:-1.5},{x:101.5,y:98.5},{x:200,y:98.5}]);
+  assert.deepEqual(lane(t,1),[{x:200,y:101.5},{x:98.5,y:101.5},{x:98.5,y:1.5},{x:0,y:1.5}]);
+  assert.equal(sectionOf(t,1,2),0);
+  assert.match(trayError({...t,b:{x:100,y:50}}),/turn back/);
+  assert.match(trayError({...t,b:{x:105,y:100}}),/more space/);
+  assert.match(trayError({...t,b:{x:200,y:99}}),/horizontal/);
+});
+
+test('repeated shared tray edits retain risers, cable approaches and a single continuous shell',()=>{
+  const d=setup();
+  d.structures.push({...d.structures[0],id:'second',name:'Second',x:600});
+  for(const p of d.panels.slice(4)){p.x+=500;p.structureId='second';}
+  d.inverters=[{id:'inv',x:1250,y:750}];
+  d.strings[0].inverter='inv';
+  const a={x:420,y:500},b={x:960,y:500};
+  const plan=setTray(d,{...newTray(d,[a,b],0),baseCm:18},candidates(d));
+  const initial=siteRuns(plan,buildScene(plan));
+  const jump=bypassTray(plan,plan.cableTrays[0],0);
+  const moved=slideTray(jump.next,jump.tray,2,{x:-50,y:25});
+  const t=moved.tray;
+  near(trayLength(trayPoints(t)),670);
+  assert.deepEqual(t.a,a);assert.deepEqual(t.b,b);
+  assert.deepEqual(t.bends,[{x:600,y:500},{x:600,y:565},{x:780,y:565},{x:780,y:500}]);
+  const {runs,object}=siteWiring(moved.next,buildScene(moved.next));
+  assert.equal(object.getObjectByName('Shared tray bends').geometry.drawRange.count,5*8*6);
+  assert.equal(runs.filter(r=>r.shared).length,3);
+  for(const [i,r] of runs.entries()){
+    near(routeLength(r.points)-routeLength(initial[i].points),r.shared?1.3:0);
+    if(!r.shared)continue;
+    const {index,center,slot}=r.shared;
+    assert.equal(center.length,6);
+    for(const [n,p] of lane(t,slot).entries()){
+      const q=r.sections[index+n];
+      near(q.x,p.x/100);near(q.y,-p.y/100);near(q.z,.203);
+    }
+    const first=breakTrayAt(moved.next,r,index+2,.5);
+    const restored=removeTrayBend(first.next,first.next.cableTrays[0],2);
+    assert.deepEqual(restored.next,moved.next);
+    const slide=prepareCableMove(moved.next,runs,r,index+2).at({x:100,y:10},1,10);
+    near(slide.next.cableTrays[0].bends[1].y,575);
+  }
+  const split=splitTray(moved.next,t,2,.25);
+  const again=splitTray(split.next,split.tray,3,.5);
+  const nested=slideTray(again.next,again.tray,3,{x:8,y:42});
+  assert.equal(nested.section,4);
+  assert.equal(nested.tray.bends.length,8);
+  assert.equal(nested.tray.bends[3].y,607);
+  const resized=setTray(nested.next,{...nested.tray,widthMm:175},candidates(nested.next));
+  assert.deepEqual(resized.strings,nested.next.strings);
+  const partial=setTray(resized,resized.cableTrays[0],candidates(resized).slice(0,2));
+  assert.equal(partial.cableTrays[0].members.length,2);
+  assert.equal(siteRuns(partial,buildScene(partial)).filter(r=>r.shared).length,2);
+  assert.deepEqual(partial.strings[0].jumpers,resized.strings[0].jumpers);
 });
 
 test('site walls close around the roof and an obstacle can be spaced, duplicated and rotated independently',()=>{

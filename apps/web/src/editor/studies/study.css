@@ -107,3 +107,6 @@
 .workbench .study .column-editor [role=alert]{color:#ffc192}
 .workbench .study .column-editor button.sun-primary{width:100%}
 .workbench .study .assembly-actions button[aria-pressed=true]:disabled{color:#91ecdc;background:#174b4f;border-color:#459487;opacity:1}
+
+.sun-tray-knots{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.sun-tray-knots>span{position:absolute;left:-4px;top:-4px;width:8px;height:8px;box-sizing:border-box;border:1px solid white;border-radius:50%;background:#15769f;box-shadow:0 0 0 1px #183345}

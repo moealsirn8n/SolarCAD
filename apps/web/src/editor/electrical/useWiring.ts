@@ -119,6 +119,9 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
       return message('Use up to 64 bends within 100 m of the origin.');
     patch(s,{[pole]:points});
   }
-  return {commit,enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:tool==='Quick connect'&&review&&trace.length>0,preview,start,confirm,backtrack,beginTrace,tracing,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
+  const choice=section?.id===current?.id?section:undefined;
+  const pole=cablePart==='positive'||cablePart==='negative'?cablePart:choice?.pole;
+  const tray=current&&(link||pole)?trayFor(d,{stringId:current.id,pole:pole??'positive',from:link}):undefined;
+  return {tray,commit,enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:tool==='Quick connect'&&review&&trace.length>0,preview,start,confirm,backtrack,beginTrace,tracing,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
 }
 export type Wiring=ReturnType<typeof useWiring>;

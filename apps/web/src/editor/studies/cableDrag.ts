@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type {Drawing,Point} from '../model';
-import {moveTray} from '../electrical/trays';
+import {memberStart,sectionOf,slideTray,splitTray} from '../electrical/traySections';
 import {axes,alignCable} from '../electrical/cableSnap';
 import {slideSection,splitSection} from '../electrical/cablePaths';
 import type {CableChoice} from '../electrical/CableSection';
@@ -13,6 +13,18 @@ export function projectPoint(p:T.Vector3,view:T.Camera,b:DOMRect){
   return new T.Vector3((1+v.x)*b.width/2,(1-v.y)*b.height/2,v.z);
 }
 
+export function traySection(run:Run,index:number){
+  const s=run.shared;
+  if(!s||index<s.index||index>=s.index+s.center.length-1)return;
+  const section=sectionOf(s.tray,s.slot,index-s.index);
+  return {tray:s.tray,section,a:s.center[section],b:s.center[section+1],slot:s.slot};
+}
+
+export function sectionEnds(run:Run,index:number){
+  const tray=traySection(run,index);
+  return tray?[tray.a,tray.b]:[run.sections[index],run.sections[index+1]];
+}
+
 // Pick the nearest visible line in screen space, even for the translucent behind-panel pass.
 // Leave the final cabinet approach fixed. It has a different shape on the plan.
 export function pickCable(runs:Run[],view:T.Camera,b:DOMRect,e:MouseEvent,choice?:CableChoice){
@@ -21,26 +33,26 @@ export function pickCable(runs:Run[],view:T.Camera,b:DOMRect,e:MouseEvent,choice
   for(const run of runs){
     const chosen=choice&&matches(run,choice);
     if(choice?.pinned&&!chosen)continue;
-    const {sections:points,path,link}=run;
-    let a=projectPoint(points[0],view,b);
+    const {path,link}=run;
     for(let i=0;i<path.length-(link?1:2);i++){
-      const c=projectPoint(points[i+1],view,b);
+      const leg=traySection(run,i);
+      if(run.shared&&!leg)continue;
+      const [start,end]=leg?[leg.a,leg.b]:[run.sections[i],run.sections[i+1]];
+      const a=projectPoint(start,view,b),c=projectPoint(end,view,b);
       const dx=c.x-a.x,dy=c.y-a.y,length=dx*dx+dy*dy;
       if(length>9&&Math.abs(a.z)<=1&&Math.abs(c.z)<=1){
         const t=T.MathUtils.clamp(((x-a.x)*dx+(y-a.y)*dy)/length,0,1);
-        const tray=run.shared?.index===i?run.shared.tray:undefined;
-        const across=tray&&new T.Vector3(tray.a.x===tray.b.x?tray.widthMm/2000:0,tray.a.y===tray.b.y?tray.widthMm/2000:0,0);
-        const reach=across?projectPoint(points[i].clone().add(across),view,b).distanceTo(a):0;
+        const across=leg&&new T.Vector3(start.x===end.x?leg.tray.widthMm/2000:0,start.y===end.y?leg.tray.widthMm/2000:0,0);
+        const reach=across?projectPoint(start.clone().add(across),view,b).distanceTo(a):0;
         const gap=Math.hypot(x-a.x-t*dx,y-a.y-t*dy)-(chosen&&choice.index===i?2:0)-Math.max(0,reach-9);
         if(gap<best){
           best=gap;
           // Recover the world-space fraction under perspective projection.
           const clip=(p:T.Vector3)=>new T.Vector4(p.x,p.y,p.z,1).applyMatrix4(view.matrixWorldInverse).applyMatrix4(view.projectionMatrix).w;
-          const u=t*clip(points[i])/(t*clip(points[i])+(1-t)*clip(points[i+1]));
-          hit={run,index:i,t:u,point:points[i].clone().lerp(points[i+1],u)};
+          const u=t*clip(start)/(t*clip(start)+(1-t)*clip(end));
+          hit={run,index:i,t:u,point:start.clone().lerp(end,u)};
         }
       }
-      a=c;
     }
   }
   return hit;
@@ -76,7 +88,14 @@ export function breakAt(d:Drawing,run:Run,index:number,t:number){
   return routeDrawing(d,run,points);
 }
 
-export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number){
+export function breakTrayAt(d:Drawing,run:Run,index:number,t:number){
+  const leg=traySection(run,index);
+  if(!leg||!run.shared)throw Error('Select the shared tray first.');
+  const {next,tray,section}=splitTray(d,leg.tray,leg.section,t);
+  return {next,index:memberStart(next,tray,leg.slot)+sectionOf(tray,leg.slot,section)};
+}
+
+export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number,whole=false){
   const {link,pole,id}=run;
   const path=editPath(run,index);
   const a=path[index],b=path[index+1];
@@ -85,11 +104,14 @@ export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number){
   // comparisons and retain the plan stub when saving the cable.
   const visible=span(run);
   const targets=axes(runs.filter(r=>(link||!r.link)&&(r.id!==id||r.pole!==pole||r.link?.from!==link?.from)).map(span));
-  const tray=run.shared?.index===index?run.shared.tray:undefined;
+  const leg=traySection(run,index),tray=leg?.tray;
   const name=tray?tray.name+' · '+tray.members.length+' cables':d.strings.find(s=>s.id===id)!.name+' '+(link?'jumper':pole==='positive'?'+':'−');
   function at(delta:Point,tolerance:number,spacing:number){
-    if(tray)return {next:moveTray(d,tray,delta),level:a[axis]+delta[axis],guide:undefined,snap:undefined,
-      choice:{id,pole,from:link?.from,index}};
+    if(leg&&run.shared){
+      const result=slideTray(d,leg.tray,leg.section,delta,whole);
+      return {next:result.next,level:a[axis]+delta[axis],guide:undefined,snap:undefined,
+        choice:{id,pole,from:link?.from,index:memberStart(result.next,result.tray,leg.slot)+sectionOf(result.tray,leg.slot,result.section)}};
+    }
     const guide=alignCable(visible,index,delta,targets,tolerance,spacing);
     const level=guide?.level??((a[axis]+b[axis])/2+delta[axis]);
     const points=slideSection(path,index,delta,guide?.level);
@@ -99,5 +121,5 @@ export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number){
       (axis==='x'?p.y===a.y&&points[i+1].y===b.y:p.x===a.x&&points[i+1].x===b.x));
     return {guide,next,level,snap,choice:{id,pole,from:link?.from,index:moved<0?index:moved+1}};
   }
-  return {name,axis,at,tray};
+  return {name,axis,at,tray,whole:whole||!tray?.bends?.length};
 }

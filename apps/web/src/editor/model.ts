@@ -35,7 +35,7 @@ export function equipmentName(d:Pick<Drawing,'equipment'|'ratings'>,kind:keyof t
 export type Anchor=Point & {target?:string;vertex?:number};
 export type Dimension={id:string;kind:'Distance'|'Area'|'Angle';anchors:Anchor[]};
 export type TrayMember={stringId:string;pole:'positive'|'negative';from?:string;to?:string;at:number;reverse:boolean};
-export type CableTray={id:string;name:string;a:Point;b:Point;widthMm:number;heightMm:number;baseCm:number;members:TrayMember[]};
+export type CableTray={id:string;name:string;a:Point;b:Point;bends?:Point[];widthMm:number;heightMm:number;baseCm:number;members:TrayMember[]};
 export type Drawing = { cableTrays?:CableTray[]; numbering?:import('../../../api/src/drawings/numbering').Numbering; engineering?:Engineering; layout?:Accepted; cadHistory?:CadEntry[]; dimensions?:Dimension[];layers?:{id:string;name:string;hidden:boolean}[];groupNames?:Record<string,string>; footprint?:Footprint; site?:string; equipment?:EquipmentSelection; sheet?:Sheet; ratings?:Ratings; climate?:Climate; structures?:Structure[]; roof: Roof; name: string; panels: Panel[]; inverters: Device[]; strings: Circuit[] };
 export const uid = () => crypto.randomUUID();
 export function initialDrawing(blank = false): Drawing {

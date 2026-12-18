@@ -1,15 +1,17 @@
-import {useEffect,useRef,useState,type PointerEvent} from 'react';
+import {useEffect,useRef,useState,type MouseEvent,type PointerEvent} from 'react';
 import {useFrame} from '../cad/useFrame';
-import type {CableTray,Drawing} from '../model';
-import {lane,moveTray} from './trays';
+import type {CableTray,Drawing,Point} from '../model';
+import {lane,trayPoints} from './trays';
+import {memberStart,sectionOf,slideTray,splitTray,trayLength} from './traySections';
 import type {Wiring} from './useWiring';
 import {wireColor} from './wireColors';
 
-type Gesture={t:CableTray;matrix:DOMMatrix;start:DOMPoint;id:number};
+type Gesture={t:CableTray;slot:number;index:number;whole:boolean;matrix:DOMMatrix;start:DOMPoint;id:number};
+const coords=(points:Point[])=>points.map(p=>p.x+','+p.y).join(' ');
 export function TrayOverlay({drawing:d,wire:w,pixel,preview}:{drawing:Drawing;wire:Wiring;pixel:number;preview:(d?:Drawing)=>void}){
   const drag=useRef<Gesture>();
   const render=useFrame();
-  const [draft,paint]=useState<CableTray>();
+  const [draft,paint]=useState<{tray:CableTray;section:number}>();
   const editing=w.tool==='Drag cables';
   const visible=editing||w.tool==='Select';
   function clear(){drag.current=undefined;render.clear();paint(undefined);preview(undefined);}
@@ -18,16 +20,35 @@ export function TrayOverlay({drawing:d,wire:w,pixel,preview}:{drawing:Drawing;wi
     window.addEventListener('keydown',key,true);
     return ()=>{window.removeEventListener('keydown',key,true);preview(undefined);};
   },[editing,d]);
-  function begin(e:PointerEvent<SVGGElement>,t:CableTray){
+  function slotOf(t:CableTray){
+    const chosen=w.section;
+    const slot=t.members.findIndex(m=>m.stringId===chosen?.id&&m.pole===chosen.pole&&m.from===chosen.from);
+    return slot>=0?slot:Math.max(0,t.members.findIndex(m=>m.stringId===w.current?.id));
+  }
+  function choose(t:CableTray,slot:number,section:number,drawing=d){
+    const m=t.members[slot];
+    w.focus(m.stringId);w.pickLink(m.from??'');w.selectPart(m.from?'jumpers':m.pole);
+    w.selectSection({id:m.stringId,pole:m.pole,from:m.from,index:memberStart(drawing,t,slot)+sectionOf(t,slot,section),pinned:true});
+  }
+  function begin(e:PointerEvent<SVGLineElement>,t:CableTray,index:number){
     if(!editing||e.button!==0||!e.isPrimary)return;
     e.stopPropagation();e.preventDefault();
     const svg=e.currentTarget.ownerSVGElement!,matrix=svg.getScreenCTM()!.inverse();
     svg.focus({preventScroll:true});
-    const m=t.members.find(v=>v.stringId===w.current?.id)??t.members[0];
-    w.focus(m.stringId);w.pickLink(m.from??'');w.selectPart(m.from?'jumpers':m.pole);
-    w.selectSection({id:m.stringId,pole:m.pole,from:m.from,index:m.at+1,pinned:true});
-    drag.current={t,matrix,start:new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix),id:e.pointerId};
+    const slot=slotOf(t);
+    choose(t,slot,index);
+    drag.current={t,slot,index,whole:e.shiftKey,matrix,start:new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix),id:e.pointerId};
     e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function split(e:MouseEvent<SVGLineElement>,t:CableTray,index:number){
+    if(!editing)return;
+    e.stopPropagation();
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.ownerSVGElement!.getScreenCTM()!.inverse());
+    const path=trayPoints(t),a=path[index],b=path[index+1],axis=a.x===b.x?'y':'x';
+    try{
+      const result=splitTray(d,t,index,(p[axis]-a[axis])/(b[axis]-a[axis]));
+      if(w.commit(result.next))choose(result.tray,slotOf(t),result.section,result.next);
+    }catch(err){w.message((err as Error).message);}
   }
   function update(e:PointerEvent<SVGGElement>,finish=false){
     const g=drag.current;
@@ -35,34 +56,47 @@ export function TrayOverlay({drawing:d,wire:w,pixel,preview}:{drawing:Drawing;wi
     e.stopPropagation();
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(g.matrix);
     const delta={x:+(p.x-g.start.x).toFixed(1),y:+(p.y-g.start.y).toFixed(1)};
-    const draw=()=>{
+    function draw(){
+      if(!g)return;
       try{
-        const next=moveTray(d,g.t,delta);
-        if(finish){clear();if(next!==d)w.commit(next);}
-        else{preview(next);paint(next.cableTrays?.find(t=>t.id===g.t.id));}
-      }catch(error){clear();w.message((error as Error).message);}
-    };
+        const {next,tray,section}=slideTray(d,g.t,g.index,delta,g.whole);
+        if(finish){
+          clear();
+          if(next!==d&&w.commit(next))choose(tray,g.slot,section,next);
+        }else{preview(next);paint({tray,section});}
+      }catch(error){
+        // A new elbow needs room for both tray edges. Keep tracking while the pointer passes through it.
+        if(finish){clear();w.message((error as Error).message);}
+      }
+    }
     if(finish)draw();else render.paint(draw);
   }
   if(!visible)return null;
   const colors=new Map(d.strings.map((s,i)=>[s.id,wireColor(i)]));
   return <g data-shared-trays="">{d.cableTrays?.map(original=>{
-    const t=draft?.id===original.id?draft:original;
-    const width=t.widthMm/10;
-    return <g key={t.id} aria-label={t.name+' · '+t.members.length+' cables'} cursor={editing?'move':undefined}
-      pointerEvents={editing?'stroke':'none'} onPointerDown={e=>begin(e,original)} onPointerMove={e=>update(e)}
-      onPointerUp={e=>update(e,true)} onPointerCancel={clear} onLostPointerCapture={clear}>
+    const moving=draft?.tray.id===original.id;
+    const t=moving?draft.tray:original,path=trayPoints(t),width=t.widthMm/10;
+    const slot=slotOf(t),m=t.members[slot],choice=w.section;
+    const selected=moving?draft.section:choice?.id===m.stringId&&choice.pole===m.pole&&choice.from===m.from?
+      sectionOf(t,slot,choice.index-memberStart(d,t,slot)):-1;
+    return <g key={t.id} aria-label={t.name+' · '+t.members.length+' cables'} pointerEvents="none"
+      onPointerMove={e=>update(e)} onPointerUp={e=>update(e,true)} onPointerCancel={clear} onLostPointerCapture={clear}>
       <title>{t.name} · {t.widthMm} × {t.heightMm} mm · {t.members.length} cables</title>
-      <line x1={t.a.x} y1={t.a.y} x2={t.b.x} y2={t.b.y} stroke="#9eb3c5" strokeWidth={width}/>
-      <line x1={t.a.x} y1={t.a.y} x2={t.b.x} y2={t.b.y} stroke="#23374b" strokeWidth={width*.89}/>
-      {t.members.map((m,i)=>{
-        const [a,b]=lane(t,i);
-        return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={colors.get(m.stringId)} strokeWidth={2.1}/>;
-      })}
+      <polyline points={coords(path)} stroke="#9eb3c5" strokeWidth={width} fill="none"/>
+      <polyline points={coords(path)} stroke="#23374b" strokeWidth={width*.89} fill="none"/>
+      {t.members.map((member,i)=><polyline key={i} points={coords(lane(t,i))} fill="none"
+        stroke={colors.get(member.stringId)} strokeWidth={2.1}/>)}
       {editing&&<>
-        <text x={(t.a.x+t.b.x)/2} y={(t.a.y+t.b.y)/2-width/2-7*pixel} textAnchor="middle" fontSize={12*pixel}
-          fill="#d4f6ff" stroke="#122237" strokeWidth={4*pixel} paintOrder="stroke" pointerEvents="none">{t.name} · {t.members.length} cables</text>
-        <line data-tray-grip="" x1={t.a.x} y1={t.a.y} x2={t.b.x} y2={t.b.y} stroke="transparent" strokeWidth={Math.max(15*pixel,width)}/>
+        <text x={(path[0].x+path[1].x)/2} y={(path[0].y+path[1].y)/2-width/2-7*pixel} textAnchor="middle" fontSize={12*pixel}
+          fill="#d4f6ff" stroke="#122237" strokeWidth={4*pixel} paintOrder="stroke">{t.name} · {t.members.length} cables · {(trayLength(path)/100).toFixed(2)} m</text>
+        {path.slice(1,-1).map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={4*pixel} stroke="white" fill="#15769f" strokeWidth={pixel}/>)}
+        {path.slice(1).map((b,i)=>{
+          const a=path[i];
+          return <line key={i} data-tray-grip={i} aria-label={t.name+' section '+(i+1)} pointerEvents="stroke"
+            x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={i===selected?'#63edff':'transparent'} strokeOpacity={.28}
+            strokeWidth={Math.max(15*pixel,width)} cursor={path.length===2?'move':a.x===b.x?'ew-resize':'ns-resize'}
+            onPointerDown={e=>begin(e,original,i)} onDoubleClick={e=>split(e,original,i)}/>;
+        })}
       </>}
     </g>;
   })}</g>;

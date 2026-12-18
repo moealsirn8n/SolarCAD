@@ -20,7 +20,7 @@ export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,
   const index=Math.min(choice?.index??0,count-1);
   function select(i:number,index?:number){
     const r=runs[i];
-    pick(r?{id:r.id,pole:r.pole,from:r.link?.from,index:r.shared?.index??index??longestSection(r.path,r.path.length-(r.link?1:2)),pinned:true}:undefined);
+    pick(r?{id:r.id,pole:r.pole,from:r.link?.from,index:index??r.shared?.index??longestSection(r.path,r.path.length-(r.link?1:2)),pinned:true}:undefined);
   }
   function apply(points:typeof run.path){
     try{change(routeDrawing(d,run,points));}
@@ -51,6 +51,6 @@ export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,
         }))} index={index} select={index=>select(slot,index)} apply={apply}/>}
     </>}
     <CableSpacing spacing={spacing} only={run?.id??circuit}/>
-    <small>{run?.shared?'Drag the shared section to move the tray.':run?'Double-click a section to break it here. Drag each part separately.':'Click a cable or choose one above to reach overlapping runs.'} Socket connections stay fixed.</small>
+    <small>{run?.shared?'Drag any tray section to move its cables.':run?'Double-click a section to break it here. Drag each part separately.':'Click a cable or choose one above to reach overlapping runs.'} Socket connections stay fixed.</small>
   </div>;
 }

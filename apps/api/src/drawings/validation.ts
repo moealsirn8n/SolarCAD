@@ -1,3 +1,4 @@
+import {lane,samePoint,trayError} from './trayGeometry';
 import {minMountHeight,maxMountHeight} from './mounting';
 import {maxTrackers} from '../projects/equipment-types';
 import {panelLimit} from './spatial';
@@ -61,7 +62,7 @@ const accepted=z.object({id,version:z.int().nonnegative(),option:z.int().min(0).
   approximate:z.boolean(),limit:z.int(),checks:z.int(),tries:z.int(),limited:z.boolean()});
 const trayPoint=z.object({x:position,y:position});
 const cableTray=z.object({
-  id,name:title,a:trayPoint,b:trayPoint,widthMm:z.number().min(60).max(2000),heightMm:z.number().min(40).max(1000),
+  id,name:title,a:trayPoint,b:trayPoint,bends:z.array(trayPoint).max(60).optional(),widthMm:z.number().min(60).max(2000),heightMm:z.number().min(40).max(1000),
   baseCm:z.number().min(0).max(1000),
   members:z.array(z.object({stringId:id,pole:z.enum(['positive','negative']),from:id.optional(),to:id.optional(),
     at:z.int().min(1).max(61),reverse:z.boolean()})).min(1).max(32)
@@ -111,14 +112,16 @@ export function validateSave(raw:unknown){
     const mounted=new Map(doc.panels.map(p=>[p.id,p.structureId]));
     const circuits=new Map(doc.strings.map(s=>[s.id,s]));
     for(const tray of doc.cableTrays??[]){
-      if((tray.a.x!==tray.b.x&&tray.a.y!==tray.b.y)||Math.hypot(tray.a.x-tray.b.x,tray.a.y-tray.b.y)<1||
+      if(trayError(tray)||
          tray.widthMm<30*tray.members.length+20)throw new BadRequestException('Invalid cable tray dimensions');
-      for(const member of tray.members){
+      for(const [slot,member] of tray.members.entries()){
         const s=circuits.get(member.stringId);
         const {from,to,pole,at}=member;
         const key=member.stringId+'/'+(from??pole);
         const bends=from?s?.jumpers?.find(j=>j.from===from&&j.to===to)?.points:s?.[pole];
-        if(!s||!bends||at+2>=bends.length||assignedRuns.has(key)||
+        const route=lane(tray,slot);
+        if(!s||!bends||at+route.length>=bends.length||assignedRuns.has(key)||
+          route.some((p,i)=>!samePoint(p,bends[at+i]))||
           (from?pole!=='positive'||!to||!mounted.get(from)||!mounted.get(to)||mounted.get(from)===mounted.get(to):
             !!to||!s.inverter||!mounted.get(s.panels[pole==='positive'?s.panels.length-1:0])))
           throw new BadRequestException('Invalid shared cable tray membership');

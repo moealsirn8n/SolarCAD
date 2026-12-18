@@ -23,9 +23,17 @@ Dragging a locked member in 2D or 3D, or using an exact offset, moves the whole 
 
 In **Electrical Design → Edit cable** or **3D → Edit cables**, choose a **DC cable** and a straight **Cable section**. Click **Share cable tray**, check each cable to include, set the width and side height in millimeters and the base elevation above the roof in centimeters. Click **Create tray**.
 
-Drag the channel in either editing view to move the shared section and adjust the approaches to its fixed connections. Use **Update tray** to change membership or dimensions. To reroute a cable independently, uncheck it and update the tray. **Remove tray · keep cables** leaves the cable routes in place.
+To route around equipment in either view, click the tray or pick a **Tray section** by number, direction and length.
 
-Each eligible lead or link can use one straight shared section. The picker includes leads from mounted panels to inverters and links between different structures. Links within the same structure keep their original routing. The model uses 30 mm spacing between cable centers in the shared section for visibility. Tray width limits in the editor are for display. Verify the installation requirements separately.
+- Double-click along the tray to split it at the pointer. **Add bend** splits the selected section at its midpoint. The sections stay straight until you drag one. Repeat wherever another turn is needed.
+- **Add bypass** creates a rectangular detour in the middle third of the selected section. Drag the middle run to set the depth. Drag the two side runs to adjust the width.
+- Pull a horizontal section up or down on the plan, or a vertical section left or right. The connected sections lengthen or shorten, and the cables follow the turns together. Use **Top** in 3D for a direct plan view.
+- **Shift-drag** moves the entire tray with its bends. A straight tray also moves as a unit with a regular drag. **Esc** cancels a drag and **Undo** restores the previous route after release.
+- **Remove bend** removes the bend after the selected section, or the preceding bend on the last section. Leave enough space for the inner edge of the corner. An invalid edit leaves the last committed route intact.
+
+Use **Update tray** to change membership or dimensions. To reroute a cable independently, uncheck it and update the tray. **Remove tray · keep cables** leaves the cable routes in place.
+
+Each eligible lead or link can use one shared tray with multiple sections. The shared length measures the tray centerline in plan. Individual 3D cable lengths include offsets, elevation changes and terminal drops. The saved approach points and tray bends share the existing limit of 64 points per inverter lead and 32 per panel link. The picker includes leads from mounted panels to inverters and links between different structures. Links within the same structure keep their original routing. The model uses 30 mm spacing between cable centers in the shared section for visibility. Tray width limits in the editor are for display. Verify the installation requirements separately.
 
 ## Route a lead beside another cable
 

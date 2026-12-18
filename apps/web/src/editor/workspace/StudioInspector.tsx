@@ -86,8 +86,8 @@ export function StudioInspector({drawing:d,wire:w,tool,free,readOnly,quick,place
     .find(p=>!d.strings.some(s=>s.inverter===p.id&&s.mppt===p.mppt&&(s.port??1)===p.slot));
   return <section className="studio-tool-info">
     {cable?title('cable','Edit cable','C'):title('connect','Inverter','I')}
-    <p>{cable?(w.insertBend?'Drag a cable to add a bend. Double-click a square to remove it.':'Drag beside another cable to snap parallel. Hold Alt while moving for free placement.'):tool==='Inverter'?'Click on the plan to place an inverter.':'Choose a string, then select an available MPPT input.'}</p>
-    {cable&&!readOnly&&<CableSpacing spacing={w.spacing} only={current?.id}/>}
+    <p>{cable?(w.tray?'Drag a tray section with its cables. Double-click to add a bend.':w.insertBend?'Drag a cable to add a bend. Double-click a square to remove it.':'Drag beside another cable to snap parallel. Hold Alt while moving for free placement.'):tool==='Inverter'?'Click on the plan to place an inverter.':'Choose a string, then select an available MPPT input.'}</p>
+    {cable&&!w.tray&&!readOnly&&<CableSpacing spacing={w.spacing} only={current?.id}/>}
     {!!d.strings.length&&<label>Selected string<select value={current?.id??''} onChange={e=>w.focus(e.target.value)}>
       <option value="" disabled>Choose string</option>{d.strings.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
     {current&&<>
@@ -96,16 +96,16 @@ export function StudioInspector({drawing:d,wire:w,tool,free,readOnly,quick,place
           <option value="all">All cables</option><option value="positive">Positive + only</option>
           <option value="negative">Negative − only</option><option value="jumpers">Panel links only</option>
         </select></label>
-        <div className="studio-actions"><button aria-pressed={!w.insertBend} onClick={()=>w.setInsertBend(false)}>Move section</button>
-          <button aria-pressed={w.insertBend} onClick={()=>w.setInsertBend(true)}>Add bend</button></div>
+        {!w.tray&&<div className="studio-actions"><button aria-pressed={!w.insertBend} onClick={()=>w.setInsertBend(false)}>Move section</button>
+          <button aria-pressed={w.insertBend} onClick={()=>w.setInsertBend(true)}>Add bend</button></div>}
         {!readOnly&&<PlanRoute drawing={d} wire={w} compact/>}
-        {!readOnly&&current.inverter&&part!=='jumpers'&&<CableMoves d={d} w={w}/>}
+        {!readOnly&&!w.tray&&current.inverter&&part!=='jumpers'&&<CableMoves d={d} w={w}/>}
       </>}
       <div className="studio-fact">Modules <b>{current.panels.length}</b></div>
       <div className="studio-fact">DC capacity <b>{kw(current.panels,d).toFixed(2)} kWp</b></div>
       <div className="studio-fact">Connected to <b>{current.inverter?'INV-'+(1+d.inverters.findIndex(v=>v.id===current.inverter))+' · MPPT '+current.mppt+(current.port?' / P'+current.port:''):'Unassigned'}</b></div>
       {!readOnly&&available&&<button className="studio-action" onClick={()=>w.assign(available.id,available.mppt,undefined,current,available.slot)}><StudioIcon name="bolt"/>Connect to free MPPT</button>}
-      {!readOnly&&cable&&<button disabled={resetDisabled}
+      {!readOnly&&cable&&!w.tray&&<button disabled={resetDisabled}
         onClick={()=>{w.pickLink('');w.patch(current,part==='all'?{positive:undefined,negative:undefined,jumpers:undefined}:{[part]:undefined})}}>
         {part==='all'?'Reset all cables':part==='jumpers'?'Reset panel links':'Reset '+part+' cable'}</button>}
       {!readOnly&&current.inverter&&<div className="studio-actions">{!cable&&<button className="studio-action" onClick={editCable}>Edit path</button>}
