@@ -12,12 +12,24 @@ export function routeFor(s:Circuit,a:Panel,b:Panel,index:number,preview?:Point[]
 
 const horizontal=(a:Point,b:Point)=>Math.abs(b.x-a.x)>=Math.abs(b.y-a.y);
 
+// Split without changing the route or the electrical connection. The selected
+// portion can then be pulled aside while its neighbours stay anchored.
+export function splitSection(path:Point[],index:number,fractions:number[],visible=path){
+  const a=visible[index],b=visible[index+1];
+  const breaks=fractions.map(t=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}));
+  return [...path.slice(1,index+1),...breaks,...path.slice(index+1,-1)];
+}
+
 // Work from the pointer-down path on every frame. The first and last points are fixed contacts.
 export function slideSection(path:Point[],index:number,delta:Point,snapped?:number){
   const a=path[index],b=path[index+1];
   const axis=horizontal(a,b)?'y':'x';
   const level=snapped??((a[axis]+b[axis])/2+delta[axis]);
-  const before=path.slice(0,Math.max(index,1)),after=path.slice(Math.min(index+2,path.length-1));
+  // Collinear neighbours are user breaks. Keep their ends in place and add
+  // perpendicular legs instead of stretching the neighbouring run diagonally.
+  const keepA=index===0||path[index-1][axis]===a[axis];
+  const keepB=index+2===path.length||path[index+2][axis]===b[axis];
+  const before=path.slice(0,index+Number(keepA)),after=path.slice(index+2-Number(keepB));
   return distinct([...before,{...a,[axis]:level},{...b,[axis]:level},...after]).slice(1,-1);
 }
 

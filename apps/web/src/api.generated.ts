@@ -1644,6 +1644,7 @@ export interface components {
                 /** @enum {string} */
                 plane?: "front" | "back";
                 showGaps?: boolean;
+                positionLocked?: boolean;
                 /** Format: uuid */
                 id: string;
                 x: number;

@@ -20,7 +20,7 @@ const gap=z.number().min(0).max(10000);
 const extent=z.number().positive().max(20000);
 const clearanceCm=z.number().min(minMountHeight).max(maxMountHeight).optional();
 const structure=z.object({
-  clearanceCm,plane:z.enum(['front','back']).optional(),showGaps:z.boolean().optional(),
+  clearanceCm,plane:z.enum(['front','back']).optional(),showGaps:z.boolean().optional(),positionLocked:z.boolean().optional(),
   id,x:position,y:position,w:extent,h:extent,name:z.string().trim().min(1).max(60),kind:z.string().trim().min(1).max(60),
   tilt:z.number().min(0).max(90),azimuth:z.number().min(0).max(360),columns:z.number().int().min(1).max(100),
   gapX:gap,gapY:gap,edge:gap,landscape:z.boolean(),panelsLocked:z.boolean()

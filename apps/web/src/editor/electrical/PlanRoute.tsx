@@ -1,10 +1,12 @@
-import {useMemo} from 'react';
+import {lazy,Suspense,useMemo} from 'react';
 import type {Drawing} from '../model';
 import {CableSection} from './CableSection';
 import {cardLead} from './inverterCard';
 import {longestSection,routeFor} from './cablePaths';
 import {lead,poles,type Pole} from './wiring';
 import type {Wiring} from './useWiring';
+
+const PlanLengths=lazy(()=>import('../studies/RouteLengths'));
 
 type Route={key:string;name:string;pole:Pole;path:ReturnType<typeof lead>;from?:string;to?:string};
 
@@ -50,7 +52,8 @@ export function PlanRoute({drawing:d,wire:w,compact=false}:{drawing:Drawing;wire
         {options.map(r=><option key={r.key} value={r.key}>{r.name}</option>)}
       </select>
     </label>}
-    {route&&<CableSection key={route.key} path={route.path} index={index} spacing={w.spacing.cm}
+    {route&&<Suspense fallback={null}><PlanLengths d={d} id={s.id} pole={route.pole} from={route.from}/></Suspense>}
+    {route&&<CableSection limit={route.from?32:64} key={route.key} path={route.path} index={index} spacing={w.spacing.cm}
       neighbors={all.filter(r=>r!==route&&(!!route.from||!r.from))}
       select={index=>w.selectSection({id:s.id,pole:route.pole,from:route.from,index,pinned:pick?.pinned})}
       apply={points=>route.from&&route.to?w.jumperRoute(s,route.from,route.to,points):w.route(route.pole,points,s)}/>}

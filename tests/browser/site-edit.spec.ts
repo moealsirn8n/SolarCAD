@@ -186,6 +186,79 @@ test('pick an overlapping DC lead by name in 3D and switch strings by clicking a
   expect(saved.strings[1].positive[2]).toEqual({x:600,y:367});
 });
 
+test('tray crossings stay distinct from links on the same structure when routing',async({page})=>{
+  const structures=[60,560].map((x,i)=>({id:randomUUID(),name:'Frame '+(i+1),x,y:100,w:320,h:200,kind:'Roof mount',
+    tilt:0,azimuth:180,clearanceCm:75,columns:3,edge:0,gapX:10,gapY:10,landscape:false,panelsLocked:true}));
+  const panels=structures.flatMap(s=>[0,220].map(dx=>({id:randomUUID(),x:s.x+dx,y:s.y,landscape:false,structureId:s.id})));
+  const strings=[{id:randomUUID(),name:'East',panels:panels.map(p=>p.id),inverter:null,mppt:1}];
+  const {button,save}=await site(page,{structures,panels,strings,inverters:[]});
+  await button('Edit cables').click();
+  const cable=page.getByLabel('DC cable',{exact:true});
+  await cable.selectOption({label:'East · Link 1'});
+  await expect(page.getByText('Panel link · Under modules')).toBeVisible();
+  const length=page.locator('.route-lengths strong');
+  const first=await length.innerText();
+  await cable.selectOption({label:'East · Link 2'});
+  await expect(page.getByText('Cable tray · Between structures')).toBeVisible();
+  const crossing=parseFloat(await length.innerText());
+  await button('Break twice').click();
+  await page.getByLabel('Y position (cm)',{exact:true}).fill('325');
+  await button('Set position').click();
+  expect(parseFloat(await length.innerText())).toBeGreaterThan(crossing);
+  await cable.selectOption({label:'East · Link 1'});
+  await expect(length).toHaveText(first);
+  const saved=await save();
+  expect(saved.strings[0].jumpers).toHaveLength(1);
+  expect(saved.strings[0].jumpers[0]).toMatchObject({from:panels[1].id,to:panels[2].id});
+  expect(saved.structures).toEqual(structures);
+});
+
+test('break a lead repeatedly, drag a bypass and check the modelled length in both views',async({page})=>{
+  const data=cables();
+  const frame={id:randomUUID(),name:'Frame',kind:'Roof mount',x:80,y:80,w:100,h:200,
+    tilt:0,azimuth:180,clearanceCm:80,columns:1,edge:0,gapX:10,gapY:10,landscape:false,panelsLocked:true};
+  const panels=[{...data.panels[0],structureId:frame.id},data.panels[1]];
+  const {button,drag,xy,save}=await site(page,{...data,panels,structures:[frame]});
+  await button('Edit cables').click();
+  const cable=page.getByLabel('DC cable',{exact:true});
+  const section=page.getByLabel('Cable section',{exact:true});
+  await cable.selectOption({label:'String 1 · Positive +'});
+  await section.selectOption('2');
+  const length=page.locator('.route-lengths strong');
+  await expect(page.getByText('Cable tray · To inverter')).toBeVisible();
+  const before=parseFloat((await length.innerText())!);
+  const count=await section.locator('option').count();
+  await page.mouse.dblclick(...xy(325,300));
+  await expect(section.locator('option')).toHaveCount(count+1);
+  await expect(section).toHaveValue('3');
+  await expect(length).toHaveText(before.toFixed(3)+' m');
+  await page.mouse.dblclick(...xy(495,300));
+  await expect(section.locator('option')).toHaveCount(count+2);
+  await page.keyboard.down('Alt');
+  await drag(410,300,410,245);await page.mouse.up();
+  await page.keyboard.up('Alt');
+  const y=page.getByLabel('Y position (cm)',{exact:true});
+  await y.fill('240');await button('Set position').click();
+  await expect(length).toHaveText((before+1.2).toFixed(3)+' m');
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  await cable.selectOption({label:'String 1 · Positive +'});
+  await expect(length).toHaveText((before+1.2).toFixed(3)+' m');
+  await section.selectOption('4');
+  await button('Break twice').click();
+  await expect(section).toHaveValue('5');
+  await y.fill('200');await button('Set position').click();
+  await expect(length).toHaveText((before+2).toFixed(3)+' m');
+  await button('Undo').click();
+  await expect(length).toHaveText((before+1.2).toFixed(3)+' m');
+  await button('Redo').click();
+  const saved=await save();
+  const points=saved.strings[0].positive;
+  expect(points).toHaveLength(data.strings[0].positive.length+8);
+  for(let i=1;i<points.length;i++)expect(points[i].x===points[i-1].x||points[i].y===points[i-1].y).toBe(true);
+  expect(saved.strings[1]).toEqual(data.strings[1]);
+  expect(saved.inverters).toEqual(data.inverters);
+});
+
 test('3D cable drag spaces parallel runs in X and Y with Alt bypass and fixed ports',async({page})=>{
   const drawing=cables(),{button,drag,save,xy}=await site(page,drawing);
   await button('Edit cables').click();

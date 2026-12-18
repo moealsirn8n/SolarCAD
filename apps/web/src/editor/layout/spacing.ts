@@ -69,6 +69,7 @@ function relocate(d:Drawing,positions:Map<string,Point>){
     const p=positions.get(s.id);
     if(!p)continue;
     const delta={x:+(p.x-s.x).toFixed(7),y:+(p.y-s.y).toFixed(7)};
+    if(s.positionLocked&&(delta.x||delta.y))throw Error('Unlock the structure position before moving it.');
     if(delta.x||delta.y)next=moveObjects(next,[s.id],delta);
   }
   if(next===d)return d;

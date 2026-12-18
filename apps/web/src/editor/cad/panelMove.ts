@@ -1,4 +1,4 @@
-import {uid,type Drawing,type Point,type Panel,type Structure} from '../model';
+import {uid,fixedFrame,type Drawing,type Point,type Panel,type Structure} from '../model';
 import {bounds,checkEdit,expand} from './cad';
 import {cablePlan} from '../electrical/moveCables';
 
@@ -32,6 +32,7 @@ export function preparePanelMove(d:Drawing,selected:string[]){
   const panels=movingPanels(d,selected);
   const ids=new Set(panels.map(p=>p.id));
   if(!ids.size)throw Error('Select panels to move.');
+  if(fixedFrame(d,ids))throw Error('Unlock the structure position before moving it.');
   if(panels.some(p=>p.locked))throw Error('Unlock the selected panels before moving them.');
   const frames=new Set<string>(),remount=new Map<string,string>();
   const members=new Map<string,Panel[]>();

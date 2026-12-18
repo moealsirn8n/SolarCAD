@@ -172,6 +172,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     if(!e.isPrimary||pointer.current!==undefined||drag.current||!resizeRoof)return;
     const matrix=ref.current!.getScreenCTM()!.inverse(),start=point(e.clientX,e.clientY,matrix);
     const ids=[grip.frame],motion=prepareObjectMove(drawing,ids);
+    if(motion.fixed)return;
     const frames=frameDrag(drawing,motion.moving,grip);
     drag.current={start,camera,ids,pan:false,box:false,add:false,toggle:false,matrix,motion,frames,grip};
     pointer.current=e.pointerId;
@@ -226,6 +227,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     if (!pan && !box) select(ids);
     if (!pan && !box && (toggle || e.shiftKey || equipment(drawing).some(p=>p.locked && ids.includes(p.id)))) return;
     const motion=pan||box?undefined:prepareObjectMove(drawing,ids);
+    if(motion?.fixed)return;
     const frames=motion&&!electrical&&resizeRoof?frameDrag(drawing,motion.moving):undefined;
     drag.current={start,camera,ids,pan,box,add:e.shiftKey,toggle,matrix,motion,frames};
     pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);
@@ -380,7 +382,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
       return <g key={s.id} data-object={s.id} aria-label={s.name}>
         <rect x={s.x} y={s.y} width={s.w} height={s.h} fill={ink} fillOpacity=".09" stroke={ink} strokeWidth={active?6:4}/>
         {s.edge>0&&<rect x={s.x+s.edge} y={s.y+s.edge} width={Math.max(0,s.w-2*s.edge)} height={Math.max(0,s.h-2*s.edge)} fill="none" stroke={ink} strokeDasharray="8 5" strokeWidth="2"/>}
-        <text x={s.x} y={s.y-9} fill={ink} fontWeight="600" fontSize="19">{s.name} · {s.plane?'One plane '+Number(s.tilt.toFixed(2))+'°':scene.panels.some(p=>p.structureId===s.id&&p.inclination)?'Row tilt':s.tilt+'° / '+s.azimuth+'°'}{s.panelsLocked?' · Locked':''}</text>
+        <text x={s.x} y={s.y-9} fill={ink} fontWeight="600" fontSize="19">{s.name} · {s.plane?'One plane '+Number(s.tilt.toFixed(2))+'°':scene.panels.some(p=>p.structureId===s.id&&p.inclination)?'Row tilt':s.tilt+'° / '+s.azimuth+'°'}{s.positionLocked?' · Position locked':s.panelsLocked?' · Attached':''}</text>
       </g>;
     })}
     {modules&&blocks.map(block=>

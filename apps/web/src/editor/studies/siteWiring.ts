@@ -4,10 +4,11 @@ import {dimensions,type Drawing,type Point,type Panel} from '../model';
 import {cardLead} from '../electrical/inverterCard';
 import {routeFor} from '../electrical/cablePaths';
 import {poles,sockets,type Pole} from '../electrical/wiring';
+import {deckPoint} from './deckPoint';
 import {wireColor} from '../electrical/wireColors';
 
 const vec=(p:{x:number;y:number;z:number})=>new T.Vector3(p.x,p.y,p.z);
-export type Run={syntheticEntry?:boolean;points:T.Vector3[];color:string;id:string;pole:Pole;path:Point[];link?:{from:string;to:string}};
+export type Run={syntheticEntry?:boolean;tray:boolean;plan:Point[];sections:T.Vector3[];points:T.Vector3[];color:string;id:string;pole:Pole;path:Point[];link?:{from:string;to:string}};
 
 // Map the drawn terminal and nearby bends to the actual underside, including reversed rows.
 function underside(p:Panel,m:Module3D,q:Point){
@@ -27,6 +28,36 @@ export function socketPosition(count:number,row:number,pole:Pole){
   return new T.Vector3((row-(count-1)/2+(pole==='positive'?.24:-.24))*pitch,-.13,.315);
 }
 
+export function routeLength(points:T.Vector3[]){
+  let length=0;
+  for(let i=1;i<points.length;i++)length+=points[i].distanceTo(points[i-1]);
+  return length;
+}
+
+// The editable sections correspond one-to-one to the plan. The physical
+// centreline also includes risers, tilt offsets and the cabinet termination.
+function trayRun(m:Scene,path:Point[],from:T.Vector3,to:T.Vector3){
+  const sections=path.map(p=>{
+    const foot=deckPoint(p,m.solids);
+    foot.z+=.055;
+    return foot;
+  });
+  function riser(end:T.Vector3,foot:T.Vector3){
+    return [end,new T.Vector3(end.x,end.y,foot.z),new T.Vector3(foot.x,end.y,foot.z)];
+  }
+  const points=[...riser(from,sections[0]),...sections,...riser(to,sections.at(-1)!).reverse()]
+    .filter((p,i,list)=>!i||p.distanceToSquared(list[i-1])>1e-14);
+  return {tray:true,sections,points};
+}
+
+// An unmounted panel keeps its original direct lead and cabinet approach.
+function directLead(path:Point[],from:T.Vector3,to:T.Vector3,approach:number,z:number,p:Panel,face:Module3D){
+  const points=path.map((q,i)=>!i?from:i===1&&near(p,q)?underside(p,face,q):new T.Vector3(q.x/100,-q.y/100,z));
+  points.push(new T.Vector3(points.at(-1)!.x,approach,z),new T.Vector3(to.x,approach,z),
+    new T.Vector3(to.x,to.y,z),to);
+  return {tray:false,sections:points,points};
+}
+
 export function siteRuns(d:Drawing,m:Scene,only=''){
   const panels=new Map(d.panels.map(p=>[p.id,p]));
   const faces=new Map(m.panels.map(p=>[p.id,p]));
@@ -43,7 +74,11 @@ export function siteRuns(d:Drawing,m:Scene,only=''){
       const from=on(a,route[0]),to=on(b,route.at(-1)!);
       const points=route.map((q,k)=>k===0?from:k===route.length-1?to:
         near(a,q)?on(a,q):near(b,q)?on(b,q):new T.Vector3(q.x/100,-q.y/100,(from.z+to.z)/2));
-      runs.push({points,color,id:s.id,pole:'positive',path:route,link:{from:a.id,to:b.id}});
+      // Only crossings between two mounted frames use a tray. Preserve the
+      // existing underside path for every same-frame and free-panel jumper.
+      const crossing=a.structureId&&b.structureId&&a.structureId!==b.structureId;
+      const geometry=crossing?trayRun(m,route,from,to):{tray:false,sections:points,points};
+      runs.push({...geometry,color,id:s.id,pole:'positive',plan:route,path:route,link:{from:a.id,to:b.id}});
     }
     const device=s.inverter&&devices.get(s.inverter);
     if(!device)return;
@@ -58,7 +93,6 @@ export function siteRuns(d:Drawing,m:Scene,only=''){
       const from=on(p,route[0]);
       // The plan symbol has stacked sockets. The cabinet has a horizontal gland plate.
       // Give each pole its own approach to the cabinet instead of doubling back along the card.
-      const z=inv.center.z+(pole==='positive'?.155:.095);
       const lane=row*2+Number(pole==='positive'),count=inputs.length*2;
       const pitch=Math.min(.103,.92/count);
       const right=from.x<inv.center.x;
@@ -82,65 +116,123 @@ export function siteRuns(d:Drawing,m:Scene,only=''){
         if(!p.landscape)path.push(route[1]);
         path.push({x:path.at(-1)!.x,y},{x,y});
       }
-      const points=path.map((q,i)=>!i?from:i===1&&near(p,q)?on(p,q):new T.Vector3(q.x/100,-q.y/100,z));
-      path.push(entry??{x:path.at(-1)!.x,y:port.y},port);
-      points.push(new T.Vector3(points.at(-1)!.x,approach,z),new T.Vector3(to.x,approach,z),
-        new T.Vector3(to.x,to.y,z),to);
-      runs.push({points,color,path,id:s.id,pole,syntheticEntry:!!custom?.length&&!entry});
+      const end=entry??{x:path.at(-1)!.x,y:port.y};
+      const geometry=p.structureId?
+        trayRun(m,[...path,{x:end.x,y:-approach*100},{x:to.x*100,y:-approach*100},{x:to.x*100,y:-to.y*100}],from,to):
+        directLead(path,from,to,approach,inv.center.z+(pole==='positive'?.155:.095),p,faces.get(p.id)!);
+      path.push(end,port);
+      runs.push({...geometry,color,plan:route,path,id:s.id,pole,syntheticEntry:!!custom?.length&&!entry});
     }
   });
   return runs;
 }
 
-// Two instanced draws plus a translucent pass behind panels keep dense arrays readable.
-// Wiring is a display layer, excluded from solar calculations, shadow casting and object picking.
-export function siteWiring(d:Drawing,m:Scene,only=''){
-  const group=new T.Group();
-  const runs=siteRuns(d,m,only);
-  // A moving link can gain two elbows as its ends leave alignment.
-  const size=runs.reduce((n,r)=>n+r.points.length+4,0);
-  if(!size)return {runs,object:group,update:(_d:Drawing,_m:Scene)=>{}};
-  const tubes=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,8),new T.MeshBasicMaterial(),size);
-  const joints=new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial(),size);
+// Open steel channels. The base sits under the cable, with a raised lip on
+// either side. Rotate the channel upright on the vertical drops too.
+function trayMesh(size:number){
+  const section=new T.Shape();
+  section.moveTo(-.044,-.023);
+  for(const [x,y] of [[.044,-.023],[.044,.019],[.036,.019],[.036,-.016],[-.036,-.016],[-.036,.019],[-.044,.019]])
+    section.lineTo(x,y);
+  section.closePath();
+  const shape=new T.ExtrudeGeometry(section,{depth:1,bevelEnabled:false});
+  shape.translate(0,0,-.5);
+  // A darker bed keeps the coloured conductor legible between the silver edges.
+  const vertices=shape.getAttribute('position'),colors=new Float32Array(vertices.count*3);
+  const bed=new T.Color(0x46596c),steel=new T.Color(0xb3c5d3);
+  for(let i=0;i<vertices.count;i++){
+    (vertices.getY(i)<-.014?bed:steel).toArray(colors,3*i);
+  }
+  shape.setAttribute('color',new T.BufferAttribute(colors,3));
+  const mesh=new T.InstancedMesh(shape,new T.MeshStandardMaterial({vertexColors:true,metalness:.22,roughness:.6}),size);
+  mesh.name='DC cable trays';
+  mesh.frustumCulled=false;
+  const matrix=new T.Matrix4(),across=new T.Vector3(),up=new T.Vector3();
+  function place(index:number,mid:T.Vector3,dir:T.Vector3,length:number){
+    if(Math.abs(dir.z)>.999)across.set(1,0,0);
+    else across.set(-dir.y,dir.x,0).normalize();
+    up.crossVectors(dir,across).normalize();
+    matrix.makeBasis(across,up,dir).scale(new T.Vector3(1,1,length+.006)).setPosition(mid);
+    mesh.setMatrixAt(index,matrix);
+  }
+  return {mesh,place};
+}
+
+// Share transform and colour buffers with the hidden-line pass. Tray wiring
+// behind a cabinet or module is dimmed more than the usual panel jumpers.
+function wireLayer(group:T.Group,size:number,tray:boolean){
+  function pair(geometry:T.BufferGeometry){
+    const mesh=new T.InstancedMesh(geometry,new T.MeshBasicMaterial(),size);
+    const ghost=new T.InstancedMesh(geometry,new T.MeshBasicMaterial({
+      transparent:true,opacity:tray?.28:.82,depthFunc:T.GreaterDepth,depthWrite:false
+    }),0);
+    ghost.instanceMatrix=mesh.instanceMatrix;
+    mesh.frustumCulled=false;ghost.frustumCulled=false;
+    group.add(mesh,ghost);
+    return {mesh,update(count:number){
+      mesh.count=ghost.count=count;
+      mesh.instanceMatrix.needsUpdate=true;
+      ghost.instanceColor=mesh.instanceColor;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    }};
+  }
+  const tubes=pair(new T.CylinderGeometry(1,1,1,8));
+  const joints=pair(new T.SphereGeometry(1,8,6));
+  const channel=tray?trayMesh(size):undefined;
+  if(channel)group.add(channel.mesh);
   const axis=new T.Vector3(0,1,0),rotation=new T.Quaternion(),matrix=new T.Matrix4();
-  function draw(runs:Run[]){
+  const radius=tray?.013:.019;
+  return (runs:Run[])=>{
     let lines=0,dots=0;
     for(const {points,color} of runs){
       const ink=new T.Color(color);
       for(const [i,b] of points.entries()){
         const end=!i||i===points.length-1;
-        const r=end?.036:.019;
-        joints.setMatrixAt(dots,matrix.makeScale(r,r,r).setPosition(b));
-        joints.setColorAt(dots++,ink);
+        const r=end?(tray?.025:.036):radius;
+        joints.mesh.setMatrixAt(dots,matrix.makeScale(r,r,r).setPosition(b));
+        joints.mesh.setColorAt(dots++,ink);
         if(!i)continue;
         const a=points[i-1],delta=b.clone().sub(a),length=delta.length();
         if(length<1e-5)continue;
         rotation.setFromUnitVectors(axis,delta.normalize());
-        tubes.setMatrixAt(lines,matrix.compose(a.clone().lerp(b,.5),rotation,new T.Vector3(.019,length,.019)));
-        tubes.setColorAt(lines++,ink);
+        const mid=a.clone().lerp(b,.5);
+        channel?.place(lines,mid,delta,length);
+        tubes.mesh.setMatrixAt(lines,matrix.compose(mid,rotation,new T.Vector3(radius,length,radius)));
+        tubes.mesh.setColorAt(lines++,ink);
       }
     }
-    tubes.count=lines;joints.count=dots;
-    for(const mesh of [tubes,joints]){
-      mesh.instanceMatrix.needsUpdate=true;
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-    }
+    if(channel){channel.mesh.count=lines;channel.mesh.instanceMatrix.needsUpdate=true;}
+    tubes.update(lines);joints.update(dots);
+  };
+}
+
+// Wiring is a display layer, excluded from solar calculations and shadow casting.
+export function siteWiring(d:Drawing,m:Scene,only=''){
+  const group=new T.Group();
+  const runs=siteRuns(d,m,only);
+  function layer(tray:boolean){
+    let capacity=0,paint:ReturnType<typeof wireLayer>|undefined;
+    const root=new T.Group();
+    group.add(root);
+    return (all:Run[])=>{
+      const list=all.filter(r=>r.tray===tray);
+      const count=list.reduce((n,r)=>n+r.points.length,0);
+      // A live drag can add elbows or turn a link into a crossing.
+      if(count>capacity){
+        for(const mesh of root.children as T.InstancedMesh<T.BufferGeometry,T.Material>[]){
+          mesh.dispose();mesh.material.dispose();mesh.geometry.dispose();
+        }
+        root.clear();
+        capacity=count+Math.max(12,list.length*2);
+        paint=wireLayer(root,capacity,tray);
+      }
+      paint?.(list);
+    };
   }
-  draw(runs);
-  for(const mesh of [tubes,joints]){
-    const behind=new T.InstancedMesh(mesh.geometry,new T.MeshBasicMaterial({
-      transparent:true,opacity:.82,depthFunc:T.GreaterDepth,depthWrite:false
-    }),mesh.count);
-    behind.instanceMatrix=mesh.instanceMatrix;
-    behind.instanceColor=mesh.instanceColor;
-    mesh.frustumCulled=false;behind.frustumCulled=false;
-    group.add(mesh,behind);
-  }
+  const links=layer(false),trays=layer(true);
+  links(runs);trays(runs);
   return {runs,object:group,update(next:Drawing,scene:Scene){
-    draw(siteRuns(next,scene,only));
-    for(const [i,mesh] of [tubes,joints].entries()){
-      const ghost=group.children[i*2+1] as T.InstancedMesh;
-      ghost.count=mesh.count;ghost.instanceColor=mesh.instanceColor;
-    }
+    const preview=siteRuns(next,scene,only);
+    links(preview);trays(preview);
   }};
 }

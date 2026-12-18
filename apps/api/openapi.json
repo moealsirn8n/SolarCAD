@@ -7081,6 +7081,9 @@
                 "showGaps": {
                   "type": "boolean"
                 },
+                "positionLocked": {
+                  "type": "boolean"
+                },
                 "id": {
                   "type": "string",
                   "format": "uuid",

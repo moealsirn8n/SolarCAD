@@ -1,15 +1,15 @@
 import * as T from 'three';
-import {prepareObjectMove,type Drawing,type Point} from '../model';
+import {fixedFrame,prepareObjectMove,type Drawing,type Point} from '../model';
 import {checkEdit} from '../cad/cad';
 import {frameDrag,type FramePreview,type Grip} from '../layout/frameDrag';
-import {deckPoint} from './SiteDimensions';
+import {deckPoint} from './deckPoint';
 import type {Scene} from '../../../../api/src/drawings/solar';
 import {preparePanelMove} from '../cad/panelMove';
 import type {Spacing} from '../electrical/CableSpacing';
 import type {Alignment} from '../electrical/cableSnap';
 import {siteRuns,type Run} from './siteWiring';
 import type {CableChoice} from '../electrical/CableSection';
-import {matches,pickCable,prepareCableMove,projectPoint} from './cableDrag';
+import {breakAt,matches,pickCable,prepareCableMove,projectPoint} from './cableDrag';
 
 export type DragProps={
   choice?:CableChoice;pick:(choice?:CableChoice)=>void;
@@ -67,7 +67,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     const i=Math.min(choice.index,run.path.length-(run.link?2:3));
     if(i<0)return;
     const camera=view(),b=canvas.getBoundingClientRect();
-    const a=projectPoint(run.points[i],camera,b),end=projectPoint(run.points[i+1],camera,b);
+    const a=projectPoint(run.sections[i],camera,b),end=projectPoint(run.sections[i+1],camera,b);
     if(Math.abs(a.z)>1||Math.abs(end.z)>1)return;
     segment(selected,a,end);selected.hidden=false;
   }
@@ -85,12 +85,25 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
       const pick=pickCable(routes(),camera,b,e,p.choice);
       if(!pick)return hide();
       const {run,index}=pick;
-      const a=projectPoint(run.points[index],camera,b),end=projectPoint(run.points[index+1],camera,b);
+      const a=projectPoint(run.sections[index],camera,b),end=projectPoint(run.sections[index+1],camera,b);
       segment(focus,a,end);
       focus.style.backgroundColor=run.color;
       focus.hidden=false;
     });
   }
+  canvas.addEventListener('dblclick',e=>{
+    const p=get();
+    if(active||!p.editCables||!p.wiring||p.readOnly||e.button!==0)return;
+    const hit=pickCable(routes(),view(),canvas.getBoundingClientRect(),e,p.choice);
+    if(!hit)return;
+    e.stopImmediatePropagation();
+    const {run,index,t}=hit;
+    if(t<=.001||t>=.999){p.message('Double-click between the two ends to break the section.');return;}
+    try{
+      if(p.change(breakAt(p.drawing,run,index,t)))
+        p.pick({id:run.id,pole:run.pole,from:run.link?.from,index:index+1,pinned:p.choice?.pinned});
+    }catch(error){fail(error);}
+  },options);
   canvas.addEventListener('pointerleave',hide,options);
   canvas.addEventListener('pointermove',hover,options);
   canvas.addEventListener('wheel',hide,options);
@@ -122,14 +135,21 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
         const panel=p.model.panels.find(q=>q.id===target.id);
         if(!panel)return;
         point=target.point;
-        if(p.selected.includes(target.id))move=preparePanelMove(d,p.selected);
+        const selected=p.selected.includes(target.id);
+        if(fixedFrame(d,new Set(selected?p.selected:[target.id]))){
+          // Consume the drag before orbit controls, while leaving click selection enabled.
+          e.stopImmediatePropagation();
+          return;
+        }
+        if(selected)move=preparePanelMove(d,p.selected);
         else owner=d.structures?.find(s=>s.panelsLocked&&s.id===panel.mount)?.id;
       }
       if(owner){
         const frame=owner;
         const items=d.panels.filter(q=>q.structureId===frame);
         if(items.some(q=>q.locked))throw Error('Unlock the panels before moving this structure.');
-        const {at}=prepareObjectMove(d,[frame]);
+        const {at,fixed}=prepareObjectMove(d,[frame]);
+        if(fixed)return;
         move={ids:new Set(items.map(q=>q.id)),frames:new Set([frame]),at,finish(by){
           const next=at(by);
           checkEdit(d,next);
@@ -154,13 +174,13 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
       const step=event.altKey||cable||!p.step?0.1:p.step;
       const round=(n:number)=>+(Math.round(n/step)*step).toFixed(4);
       const by={x:round(raw.x),y:round(raw.y)};
-      let next:Drawing;
+      let next:Drawing,moved:CableChoice|undefined;
       if(cable){
-        const {guide,next:route,level,snap}=cable.at(by,event.altKey?-1:Math.min(25,8*unit),live.spacing.cm);
+        const {guide,next:route,level,snap,choice}=cable.at(by,event.altKey?-1:Math.min(25,8*unit),live.spacing.cm);
         if(finish&&snap&&route!==d)live.spacing.remember(snap);
         showGuide(guide);
         hud.textContent=cable.name+'  ·  '+cable.axis.toUpperCase()+' '+mm(level)+(guide?'  ·  '+guide.spacing+' cm apart':'');
-        next=route;
+        next=route;moved=choice;
       }else{
         const guides=frames?.align(by,event.altKey?0:Math.min(20,8*unit))??[];
         next=finish?move!.finish(by):move!.at(by);
@@ -174,6 +194,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
       if(finish){
         const applied=next!==d&&live.change(next);
         if(applied&&owner)live.select([owner]);
+        if(applied&&moved)live.pick({...moved,pinned:live.choice?.pinned});
         return applied;
       }
       hud.hidden=false;

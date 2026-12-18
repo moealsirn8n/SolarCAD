@@ -18,6 +18,7 @@ export type Structure = Point & {
   clearanceCm?:number;
   plane?:'front'|'back';
   showGaps?:boolean;
+  positionLocked?:boolean;
   id:string; w:number; h:number; name:string; kind:string; tilt:number; azimuth:number;
   columns:number; gapX:number; gapY:number; edge:number; landscape:boolean; panelsLocked:boolean;
 };
@@ -115,16 +116,40 @@ export function moveObjects(d: Drawing, ids: string[], delta: Point): Drawing {
   return prepareObjectMove(d,ids).at(delta);
 }
 
+export function fixedFrame(d:Drawing,ids:ReadonlySet<string>){
+  const fixed=d.structures?.filter(s=>s.positionLocked);
+  if(!fixed?.length)return;
+  const parents=new Set(d.panels.filter(p=>ids.has(p.id)).map(p=>p.structureId));
+  return fixed.find(s=>ids.has(s.id)||parents.has(s.id));
+}
+
+// Also guard edits that rebuild coordinates without a drag, such as numeric alignment.
+export function movesFixedFrame(d:Drawing,next:Drawing){
+  const fixed=new Map(d.structures?.filter(s=>s.positionLocked).map(s=>[s.id,s]));
+  if(!fixed.size)return false;
+  if(next.structures?.some(s=>{
+    const before=fixed.get(s.id);
+    return before&&(before.x!==s.x||before.y!==s.y);
+  }))return true;
+  if(next.panels===d.panels)return false;
+  const held=new Map(d.panels.filter(p=>p.structureId&&fixed.has(p.structureId)).map(p=>[p.id,p]));
+  return next.panels.some(p=>{
+    const before=held.get(p.id);
+    return before&&(before.x!==p.x||before.y!==p.y);
+  });
+}
+
 export function prepareObjectMove(d:Drawing,ids:string[]) {
   const selected=new Set(ids);
   const parentIds=new Set(d.panels.filter(p=>p.structureId&&selected.has(p.id)).map(p=>p.structureId));
   const frames=new Set(d.structures?.filter(s=>selected.has(s.id)||s.panelsLocked&&parentIds.has(s.id)).map(s=>s.id));
   const moving=new Set([...ids,...frames,...d.panels.filter(p=>p.structureId && frames.has(p.structureId)).map(p=>p.id)]);
+  const fixed=fixedFrame(d,moving);
   const cables=cablePlan(d,moving);
   function at(delta:Point):Drawing {
-    if(!delta.x&&!delta.y)return d;
+    if(fixed||!delta.x&&!delta.y)return d;
     const move = <T extends Device>(p: T) => moving.has(p.id) ? { ...p, x: p.x + delta.x, y: p.y + delta.y } : p;
     return { ...d, structures:d.structures?.map(move), panels: d.panels.map(move), inverters: d.inverters.map(move), strings:cables(delta) };
   }
-  return {moving,at};
+  return {moving,at,fixed};
 }

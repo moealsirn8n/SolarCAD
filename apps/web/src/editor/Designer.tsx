@@ -25,7 +25,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { checkEdit, equipment, expand, mergeSelection } from './cad/cad';
 import { CadTools, AxisButtons } from './cad/CadTools';
 import { Plan, type PlanControls, type Tool } from './cad/Plan';
-import { defaultRoof, equipmentName, findings, initialDrawing, moveObjects, removeObjects, uid, type Drawing } from './model';
+import { defaultRoof, equipmentName, findings, fixedFrame, movesFixedFrame, initialDrawing, moveObjects, removeObjects, uid, type Drawing } from './model';
 import { RoofControls } from './cad/RoofControls';
 import { Site,measures,resolve } from './cad/Site';
 import type { Anchor,Dimension } from './model';
@@ -229,6 +229,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   }
   function change(next:Drawing,restoring=false) {
     if(readOnly||next===drawing)return false;
+    if(!restoring&&movesFixedFrame(drawing,next)){setMessage('Unlock the structure position before moving it.');return false;}
     if(editing.other&&!dirty&&!restoring){setMessage(editing.other+' is editing. Save as a copy to work independently.');return false;}
     if(recovery.pending&&!restoring)return false;
     if(!restoring&&next.strings!==drawing.strings&&next.strings.some(s=>s.jumpers)){
@@ -724,7 +725,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {canvasMode&&<PanelLabels key={JSON.stringify(drawing.numbering)} drawing={drawing} readOnly={disabled}
       apply={numbering=>{if(change({...drawing,numbering})){chooseTool('Select');setDisplay('number');}}}/>}
     {canvasMode && <AxisButtons drawing={drawing} selected={selected} select={select}/>}
-    {inspectorObject && selected.length===1 && <div className="coords">{(['x','y'] as const).map(axis=><label key={axis}>{axis.toUpperCase()} (cm)<input disabled={locked} type="number" key={inspectorObject.id+inspectorObject[axis]} defaultValue={inspectorObject[axis]} onBlur={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n)&&Math.abs(n)<=10000 && n!==inspectorObject[axis] && edit(moveObjects(drawing,selected,{x:0,y:0,[axis]:n-inspectorObject[axis]})))return;e.target.value=String(inspectorObject[axis]);}}/></label>)}</div>}
+    {inspectorObject && selected.length===1 && <div className="coords">{(['x','y'] as const).map(axis=><label key={axis}>{axis.toUpperCase()} (cm)<input disabled={locked||!!fixedFrame(drawing,new Set(selected))} type="number" key={inspectorObject.id+inspectorObject[axis]} defaultValue={inspectorObject[axis]} onBlur={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n)&&Math.abs(n)<=10000 && n!==inspectorObject[axis] && edit(moveObjects(drawing,selected,{x:0,y:0,[axis]:n-inspectorObject[axis]})))return;e.target.value=String(inspectorObject[axis]);}}/></label>)}</div>}
     {!!panels.length&&<><label>Assign selected modules<select value="" onChange={e=>assign(e.target.value==='none'?'':e.target.value)}><option value="" disabled>Choose string…</option><option value="new">New string</option>{drawing.strings.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}<option value="none">Disconnect modules</option></select></label></>}
     {!!selected.length&&<button disabled={locked} onClick={erase}>{selected.length===1&&selected[0]===current?.id?'Delete string':'Delete selected'}</button>}
     {current&&<><h3>{current.name}</h3>{mode!=='Electrical Design'&&<p>{current.panels.length} modules in series</p>}<label>Inverter input<select value={current.inverter?current.inverter+'/'+current.mppt+'/'+(current.port??1):''} onChange={e=>{const [inverter,mppt,port]=e.target.value.split('/');wire.assign(inverter,Number(mppt)||1,undefined,current,Number(port)||1);}}><option value="">Unconnected</option>{report.inverters.flatMap(v=>v.inputs.flatMap(t=>Array.from({length:t.limit.ports},(_,i)=><option key={v.id+'/'+t.mppt+'/'+i} value={v.id+'/'+t.mppt+'/'+(i+1)} disabled={t.group.some(row=>row.s.id!==current.id&&(row.s.port??1)===i+1)}>{v.name} / MPPT {t.mppt}{t.limit.ports>1?' / Port '+(i+1):''}</option>)))}</select></label></>}

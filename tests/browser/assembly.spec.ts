@@ -22,6 +22,43 @@ async function rooftop(page:Page){
   return {drawing,button,field,save};
 }
 
+test('apply tilt, facing and position lock to separate structures, then reload',async({page})=>{
+  const {drawing,button,field,save}=await rooftop(page);
+  await button('Rack 1').click();
+  await button('One structure').click();
+  const angle=field('Full structure tilt (°)');
+  await angle.fill('10');await angle.press('Enter');
+  await button('Rack 2').click({modifiers:['Control']});
+  await expect(angle).toHaveAttribute('placeholder','Mixed');
+  await expect(angle).toHaveValue('');
+  await button('One structure').click();
+  await button('Lock position').click();
+  await angle.fill('18.5');await button('Back').click();
+  await expect(button('Back')).toHaveAttribute('aria-pressed','true');
+  await button('Undo').click();
+  await expect(angle).toHaveValue('');
+  await button('Redo').click();
+  await expect(angle).toHaveValue('18.5');
+  await button('3D').click();
+  await field('Select structure').selectOption({label:'All 2 frames'});
+  await expect(button('Unlock position')).toBeVisible();
+  await button('Front').click();
+  await expect(button('Front')).toHaveAttribute('aria-pressed','true');
+  await angle.fill('21');await angle.press('Enter');
+  const saved=await save();
+  expect(saved.structures).toHaveLength(2);
+  for(const s of drawing.structures){
+    expect(saved.structures.find((f:{id:string})=>f.id===s.id)).toMatchObject({...s,positionLocked:true,plane:'front',tilt:21});
+  }
+  expect(saved.strings).toEqual(drawing.strings);
+  await page.reload();
+  await field('Select structure').selectOption({label:'All 2 frames'});
+  await expect(button('Unlock position')).toBeVisible();
+  await expect(angle).toHaveValue('21');
+  await button('Unlock position').click();
+  await expect(button('Lock position')).toBeVisible();
+});
+
 test('shared tilt, exact column lengths, reverse, split and restore a wired table',async({page})=>{
   const {drawing,button,field,save}=await rooftop(page);
   await button('Rack 1').click();
@@ -43,6 +80,12 @@ test('shared tilt, exact column lengths, reverse, split and restore a wired tabl
   await field('Mounting view').selectOption('Transparent');
   await button('Separate rows').click();
   await expect(angle).toHaveCount(0);
+  const rows=field('Row tilt across frames (°)');
+  await rows.fill('8');await button('Front').click();
+  await expect(rows).toHaveValue('8');
+  await expect(button('Front')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.assembly-caption')).toContainText('3 frames');
+  await button('Undo').click();
   await button('Undo').click();
   await expect(field('Short column (cm)')).toHaveValue('55');
   const saved=await save();
@@ -214,6 +257,17 @@ for(const view of ['2D','3D'])test(view+' drag a structure, snap its row and col
     await drag(box.x+box.width/2,box.y+box.height/2,dx,dy);
   }
   const move=(x:number,y:number,dx:number,dy:number)=>drag(origin.x+x*scale,origin.y+y*scale,dx,dy);
+  if(view==='3D')await field('Select structure').selectOption({label:'Rack 2'});
+  else await button('Rack 2').click();
+  await button('Lock position').click();
+  await page.mouse.move(origin.x+670*scale,origin.y+180*scale);
+  await page.mouse.down();
+  await page.mouse.move(origin.x+700*scale,origin.y+230*scale,{steps:5});
+  await page.mouse.up();
+  await expect(top.locator('text')).toHaveText('1300 mm');
+  await expect(aisle.locator('text')).toHaveText('800 mm');
+  await expect(top).not.toHaveAttribute('role','button');
+  await button('Unlock position').click();
   await move(670,180,0,-25);
   await expect(guides).toHaveAttribute('data-frame-snap','y');
   await expect(top.locator('text')).toHaveText('1000 mm');

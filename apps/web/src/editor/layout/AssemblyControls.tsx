@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {moduleAngles} from '../../../../api/src/drawings/inclination';
 import type {Drawing,Structure} from '../model';
 import {selectedPanels} from '../cad/panelMove';
@@ -8,10 +8,76 @@ import './assembly.css';
 type Props={drawing:Drawing;selected:string[];select:(ids:string[])=>void;
   change:(d:Drawing)=>boolean;disabled:boolean;spatial?:boolean};
 
+type FrameProps=Pick<Props,'change'|'disabled'>&{d:Drawing;frames:Structure[]};
+
+function PositionLock({d,frames,change,disabled}:FrameProps){
+  const ids=new Set(frames.map(f=>f.id));
+  const count=frames.filter(s=>s.positionLocked).length;
+  const all=count===frames.length;
+  return <button type="button" className="position-lock" disabled={disabled}
+    aria-pressed={all||!!count&&'mixed'} title="Fix the frame and its panels in place. Tilt and height stay editable."
+    onClick={()=>change({...d,structures:d.structures?.map(s=>ids.has(s.id)?{...s,positionLocked:!all||undefined}:s)})}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <rect x="5" y="10" width="14" height="11" rx="2"/><path d={all?'M8 10V7a4 4 0 0 1 8 0v3':'M8 10V7a4 4 0 0 1 8 0'}/><path d="M12 14v3"/>
+    </svg>
+    {all?'Unlock position':'Lock position'}{!!count&&!all&&' · '+count+'/'+frames.length+' locked'}
+  </button>;
+}
+
+function FrameTilt({d,frames,change,disabled}:FrameProps){
+  const input=useRef<HTMLInputElement>(null);
+  const targets=new Map(frames.map(s=>[s.id,s]));
+  const angles=new Set<number>(),faces=new Set<string>();
+  for(const p of d.panels){
+    const frame=targets.get(p.structureId??'');
+    if(!frame)continue;
+    angles.add(+moduleAngles(p,frame).tilt.toFixed(4));
+    faces.add(frame.plane??(p.inclination?.reverse?'back':'front'));
+  }
+  const rowsOnly=frames.every(s=>!s.plane);
+  const shown=angles.size===1?[...angles][0]:'';
+  function apply(face?:'front'|'back'){
+    const field=input.current;
+    if(!field||disabled)return;
+    if(!field.validity.valid){field.value=String(shown);return;}
+    const tilt=field.value!==''&&field.valueAsNumber!==shown?field.valueAsNumber:undefined;
+    if(field.value==='')field.value=String(shown);
+    if(tilt===undefined&&(!face||faces.size===1&&faces.has(face)))return;
+    const structures=d.structures?.map(s=>targets.has(s.id)?
+      {...s,tilt:tilt??s.tilt,plane:s.plane?face??s.plane:undefined}:s);
+    // Row-mounted frames keep their separate rows. Change only the requested axes.
+    const panels=frames.every(f=>f.plane)?d.panels:d.panels.map(p=>{
+      const s=targets.get(p.structureId??'');
+      if(!s||s.plane)return p;
+      const reverse=face?face==='back':!!p.inclination?.reverse;
+      return {...p,inclination:{reverse,tilt:tilt===undefined?p.inclination?.tilt:undefined}};
+    });
+    if(!change({...d,structures,panels}))field.value=String(shown);
+  }
+  return <div className="assembly-angle" onBlur={e=>{
+    if(!e.currentTarget.contains(e.relatedTarget))apply();
+  }}>
+    <label>{rowsOnly?'Row tilt (°)':'Full tilt (°)'}<input type="number"
+      aria-label={rowsOnly?'Row tilt across frames (°)':'Full structure tilt (°)'} name="planeTilt" min={0} max={90} step="any"
+      key={frames.map(f=>f.id).join('/')+'/'+shown} ref={input} placeholder="Mixed" defaultValue={shown} disabled={disabled}
+      onKeyDown={e=>{
+        if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}
+        if(e.key==='Escape'){e.currentTarget.value=String(shown);e.currentTarget.blur();}
+      }}/></label>
+    <div>{(['front','back'] as const).map(dir=><button type="button" key={dir} disabled={disabled}
+      onClick={()=>apply(dir)} aria-pressed={faces.size===1&&faces.has(dir)}>{dir==='front'?'Front':'Back'}</button>)}</div>
+  </div>;
+}
+
 export function AssemblyControls({drawing:d,selected,select,change,disabled,spatial}:Props){
   const [error,fail]=useState('');
   const items=selectedPanels(d,selected);
-  if(!items.length)return null;
+  if(!items.length){
+    const frames=d.structures?.filter(f=>selected.includes(f.id));
+    return frames?.length?<section className="assembly-controls" aria-label="Structure layout">
+      <PositionLock d={d} frames={frames} change={change} disabled={disabled}/>
+    </section>:null;
+  }
   const members=new Set(items.map(p=>p.structureId));
   const frames=d.structures?.filter(s=>members.has(s.id))??[];
   const single=frames.length===1&&members.size===1?frames[0]:undefined;
@@ -30,7 +96,7 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
       if(change(onePlanePerFrame(d,frames)))select(affected.map(p=>p.id));
     }catch(e){fail((e as Error).message);}
   }
-  const shownTilt=single&&Number(single.tilt.toFixed(4));
+  const showAngle=!!plane||multiple&&(frames.some(f=>f.plane)||frames.every(f=>selected.includes(f.id))||!members.has(undefined)&&affected.length===items.length);
   const locked=disabled||items.some(p=>p.locked);
   const outside=single&&all.some(p=>!insideFrame(single,p));
   const first=items.find(p=>p.structureId===frames[0]?.id)??items[0];
@@ -55,7 +121,7 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
     fail('');
     change({...d,structures:d.structures?.map(s=>s.id===single.id?{...s,...fields}:s)});
   }
-  return <section className="assembly-controls" aria-label="Structure layout" data-plane={!!plane}>
+  return <section className="assembly-controls" aria-label="Structure layout" data-plane={showAngle}>
     {spatial&&(d.structures?.length??0)>1&&<label>Structure<select aria-label="Select structure" value={whole?single.id:allSelected?'all':''}
       onChange={e=>{fail('');select(e.target.value==='all'?[...mounted]:[e.target.value]);}}>
       <option disabled value="">{multiple?frames.length+' frames selected':'Choose a whole frame'}</option>
@@ -64,6 +130,7 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
     </select></label>}
     <div className="assembly-caption"><b>{single?.name??(frames.length?frames.length+' frames':'Free panels')}</b>
       <span>{single?items.length+' of '+all.length:items.length} panels</span></div>
+    {!!frames.length&&<PositionLock d={d} frames={frames} change={change} disabled={disabled}/>}
     <small>{plane?'One plane · tilt applies to the full structure.':single?'Row tilt · each row starts at the same low edge.':
       multiple?(allPlanes?'Each frame tilts as a unit.':'One structure sets one slope per frame and keeps the frames separate.'):
       frames.length?'Join the selection using '+base.name+' settings.':'Create a locked frame for the selection.'}</small>
@@ -72,18 +139,7 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
     {multiple&&lockedFrame&&<small role="alert">Unlock the panels in the selected frames to edit their slopes and heights.</small>}
     {single&&<label className="assembly-lock"><input type="checkbox" checked={single.panelsLocked} disabled={disabled}
       onChange={e=>update({panelsLocked:e.target.checked})}/> Lock panels to structure</label>}
-    {plane&&single&&<div className="assembly-angle">
-      <label>Full tilt (°)<input type="number" aria-label="Full structure tilt (°)" name="planeTilt" min={0} max={90} step="any"
-        key={single.id+'/'+single.tilt} defaultValue={shownTilt} disabled={disabled||all.some(p=>p.locked)}
-        onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();if(e.key==='Escape'){e.currentTarget.value=String(shownTilt);e.currentTarget.blur();}}}
-        onBlur={e=>{
-          const field=e.currentTarget;
-          if(!field.value||!field.validity.valid){field.value=String(shownTilt);return;}
-          if(field.valueAsNumber!==shownTilt)update({tilt:field.valueAsNumber});
-        }}/></label>
-      <div>{(['front','back'] as const).map(dir=><button type="button" key={dir} disabled={disabled||all.some(p=>p.locked)}
-        onClick={()=>{if(plane!==dir)update({plane:dir});}} aria-pressed={plane===dir}>{dir==='front'?'Front':'Back'}</button>)}</div>
-    </div>}
+    {showAngle&&<FrameTilt d={d} frames={frames} change={change} disabled={disabled||lockedFrame}/>}
     <div className="assembly-actions">
       {multiple?<button type="button" disabled={disabled||allPlanes||lockedFrame} aria-pressed={allPlanes}
         onClick={convertFrames} title="Use one slope per frame. Keep frames separate.">

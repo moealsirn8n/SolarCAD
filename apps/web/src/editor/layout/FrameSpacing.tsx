@@ -14,6 +14,7 @@ export function FrameSpacing({d,selected,change,disabled}:Props){
   const choices=d.structures?.filter(f=>f.id!==s.id)??[];
   const target=choices.find(f=>f.id===other)??choices.find(f=>measured.some(g=>g.target===f.id))??choices[0];
   const multi=frames.length>1;
+  const pinned=(multi?frames.slice(1):frames).some(f=>f.positionLocked);
   function edit(work:()=>Drawing){
     try{fail('');const next=work();if(next!==d)change(next);}
     catch(e){fail((e as Error).message);}
@@ -24,6 +25,8 @@ export function FrameSpacing({d,selected,change,disabled}:Props){
       <small>Outer edges · roof setback {mm(d.roof.setback)} mm. Drag a dimension to move the frame or double-click for an exact gap. Alt bypasses alignment.</small>
       <label className="assembly-lock"><input type="checkbox" checked={!!s.showGaps} onChange={e=>change({...d,
         structures:d.structures?.map(f=>frames.includes(f)?{...f,showGaps:e.target.checked||undefined}:f)})}/> Keep dimensions visible</label>
+      {pinned&&<small>Unlock the moving frames to adjust spacing.</small>}
+      <fieldset disabled={pinned}>
       {multi?<small>{s.name} stays fixed. {frames.length===2?frames[1].name+' moves.':'The other '+(frames.length-1)+' frames move.'}</small>:<>
         {measured.map(g=><label key={g.side+g.target+g.distance} className="gap-field">
           <span>{g.side} · {g.name}</span>
@@ -53,6 +56,7 @@ export function FrameSpacing({d,selected,change,disabled}:Props){
         <div className="assembly-actions"><button value="row">Align row</button><button value="column">Align column</button></div>
       </form>}
       {error&&<small role="alert">{error}</small>}
+      </fieldset>
     </fieldset>
   </details>;
 }
@@ -120,17 +124,18 @@ export function FrameDimensions({d,selected,disabled,change,pixel,preview,projec
         const text=mm(g.distance)+' mm';
         const width=7*text.length+12;
         const angle=project?0:vertical===(g.distance/pixel>=width+6)?-90:0;
+        const fixed=disabled||s.positionLocked;
         const label=s.name+' · '+g.side+' gap to '+g.name;
         return <g key={key} stroke={color} pointerEvents="none" strokeWidth={1.25*pixel}>
           <path d={'M'+a.x+' '+a.y+'L'+b.x+' '+b.y}/>
           {[a,b].map((p,i)=><path key={i} d={'M'+(p.x-5*pixel)+' '+(p.y+5*pixel)+'l'+10*pixel+' '+(-10*pixel)}/>)}
           <g transform={'translate('+x+' '+y+') scale('+pixel+') rotate('+angle+')'}
-            aria-label={label} role={disabled?undefined:'button'} tabIndex={disabled?undefined:0} pointerEvents={disabled?'none':'all'}
+            aria-label={label} role={fixed?undefined:'button'} tabIndex={fixed?undefined:0} pointerEvents={fixed?'none':'all'}
             data-gap-axis={gapAxis(g)}
-            onPointerDown={e=>{if(!disabled&&e.button===0){e.stopPropagation();grab(e,{frame:s.id,gap:g});}}}
-            onDoubleClick={e=>{e.stopPropagation();if(!disabled)edit({s,g,d});}}
-            onKeyDown={e=>{if(!disabled&&e.key==='Enter'){e.stopPropagation();edit({s,g,d});}}}>
-            <title>{label} · Drag to move {s.name} · Double-click to edit</title>
+            onPointerDown={e=>{if(!fixed&&e.button===0){e.stopPropagation();grab(e,{frame:s.id,gap:g});}}}
+            onDoubleClick={e=>{e.stopPropagation();if(!fixed)edit({s,g,d});}}
+            onKeyDown={e=>{if(!fixed&&e.key==='Enter'){e.stopPropagation();edit({s,g,d});}}}>
+            <title>{label} · {fixed?'Read only':'Drag to move '+s.name+' · Double-click to edit'}</title>
             <rect x={-width/2} y="-10" width={width} height="20" fill={grabbed?'#275477':'#102634'} rx="4" strokeWidth=".85"/>
             <text y="4" stroke="none" fill={color} fontSize="12" fontWeight="600" textAnchor="middle">{text}</text>
           </g>

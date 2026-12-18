@@ -63,6 +63,9 @@ export function SelectedTilt({d,selected,select,change,readOnly,plan,model}:Omit
   const angle=values.size===1?[...values][0]:'';
   const front=items.every(p=>!p.inclination?.reverse),back=items.every(p=>p.inclination?.reverse);
   const rigid=items.some(p=>base.get(p.structureId??'')?.plane);
+  const wholeFrames=mounts.size>1&&items.every(p=>p.structureId)&&
+    d.panels.every(p=>!p.structureId||!mounts.has(p.structureId)||ids.has(p.id));
+  const pinned=items.some(p=>base.get(p.structureId??'')?.positionLocked);
   const linked=items.some(p=>base.get(p.structureId??'')?.panelsLocked);
   const locked=items.some(p=>p.locked);
   function apply(direction?:'front'|'back'|'flip'){
@@ -91,7 +94,7 @@ export function SelectedTilt({d,selected,select,change,readOnly,plan,model}:Omit
     <div><b>{plan?'Selection tilt':items.length+(items.length===1?' panel':' panels')+' selected'}</b>
       {select&&<button type="button" onClick={()=>select([])}>Clear selection</button>}</div>
     <fieldset disabled={readOnly||locked}>
-      {!rigid&&<><small>{active?active.name+' · ':''}{rows} {rows===1?'row':'rows'} · {angle===''?'Mixed tilt':angle+'°'} · {front?'Front':back?'Back':'Mixed facing'}</small>
+      {!rigid&&!wholeFrames&&<><small>{active?active.name+' · ':''}{rows} {rows===1?'row':'rows'} · {angle===''?'Mixed tilt':angle+'°'} · {front?'Front':back?'Back':'Mixed facing'}</small>
       <form onSubmit={e=>{e.preventDefault();apply();}}>
         <input ref={input} key={items.map(p=>p.id).join()+':'+angle} type="number" name="angle" aria-label="Selected panels tilt (°)" defaultValue={angle}
           placeholder="Mixed (°)" min={0} max={90} step="any"/>
@@ -103,6 +106,10 @@ export function SelectedTilt({d,selected,select,change,readOnly,plan,model}:Omit
         <button type="button" aria-label="Reverse selected" title="Flip each panel’s current facing" onClick={()=>apply('flip')}>Flip</button>
       </div>
       </>}
+      {!rigid&&wholeFrames&&<button type="button" aria-label="Reverse selected" onClick={()=>{
+        const panels=d.panels.map(p=>ids.has(p.id)?{...p,inclination:{...p.inclination,reverse:!p.inclination?.reverse}}:p);
+        change({...d,panels});
+      }}>Flip row directions</button>}
       {items.length>1&&!active&&<button type="button" className="panel-group-action" onClick={()=>group(true)}>{grouped?'Merge groups':'Group panels'}</button>}
       {active&&<div className="panel-set-buttons">
         <input aria-label="Panel group name" maxLength={60} key={active.id+active.name} defaultValue={active.name}
@@ -116,7 +123,7 @@ export function SelectedTilt({d,selected,select,change,readOnly,plan,model}:Omit
     </fieldset>
     {locked&&<small>Unlock the selected panels to edit this selection.</small>}
     {partial&&select&&<div className="partial-frame">
-      <small>{linked?'Locked · dragging moves the whole frame.':'Moving these panels splits off their supports.'}</small>
+      <small>{pinned?'Position locked · unlock the frame to move.':linked?'Attached · dragging moves the whole frame.':'Moving these panels splits off their supports.'}</small>
       <button type="button" onClick={()=>select(d.panels.filter(p=>ids.has(p.id)||p.structureId&&mounts.has(p.structureId)).map(p=>p.id))}>Select whole frame</button>
     </div>}
   </div>;

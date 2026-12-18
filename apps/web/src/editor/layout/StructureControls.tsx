@@ -64,7 +64,7 @@ export function StructureControls({readOnly,drawing:d,selected,panels,select,edi
     if(edit(result))select([s.id]);
   }
   function field(label:string,key:keyof Structure,min:number,max:number,step='any') {
-    return <label>{label}<input type="number" name={key} min={min} max={max} step={step} required defaultValue={Number(s![key])}/></label>;
+    return <label>{label}<input type="number" name={key} readOnly={s?.positionLocked&&(key==='x'||key==='y')} min={min} max={max} step={step} required defaultValue={Number(s![key])}/></label>;
   }
   return <form className="structure-form" key={JSON.stringify({...s,panelsLocked:undefined})} onSubmit={event=>{
     event.preventDefault();
@@ -107,7 +107,7 @@ export function StructureControls({readOnly,drawing:d,selected,panels,select,edi
   }}>
     <h3>Mounting structure</h3>
     {!s.plane&&<RowTilt d={d} select={select} members={members} base={s} selected={selected} readOnly={readOnly} change={edit}/>}
-    <small>{s.panelsLocked?'Drag a member to move this frame and its panels together.':'Unlocked · members can move individually.'} Free panels fully inside a new locked frame attach automatically.</small>
+    <small>{s.positionLocked?'Position locked. Unlock above to move.':s.panelsLocked?'Drag a member to move this frame and its panels together.':'Unlocked · members can move individually.'} Free panels fully inside a new locked frame attach automatically.</small>
     {has&&<><b>{new Set(members.map(p=>p.y)).size} rows · {new Set(members.map(p=>p.x)).size} columns</b>
       {(['row','column'] as const).map(axis=><div key={axis} className="pair">
         <button disabled={locked} type="button" onClick={()=>edge(axis,true)}>+ {axis}</button>

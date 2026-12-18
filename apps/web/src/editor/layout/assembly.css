@@ -11,6 +11,9 @@
 .workbench .assembly-angle input[type=number]{width:100%;margin:3px 0 0;height:29px}
 .workbench .assembly-controls button{min-width:0;flex:1 0 auto;min-height:28px;font-size:12px;width:auto;padding:4px 6px;white-space:normal}
 .workbench .assembly-controls button[aria-pressed=true]{border-color:#5bd6bf;background:#215052}
+.workbench .assembly-controls button.position-lock{display:flex;align-items:center;justify-content:center;gap:6px;color:#c8e6fa;border:1px solid #52718a;background:#233b50}
+.workbench .assembly-controls button.position-lock[aria-pressed=true],.workbench .assembly-controls button.position-lock[aria-pressed=mixed]{background:#473722;border-color:#e2a352;color:#ffda98}
+.workbench .assembly-controls button.position-lock:hover{border-color:#a9e5ff}
 .workbench .assembly-controls .assembly-lock input{width:auto;height:auto}
 .workbench .assembly-actions:empty{display:none}
 

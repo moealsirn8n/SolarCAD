@@ -2,8 +2,9 @@ import {useMemo} from 'react';
 import {longestSection} from '../electrical/cablePaths';
 import {CableSection} from '../electrical/CableSection';
 import {CableSpacing} from '../electrical/CableSpacing';
+import {RouteLengths} from './RouteLengths';
 import {siteRuns} from './siteWiring';
-import {matches,span,editPath} from './cableDrag';
+import {matches,span,editPath,routeDrawing} from './cableDrag';
 import type {DragProps} from './dragSite';
 
 type Props=Pick<DragProps,'drawing'|'model'|'circuit'|'choice'|'pick'|'change'|'spacing'|'message'>;
@@ -21,14 +22,8 @@ export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,
     pick(r?{id:r.id,pole:r.pole,from:r.link?.from,index:index??longestSection(r.path,r.path.length-(r.link?1:2)),pinned:true}:undefined);
   }
   function apply(points:typeof run.path){
-    const {id,pole,link}=run;
-    if(points.length>(link?32:64)||points.some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>10000)){
-      message('This position would exceed the drawing limits.');
-      return;
-    }
-    const strings=d.strings.map(s=>s.id!==id?s:link?
-      {...s,jumpers:[...s.jumpers?.filter(j=>j.from!==link.from)??[],{...link,points}]}:{...s,[pole]:points});
-    change({...d,strings});
+    try{change(routeDrawing(d,run,points));}
+    catch(error){message((error as Error).message);}
   }
   const connection=d.strings.find(s=>s.id===run?.id);
   const numbers=new Map<string,number>();
@@ -45,12 +40,14 @@ export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,
     {run&&choice&&<>
       <label className="sun-check"><input type="checkbox" checked={!!choice.pinned} onChange={e=>pick({...choice,pinned:e.target.checked})}/>Only pick this cable</label>
       {connection&&<small>{connection.inverter?'INV-'+(1+d.inverters.findIndex(v=>v.id===connection.inverter))+' · MPPT '+connection.mppt+' · Port '+(connection.port??1):'Unassigned string'}</small>}
-      <CableSection key={slot} path={editPath(run,index)} visible={span(run)} count={count} spacing={spacing.cm}
+      <small>{run.link?(run.tray?'Cable tray · Between structures':'Panel link · Under modules'):run.tray?'Cable tray · To inverter':'Direct inverter lead'}</small>
+      <RouteLengths run={run} runs={all} index={index}/>
+      <CableSection plan={run.plan} limit={run.link?32:64} key={slot} path={editPath(run,index)} visible={span(run)} count={count} spacing={spacing.cm}
         neighbors={all.filter(r=>r!==run&&(run.link||!r.link)).map(r=>({
           key:r.id+'/'+(r.link?.from??r.pole),name:labels.get(r)!,path:span(r)
         }))} index={index} select={index=>select(slot,index)} apply={apply}/>
     </>}
     <CableSpacing spacing={spacing} only={run?.id??circuit}/>
-    <small>{run?'Drag the highlighted section or set its position in the plan.':'Click a cable or choose one above to reach overlapping runs.'} Socket connections stay fixed.</small>
+    <small>{run?'Double-click a section to break it here. Drag each part separately.':'Click a cable or choose one above to reach overlapping runs.'} Socket connections stay fixed.</small>
   </div>;
 }

@@ -3,7 +3,7 @@ import {outline} from '../../../../api/src/drawings/plan-geometry';
 import {placementIssue} from '../../../../api/src/drawings/geometry';
 import {bounds} from './cad';
 import {preparePanelMove,movingPanels} from './panelMove';
-import {dimensions,type Drawing,type Panel} from '../model';
+import {fixedFrame,dimensions,type Drawing,type Panel} from '../model';
 import './precision.css';
 
 type Props={drawing:Drawing;ids:string[];change:(next:Drawing)=>boolean;message:(text:string)=>void};
@@ -12,6 +12,7 @@ const axes=['x','y'] as const;
 
 export function PanelOffset(props:Props){
   const [open,toggle]=useState(false);
+  if(fixedFrame(props.drawing,new Set(props.ids)))return null;
   const panels=open?movingPanels(props.drawing,props.ids):[];
   const box=bounds(panels);
   return <details className="panel-offset" onToggle={e=>toggle(e.currentTarget.open)}>

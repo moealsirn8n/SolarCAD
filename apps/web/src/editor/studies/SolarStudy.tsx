@@ -123,6 +123,8 @@ export function SolarStudy(props:Props&{origin:string}){
   const daylight=sun&&sun.elevation>0;
   const members=new Set(rowMembers.map(p=>p.id));
   const visiblePanels=model.panels.filter(p=>panel?selectedIds.has(p.id):members.has(p.id));
+  const fixedSelection=new Set(d.structures?.filter(f=>f.positionLocked).map(f=>f.id));
+  const positionLocked=visiblePanels.some(p=>p.mount&&fixedSelection.has(p.mount));
   const singleFrame=mount&&visiblePanels.every(p=>p.mount===mount.id)?mount:undefined;
   const activeFrames=new Set(visiblePanels.map(p=>p.mount));
   const heightFrames=d.structures?.filter(f=>activeFrames.has(f.id))??[];
@@ -177,7 +179,7 @@ export function SolarStudy(props:Props&{origin:string}){
         sun={sun?.direction??{x:0,y:0,z:-1}} perspective={perspective} pose={pose} reset={reset}/></Suspense>
       <div className="sun-hud">{!sun?'Check date, local time and location':!daylight?'Sun below horizon':<>
         <b>☀ {sun.elevation.toFixed(1)}°</b> elevation　{sun.azimuth.toFixed(1)}° azimuth　{fractions.filter(n=>n>0).length} / {model.panels.length} shaded</>}</div>
-      <div className="sun-help">{heat?'Teal 0% · Red 100% beam shade · ':''}{editCables?'Drag next to a cable · Snap parallel · Alt for free placement · Esc cancels':!boxSelect&&!readOnly&&singleFrame?'Drag a structure or gap · Alt bypasses snap · Esc cancels':panel&&!readOnly?'Drag selection to move · Ctrl-click toggles · Esc cancels':boxSelect?'Drag over panel centres · Ctrl-drag adds · Ctrl-click toggles':'Drag to orbit · Ctrl-drag to select'} · Middle-drag to pan · Scroll to zoom</div>
+      <div className="sun-help">{heat?'Teal 0% · Red 100% beam shade · ':''}{editCables?'Double-click to break · Drag to route · Alt bypasses snap · Esc cancels':positionLocked?'Position locked · Unlock in Structure layout to move':!boxSelect&&!readOnly&&singleFrame?'Drag a structure or gap · Alt bypasses snap · Esc cancels':panel&&!readOnly?'Drag selection to move · Ctrl-click toggles · Esc cancels':boxSelect?'Drag over panel centres · Ctrl-drag adds · Ctrl-click toggles':'Drag to orbit · Ctrl-drag to select'} · Middle-drag to pan · Scroll to zoom</div>
     </div>
     <aside ref={inspector}>
       {editCables&&<Suspense fallback={null}><SiteCableInspector choice={choice} pick={pick} spacing={props.spacing} circuit={circuit}

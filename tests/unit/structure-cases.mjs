@@ -3,12 +3,12 @@ import {test} from 'vitest';
 import {buildScene,dot,sub,shade,v} from '../../apps/api/src/drawings/solar.ts';
 import {assemble,attachToFrame,capturePanels,onePlanePerFrame} from '../../apps/web/src/editor/layout/assembly.ts';
 import {frameDrag} from '../../apps/web/src/editor/layout/frameDrag.ts';
-import {moveObjects} from '../../apps/web/src/editor/model.ts';
+import {moveObjects,movesFixedFrame} from '../../apps/web/src/editor/model.ts';
 import {measureGaps,setGap,alignFrames} from '../../apps/web/src/editor/layout/spacing.ts';
 import {preparePanelMove} from '../../apps/web/src/editor/cad/panelMove.ts';
 import {measurePosts,setColumnHeights,measureFramePosts,setFrameColumnHeights} from '../../apps/web/src/editor/studies/columnHeights.ts';
 import {mountBays,mountGeometry,maxMembers} from '../../apps/web/src/editor/studies/mountGeometry.ts';
-import {siteRuns} from '../../apps/web/src/editor/studies/siteWiring.ts';
+import {siteRuns,siteWiring,routeLength} from '../../apps/web/src/editor/studies/siteWiring.ts';
 
 function setup(){
   const frame={id:'a',kind:'Carport',name:'Canopy',x:100,y:100,w:410,h:320,edge:0,landscape:true,
@@ -19,6 +19,63 @@ function setup(){
   return {name:'Test',roof:{width:1600,height:950,setback:25},panels,strings,inverters:[],structures:[frame]};
 }
 const near=(actual,value)=>assert.ok(Math.abs(value-actual)<.0001,actual+' vs '+value);
+
+test('tray only on crossings and inverter leads, with genuine drops in measured length',()=>{
+  const d=setup();
+  d.inverters=[{id:'inv',x:950,y:650}];
+  d.strings[0].inverter='inv';
+  d.strings[0].positive=[{x:410,y:540},{x:820,y:540},{x:820,y:720}];
+  const longLink={from:'p0',to:'p1',points:[{x:200,y:480},{x:410,y:480}]};
+  d.strings[0].jumpers=[longLink];
+  const base=siteRuns(d,buildScene(d));
+  assert.equal(base.filter(r=>r.tray).length,2);
+  assert.equal(base[0].tray,false);
+  assert.equal(base[0].points.length,longLink.points.length+2);
+  assert.ok(routeLength(base[0].points)>5);
+  d.structures.push({...d.structures[0],id:'second',name:'Second',x:600});
+  for(const p of d.panels.slice(4)){p.x+=500;p.structureId='second';}
+  const model=buildScene(d);
+  const {runs,object}=siteWiring(d,model);
+  const trays=runs.filter(r=>r.tray);
+  assert.equal(trays.length,3);
+  assert.deepEqual(new Set(trays.map(r=>r.link?.from??r.pole)),new Set(['p3','positive','negative']));
+  assert.deepEqual(runs[0].points,base[0].points);
+  const channels=object.getObjectByName('DC cable trays');
+  assert.equal(channels.count,trays.reduce((n,r)=>n+r.points.length-1,0));
+  for(const run of trays){
+    const start=run.points[0],end=run.points.at(-1);
+    assert.ok(start.z>.055&&end.z>.055);
+    near(run.points[1].x,start.x);
+    near(run.points[1].y,start.y);
+    near(run.points.at(-2).x,end.x);
+    near(run.points.at(-2).y,end.y);
+    for(const p of run.points.slice(1,-1))near(p.z,.055);
+    const deck=run.points.slice(1,-1);
+    const metres=deck.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-deck[i].x,p.y-deck[i].y),0);
+    near(routeLength(run.points),metres+start.z+end.z-2*.055);
+  }
+  const raised={...d,structures:d.structures.map(s=>({...s,clearanceCm:s.clearanceCm+50}))};
+  const higher=siteRuns(raised,buildScene(raised));
+  runs.forEach((r,i)=>near(routeLength(higher[i].points)-routeLength(r.points),r.tray?(r.link?1:.5):0));
+  const loose={...d,panels:d.panels.map(p=>({...p,structureId:undefined})),structures:[]};
+  assert.ok(siteRuns(loose,buildScene(loose)).every(run=>!run.tray));
+});
+
+test('position locks hold the frame and members without blocking tilt or wiring',()=>{
+  const d=setup(),s=d.structures[0];
+  s.positionLocked=true;
+  const by={x:30,y:5};
+  for(const attached of [true,false]){
+    s.panelsLocked=attached;
+    assert.equal(moveObjects(d,['a'],by),d);
+    assert.equal(moveObjects(d,['p2'],by),d);
+    assert.throws(()=>preparePanelMove(d,['p2']),/Unlock the structure position/);
+  }
+  assert.equal(movesFixedFrame(d,{...d,panels:d.panels.map(p=>({...p,y:p.y+20}))}),true);
+  assert.equal(movesFixedFrame(d,{...d,structures:[{...s,x:s.x+20}]}),true);
+  assert.equal(movesFixedFrame(d,onePlanePerFrame(d,[s])),false);
+  assert.equal(movesFixedFrame(d,{...d,strings:[]}),false);
+});
 
 test('whole frame tilts with rigid spacing, shared steel, connected wiring and no self-shading',()=>{
   const d=setup();

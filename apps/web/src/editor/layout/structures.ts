@@ -68,7 +68,7 @@ export function duplicateFrame(d:Drawing,s:Structure,items:Panel[]) {
     for(const [x,y] of [[dx,0],[0,dy],[-dx,0],[0,-dy]]) {
       if(Math.abs(s.x+x)>10000||Math.abs(s.y+y)>10000)continue;
       if(obstacles.some(r=>left+x<r.x+r.w && left+x+w>r.x && top+y<r.y+r.h && top+y+h>r.y))continue;
-      const copy={...s,id:uid(),panelsLocked:true,name:s.name.slice(0,55)+' copy',x:s.x+x,y:s.y+y};
+      const copy={...s,id:uid(),positionLocked:undefined,panelsLocked:true,name:s.name.slice(0,55)+' copy',x:s.x+x,y:s.y+y};
       const groups=new Map<string,string>();
       const clones=items.map(p=>{
         if(p.group&&!groups.has(p.group))groups.set(p.group,uid());

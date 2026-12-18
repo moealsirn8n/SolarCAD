@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type {Drawing,Point} from '../model';
 import {axes,alignCable} from '../electrical/cableSnap';
-import {slideSection} from '../electrical/cablePaths';
+import {slideSection,splitSection} from '../electrical/cablePaths';
 import type {CableChoice} from '../electrical/CableSection';
 import type {Run} from './siteWiring';
 
@@ -15,12 +15,12 @@ export function projectPoint(p:T.Vector3,view:T.Camera,b:DOMRect){
 // Pick the nearest visible line in screen space, even for the translucent behind-panel pass.
 // Leave the final cabinet approach fixed. It has a different shape on the plan.
 export function pickCable(runs:Run[],view:T.Camera,b:DOMRect,e:MouseEvent,choice?:CableChoice){
-  let best=14,hit:{run:Run;index:number;point:T.Vector3}|undefined;
+  let best=14,hit:{run:Run;index:number;point:T.Vector3;t:number}|undefined;
   const x=e.clientX-b.left,y=e.clientY-b.top;
   for(const run of runs){
     const chosen=choice&&matches(run,choice);
     if(choice?.pinned&&!chosen)continue;
-    const {points,path,link}=run;
+    const {sections:points,path,link}=run;
     let a=projectPoint(points[0],view,b);
     for(let i=0;i<path.length-(link?1:2);i++){
       const c=projectPoint(points[i+1],view,b);
@@ -30,7 +30,10 @@ export function pickCable(runs:Run[],view:T.Camera,b:DOMRect,e:MouseEvent,choice
         const gap=Math.hypot(x-a.x-t*dx,y-a.y-t*dy)-(chosen&&choice.index===i?2:0);
         if(gap<best){
           best=gap;
-          hit={run,index:i,point:points[i].clone().lerp(points[i+1],t)};
+          // Recover the world-space fraction under perspective projection.
+          const clip=(p:T.Vector3)=>new T.Vector4(p.x,p.y,p.z,1).applyMatrix4(view.matrixWorldInverse).applyMatrix4(view.projectionMatrix).w;
+          const u=t*clip(points[i])/(t*clip(points[i])+(1-t)*clip(points[i+1]));
+          hit={run,index:i,t:u,point:points[i].clone().lerp(points[i+1],u)};
         }
       }
       a=c;
@@ -42,7 +45,7 @@ export function pickCable(runs:Run[],view:T.Camera,b:DOMRect,e:MouseEvent,choice
 export function span(r:Run){
   if(r.link)return r.path;
   const visible=r.path.slice(0,-1),k=visible.length-1;
-  visible[k]={x:visible[k].x,y:-r.points[k].y*100};
+  visible[k]={x:visible[k].x,y:-r.sections[k].y*100};
   return visible;
 }
 
@@ -50,6 +53,23 @@ export function span(r:Run){
 export function editPath(run:Run,index:number){
   const path=run.path;
   return run.syntheticEntry&&index<path.length-3?[...path.slice(0,-2),path.at(-1)!]:path;
+}
+
+export function routeDrawing(d:Drawing,run:Run,points:Point[]){
+  const {link,id,pole}=run;
+  if(points.length>(link?32:64))throw Error('Remove a cable bend before adding another.');
+  if(points.some(p=>!(Math.max(Math.abs(p.x),Math.abs(p.y))<=10000)))throw Error('Keep cable bends within 100 m of the origin.');
+  const strings=d.strings.map(s=>{
+    if(s.id!==id)return s;
+    if(!link)return {...s,[pole]:points};
+    return {...s,jumpers:[...s.jumpers?.filter(j=>j.from!==link.from)??[],{...link,points}]};
+  });
+  return {...d,strings};
+}
+
+export function breakAt(d:Drawing,run:Run,index:number,t:number){
+  const points=splitSection(editPath(run,index),index,[t],span(run));
+  return routeDrawing(d,run,points);
 }
 
 export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number){
@@ -66,16 +86,11 @@ export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number){
     const guide=alignCable(visible,index,delta,targets,tolerance,spacing);
     const level=guide?.level??((a[axis]+b[axis])/2+delta[axis]);
     const points=slideSection(path,index,delta,guide?.level);
-    if(points.length>(link?32:64))throw Error('Remove a cable bend before adding another.');
-    if(points.some(p=>!(Math.max(Math.abs(p.x),Math.abs(p.y))<=10000)))throw Error('Keep cable bends within 100 m of the origin.');
-    const strings=d.strings.map(s=>{
-      if(s.id!==id)return s;
-      if(!link)return {...s,[pole]:points};
-      return {...s,jumpers:[...s.jumpers?.filter(j=>j.from!==link.from)??[],{...link,points}]};
-    });
-    const next=level!==a[axis]||a[axis]!==b[axis]?{...d,strings}:d;
+    const next=level!==a[axis]||a[axis]!==b[axis]?routeDrawing(d,run,points):d;
     const snap=guide?{id,pole,link,path,index,targets,guides:[guide],points}:undefined;
-    return {guide,next,level,snap};
+    const moved=points.findIndex((p,i)=>p[axis]===level&&points[i+1]?.[axis]===level&&
+      (axis==='x'?p.y===a.y&&points[i+1].y===b.y:p.x===a.x&&points[i+1].x===b.x));
+    return {guide,next,level,snap,choice:{id,pole,from:link?.from,index:moved<0?index:moved+1}};
   }
   return {name,axis,at};
 }
