@@ -41,7 +41,7 @@ function fit(d: Drawing,studio=false): Camera {
   const mx=studio?105:75,my=studio?125:75;
   return {x:left-mx,y:top-my,width:right-left+2*mx,height:bottom-top+2*my};
 }
-export type PlanControls = { fit:()=>void; locate:()=>void; cancel:()=>void; zoom:(factor:number)=>void };
+export type PlanControls = { isDragging:()=>boolean; fit:()=>void; locate:()=>void; cancel:()=>void; zoom:(factor:number)=>void };
 type Props = { resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
 export function Plan({resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
   const framePaint=useFrame(),pointer=useRef<number>();
@@ -129,6 +129,9 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
   }
   useEffect(cancel,[tool,drawing,electrical]);
   useEffect(()=>{
+    if(arrays.area)ref.current?.focus({preventScroll:true});
+  },[arrays.area]);
+  useEffect(()=>{
     function escape(e:KeyboardEvent){
       if(e.key!=='Escape'||!drag.current?.frames)return;
       e.stopImmediatePropagation();e.preventDefault();cancel();
@@ -138,6 +141,7 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
     return ()=>{window.removeEventListener('keydown',escape,true);window.removeEventListener('blur',cancel);};
   },[]);
   useImperativeHandle(controls,()=>({
+    isDragging:()=>pointer.current!==undefined,
     fit:()=>{setCamera(extent);if(wire.trace.length)ref.current?.focus({preventScroll:true});}, cancel, zoom,
     locate:()=>{
       const ids=new Set(selected);

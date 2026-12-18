@@ -25,7 +25,14 @@ test('compare and apply bounded layouts, preserve wiring and reject stale or can
   const rect=(await svg.boundingBox())!;
   await page.mouse.move(rect.x-20,rect.y+100,{steps:3});
   await page.mouse.up();
-  await expect(first).not.toHaveAttribute('transform','translate(150 100)');
+  // Dropping the mounted grid outside the roof must release the pointer without moving it.
+  await expect(page.getByText(/Keep the frame inside the roof/)).toBeVisible();
+  await expect(first).toHaveAttribute('transform','translate(150 100)');
+  await page.mouse.move(...await at(200,170));
+  await page.mouse.down();
+  await page.mouse.move(...await at(300,220),{steps:3});
+  await page.mouse.up();
+  await expect(first).toHaveAttribute('transform','translate(250 150)');
   await btn('Undo').click();
   await expect(first).toHaveAttribute('transform','translate(150 100)');
   await btn('Undo').click();

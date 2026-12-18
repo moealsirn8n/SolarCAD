@@ -16,6 +16,27 @@ const commands=(page:Page)=>{
   return {button,plan,panel,sweep};
 };
 
+test('Enter confirms a compact array or area preview and Escape still cancels',async({page})=>{
+  await page.setViewportSize({width:1366,height:768});
+  const {button,plan,panel}=commands(page);
+  await page.goto('/designer?blank');
+  await button('Panel array').click();
+  await expect(button('Apply array')).toBeEnabled();
+  await page.keyboard.press('Enter');
+  await expect(panel(8)).toBeVisible();
+  await expect(button('Apply array')).toHaveCount(0);
+  await button('Undo').click();
+  await button('Fill area').click();
+  await page.keyboard.press('Escape');
+  await expect(button('Fill selected area')).toHaveCount(0);
+  await expect(panel(1)).toHaveCount(0);
+  await button('Fill area').click();
+  await expect(plan).toBeFocused();
+  await page.keyboard.press('NumpadEnter');
+  await expect(panel(24)).toBeVisible();
+  await expect(button('Fill selected area')).toHaveCount(0);
+});
+
 test('compact placement, orientation, brush, undo and pan preserve the canvas frame',async({page})=>{
   await page.setViewportSize({width:1366,height:768});
   const {button,plan,panel,sweep}=commands(page);

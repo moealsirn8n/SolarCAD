@@ -77,14 +77,14 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
     {preview?<><div className="studio-fact">Total modules <b>{count}</b></div>
       <div className="studio-fact">DC capacity <b>{kw(count,d).toFixed(2)} kWp</b></div>
       {problem&&<small role="status" className="array-warning">{problem}</small>}
-      <button className="studio-action" onClick={commit} disabled={!!problem}><StudioIcon name="check"/>{fill?'Fill selected area':'Apply array'}</button>
+      <button className="studio-action" aria-keyshortcuts="Enter" onClick={commit} disabled={!!problem}><StudioIcon name="check"/>{fill?'Fill selected area':'Apply array'}</button>
       <button onClick={()=>choose('Select')}>Cancel</button></>:<button className="primary" onClick={()=>start()}>Generate grid</button>}
     <div className="pair"><button onClick={()=>start(!fill)}>{preview&&fill?'By grid':'By area'}</button><button draggable onDragStart={e=>e.dataTransfer.setData('text/plain','sc-panel')} onClick={()=>start(false,true)}>+ Panel / drag</button></div>
   </div>;
   const review=area&&<div className="array-review"><strong>{count} panels · {kw(count,d).toFixed(2)} kWp</strong>
     <span>{problem||(fitInfo||(fill?'Drag a rectangle to change area':'Click or drag to move grid'))}</span>
-    <button disabled={!!problem} onClick={commit}>Place panels</button><button onClick={()=>choose('Select')}>Cancel placement</button></div>;
-  return {o,start,controls,review,slots,area,mark,previewRoof:expanded?roof:undefined,rotate:()=>set(o=>({...o,landscape:!o.landscape})),flip:()=>set(o=>({...o,flipped:!o.flipped})),clear:()=>mark(undefined),drop:(at:Point)=>{start(false,true);mark({...at,w:0,h:0});}};
+    <button disabled={!!problem} aria-keyshortcuts="Enter" onClick={commit}>Place panels</button><button onClick={()=>choose('Select')}>Cancel placement</button></div>;
+  return {o,start,commit,controls,review,slots,area,mark,previewRoof:expanded?roof:undefined,rotate:()=>set(o=>({...o,landscape:!o.landscape})),flip:()=>set(o=>({...o,flipped:!o.flipped})),clear:()=>mark(undefined),drop:(at:Point)=>{start(false,true);mark({...at,w:0,h:0});}};
 }
 
 export function reorient(d:Drawing,items:Panel[],landscape:boolean){
