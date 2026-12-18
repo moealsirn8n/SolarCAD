@@ -7,7 +7,8 @@ import {InverterInspector} from './electrical/Inverter';
 import {Exports} from './exports/Exports';
 import {Reviews} from './revisions/Reviews';
 import {useEditing} from './cad/useEditing';
-import {SolarStudy,useStudy} from './studies/SolarStudy';
+import {useStudy} from './studies/useStudy';
+import {SolarStudy} from './studies/SolarStudy';
 import { SingleLine } from './sld/SingleLine';
 import { reconcile } from '../../../api/src/drawings/sheet';
 import { Validation,RatingEditor } from './electrical/Validation';
@@ -158,7 +159,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   }
   const controls=useRef<PlanControls>(null);
   const viewingRevision=mode==='Single-line Diagram'&&snapshot;
-  const study=useStudy(drawing);
+  const study=useStudy(drawing,'sc.studyZone.'+user.id+'.'+user.active+'.'+documentId,readOnly);
   const solar=mode==='3D'||mode==='Analysis';
   useEffect(()=>{
     if(version&&/^\/designs\//.test(location.pathname)&&(!location.search||mode!=='Revisions'&&/^\?version=\d+$/.test(location.search)))

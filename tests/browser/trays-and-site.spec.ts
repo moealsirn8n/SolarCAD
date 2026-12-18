@@ -155,4 +155,54 @@ test('sun playback guides missing time zone and updates daylight',async({page})=
   const time=field('Local solar study time'),initial=await time.inputValue();
   await expect(time).not.toHaveValue(initial);await button('Pause').click();
   await expect(button('Sun path')).toHaveAttribute('aria-pressed','true');
+  await field('Time zone').fill('Asia/Kolkata');
+  await page.reload();
+  await expect(field('Time zone')).toHaveValue('Asia/Kolkata');
+});
+
+test('save a site time zone once and use it across drawings, 3D and analysis',async({page,browser})=>{
+  const project=randomUUID(),id=randomUUID(),other=randomUUID();
+  const data={name:'Roof project',reference:'SUN-01',client:'Acme',system:'ON_GRID',brief:'',archived:false};
+  const initialSite={name:'East roof',address:'Dubai',latitude:25.1757607,longitude:55.2997406,
+    elevation:18,timezone:'',source:'Manual',area:'East'};
+  const put=async(path:string,body:object)=>expect((await page.request.put('/api/v1/'+path,{data:body})).status()).toBe(200);
+  await put('projects/'+project,{version:0,data,initialSite});
+  const index=await (await page.request.get('/api/v1/projects')).json();
+  const site=index.sites.find((s:{project:string})=>s.project===project).id;
+  const location='locations/'+site;
+  const read=async()=>(await (await page.request.get('/api/v1/'+location)).json()).site;
+  const original=await read();
+  for(const doc of [id,other])await put('drawings/'+doc,{version:0,drawing:{name:'Site '+doc,site,panels:[],inverters:[],strings:[]}});
+  const url=(doc:string)=>'/designs/'+doc+'/3d';
+  await page.goto(url(id));
+  await page.getByRole('button',{name:'Use Asia/Dubai'}).click();
+  await expect(page.getByText('Time zone saved to site · Asia/Dubai')).toBeVisible();
+  const saved=await read();
+  expect(saved.data).toEqual({...original.data,timezone:'Asia/Dubai'});
+  expect(saved.version).toBe(original.version+1);
+  await page.reload();
+  const field=page.getByLabel('Time zone',{exact:true});
+  await expect(field).toHaveValue('Asia/Dubai');
+  await expect(page.getByRole('button',{name:'Play day'})).toBeEnabled();
+  // Reopen another drawing with the same login and no local storage.
+  const fresh=await browser.newContext({storageState:{cookies:await page.context().cookies(),origins:[]}});
+  try{
+    const p=await fresh.newPage();
+    await p.goto(new URL(url(other),page.url()).href);
+    await expect(p.getByText('Site time zone · Asia/Dubai')).toBeVisible();
+    await p.getByRole('button',{name:'Analysis',exact:true}).click();
+    const zone=p.getByLabel('Time zone',{exact:true});
+    await expect(zone).toHaveValue('Asia/Dubai');
+    await zone.fill('Invalid/Zone');
+    await expect(p.getByText(/Choose the site time zone/)).toBeVisible();
+    expect((await read()).version).toBe(saved.version);
+    await zone.fill('Asia/Muscat');
+    await expect(p.getByText('Time zone saved to site · Asia/Muscat')).toBeVisible();
+  }finally{await fresh.close();}
+  // Stale site revisions cannot overwrite a newer value.
+  await field.fill('UTC');
+  await expect(page.getByText(/The site changed/)).toBeVisible();
+  expect((await read()).data).toEqual({...original.data,timezone:'Asia/Muscat'});
+  await page.reload();
+  await expect(field).toHaveValue('Asia/Muscat');
 });

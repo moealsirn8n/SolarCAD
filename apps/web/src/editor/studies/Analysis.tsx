@@ -1,7 +1,8 @@
 import {FlowInputs,FlowResults} from './FlowStudy';
 import {useEffect,useRef,useState} from 'react';
 import {type Run,type Weather,type Inputs,months,scope} from '../../../../api/src/drawings/yield';
-import {Geo,validZone,type StudyProps} from './SolarStudy';
+import {validZone} from './useStudy';
+import {Geo,type StudyProps} from './SolarStudy';
 import {uid} from '../model';
 import {call,scopedFetch} from '../../session';
 
@@ -43,7 +44,7 @@ function parseCSV(text:string){
     return {ghi,diffuse,cell};
   });
 }
-export function Analysis({input:i,update,id,d,dirty,version,save,saving,readOnly,origin,switchView}:StudyProps&{origin:string;switchView:(analysis:boolean)=>void}){
+export function Analysis({input:i,update,zone,id,d,dirty,version,save,saving,readOnly,origin,switchView}:StudyProps&{origin:string;switchView:(analysis:boolean)=>void}){
   const locationReady=origin!=='Loading site…'&&validZone(i.timezone);
   const [runs,list]=useState<Run[]>([]),[selected,select]=useState(''),[compare,against]=useState('');
   const [name,rename]=useState('Base case'),[busy,wait]=useState(false),[error,fail]=useState(''),[archived,show]=useState(false);
@@ -95,7 +96,7 @@ export function Analysis({input:i,update,id,d,dirty,version,save,saving,readOnly
           <h3>Scenario</h3>
           <label>Run name<input required maxLength={120} value={name} onChange={e=>rename(e.target.value)}/></label>
           <FlowInputs input={i} update={update} d={d}/>
-          <p>{origin}</p><Geo input={i} update={update}/>
+          <p>{origin}</p><Geo input={i} update={update} zone={zone}/>
           <div className="sun-pair">{fields.map(([k,label,min,max])=><label key={k}>{label}
             <input type="number" required min={min} max={max} step={k==='year'?1:'any'} value={number(i[k])} onChange={e=>update({...i,[k]:e.target.valueAsNumber})}/></label>)}</div>
           <label className="sun-check"><input type="checkbox" checked={i.obstacles} onChange={e=>update({...i,obstacles:e.target.checked})}/>Include obstacles and parapets</label>

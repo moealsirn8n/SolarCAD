@@ -1,8 +1,8 @@
 import {equipmentName} from '../model';
 import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
-import {buildScene,shade,solarPosition,type Location} from '../../../../api/src/drawings/solar';
-import {example,type Inputs} from '../../../../api/src/drawings/yield';
-import {call} from '../../session';
+import {buildScene,shade,solarPosition} from '../../../../api/src/drawings/solar';
+import type {Inputs} from '../../../../api/src/drawings/yield';
+import {validZone,type useStudy} from './useStudy';
 import type {CableChoice} from '../electrical/CableSection';
 import type {Spacing} from '../electrical/CableSpacing';
 import {FrameHeight,type HeightPreview} from './FrameHeight';
@@ -24,45 +24,20 @@ const SiteCableInspector=lazy(()=>import('./SiteCableInspector'));
 const ThreeSite=lazy(()=>import('./ThreeSite'));
 export type StudyProps={
   d:Drawing;id:string;version:number;dirty:boolean;readOnly:boolean;saving:boolean;save:()=>void;
-  input:Inputs;update:(i:Inputs)=>void;
+  input:Inputs;update:(i:Inputs)=>void;zone:ReturnType<typeof useStudy>['zone'];
 };
 type Props=StudyProps&{featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
-export function useStudy(d:Drawing){
-  const [input,update]=useState(()=>example());
-  const [origin,mark]=useState('Example coordinates');
-  useEffect(()=>{
-    const ac=d.inverters.length*(d.ratings?.acKw??10);
-    update(p=>({...p,ac:ac||10}));
-  },[d.inverters.length,d.ratings?.acKw]);
-  useEffect(()=>{
-    if(!d.site)return;
-    let active=true;
-    mark('Loading site…');
-    call<{site:{data:Location}}>('locations/'+d.site).then(({site:{data}})=>{
-      if(!active)return;
-      if(data.latitude==null||data.longitude==null){mark('No site coordinates · example');return;}
-      const {latitude,longitude,timezone}=data;
-      update(p=>({...p,latitude,longitude,timezone:timezone??''}));mark('Project location');
-    }).catch(()=>{if(active)mark('Site unavailable · example');});
-    return ()=>{active=false;};
-  },[d.site]);
-  return {input,origin,update:(p:Inputs)=>{
-    if(p.latitude!==input.latitude||p.longitude!==input.longitude||p.timezone!==input.timezone)mark('Custom coordinates');
-    update(p);
-  }};
-}
-export function validZone(value:string){
-  if(!value?.trim())return false;
-  try{new Intl.DateTimeFormat('en',{timeZone:value.trim()});return true;}catch{return false;}
-}
-export function Geo({input:i,update}:Pick<StudyProps,'input'|'update'>){
+export function Geo({input:i,update,zone}:Pick<StudyProps,'input'|'update'|'zone'>){
   const valid=validZone(i.timezone);
   return <div className="sun-pair">
     <label>Latitude<input type="number" step="any" min="-90" max="90" value={Number.isFinite(i.latitude)?i.latitude:''} onChange={e=>update({...i,latitude:e.target.valueAsNumber})}/></label>
     <label>Longitude<input type="number" step="any" min="-180" max="180" value={Number.isFinite(i.longitude)?i.longitude:''} onChange={e=>update({...i,longitude:e.target.valueAsNumber})}/></label>
     <label className="wide">Time zone<input list="study-zones" required aria-invalid={!valid}
       aria-describedby={valid?undefined:'study-zone-help'} placeholder="e.g. Asia/Dubai"
-      value={i.timezone} onChange={e=>update({...i,timezone:e.target.value})}/></label>
+      disabled={zone.loading} value={i.timezone} onChange={e=>zone.set(e.target.value)}
+      onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}}/></label>
+    {valid&&zone.status&&<small className="wide" role="status">{zone.status}</small>}
+    {zone.error&&<small className="wide" role="alert">{zone.error} <button type="button" onClick={()=>zone.set(i.timezone)}>Retry</button></small>}
     {!valid&&<small className="wide" role="alert" id="study-zone-help">Choose the site time zone to calculate sun position and energy.</small>}
     <datalist id="study-zones">{['UTC',...Intl.supportedValuesOf('timeZone')].map(t=><option key={t} value={t}/>)}</datalist>
   </div>;
@@ -197,7 +172,7 @@ export function SolarStudy(props:Props&{origin:string}){
         path={pathVisible||playing?directions:undefined} sun={sun?.direction??{x:0,y:0,z:-1}} perspective={perspective} pose={pose} reset={reset}/></Suspense>
       <div className="sun-hud" data-playing={playing&&canPlay}>{!sun?<span role="alert">
         {zoneMissing?'Set the site time zone to show sunlight and shadows.':'Check the date, coordinates and local time.'}
-        {zoneMissing&&nearDubai&&<button onClick={()=>{update({...input,timezone:'Asia/Dubai'});setPathVisible(true);}}>Use Asia/Dubai</button>}
+        {zoneMissing&&nearDubai&&!props.zone.loading&&<button onClick={()=>{props.zone.set('Asia/Dubai');setPathVisible(true);}}>Use Asia/Dubai</button>}
         <button onClick={()=>{
           const field=inspector.current?.querySelector<HTMLInputElement>(zoneMissing?'input[list=study-zones]':'.sun-pair input');
           field?.scrollIntoView({block:'center'});field?.focus();
@@ -240,7 +215,7 @@ export function SolarStudy(props:Props&{origin:string}){
         selected={grouped} readOnly={readOnly} change={change}/>}
       <h3>Sun position</h3>
       <p>{props.origin} · NOAA approximation</p>
-      <Geo input={input} update={update}/>
+      <Geo input={input} update={update} zone={props.zone}/>
       <label className="sun-check"><input type="checkbox" checked={input.obstacles} onChange={e=>update({...input,obstacles:e.target.checked})}/>Include obstacles and parapets</label>
       <p>North {model.north}° · {sun?'UTC'+(sun.offset>=0?'+':'')+sun.offset/60:'Invalid time'}</p>
       <h3>Inspect geometry</h3>
