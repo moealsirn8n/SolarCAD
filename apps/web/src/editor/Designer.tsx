@@ -285,7 +285,10 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
         if(e.key==='F10'){setPolar(!polar);setOrtho(false)}
         return;
       }
-      if(canvasMode&&wire.trace.length&&e.key==='Escape'){wire.reset();setMessage('');return;}
+      if(canvasMode&&e.key==='Escape'&&(wire.trace.length||wire.tracing())){
+        if(e.defaultPrevented||e.isComposing||menu||equipmentKind)return;
+        e.preventDefault();wire.reset();setMessage('');return;
+      }
       if(e.key==='Escape'&&reviewRows){review(undefined);return;}
       if(e.key==='Escape'&&arrays.area){chooseTool('Select');return;}
       if(e.key==='Escape'&&only){setOnly(false);return;}
@@ -309,12 +312,16 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
         e.preventDefault();chooseTool(e.key.toLowerCase()==='v'?'Select':'Pan');return;
       }
       if(compact&&!e.altKey&&e.key==='F2'){e.preventDefault();controls.current?.fit();return;}
-      if(canvasMode&&wire.trace.length&&e.key!=='Backspace')return;
-      if(canvasMode&&arrays.area&&e.key==='Enter'&&!e.altKey&&!e.shiftKey){
-        if(e.defaultPrevented||e.repeat||e.isComposing||disabled||menu||equipmentKind||controls.current?.isDragging())return;
+      if(canvasMode&&(wire.review||arrays.area)&&e.key==='Enter'&&!e.altKey&&!e.shiftKey){
+        if(e.defaultPrevented||e.repeat||e.isComposing||disabled||menu||equipmentKind||controls.current?.isDragging()||wire.tracing())return;
         if(e.target!==document.body&&!(e.target instanceof SVGSVGElement))return;
         e.preventDefault();
-        arrays.commit();
+        if(wire.review)wire.confirm();
+        else arrays.commit();
+        return;
+      }
+      if(canvasMode&&(wire.trace.length||wire.tracing())){
+        if(e.key==='Backspace'&&!e.isComposing&&!e.defaultPrevented){e.preventDefault();wire.backtrack();}
         return;
       }
       if(compact&&!e.altKey&&!readOnly&&['a','i','c'].includes(e.key.toLowerCase())){

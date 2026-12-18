@@ -129,8 +129,8 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
   }
   useEffect(cancel,[tool,drawing,electrical]);
   useEffect(()=>{
-    if(arrays.area)ref.current?.focus({preventScroll:true});
-  },[arrays.area]);
+    if(arrays.area||wire.review)ref.current?.focus({preventScroll:true});
+  },[arrays.area,wire.review]);
   useEffect(()=>{
     function escape(e:KeyboardEvent){
       if(e.key!=='Escape'||!drag.current?.frames)return;
@@ -464,9 +464,10 @@ export function Plan({resizeRoof,message,compact:studio,directional,tracking,gri
       {drawing.panels.filter(p=>modules&&(electrical||!hidden(drawing,p))).map(p=>{const size=dimensions(p);return <rect key={p.id} x={p.x} y={p.y} width={size.w} height={size.h} fill="#426789"/>;})}
       <rect x={camera.x} y={camera.y} width={camera.width} height={camera.height} fill="#dfa11b" fillOpacity=".15" stroke="#b47f0f" strokeWidth="3" vectorEffect="non-scaling-stroke"/>
     </svg></div>}
-    {wire.review&&wire.trace.length>0&&tool==='Quick connect'&&<div className="confirm-trace" role="group" aria-label="Review new string">
+    {wire.review&&<div className="confirm-trace" role="group" aria-label="Review new string">
       <div><b>Confirm new string?</b><small>{wire.trace.length} panels · {kw(wire.trace,drawing).toFixed(3)} kWp</small></div>
-      <button onClick={wire.confirm}>Confirm string</button><button onClick={wire.reset}>Cancel string</button>
+      <button onClick={wire.confirm} aria-keyshortcuts="Enter">Confirm string <kbd aria-hidden="true">Enter</kbd></button>
+      <button onClick={wire.reset} aria-keyshortcuts="Escape">Cancel string <kbd aria-hidden="true">Esc</kbd></button>
     </div>}
     <div className="pointer-guide" ref={pointerGuide}/>
     {drag.current&&!drag.current.pan&&!drag.current.box&&!!(preview||offset.x||offset.y)&&

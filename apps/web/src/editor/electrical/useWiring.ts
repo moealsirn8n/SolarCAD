@@ -23,7 +23,9 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
   const assigned=useMemo(()=>new Set(d.strings.flatMap(s=>s.panels)),[d.strings]);
   const paint=useFrame();
   const pendingHits=useRef<string[]>([]);
-  function reset(){paint.clear();pendingHits.current=[];setReview(false);setTrace([]);setStart(undefined);}
+  const last=useRef<Point>();
+  const tracing=()=>last.current!==undefined;
+  function reset(){paint.clear();last.current=undefined;pendingHits.current=[];setReview(false);setTrace([]);setStart(undefined);}
   function preview(ids:string[]){
     const free=ids.filter(id=>!owner(d,id));
     if(!free.length)return;
@@ -49,17 +51,13 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
     const s=newCircuit(d.strings,trace);
     save([...d.strings,s],s);
   }
-  useEffect(()=>{
-    if(tool!=='Quick connect')return;
-    function key(e:KeyboardEvent) {
-      if((e.target as Element)?.closest('input,select,textarea'))return;
-      if(e.key==='Enter'&&review&&trace.length&&!e.repeat&&!(e.target as Element)?.closest('button')){e.preventDefault();confirm();}
-      if(e.key==='Backspace'){e.preventDefault();setTrace(trace.slice(0,-1));}
-    }
-    window.addEventListener('keydown',key);
-    return ()=>window.removeEventListener('keydown',key);
-  });
-  function visit(pt:Point,from=pt,finish=false){
+  function backtrack(){setTrace(ids=>ids.slice(0,-1));}
+  function beginTrace(pt:Point){last.current=pt;visit(pt);}
+  function visit(pt:Point,finish=false){
+    // Escape clears the active stroke even if the pointer is still captured.
+    const from=last.current;
+    if(!from)return;
+    last.current=finish?undefined:pt;
     // Capture every segment in traversal order, but publish at most once per frame.
     for(const id of crossed(d.panels,from,pt))if(!assigned.has(id))pendingHits.current.push(id);
     if(finish){paint.clear();flush(true);}
@@ -118,6 +116,6 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
       return message('Use up to 64 bends within 100 m of the origin.');
     patch(s,{[pole]:points});
   }
-  return {enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:review&&trace.length>0,preview,start,confirm,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
+  return {enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:tool==='Quick connect'&&review&&trace.length>0,preview,start,confirm,backtrack,beginTrace,tracing,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
 }
 export type Wiring=ReturnType<typeof useWiring>;

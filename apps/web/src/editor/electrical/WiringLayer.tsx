@@ -28,7 +28,6 @@ export function StringPaths({scene,active,weight}:{scene:Drawing;active?:Circuit
 export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weight,labels,ends}:{compact?:boolean;pixel:number;step:number;inView:(p:Point)=>boolean;weight:number;labels:string;ends:boolean;scene:Drawing;wire:Wiring;snap:boolean}) {
   const render=useFrame();
   const [drag,setDrag]=useState<Handle>();
-  const last=useRef<Point>();
   const manual=w.tool==='Connect + / −', quick=w.tool==='Quick connect',adjust=w.tool==='Drag cables';
   const direct=w.tool==='Select'||adjust;
   const connection=useRef<{id:string;pole:Pole;origin:Point}>();
@@ -123,7 +122,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
     e.stopPropagation();
     const pt=position(e);
     if(quick&&w.review&&w.trace.length)return;
-    if(quick){e.currentTarget.ownerSVGElement?.focus({preventScroll:true});last.current=pt;w.visit(pt);}
+    if(quick){e.currentTarget.ownerSVGElement?.focus({preventScroll:true});w.beginTrace(pt);}
     if(w.tool==='Route +'||w.tool==='Route −'){
       const pole=w.tool==='Route +'?'positive':'negative';
       w.route(pole,[...active?.[pole]??[],pt]);
@@ -135,11 +134,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
   function move(e:PointerEvent<SVGGElement>,finish=false) {
     if(!e.currentTarget.hasPointerCapture(e.pointerId)&&!(e.target instanceof SVGRectElement&&e.target.hasPointerCapture(e.pointerId)))return;
     const pt=position(e);
-    if(quick&&last.current) {
-      const a=last.current;
-      w.visit(pt,a,finish);
-      last.current=finish?undefined:pt;
-    }
+    if(quick)w.visit(pt,finish);
     if(connection.current){
       const c=connection.current;
       if(!finish){render.paint(()=>line([c.origin,pt]));return;}
@@ -241,7 +236,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
   const selectedIndex=choice&&choice.id===active?.id&&choice.from===w.link&&(w.link||choice.pole===pole)?
     Math.min(choice.index,selectedPath.length-2):longestSection(selectedPath);
   return <g data-wiring="" onPointerDownCapture={nearest} onPointerDown={begin} onPointerMove={e=>move(e)} onPointerUp={e=>move(e,true)}
-    onPointerCancel={()=>{render.clear();if(quick)w.reset();}} onLostPointerCapture={()=>{if(quick&&last.current)w.reset();render.clear();setDrag(undefined);last.current=undefined;connection.current=undefined;line(undefined);}}>
+    onPointerCancel={()=>{render.clear();if(quick)w.reset();}} onLostPointerCapture={()=>{if(quick&&w.tracing())w.reset();render.clear();setDrag(undefined);connection.current=undefined;line(undefined);}}>
     {w.enabled&&<rect x="-100000" y="-100000" width="200000" height="200000" fill="transparent" cursor="crosshair"/>}
     {adjust&&active&&(filter==='positive'||filter==='negative')&&<g pointerEvents="none" opacity=".3" aria-hidden="true">
       {d.strings.flatMap((s,i)=>poles.map(pole=>s===active&&pole===filter?null:

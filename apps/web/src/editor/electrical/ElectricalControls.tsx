@@ -28,7 +28,8 @@ export function WireBar({wire:w,choose}:{wire:Wiring;choose:(tool:Tool)=>void}) 
 }
 
 export function wireHint(w:Wiring) {
-  if(w.tool==='Quick connect')return 'Drag across free modules in order · Backtrack to remove · Enter confirms';
+  if(w.tool==='Quick connect')return w.review?'Enter to confirm string · Backspace to remove last panel · Escape to cancel':
+    'Drag across free modules in order · Backtrack to remove · Release to review';
   if(w.tool==='Connect + / −')return 'Click opposite module terminals in sequence or match a free end to an inverter terminal.';
   if(w.tool==='Drag cables')return 'Drag a section grip to snap to X/Y · Hold Alt for free movement · Double-click a bend to remove it';
   if(!w.current?.inverter)return 'Choose a connected string in the explorer to edit its cables.';

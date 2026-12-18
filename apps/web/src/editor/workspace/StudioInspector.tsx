@@ -67,7 +67,7 @@ export function StudioInspector({drawing:d,wire:w,tool,free,readOnly,quick,place
   const name=(id:string)=>'M'+String(d.panels.findIndex(p=>p.id===id)+1).padStart(2,'0');
   if(fast)return <section className="studio-tool-info">
     {title('string','Fast string','S')}
-    <p>{w.review?'Check the order on the plan. Confirm to create this string.':free.length?'Drag across the blue modules in connection order. Release to review.':'All modules are assigned. Choose a string in the explorer to edit its wiring.'}</p>
+    <p>{w.review?'Check the order on the plan. Press Enter to confirm or Escape to cancel.':free.length?'Drag across the blue modules in connection order. Release to review.':'All modules are assigned. Choose a string in the explorer to edit its wiring.'}</p>
     <div className="studio-fact"><span>{w.trace.length?'Sequence':'Available modules'}</span><b>{w.trace.length||free.length} modules</b></div>
     <div className="studio-meter">{Array.from({length:Math.min(18,free.length)},(_,i)=>
       <i key={i} className={i*Math.max(1,free.length/18)<w.trace.length?'filled':''}/>)}</div>
