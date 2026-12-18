@@ -8,7 +8,7 @@ import type {Spacing} from '../electrical/CableSpacing';
 import {FrameHeight,type HeightPreview} from './FrameHeight';
 import {AssemblyControls} from '../layout/AssemblyControls';
 import {mountingKinds} from '../layout/structures';
-import {measurePosts} from './columnHeights';
+import {measureFramePosts,measurePosts} from './columnHeights';
 import {ColumnEditor} from './ColumnEditor';
 import {mountBays,type MountView} from './mountGeometry';
 import {PanelOffset} from '../cad/PanelOffset';
@@ -126,10 +126,15 @@ export function SolarStudy(props:Props&{origin:string}){
   const singleFrame=mount&&visiblePanels.every(p=>p.mount===mount.id)?mount:undefined;
   const activeFrames=new Set(visiblePanels.map(p=>p.mount));
   const heightFrames=d.structures?.filter(f=>activeFrames.has(f.id))??[];
-  const supported=singleFrame?model.panels.filter(p=>members.has(p.id)):visiblePanels;
+  const supported=heightFrames.length?model.panels.filter(p=>p.mount&&activeFrames.has(p.mount)):visiblePanels;
   const elevations=supported.flatMap(p=>p.top.map((v,i)=>v.z-p.feet[i].z));
-  const posts=measurePosts(model,supported,new Map(d.structures?.map(f=>[f.id,f.kind])),bays);
-  const immutable=readOnly||props.saving||d.panels.some(p=>p.locked&&activeFrames.has(p.structureId));
+  const targets=heightFrames.length?measureFramePosts(model,heightFrames,bays):[];
+  const posts=targets.length?targets.reduce((sum,{posts})=>({rails:sum.rails+posts.rails,count:sum.count+posts.count}),
+    {rails:0,count:0}):measurePosts(model,supported,new Map(),bays);
+  const immutable=readOnly||props.saving||d.panels.some(p=>p.locked&&p.structureId&&activeFrames.has(p.structureId));
+  const columns=!editCables&&!!targets.length&&<ColumnEditor
+    key={targets.map(({frame,posts})=>[frame.id,frame.plane,posts.low,posts.high,posts.count].join('/')).join(',')}
+    drawing={d} targets={targets} disabled={immutable} change={change}/>;
   const n=panel?.normal??solid?.normal;
   const clock=String(Math.floor(time/60)).padStart(2,'0')+':'+String(time%60).padStart(2,'0');
   function edit(obj:{id:string;tilt:number;azimuth:number;height?:number},k:'tilt'|'azimuth'|'height',label:string,max:number){
@@ -179,13 +184,13 @@ export function SolarStudy(props:Props&{origin:string}){
         drawing={d} model={model} change={change} message={props.message}/></Suspense>}
       {!editCables&&<AssemblyControls spatial drawing={d} selected={panel?grouped:mount?[mount.id]:[]} select={choose}
         change={change} disabled={readOnly||props.saving}/>}
+      {targets.length>1&&columns}
       {!editCables&&!!heightFrames.length&&<FrameHeight
         key={heightFrames.map(s=>s.id+'/'+s.kind+'/'+s.clearanceCm).join(',')}
         drawing={d} frames={heightFrames} disabled={immutable} preview={heightPreview} change={change}/>}
-      {!editCables&&singleFrame&&<ColumnEditor key={[singleFrame.id,posts.low,posts.high,posts.count].join('/')}
-        drawing={d} frame={singleFrame} posts={posts} disabled={immutable} change={change}/>}
+      {targets.length===1&&columns}
       {!editCables&&!!elevations.length&&<details className="mount-inspect" open={mountView==='Supports only'||mountView==='Transparent'}>
-        <summary>Mounting geometry · {visiblePanels.length} {visiblePanels.length===1?'module':'modules'}</summary>
+        <summary>Mounting geometry · {supported.length} {supported.length===1?'module':'modules'}</summary>
         {singleFrame&&<label>{singleFrame.name} · Mount type
           <select aria-label="Mount type" value={singleFrame.kind} disabled={immutable}
             onChange={e=>change({...d,structures:d.structures?.map(f=>f.id===singleFrame.id?{...f,kind:e.target.value}:f)})}>

@@ -15,7 +15,7 @@ export function FrameHeight({drawing,frames,disabled,preview,change}:Props){
   const [draft,set]=useState(value);
   const [invalid,flag]=useState(false);
   const frame=useFrame();
-  const label=frames.length===1?frames[0].name:frames.length+' frames';
+  const label=frames.length===1?frames[0].name:'Panel clearance';
   const max=Math.min(maxMountHeight,Math.max(300,Math.ceil(Math.max(...heights)/100)*100));
   const valid=(cm:number)=>cm>=minMountHeight&&cm<=maxMountHeight;
   function adjusted(clearanceCm?:number){
@@ -53,7 +53,7 @@ export function FrameHeight({drawing,frames,disabled,preview,change}:Props){
       onPointerUp={e=>apply(e.currentTarget.valueAsNumber)}
       onPointerCancel={cancel}
       onKeyUp={e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(e.key))apply(e.currentTarget.valueAsNumber);}}/>
-    <div><small>Above roof · whole frame{frames.length>1?'s':''}</small>
+    <div><small>{mixed?'Panel top above roof':'Above roof · whole frame'+(frames.length>1?'s':'')}</small>
       <button type="button" disabled={frames.every(s=>s.clearanceCm===undefined)} onClick={()=>apply()}>Reset height</button>
     </div>
   </fieldset>;

@@ -103,3 +103,5 @@
 .workbench .study .column-editor summary{font-size:12px;color:#a5ebdb}
 .column-editor small{display:block;font-size:11px;line-height:1.5;margin-top:6px;color:#c2d4e7}
 .workbench .study .column-editor [role=alert]{color:#ffc192}
+.workbench .study .column-editor button.sun-primary{width:100%}
+.workbench .study .assembly-actions button[aria-pressed=true]:disabled{color:#91ecdc;background:#174b4f;border-color:#459487;opacity:1}

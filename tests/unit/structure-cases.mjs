@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import {buildScene,dot,sub,shade,v} from '../../apps/api/src/drawings/solar.ts';
-import {assemble,attachToFrame,capturePanels} from '../../apps/web/src/editor/layout/assembly.ts';
+import {assemble,attachToFrame,capturePanels,onePlanePerFrame} from '../../apps/web/src/editor/layout/assembly.ts';
 import {frameDrag} from '../../apps/web/src/editor/layout/frameDrag.ts';
 import {moveObjects} from '../../apps/web/src/editor/model.ts';
 import {measureGaps,setGap,alignFrames} from '../../apps/web/src/editor/layout/spacing.ts';
 import {preparePanelMove} from '../../apps/web/src/editor/cad/panelMove.ts';
-import {measurePosts,setColumnHeights} from '../../apps/web/src/editor/studies/columnHeights.ts';
+import {measurePosts,setColumnHeights,measureFramePosts,setFrameColumnHeights} from '../../apps/web/src/editor/studies/columnHeights.ts';
 import {mountBays,mountGeometry,maxMembers} from '../../apps/web/src/editor/studies/mountGeometry.ts';
 import {siteRuns} from '../../apps/web/src/editor/studies/siteWiring.ts';
 
@@ -56,6 +56,41 @@ test('whole frame tilts with rigid spacing, shared steel, connected wiring and n
     near(separate.panels[4].center.z,separate.panels[0].center.z);
     assert.equal(separate.panels[4].azimuth,a.azimuth);
   }
+});
+
+test('ten independent frames take the same column lengths without changing a neighbour or wiring',()=>{
+  const d=setup();
+  const base=d.structures[0],panels=d.panels;
+  d.roof.width=6200;
+  d.structures=Array.from({length:11},(_,i)=>({...base,id:'f'+i,name:'Rack '+i,x:100+i*520,
+    h:i%2?210:320,tilt:i,azimuth:i%3===0?90:180,plane:i===2?'back':undefined,clearanceCm:25+i}));
+  d.panels=d.structures.flatMap((s,i)=>panels.slice(0,i%2?4:6).map((p,j)=>({
+    ...p,id:s.id+'-'+j,structureId:s.id,x:p.x+i*520,inclination:s.plane?undefined:{tilt:i+1,reverse:i%2===1}
+  })));
+  d.strings[0].panels=d.panels.slice(0,6).map(p=>p.id);
+  const before=structuredClone(d);
+  const next=onePlanePerFrame(d,d.structures.slice(0,10));
+  for(const [i,f] of next.structures.slice(0,10).entries()){
+    assert.equal(f.id,d.structures[i].id);
+    assert.equal(f.plane,i===2||i%2===1?'back':'front');
+    assert.equal(f.tilt,i===2?2:i+1);
+  }
+  const targets=measureFramePosts(buildScene(next),next.structures.slice(0,10));
+  const result=setFrameColumnHeights(next,targets,75,100);
+  assert.equal(result.structures.length,11);
+  assert.equal(result.structures[10],d.structures[10]);
+  assert.equal(result.panels.at(-1),d.panels.at(-1));
+  assert.equal(result.strings,d.strings);
+  assert.deepEqual(result.panels.map(p=>p.structureId),d.panels.map(p=>p.structureId));
+  for(const {posts} of measureFramePosts(buildScene(result),result.structures.slice(0,10))){
+    near(posts.low,75);near(posts.high,100);
+  }
+  assert.throws(()=>setFrameColumnHeights(next,targets,75,300),/Rack 1.*No frames changed/);
+  assert.throws(()=>setFrameColumnHeights(next,targets,100,75),/equal or taller/);
+  const locked={...next,panels:next.panels.map(p=>p.id==='f9-3'?{...p,locked:true}:p)};
+  assert.throws(()=>onePlanePerFrame(locked,locked.structures.slice(0,10)),/Unlock/);
+  assert.throws(()=>setFrameColumnHeights(locked,targets,75,100),/Rack 9.*Unlock/);
+  assert.deepEqual(d,before);
 });
 
 test('derive an exact tilt from post lengths across arbitrary axes, and reject impossible spans',()=>{

@@ -53,6 +53,28 @@ export function attachToFrame(d:Drawing,s:Structure,items:Panel[]){
   return next;
 }
 
+// Apply the single-frame slope rule independently. A frame keeps its identity,
+// footprint and facing even when its neighbours have different settings.
+export function onePlanePerFrame(d:Drawing,frames:Structure[]){
+  const ids=new Set(frames.map(f=>f.id));
+  const first=new Map<string,Panel>();
+  const panels=d.panels.map(p=>{
+    if(!p.structureId||!ids.has(p.structureId))return p;
+    if(p.locked)throw Error('Unlock the panels in the affected structures first.');
+    if(!first.has(p.structureId))first.set(p.structureId,p);
+    return p.inclination?{...p,inclination:undefined}:p;
+  });
+  const structures=d.structures?.map(s=>{
+    const panel=first.get(s.id);
+    if(!panel)return s;
+    const plane=s.plane??(panel.inclination?.reverse?'back':'front');
+    return {...s,panelsLocked:true,plane,tilt:moduleAngles(panel,s).tilt};
+  });
+  const next={...d,panels,structures};
+  checkEdit(d,next);
+  return next;
+}
+
 export function assemble(d:Drawing,selected:string[],mode:'plane'|'rows',tilt:number,back:boolean){
   const items=selectedPanels(d,selected);
   if(!items.length)throw Error('Select panels to mount.');

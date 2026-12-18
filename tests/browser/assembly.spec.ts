@@ -56,6 +56,85 @@ test('shared tilt, exact column lengths, reverse, split and restore a wired tabl
   await expect(field('Long column (cm)')).toHaveValue('110');
 });
 
+test('3D applies independent planes and column heights across different spans in one edit each',async({page})=>{
+  await page.setViewportSize({width:1520,height:920});
+  const path='/api/v1/drawings/'+randomUUID();
+  const structures=[6,6,3,3].map((rows,i)=>({
+    id:randomUUID(),name:'Frame '+(i+1),kind:'Roof mount',x:60+i%2*520,y:i<2?60:800,w:410,h:rows*110-10,
+    tilt:0,azimuth:180,clearanceCm:60+i*5,columns:2,edge:0,gapX:10,gapY:10,landscape:true,panelsLocked:true,
+    ...(i===1?{plane:'back'}:{})
+  }));
+  const panels=structures.flatMap(s=>Array.from({length:(s.h+10)/110*2},(_,i)=>({
+    id:randomUUID(),x:s.x+i%2*210,y:s.y+Math.floor(i/2)*110,landscape:true,structureId:s.id
+  })));
+  const strings=structures.map((s,i)=>({id:randomUUID(),name:'String '+(i+1),
+    panels:panels.filter(p=>p.structureId===s.id).map(p=>p.id),inverter:null,mppt:1}));
+  const drawing={name:'Independent frames',roof:{width:1100,height:1250,setback:25},structures,panels,strings,inverters:[]};
+  expect((await page.request.put(path,{data:{version:0,drawing}})).status()).toBe(200);
+  await page.goto('/designs/'+path.split('/').at(-1)+'/3d');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const field=(name:string)=>page.getByLabel(name,{exact:true});
+  const frames=field('Select structure'),short=field('Short column (cm)'),long=field('Long column (cm)');
+  const canvas=field('Interactive 3D site');
+  await expect(canvas).toBeVisible();
+  await button('Top').click();
+  await button('Perspective').click();
+  await button('Box select').click();
+  const box=(await canvas.boundingBox())!;
+  await page.mouse.move(box.x+box.width*.06,box.y+box.height*.05);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width*.48,box.y+box.height*.95,{steps:4});
+  await page.mouse.up();
+  await expect(page.locator('.assembly-caption')).toContainText('2 frames');
+  await button('One structure').click();
+  await short.fill('55');await long.fill('80');
+  await button('Apply column heights').click();
+  await expect(page.locator('.column-editor summary')).toContainText('55–80 cm');
+  await frames.selectOption({label:'Frame 2'});
+  await expect(short).toHaveValue('58.3');
+  await frames.selectOption({label:'Frame 4'});
+  await expect(button('One structure')).toBeEnabled();
+  await button('Undo').click();
+  await button('Undo').click();
+  await frames.selectOption({label:'All 4 frames'});
+  await expect(page.locator('.assembly-caption')).toContainText('36 panels');
+  await button('One structure').click();
+  await expect(button('One structure')).toHaveAttribute('aria-pressed','true');
+  await expect(short).toHaveAttribute('placeholder','Mixed');
+  await expect(long).toHaveAttribute('placeholder','Mixed');
+  await short.fill('75');await long.fill('400');
+  await button('Apply column heights').click();
+  await expect(page.locator('.column-editor [role=alert]')).toContainText('Frame 3');
+  await expect(page.locator('.column-editor summary')).toContainText('Mixed heights');
+  await long.fill('100');
+  await button('Apply column heights').click();
+  await expect(page.locator('.column-editor summary')).toContainText('75–100 cm');
+  await button('Undo').click();
+  await expect(short).toHaveAttribute('placeholder','Mixed');
+  await button('Undo').click();
+  await expect(button('One structure')).toBeEnabled();
+  await expect(button('Undo')).toBeDisabled();
+  await button('Redo').click();
+  await button('Redo').click();
+  await expect(short).toHaveValue('75');
+  await button('Save drawing').click();
+  await expect(page.getByText('Saved · v2')).toBeVisible();
+  const saved=(await (await page.request.get(path)).json()).drawing;
+  expect(saved.strings).toEqual(strings);
+  expect(saved.panels).toEqual(panels);
+  expect(saved.structures).toHaveLength(4);
+  for(const [i,s] of structures.entries()){
+    expect(saved.structures[i]).toMatchObject({id:s.id,x:s.x,y:s.y,name:s.name,plane:i===1?'back':'front'});
+    expect(saved.structures[i].tilt).toBeCloseTo(Math.asin(25/(s.h-42))*180/Math.PI,4);
+  }
+  await page.reload();
+  for(const s of structures){
+    await frames.selectOption({label:s.name});
+    await expect(short).toHaveValue('75');
+    await expect(long).toHaveValue('100');
+  }
+});
+
 test('double-click structure gap, align on a row and pin dimensions, then merge frames',async({page})=>{
   const {drawing,button,field,save}=await rooftop(page);
   await button('Rack 1').click();
@@ -80,6 +159,10 @@ test('double-click structure gap, align on a row and pin dimensions, then merge 
   await button('Undo').click();
   await expect(gap.locator('text')).toHaveText('400 mm');
   await button('One structure').click();
+  await expect(button('Rack 2')).toBeVisible();
+  await expect(button('One structure')).toHaveAttribute('aria-pressed','true');
+  await button('Undo').click();
+  await button('Merge frames').click();
   await expect(field('Full structure tilt (°)')).toHaveValue('15');
   await expect(button('Rack 2')).toHaveCount(0);
   await button('Undo').click();
