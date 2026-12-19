@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type PointerEvent,type KeyboardEvent} from 'react';
-import {setEarth} from './CableFit';
+import {setEarth} from './CableFitControls';
 import {deckPoint} from './deckPoint';
 import {Raycaster,Vector2,Plane,Vector3,type Camera} from 'three';
 import type {WallPassage} from '../../../../api/src/drawings/passages';

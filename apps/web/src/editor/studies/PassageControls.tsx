@@ -7,7 +7,7 @@ import {bounded,frame,shareOpening,sameOpening,sharedMembers,withPassage,type Cr
 import {requiredLength} from './cableSchedule';
 import {CableProperties} from './CableProperties';
 import {InstallationSlack} from './InstallationSlack';
-import {CableSettings,FitPreview} from './CableFit';
+import {CableSettings,FitPreview} from './CableFitControls';
 import './passage.css';
 
 const cache=new WeakMap<Drawing,Crossing[]>();
