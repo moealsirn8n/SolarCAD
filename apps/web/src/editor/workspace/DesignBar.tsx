@@ -60,7 +60,7 @@ export function DesignBar({compact,expand,editing,revisions,drawing,id,version,r
         <h1 title={drawing.name}>{drawing.name}</h1><small className={dirty?'modified':''}>{loading?'Loading…':archived?'Archived':dirty?'Unsaved changes':version?'Saved · v'+version:'Unsaved drawing'}</small></div>
       <div className="design-buttons">
         <button type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={()=>window.dispatchEvent(new Event('sc-shortcuts'))}>⌨</button><HelpButton designer/><ThemeButton/>
-        {compact?<><button onClick={()=>showFiles(!files)} aria-controls="file-strip" aria-expanded={files}><Glyph name="folder"/>File</button>
+        {compact?<><button aria-label="File" title="File" onClick={()=>showFiles(!files)} aria-controls="file-strip" aria-expanded={files}><Glyph name="folder"/><span>File</span></button>
           {(!narrow||files)&&<button onClick={commands} aria-label="Commands · Ctrl+K" title="Commands · Ctrl+K"><StudioIcon name="adjust"/></button>}
           <button className="studio-canvas" aria-label={only?'Show workspace':'Canvas only'} onClick={toggle}><StudioIcon name="focus"/>{only?'Show workspace':'Canvas only'}</button>
           {(!narrow||files)&&<button onClick={()=>void exportPlan(drawing.name,'svg').catch(()=>message('Could not export SVG.'))}><StudioIcon name="download"/>Export SVG</button>}</>:<>
@@ -73,7 +73,7 @@ export function DesignBar({compact,expand,editing,revisions,drawing,id,version,r
         <button className="canvas-switch" disabled={!canvas} onClick={toggle}>{only?'Show workspace':'Canvas only'}</button>
         <button onClick={fullscreen}>Fullscreen / exit</button></>}
         {!readOnly&&(!compact||files)&&<a href={fresh} title="New drawing" aria-label="New drawing"><Glyph name="new"/></a>}
-        <button disabled={disableSave} onClick={()=>onSave()} aria-label="Save drawing" title="Save draft · Ctrl+S"><Glyph name="save" color="#81caff"/>{compact&&' Save'}</button>
+        <button disabled={disableSave} onClick={()=>onSave()} aria-label="Save drawing" title="Save draft · Ctrl+S"><Glyph name="save" color="#81caff"/>{compact&&<span>Save</span>}</button>
         {(!compact||projectId)&&(!narrow||files)&&<button className="use-design" disabled={busy||disableSave||dirty||!projectId||!drawing.panels.length||!version||!!current?.primaryFor}
           onClick={()=>apply('primary')}>{current?.primaryFor?'Project design':'Set as project design'}</button>}
       </div>

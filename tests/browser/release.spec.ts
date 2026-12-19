@@ -82,7 +82,7 @@ test.describe('Input support',()=>{
     await page.setViewportSize({width:390,height:844});
     await page.goto('/workspace');
     await button('Open navigation').tap();
-    await page.getByRole('link',{name:'Projects',exact:true}).tap();
+    await page.getByRole('navigation',{name:'Workspace navigation'}).getByRole('link',{name:'Projects',exact:true}).tap();
     await expect(button('+ New project')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });

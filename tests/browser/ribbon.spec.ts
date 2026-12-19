@@ -61,7 +61,7 @@ test('compact tools follow selection and stay within the phone viewport',async({
   for(const width of [1366,960,768,390,320]){
     await page.setViewportSize({width,height:844});
     for(const selector of ['.design-mast','.studio-toolbar']){
-      await expect.poll(()=>page.locator(selector).evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+      await expect.poll(()=>page.locator(selector).evaluate(el=>el.scrollWidth-el.clientWidth),{message:selector+" overflow at "+width+"px"}).toBeLessThanOrEqual(1);
     }
   }
   await button('More').click();

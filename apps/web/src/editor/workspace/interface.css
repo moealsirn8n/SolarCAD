@@ -19,7 +19,7 @@
   :root .editor.workbench .design-buttons button.sc-theme{order:4;font-weight:600;padding-inline:8px}
   :root .workbench:not(.studio-compact) .design-buttons button.sc-theme{background:transparent;color:inherit;padding:2px;min-height:25px}
   :root .workbench:not(.studio-compact) .sc-theme span{display:none}
-  :root .editor.workbench .studio-toolbar{background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line);min-height:56px;align-items:center;overflow-x:auto;overflow-y:hidden}
+  :root .editor.workbench .studio-toolbar{background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line);min-height:56px;align-items:center;flex-wrap:wrap;overflow-x:auto;overflow-y:hidden}
   :root .editor.workbench .studio-toolbar>div{border-color:var(--ui-line);--icon:var(--ui-sub)}
   :root .editor.workbench .studio-toolbar button{
     border-radius:7px;align-items:center;justify-content:center;flex-direction:row;min-height:38px;height:38px;
@@ -111,6 +111,10 @@
   :root .editor.workbench.studio-compact .design-mast .sc-product-nav>:is(a,span){padding:7px 5px}
   :root .editor.workbench.studio-compact .design-mast .design-buttons button{padding-inline:5px}
   :root .editor.workbench .studio-toolbar>div{flex:none;gap:0;justify-content:flex-start}
+}
+@media screen and (max-width:420px){
+  :root .editor.workbench.studio-compact .design-mast .design-buttons :is([aria-controls="file-strip"],[aria-label="Save drawing"])>span{display:none}
+  :root .editor.workbench.studio-compact .design-mast .design-buttons button{min-width:36px;justify-content:center}
 }
 @media screen and (pointer:coarse){
   :root .editor.workbench :is(.cad-quick,.cad-context,.studio-toolbar,.studio-views) button{min-height:42px;min-width:40px}

@@ -79,7 +79,7 @@ test('engineer places, edits, wires and reopens a saved drawing',async({page})=>
   await plan.click({position:{x:160,y:150}});
   await expect(page.getByText('1 modules',{exact:true}).last()).toBeVisible();
   await page.getByRole('button',{name:'Home',exact:true}).click();
-  await page.getByRole('button',{name:'Rotate 90°'}).click();
+  await page.getByRole('button',{name:'Rotate 90°',exact:true}).click();
   await page.getByRole('button',{name:'Undo',exact:true}).click();
   await page.getByRole('button',{name:'Redo',exact:true}).click();
   await page.getByRole('button',{name:'Electrical',exact:true}).click();
