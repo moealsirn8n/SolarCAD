@@ -96,3 +96,41 @@ test.describe('tablet canvas',()=>{
     await expect(button('Explorer')).toHaveAttribute('aria-pressed','false');
   });
 });
+
+test('drawing selection, hover and archive confirmation stay readable in dark mode',async({page})=>{
+  await page.goto('/designer?blank');
+  await page.getByRole('button',{name:'Save drawing',exact:true}).click();
+  await expect(page.getByText('Saved · v1',{exact:true})).toBeVisible();
+  await page.evaluate(()=>localStorage.setItem('sc.appearance','dark'));
+  for(const path of ['/dashboard','/drawings']){
+    await page.goto(path);
+    const section=page.locator('.workspace');
+    const row=section.locator('.drawing-record').first();
+    await row.hover();
+    async function check(selector:string){
+      const ratio=await section.locator(selector).first().evaluate(node=>{
+        const luminance=(color:string)=>(color.match(/[\d.]+/g)??[]).slice(0,3).reduce((sum,value,i)=>{
+          const c=Number(value)/255;
+          return sum+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+        },0);
+        let surface=node;
+        while(surface.parentElement&&getComputedStyle(surface).backgroundColor==='rgba(0, 0, 0, 0)')surface=surface.parentElement;
+        const fg=luminance(getComputedStyle(node).color),bg=luminance(getComputedStyle(surface).backgroundColor);
+        return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
+      });
+      expect(ratio,selector).toBeGreaterThanOrEqual(4.5);
+    }
+    await check('.drawing-select label');
+    await check('.drawing-record strong');
+    await check('.drawing-record time');
+    await row.getByRole('checkbox').check();
+    await check('.drawing-record small');
+    await check('.drawing-select span');
+    await section.getByRole('button',{name:'Delete selected'}).click();
+    await check('.drawing-confirm li');
+    await page.keyboard.press('Escape');
+    await section.getByRole('button',{name:'Drawing cards'}).click();
+    await check('.drawing-record strong');
+    await section.getByRole('button',{name:'Drawing list'}).click();
+  }
+});

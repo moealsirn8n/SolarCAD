@@ -58,3 +58,57 @@
  .workspace .drawing-open>span:last-child,.workspace .drawing-list .drawing-delete span{display:none}
  .workspace .drawing-confirm{padding:16px}
 }
+
+@media screen {
+  .sc-page .workspace .page-heading {
+    align-items:center;
+    flex-wrap:wrap;
+    margin:0 0 18px;
+    padding-inline:clamp(10px,1.5vw,22px);
+  }
+  .sc-page .workspace .page-heading h2 {margin:0;line-height:1.3}
+  :root .sc-page .workspace .page-heading .kicker {margin:0 0 6px;color:var(--ui-sub);font:650 12px/1.5 var(--ui-font);letter-spacing:.09em}
+  .sc-dashboard .projects .stack>.workspace {margin-block:10px}
+  .sc-page .workspace .drawing-open>span:first-child {min-width:0}
+  .workspace .drawing-record time {color:var(--ui-sub)}
+  :root .sc-page .workspace>p:not(.kicker) {color:var(--ui-sub);overflow-wrap:anywhere}
+  :root[data-appearance=dark] .sc-page .workspace .drawing-record:hover:not([data-selected=true]) {box-shadow:inset 3px 0 var(--ui-sub)}
+  :root[data-appearance=dark] .sc-page .workspace :is(.drawing-select,.drawing-confirm ul,.drawing-record:hover,.drawing-record:focus-within) {
+    background:var(--ui-second);
+    color:var(--ui-ink);
+    border-color:var(--ui-line);
+  }
+  :root[data-appearance=dark] .sc-page .workspace :is(.drawing-record[data-selected=true],.drawing-select[data-active=true],.drawing-notice [role=status]) {
+    background:var(--ui-tint);
+    color:var(--ui-ink);
+    border-color:var(--ui-line);
+  }
+  :root[data-appearance=dark] .workspace .drawing-select span {
+    background:var(--ui-bg);
+    color:var(--ui-accent);
+  }
+  :root[data-appearance=dark] .workspace .drawing-record[data-selected=true] {
+    box-shadow:inset 3px 0 var(--ui-accent);
+  }
+  :root[data-appearance=dark] .sc-page .workspace button.drawing-delete {
+    color:var(--ui-danger);
+    border-color:transparent;
+    background:transparent;
+  }
+  :root[data-appearance=dark] .sc-page .workspace button.drawing-delete:hover:enabled {
+    color:var(--ui-danger);
+    background:var(--ui-alert);
+    border-color:currentColor;
+  }
+  :root[data-appearance=dark] .sc-page .workspace button.drawing-danger {
+    background:#ad303b;
+    color:white;
+    border-color:transparent;
+  }
+  :root[data-appearance=dark] .sc-page .workspace button.drawing-danger:hover:enabled {background:#bf3542}
+  :root[data-appearance=dark] .sc-page .workspace button:disabled {
+    opacity:1;
+    background:var(--ui-bg);
+    color:var(--ui-sub);
+  }
+}

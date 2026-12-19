@@ -73,7 +73,7 @@
   :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(input,select,textarea,button,.outline,fieldset,article,.tiles>*,.local-nav,.bill-card,.op-card,.scroll,.table-scroll,details,dialog,.drawer>section,.drawer>form,.drawer header,.drawer footer,.filters,.tile,.equipment-card,.card,.project-body,.tour-nav){
     color:var(--ui-ink);background-color:var(--ui-surface);border-color:var(--ui-line)
   }
-  :root[data-appearance=dark] :is(.drawer section,.drawer dialog,.signin form,.signin section,.signin .card,.sc-page .workspace,.sc-page .billing,dialog.drawer,.sc-page .equipment-drawer,.sc-page .op-table,.sc-page .drawer form,.sc-page table){
+  :root[data-appearance=dark] :is(.drawer section,.drawer dialog,.signin form,.signin section,.signin .card,.sc-page .billing,dialog.drawer,.sc-page .equipment-drawer,.sc-page .op-table,.sc-page .drawer form,.sc-page table){
     background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)
   }
   :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(thead,th,tbody tr:hover,tbody tr:focus-within,.portfolio-advanced,.tile,.option-line,.badge,.notice,.bill-test,.project-facts span,.project-switches button span,button:hover:enabled,.table-head,.bill-total,.bill-summary,.bill-row,.op-note){
@@ -82,7 +82,8 @@
   :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(button[aria-pressed=true],.local-nav a[aria-current],a.active,.badge.ACTIVE,.badge.COMPLETED,.filter-chips button){
     background:var(--ui-tint);color:var(--ui-accent);border-color:var(--ui-line)
   }
-  :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(button.solid,button.primary,a.solid,.tour-action,button[type=submit],button.home-cta,a.home-cta){
+  :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(button.solid,button.primary,a.solid,.tour-action,button[type=submit],button.home-cta,a.home-cta),
+  :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) button:is(.solid,.primary,.home-cta,[type=submit]):hover:enabled{
     color:var(--ui-bg);background:var(--ui-accent);border-color:transparent
   }
   :root[data-appearance=dark] :is(.sc-page,.drawer) :is(.danger,button.remove){color:var(--ui-danger)}
@@ -121,4 +122,65 @@
   :root[data-appearance=dark] .sc-page .eq-datasheet-help small{color:var(--ui-ink)}
   :root[data-appearance] .sc-page .pin-grid>a{color:white;background:#086a53}
   :root[data-appearance=dark] .sc-shell .sc-page .projects .directory-actions .favorite:not([aria-pressed=true]){color:var(--ui-sub)}
+}
+
+/* Keep foreground and background paired on secondary surfaces and interactive states. */
+@media screen {
+  :root[data-appearance=dark] :is(.sc-page,.op-gate) :is(.shortcuts a,.account-summary span,.bill-box,.shortlist,.copy-site,.project-facts,.eq-form>.bill-tools,.eq-form>small),
+  :root[data-appearance=dark] .tour .tour-price,
+  :root[data-appearance=dark] .workspace-grid .card {
+    color:var(--ui-ink);
+    background:var(--ui-surface);
+    border-color:var(--ui-line);
+  }
+  :root[data-appearance=dark] .sc-page :is(.pilot-hint,.start-welcome,.pilot-totals>div),
+  :root[data-appearance=dark] .sc-page .shortcuts a:hover,
+  :root[data-appearance=dark] .sc-page .projects :is(.copy-total,.option-baseline,.option-line[data-selected=true],.option-line strong,.option-metrics tr>:nth-child(2)) {
+    color:var(--ui-ink);
+    background:var(--ui-tint);
+    border-color:var(--ui-line);
+  }
+  :root[data-appearance=dark] .sc-page .projects .option-metrics :is(tbody tr:nth-child(even),tr>:first-child) {
+    background:var(--ui-second);
+    color:var(--ui-ink);
+  }
+  :root[data-appearance=dark] .sc-page :is(.pilot-totals [data-blocked=true],.study-warning) {
+    background:var(--ui-alert);
+    color:var(--ui-danger);
+  }
+  :root[data-appearance=dark] .sc-page :is(.start-columns li>span:not([data-complete=true]),.local-nav a:hover,.record-link:hover,summary:hover),
+  :root[data-appearance=dark] .sc-page .projects .scroll table tbody tr:is(:hover,:focus-within) {
+    color:var(--ui-ink);
+    background:var(--ui-second);
+  }
+  :root[data-appearance=dark] .op-gate .bill-box small,
+  :root[data-appearance=dark] .sc-page :is(.shortcuts span,.record-link span,.account-summary span) {
+    color:var(--ui-sub);
+  }
+  :root[data-appearance=dark] .sc-page :is(.record-link,.start-columns li,.pilot-board details,.pilot-task,.pilot-version),
+  :root[data-appearance=dark] .tour :is(.tour-nav,footer,.tour-features section,.tour-reading section) {
+    border-color:var(--ui-line);
+  }
+  :root[data-appearance=dark] .op-gate a,
+  :root[data-appearance=dark] .tour :is(em,.tour-features span,.tour-label),
+  :root[data-appearance=dark] .sc-page .account-summary b {
+    color:var(--ui-accent);
+  }
+  :root[data-appearance=dark] .tour .lr .lr-head input[type=search] {
+    color:var(--ui-ink);
+    background:var(--ui-bg);
+    border:1px solid var(--ui-line);
+  }
+  /* Leave the reference sheet itself on paper. */
+  :root[data-appearance=dark] :is(.workspace-grid,.mast,main:has(>.workspace-grid)) {
+    --muted:var(--ui-sub);
+    --line:var(--ui-line);
+    color:var(--ui-ink);
+  }
+  :root[data-appearance=dark] :is(.mast,.workspace-grid .tabs) {
+    background:var(--ui-second);
+    border-color:var(--ui-line);
+  }
+  :root[data-appearance=dark] main:has(>.workspace-grid) :is(a,.service-glyph,.text-button),
+  :root[data-appearance=dark] .mast .brand span {color:var(--ui-accent)}
 }
