@@ -20,13 +20,14 @@ export async function optimize(d:Doc,o:Options,alt:Alternative|undefined,cancel:
   const roof={id:'roof',points:r.boundary??[{x:0,y:0},{x,y:0},{x,y},{x:0,y}],margin:r.setback+o.edge};
   const placeable=regions.filter(a=>a.kind==='Roof face'||a.kind==='Mounting area');
   const areas:Surface[]=o.surface==='roof'?[roof]:placeable.filter(a=>o.surface==='all'||a.id===o.surface).map(a=>({...a,margin:a.margin+o.edge}));
+  if(o.surface==='all'&&placeable.some(a=>a.detached))areas.push(roof);
   if(!areas.length)throw new BadRequestException('Choose an available mounting area.');
   const blocks=regions.filter(a=>!placeable.includes(a));
   const cuts=[...blocks,...(r.exclusions??[]).map((points,i)=>({id:'zone '+(i+1),points,margin:r.clearance??0}))];
   const excluded=[...blocks.map(b=>b.name+' · '+b.margin+' cm'),...(r.exclusions??[]).map((_,i)=>'Zone '+(i+1)+' · '+(r.clearance??0)+' cm')];
   const occupied:Box[]=[...d.panels.map(p=>({...p,...size(p.footprint,p.landscape)})),...d.inverters.map(p=>({...p,w:100,h:96}))];
   const limit=Math.max(1200,Math.min(36000,Math.floor(1500000/(1+cuts.reduce((n,c)=>n+c.points.length,0)+roof.points.length))));
-  const result:Proposal={options:o,excluded,limit,...usable(roof,areas,cuts),variant:alt?.variant,slots:[],kw:0,checks:0,tries:0,limited:false};
+  const result:Proposal={options:o,excluded,limit,...usable(roof,areas,cuts,placeable.filter(r=>r.detached)),variant:alt?.variant,slots:[],kw:0,checks:0,tries:0,limited:false};
   const cap=panelLimit-d.panels.length;
   if(!cap)return {...result,limited:true};
   const clash=(a:Box,b:Box)=>a.x<b.x+b.w+o.gapX-1e-7&&a.x+a.w+o.gapX>b.x+1e-7&&a.y<b.y+b.h+o.gapY-1e-7&&a.y+a.h+o.gapY>b.y+1e-7;
@@ -83,9 +84,9 @@ export function applyProposal(d:Doc,p:Proposal,version:number,id:string,option:n
     const x=Math.min(...group.map(s=>s.x)),y=Math.min(...group.map(s=>s.y));
     const frame=randomUUID(),east=o.mount==='East-west',side=first.row%2;
     const label=(area?.name??o.mount).slice(0,40);
-    structures.push({id:frame,name:label+' · '+(structures.length+1),kind:o.mount,x,y,
+    structures.push({id:frame,name:label+' · '+(structures.length+1),kind:o.mount,x,y,clearanceCm:o.clearanceCm,
       w:Math.max(...group.map(s=>s.x+s.w))-x,h:Math.max(...group.map(s=>s.y+s.h))-y,
-      columns:Math.min(100,new Set(group.map(s=>s.x)).size),gapX:o.gapX,gapY:o.gapY,edge:0,landscape:first.landscape,panelsLocked:false,
+      columns:Math.min(100,new Set(group.map(s=>s.x)).size),gapX:o.gapX,gapY:o.gapY,edge:0,landscape:first.landscape,panelsLocked:true,
       tilt:o.mount==='Pitched roof'?area?.tilt??o.tilt:o.tilt,azimuth:east?(side?270:90):o.mount==='Pitched roof'?area?.azimuth??o.azimuth:o.azimuth});
     for(const s of group)panels.push({id:randomUUID(),x:s.x,y:s.y,landscape:s.landscape,flipped:o.alternate&&s.row%2===1,
       structureId:frame,variant:s.secondary?alt!.variant:undefined,footprint:s.secondary?{widthMm:alt!.widthMm,heightMm:alt!.heightMm}:d.footprint});

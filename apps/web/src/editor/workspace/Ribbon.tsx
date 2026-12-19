@@ -1,5 +1,6 @@
 import {useState,useEffect,useRef,type ReactNode} from 'react';
 import './ribbon-tabs.css';
+import {useRibbonWidth} from './useRibbonWidth';
 import type {SymbolName} from './Glyph';
 import {Key,Group,blue,gold,green} from './RibbonTools';
 import type {Tool} from '../cad/Plan';
@@ -9,12 +10,13 @@ import type {Wiring} from '../electrical/useWiring';
 type Props={
   tab:string;setTab:(t:string)=>void;electrical:boolean;mode:(electrical:boolean)=>void;
   tool:Tool;choose:(t:Tool)=>void;wire:Wiring;locked:boolean;flip:()=>void;flipDisabled:boolean;
-  grid:(area:boolean)=>void;planner:()=>void;site:()=>void;roof:()=>void;
+  importRoof:()=>void;grid:(area:boolean)=>void;planner:()=>void;site:()=>void;roof:()=>void;
   focus:(section:string)=>void;cad:ReactNode;extra:ReactNode;views:ReactNode;output:ReactNode;
   toggleMap:()=>void;map:boolean;user:string;workspace:string;readOnly:boolean;
   engineering:()=>void;fit:()=>void;locate:()=>void;sheet:()=>void;flipOrientation:()=>void;
 };
 export function Ribbon(p:Props){
+  const narrow=useRibbonWidth()<620;
   const track=useRef<HTMLDivElement>(null);
 
   const [fold,collapse]=useState(false);
@@ -51,6 +53,7 @@ export function Ribbon(p:Props){
     <Key icon="cross" text="Ruler" label="Ruler / dimension" active={p.tool==='Ruler'} run={act(p.tool==='Ruler'?'Select':'Ruler')}/></div></Group>;
   const site=<Group name="Site model"><Key large icon="roof" text="Roof settings" run={p.roof}/>
     <div>{tool('Obstacle','rect','Obstacle',false,gold)}{tool('Walkway','line','Walkway')}{tool('Parapet','poly','Parapet',false,green)}</div>
+    <div>{tool('Wall','rect','Wall',false,green)}{tool('Box obstacle','rect','Box obstacle',false,gold)}</div>
     <Key icon="layers" text="Site tools" run={p.site} large/></Group>;
   const view=<Group name="Navigate">{tool('Pan','move','Pan',true)}<div>
     <Key icon="fit" text="Reset view" label="100% / Reset" run={p.fit}/>
@@ -60,7 +63,7 @@ export function Ribbon(p:Props){
   const wiring=<Group name="String tools"><WireBar wire={p.wire} choose={p.choose}/></Group>;
   const contents:Record<string,ReactNode>={
     Home:select,
-    Site:<>{draw}{site}</>,
+    Site:<><Group name="Plan"><Key large icon="roof" text="Import roof plan" run={p.importRoof} disabled={p.readOnly} color={green}/></Group>{draw}{site}</>,
     Panels:<>{panels}<Group name="Array"><Key icon="grid" text="Panel layout" large run={()=>p.focus('arrays')}/></Group></>,
     Structures:structures,
     Electrical:<>{wiring}{electric}</>,
@@ -77,7 +80,17 @@ export function Ribbon(p:Props){
   }
   return <>
     <nav className="rb-tabs" aria-label="Ribbon">
-      {Object.keys(contents).map(t=><button key={t} aria-pressed={p.tab===t} onClick={()=>activate(t)}>{t}</button>)}
+      {narrow?<select aria-label="Ribbon section" value={p.tab} onChange={e=>activate(e.target.value)}>
+        {Object.keys(contents).map(t=><option key={t}>{t}</option>)}
+      </select>:Object.keys(contents).map(t=><button key={t} aria-pressed={p.tab===t} onClick={()=>activate(t)}
+        onKeyDown={e=>{
+          if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+          e.preventDefault();e.stopPropagation();
+          const tabs=Object.keys(contents);
+          const i=e.key==='Home'?0:e.key==='End'?tabs.length-1:(tabs.indexOf(t)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+          activate(tabs[i]);
+          e.currentTarget.parentElement?.querySelectorAll('button')[i]?.focus();
+        }}>{t}</button>)}
       <span>{p.workspace}　 /　{p.user}</span>
       {overflow&&!fold&&[-1,1].map(dir=><button key={dir} className="rb-arrow" aria-label={dir===1?'Next ribbon tools':'Previous ribbon tools'} onClick={()=>track.current?.scrollBy({left:dir*track.current.clientWidth*.72,behavior:'smooth'})}>{dir===1?'›':'‹'}</button>)}
       <button aria-label={fold?'Expand ribbon':'Minimize ribbon'} onClick={()=>collapse(!fold)}>{fold?'⌄':'⌃'}</button>

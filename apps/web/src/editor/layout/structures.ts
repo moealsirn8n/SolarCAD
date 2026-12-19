@@ -2,6 +2,8 @@ import {panelLimit} from '../../../../api/src/drawings/spatial';
 import { bounds, rotatePanels, equipment, size } from '../cad/cad';
 import { dimensions, uid, type Drawing, type Panel, type Structure } from '../model';
 
+export const mountingKinds=['Roof mount','Fixed tilt','Ground mount','Carport'];
+
 export function frame(d:Drawing, box:Pick<Structure,'x'|'y'|'w'|'h'>):Structure {
   const gap=d.roof.gap??10, landscape=d.roof.landscape??false;
   const columns=Math.max(1,Math.min(100,Math.floor((box.w+gap)/(dimensions({landscape,footprint:d.footprint}).w+gap))));
@@ -12,7 +14,7 @@ export function frame(d:Drawing, box:Pick<Structure,'x'|'y'|'w'|'h'>):Structure 
 }
 
 export function mount(d:Drawing,s:Structure,items:Panel[]=[]):Drawing {
-  return {...d,structures:[...d.structures??[],s],panels:d.panels.map(p=>items.includes(p)?{...p,structureId:s.id}:p)};
+  return {...d,structures:[...d.structures??[],s],panels:!items.length?d.panels:d.panels.map(p=>items.includes(p)?{...p,structureId:s.id}:p)};
 }
 
 export function updateFrame(d:Drawing,s:Structure):Drawing {
@@ -66,7 +68,7 @@ export function duplicateFrame(d:Drawing,s:Structure,items:Panel[]) {
     for(const [x,y] of [[dx,0],[0,dy],[-dx,0],[0,-dy]]) {
       if(Math.abs(s.x+x)>10000||Math.abs(s.y+y)>10000)continue;
       if(obstacles.some(r=>left+x<r.x+r.w && left+x+w>r.x && top+y<r.y+r.h && top+y+h>r.y))continue;
-      const copy={...s,id:uid(),name:s.name.slice(0,55)+' copy',x:s.x+x,y:s.y+y};
+      const copy={...s,id:uid(),positionLocked:undefined,panelsLocked:true,name:s.name.slice(0,55)+' copy',x:s.x+x,y:s.y+y};
       const groups=new Map<string,string>();
       const clones=items.map(p=>{
         if(p.group&&!groups.has(p.group))groups.set(p.group,uid());

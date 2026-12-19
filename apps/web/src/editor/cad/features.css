@@ -1,0 +1,12 @@
+.workbench .feature-panel,.workbench .feature-panel :is(form,fieldset){display:grid;gap:8px;min-width:0;margin:0;padding:0;border:none}
+.workbench .feature-panel{background:#182d40;border:1px solid #3f6785;color:#e2efff;border-radius:6px;margin:8px 0;padding:10px;font:12px/1.4 "Segoe UI",sans-serif}
+.workbench .feature-panel b{color:#8ae4d7;overflow-wrap:anywhere}
+.workbench .feature-panel .feature-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.workbench .feature-panel label{margin:0;min-width:0;display:grid;gap:4px}
+.workbench .feature-panel label.wall-check{display:flex;align-items:center;gap:6px}
+.workbench .feature-panel label.feature-gap{grid-template-columns:minmax(0,1fr) 78px;align-items:center;overflow-wrap:anywhere}
+.workbench .feature-panel :is(input:not([type=checkbox]),select,button){box-sizing:border-box;width:100%;min-width:0;min-height:29px;margin:0;padding:4px 6px;white-space:normal}
+.workbench .feature-panel input[type=checkbox]{margin:0;width:auto;height:auto}
+.workbench .feature-panel button.feature-action{background:#126da0;border:1px solid #429fd3;color:white}
+.workbench .feature-panel small{color:#b2cbdf;font:11px/1.4 "Segoe UI",sans-serif}
+.workbench .feature-panel small[role=alert]{color:#ffc090}

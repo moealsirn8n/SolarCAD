@@ -1,17 +1,11 @@
 import {dimensions,equipmentName,type Drawing,type Device,type Circuit,type Point} from '../model';
 import {sockets,terminal,type Pole} from './wiring';
+import {combinerLead} from '../../../../api/src/drawings/plan-geometry';
 import {wireColor} from './wireColors';
 
-// Symbol geometry only. The physical footprint, engineering inputs and stored device position stay unchanged.
-export function cardBounds(v:Device,count:number){
-  const pitch=Math.min(82,Math.max(42,650/count));
-  const height=164+pitch*count;
-  return {x:v.x-40,y:v.y+48-height/2,width:180,height,pitch};
-}
-export function cardPort(v:Device,count:number,row:number,pole:Pole){
-  const b=cardBounds(v,count);
-  return {x:b.x+8,y:b.y+102+b.pitch*(row+.5)+(pole==='negative'?-1:1)*b.pitch*.145};
-}
+import {cardBounds,cardPort} from './cardGeometry';
+export {cardBounds,cardPort} from './cardGeometry';
+
 export function InverterCard({d,v,index,selected}:{d:Drawing;v:Device;index:number;selected:boolean}){
   const inputs=sockets(d,v.id);
   const box=cardBounds(v,inputs.length);
@@ -50,6 +44,8 @@ export function cardLead(d:Drawing,s:Circuit,pole:Pole):Point[]{
   const row=inputs.findIndex(t=>t.mppt===s.mppt&&t.slot===(s.port??1));
   if(row<0)return [];
   const from=terminal(panel,pole),to=cardPort(inv,inputs.length,row,pole);
+  const boxLead=combinerLead(d,s,pole,from);
+  if(boxLead)return boxLead;
   const bends=s[pole];
   if(bends?.length)return [from,...bends,to];
   const {w,h}=dimensions(panel);

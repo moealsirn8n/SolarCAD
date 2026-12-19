@@ -45,3 +45,13 @@
 .export-center a{color:#84d5fa}
 @media(max-width:1070px){.export-center .export-body{grid-template-columns:315px minmax(0,1fr) 245px}.export-center .export-preview{padding:12px}}
 @media(max-width:850px){.export-center .export-body{overflow:auto;display:block}.export-center .export-preview{height:510px}.export-center .export-options{max-height:62vh}}
+
+.export-options .voltage-inputs{padding:9px;margin:10px 0;border:1px solid var(--x-border);border-radius:7px}
+.export-options .voltage-inputs summary{cursor:pointer;font-weight:600}
+.export-options .voltage-inputs fieldset{border:0;display:grid;gap:8px;min-width:0;padding:0;margin:0}
+.voltage-inputs .voltage-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.voltage-inputs .voltage-pair label{min-width:0}
+.voltage-inputs input:read-only{opacity:.7}
+.voltage-inputs .voltage-preview{max-height:175px;overflow:auto}
+.voltage-inputs .voltage-preview table{border-collapse:collapse;width:100%;font-size:12px}
+.voltage-inputs .voltage-preview :is(td,th){padding:5px;text-align:left;border-bottom:1px solid var(--x-border)}

@@ -121,3 +121,10 @@ dialog.pe-picker footer .pe-apply:enabled:hover{background:#1286d6}
   .pe-picker .pe-results{flex:none;overflow:visible}
   dialog.pe-picker footer{position:sticky;bottom:0;z-index:2}
 }
+
+.pe-picker .pe-check{flex:none;padding:10px 20px;border-top:1px solid var(--pe-border,#41556b);overflow-wrap:anywhere}
+.pe-check summary{cursor:pointer;color:#85d7ff;font-weight:600}
+.pe-check table{width:100%;margin-block:8px;border-collapse:collapse;color:inherit;font-size:12px}
+.pe-check th,.pe-check td{background:#192a3a;color:inherit;padding:4px 7px;text-align:left;border-bottom:1px solid #374b5e}
+.pe-check strong{color:#59eed0}
+.pe-check details{max-height:148px;overflow:auto;margin-bottom:6px}

@@ -25,13 +25,21 @@ test('compare and apply bounded layouts, preserve wiring and reject stale or can
   const rect=(await svg.boundingBox())!;
   await page.mouse.move(rect.x-20,rect.y+100,{steps:3});
   await page.mouse.up();
-  await expect(first).not.toHaveAttribute('transform','translate(150 100)');
+  // Dropping the mounted grid outside the roof must release the pointer without moving it.
+  await expect(page.getByText(/Keep the frame inside the roof/)).toBeVisible();
+  await expect(first).toHaveAttribute('transform','translate(150 100)');
+  await page.mouse.move(...await at(200,170));
+  await page.mouse.down();
+  await page.mouse.move(...await at(300,220),{steps:3});
+  await page.mouse.up();
+  await expect(first).toHaveAttribute('transform','translate(250 150)');
   await btn('Undo').click();
   await expect(first).toHaveAttribute('transform','translate(150 100)');
   await btn('Undo').click();
   await btn('Panels').click();
   await btn('Open layout planner').click();
   const modal=page.getByRole('dialog');
+  await modal.getByLabel('Low-edge height (cm)').fill('35');
   await btn('Generate panel layout').click();
   await expect(modal.locator('[data-slot]')).toHaveCount(24);
   await expect(modal).toContainText('12.000 kWp');
@@ -50,6 +58,7 @@ test('compare and apply bounded layouts, preserve wiring and reject stale or can
   const {drawing:d,version}=await get();
   expect(version).toBe(1);
   expect(d.panels.length).toBe(24);
+  expect(d.structures[0].clearanceCm).toBe(35);
   for(const [i,p] of d.panels.entries()){
     expect(p.x).toBeGreaterThanOrEqual(50);expect(p.x+100).toBeLessThanOrEqual(950);
     expect(p.y).toBeGreaterThanOrEqual(50);expect(p.y+200).toBeLessThanOrEqual(750);

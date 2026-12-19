@@ -25,6 +25,17 @@ test('quick trace backtracks, skips assigned modules and previews before commit'
   await visit(1);
   await page.mouse.down();
   await visit(4);
+  await page.mouse.up();
+  await expect(button('Confirm string')).toBeVisible();
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('.wire-bar b')).toHaveText('3 modules');
+  await page.keyboard.press('Escape');
+  await expect(button('Confirm string')).toHaveCount(0);
+  await expect(page.locator('.wire-bar b')).toHaveText('0 modules');
+  await expect(button('String 1')).toHaveCount(0);
+  await visit(1);
+  await page.mouse.down();
+  await visit(4);
   await visit(3);
   await page.mouse.up();
   await expect(page.locator('.wire-bar b')).toHaveText('3 modules');

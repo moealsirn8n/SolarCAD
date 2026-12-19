@@ -24,8 +24,30 @@ export function adjusted(volts:number,coefficient?:number,temperature?:number){
   return volts*(1+coefficient*(temperature-25)/100);
 }
 const exceeds=(a:number,b:number)=>a-b>1e-8;
+// Supplement missing datasheet fields without modifying pinned catalog revisions.
+export function thermalKey(d:Drawing,variant?:NonNullable<Drawing['panels'][number]['variant']>){
+  const pin=variant??d.equipment?.module;
+  if(pin)return pin.id+'/'+pin.version;
+  const m=d.ratings??reference;
+  return [d.ratings?'manual':'reference',m.watts,m.voc,m.vmp,m.imp,m.isc].join('/');
+}
+export function thermalModels(d:Drawing){
+  const byId=new Map(d.panels.map(p=>[p.id,p.variant]));
+  const models=new Map<string,{model:string;name:string;vocCoeff?:number;vmpCoeff?:number}>();
+  for(const s of d.strings)for(const id of s.panels){
+    const v=byId.get(id),spec=v??d.ratings??reference,model=thermalKey(d,v);
+    if(!models.has(model))models.set(model,{model,name:v?.label??d.equipment?.module?.label??(d.ratings?'Manual module':'Reference module'),
+      vocCoeff:spec.vocCoeff,vmpCoeff:spec.vmpCoeff});
+  }
+  return [...models.values()];
+}
 export function sizing(d:Drawing) {
-  const r=d.ratings??reference;
+  const extra=new Map(d.engineering?.thermal?.map(t=>[t.model,t]));
+  const withCoefficients=<T extends {vocCoeff?:number;vmpCoeff?:number}>(spec:T,key:string)=>{
+    const t=extra.get(key);
+    return t?{...spec,vocCoeff:spec.vocCoeff??t.vocCoeff,vmpCoeff:spec.vmpCoeff??t.vmpCoeff}:spec;
+  };
+  const r=withCoefficients(d.ratings??reference,thermalKey(d));
   const coldVoc=adjusted(r.voc,r.vocCoeff,d.climate?.coldC);
   const hotVmp=adjusted(r.vmp,r.vmpCoeff,d.climate?.hotC);
   const coldVmp=adjusted(r.vmp,r.vmpCoeff,d.climate?.coldC);
@@ -53,7 +75,10 @@ export function sizing(d:Drawing) {
     const n=s.panels.length;
     const limit=limits(d,s.inverter,s.mppt);
     const inv=d.inverters.findIndex(i=>i.id===s.inverter);
-    const specs=s.panels.map(id=>byId.get(id)?.variant??r);
+    const specs=s.panels.map(id=>{
+      const v=byId.get(id)?.variant;
+      return v?withCoefficients(v,thermalKey(d,v)):r;
+    });
     const voc=specs.reduce((v,m)=>v+m.voc,0),vmp=specs.reduce((v,m)=>v+m.vmp,0);
     const thermal=(key:'voc'|'vmp',temp?:number)=>{
       const values=specs.map(m=>adjusted(m[key],key==='voc'?m.vocCoeff:m.vmpCoeff,temp));
@@ -86,7 +111,11 @@ export function sizing(d:Drawing) {
       }
     }
     findings.push(...issues);
-    return {s,n,inv,voc,vmp,cold,hot,upper,imp:Math.max(0,...specs.map(m=>m.imp)),isc:Math.max(0,...specs.map(m=>m.isc)),power:specs.reduce((sum,m)=>sum+m.watts,0)/1000,issues};
+    const reason=(field:'vocCoeff'|'vmpCoeff')=>!n?'Empty string':[
+      !d.climate?'Set cell °C':'',
+      specs.some(m=>m[field]==null)?'Add '+(field==='vocCoeff'?'Voc':'Vmp')+' %/°C':''
+    ].filter(Boolean).join(' + ')||undefined;
+    return {s,n,inv,voc,vmp,cold,hot,upper,coldReason:reason('vocCoeff'),hotReason:reason('vmpCoeff'),imp:Math.max(0,...specs.map(m=>m.imp)),isc:Math.max(0,...specs.map(m=>m.isc)),power:specs.reduce((sum,m)=>sum+m.watts,0)/1000,issues};
   });
   const inverters=d.inverters.map((v,i)=>{
     const connected=rows.filter(row=>row.inv===i&&row.n);

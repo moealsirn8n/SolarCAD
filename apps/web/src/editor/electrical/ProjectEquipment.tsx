@@ -1,16 +1,19 @@
-import {useEffect,useRef,useState} from 'react';
+import {useMemo,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {Model} from '../../../../api/src/catalog';
 import type {Media} from '../../../../api/src/projects/equipment-types';
 import {keyOf,pinOf} from '../../../../api/src/projects/catalog-links';
-import {networkError,newEngineering} from '../../../../api/src/drawings/topology';
+import {checkDrawing,previewReplacement} from './impact';
+import {ImpactTable} from './ImpactTable';
 import {reference} from '../../../../api/src/drawings/ratings';
 import {currentModels} from '../../projects/EquipmentFilters';
 import {Datasheet,Thumbnail} from '../../projects/EquipmentMedia';
 import {scopedFetch} from '../../session';
 import {StudioIcon} from '../workspace/StudioIcon';
 import {equipmentName,type Drawing} from '../model';
-import {primaryKeys,replacePrimary} from './PrimaryEquipment';
+import {useModulePreview} from '../layout/ModuleFitPreview';
+import type {Spacing} from '../layout/moduleFit';
+import {primaryKeys} from './replacement';
 import './project-equipment.css';
 
 const kinds=['module','inverter'] as const;
@@ -49,7 +52,7 @@ const power=(m:Model)=>m.data.kind==='module'?m.data.watts:m.data.kind==='invert
 const spec=(m:Model)=>{
   const v=m.data;
   if(v.kind==='module')return v.watts+' W · '+v.widthMm+' × '+v.heightMm+' mm';
-  if(v.kind==='inverter')return v.acKw+' kW AC · '+v.trackers+' MPPT · '+(v.mpptInputs?.reduce((a,b)=>a+b,0)??v.trackers)+' inputs';
+  if(v.kind==='inverter')return (v.hybrid==null?'':v.hybrid?'Hybrid · ':'Non-hybrid · ')+v.acKw+' kW AC · '+v.trackers+' MPPT · '+(v.mpptInputs?.reduce((a,b)=>a+b,0)??v.trackers)+' inputs';
   return '';
 };
 function Filter({name,values,value,set,unit=''}:{
@@ -67,6 +70,7 @@ function Browser({kind,models,selected,choose,current}:{
 }){
   const [query,search]=useState(''),[manufacturer,make]=useState(''),[rating,rate]=useState('');
   const [scope,filter]=useState(''),[trackers,track]=useState(''),[history,older]=useState(false);
+  const [mode,selectMode]=useState('');
   const [limit,show]=useState(30);
   const items=models.filter(m=>m.data.kind===kind);
   const latest=new Set(currentModels(items).map(keyOf));
@@ -75,23 +79,26 @@ function Browser({kind,models,selected,choose,current}:{
     const key=keyOf(m);
     if(!history&&!latest.has(key)&&key!==current&&key!==selected)return false;
     if(manufacturer&&manufacturer!==m.data.manufacturer||rating&&rating!==String(power(m))||scope&&scope!==source(m))return false;
+    if(mode&&m.data.kind==='inverter'&&m.data.hybrid!==(mode==='Hybrid'))return false;
     if(trackers&&m.data.kind==='inverter'&&trackers!==String(m.data.trackers))return false;
+    if(words.includes('hybrid')&&m.data.kind==='inverter'&&m.data.hybrid===false)return false;
     const text=(pinOf(m).label+' '+spec(m)+' R'+m.version).toLowerCase();
     const compact=text.replace(/\s+/g,'');
     return words.every(word=>text.includes(word)||compact.includes(word));
   });
-  const clear=()=>{search('');make('');rate('');filter('');track('');older(false);};
+  const clear=()=>{search('');make('');rate('');filter('');track('');selectMode('');older(false);};
   return <>
     <div className="pe-filters" onChange={()=>show(30)}>
       <input type="search" autoFocus aria-label="Search equipment" placeholder="Search manufacturer, model or rating" value={query} onChange={e=>search(e.target.value)}/>
       <Filter name="Manufacturer" values={items.map(m=>m.data.manufacturer)} value={manufacturer} set={make}/>
       <Filter name="Power" values={items.map(power)} value={rating} set={rate} unit={kind==='module'?' W':' kW'}/>
+      {kind==='inverter'&&<Filter name="Inverter type" values={['Hybrid','Non-hybrid']} value={mode} set={selectMode}/>}
       {kind==='inverter'&&<Filter name="MPPT count" values={items.flatMap(m=>m.data.kind==='inverter'?[m.data.trackers]:[])} value={trackers} set={track}/>}
       <Filter name="Library" values={items.map(source)} value={scope} set={filter}/>
     </div>
     <div className="pe-count"><span role="status">{matches.length} {matches.length===1?'match':'matches'}</span>
       {items.length>latest.size&&<label><input type="checkbox" checked={history} onChange={e=>older(e.target.checked)}/> Earlier revisions</label>}
-      {(query||manufacturer||rating||scope||trackers||history)&&<button onClick={clear}>Clear filters</button>}
+      {(query||manufacturer||rating||scope||trackers||mode||history)&&<button onClick={clear}>Clear filters</button>}
     </div>
     <div className="pe-results">
       {!matches.length&&<p>{items.length?'No matching models. Try another search or clear the filters.':'No available models. Add equipment in the library, then refresh this list.'}</p>}
@@ -113,7 +120,9 @@ function Browser({kind,models,selected,choose,current}:{
   </>;
 }
 
-export function EquipmentPicker({drawing,initial,disabled,change,close}:{
+export function EquipmentPicker({drawing,initial,disabled,change,close,spacing,editMessage}:{
+  editMessage?:string;
+  spacing:Spacing;
   drawing:Drawing;initial:PrimaryKind;disabled:boolean;change:(d:Drawing)=>boolean;close:()=>void;
 }){
   const ref=useRef<HTMLDialogElement>(null);
@@ -128,7 +137,10 @@ export function EquipmentPicker({drawing,initial,disabled,change,close}:{
   const panelChanged=choice.module!==current.module,inverterChanged=choice.inverter!==current.inverter;
   const changed=panelChanged||inverterChanged;
   const unavailable=!!models&&((panelChanged&&!module)||(inverterChanged&&!inverter));
-  const ready=!!models&&changed&&!unavailable&&!disabled;
+  const {fit,preview}=useModulePreview(drawing,panelChanged?module:undefined,spacing);
+  const [rejected,reject]=useState(false);
+  useEffect(()=>{report('');reject(false)},[fit?.arrange,choice]);
+  const ready=!!models&&changed&&!unavailable&&!disabled&&!fit?.problem;
   const ratings=drawing.ratings??reference;
   useEffect(()=>{
     const el=ref.current!;
@@ -147,14 +159,16 @@ export function EquipmentPicker({drawing,initial,disabled,change,close}:{
     }).catch(()=>{if(!abort.signal.aborted)fail(true);});
     return ()=>abort.abort();
   },[request,current.module,current.inverter]);
+  const base=useMemo(()=>checkDrawing(drawing),[drawing]);
+  const result=useMemo(()=>ready?previewReplacement(drawing,panelChanged?module:undefined,inverterChanged?inverter:undefined,
+    {fit}):undefined,
+    [ready,drawing,panelChanged,module,inverterChanged,inverter,fit]);
   function apply(){
-    if(!ready)return;
+    if(!result)return;
     try{
-      const next=replacePrimary(drawing,panelChanged?module:undefined,inverterChanged?inverter:undefined);
-      next.engineering??=newEngineering();
-      const issue=networkError(next);
-      if(issue)return report(issue);
-      if(!change(next))return report('Resolve pending drawing edits before changing equipment.');
+      const {next,problem}=result;
+      if(!next)return report(problem);
+      if(!change(next))return reject(true);
       close();
     }catch(e){report((e as Error).message);}
   }
@@ -183,8 +197,14 @@ export function EquipmentPicker({drawing,initial,disabled,change,close}:{
     {models?<Browser key={kind} models={models} kind={kind} current={current[kind]} selected={choice[kind]}
       choose={m=>{pick({...choice,[kind]:keyOf(m)});report('');}}/>:
       failed?<p role="alert">Equipment library unavailable. Refresh to try again.</p>:<p role="status">Loading equipment…</p>}
+    {preview}
+    {result&&<details className="pe-check">
+      <summary>Engineering impact · {result.check?result.check.metrics['Array · kWp']+' kWp · '+result.check.limits+' limits · '+result.check.missing+' missing':'Connection needs attention'}</summary>
+      <ImpactTable base={base} options={[{name:'Proposed',result}]}/>
+    </details>}
     <footer>
       <div aria-live="polite">{disabled?<span role="alert">Editing is paused. Close the picker and check the drawing status.</span>:
+        rejected?<span role="alert">{editMessage||'Check the drawing lock and draft recovery before applying.'}</span>:
         error?<span role="alert">{error}</span>:unavailable?<span role="alert">Selection unavailable. Choose another model or keep the current one.</span>:
         !changed?'Choose a panel, an inverter or both.':<>
           {panelChanged&&module?.data.kind==='module'&&<span>{module.data.watts} W · {total?total+' standard '+(total===1?'module':'modules'):'New panels'}</span>}

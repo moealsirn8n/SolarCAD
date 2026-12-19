@@ -2,13 +2,13 @@ import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {TOTP,Secret} from 'otpauth';
 
-export async function mailCode(mail,email,purpose){
+export async function mailCode(mail,email,purpose,previous=[]){
   for(let n=0;n<30;n++){
     const list=await (await fetch(mail+'/api/v1/messages?limit=100')).json();
     for(const header of list.messages.filter(m=>m.To.some(t=>t.Address===email))){
       const msg=await (await fetch(mail+'/api/v1/message/'+header.ID)).json();
       const code=msg.Text.match(new RegExp('#'+purpose+'=([a-f0-9]{64})'));
-      if(code)return code[1];
+      if(code&&!previous.includes(code[1]))return code[1];
     }
     await new Promise(resolve=>setTimeout(resolve,200));
   }
@@ -86,6 +86,7 @@ export async function identityTests(base,mail){
   await a.call('catalog/'+model,{...privateModule,version:1,media:{thumbnail:null}},200,'PUT');
   assert.deepEqual(await a.call('catalog/'+model+'/revisions/2/media'),{});
   assert.deepEqual(await a.call('catalog/'+model+'/revisions/1/media'),media);
+  const uploads=[];
   for(const parent of [{kind:'plan',site},{kind:'sheet',model,revision:1}]){
     const file='files/'+randomUUID();
     await a.call(file,{name:'test.pdf',content,parent},400,'PUT');
@@ -97,6 +98,7 @@ export async function identityTests(base,mail){
     const meta=await a.call(file,{name:'test.png',content,parent},200,'PUT');
     const {url}=await a.call(file+'/link');
     const link=new URL(url,base);
+    uploads.push({file,link,parent});
     const bytes=await fetch(link,{headers:{cookie:a.cookies()}});
     assert.equal(bytes.status,200);
     const data=Buffer.from(await bytes.arrayBuffer());
@@ -109,6 +111,11 @@ export async function identityTests(base,mail){
   console.log('Project isolation, site validation, private equipment and signed file checks passed.');
   await a.call('team/workspace',{name:'Studio 2'});
   await a.call('locations/'+site,null,404);
+  for(const {file,link,parent} of uploads){
+    // Plans belong to one workspace. Equipment sheets are organization-wide.
+    await a.call(file+'/link',null,parent.kind==='sheet'?200:404);
+    assert.equal((await fetch(link,{headers:{cookie:a.cookies()}})).status,403);
+  }
   assert.ok((await a.call('catalog')).models.some(m=>m.id===model));
   const second=(await a.call('auth/me')).workspaces.find(w=>w.workspace!==initial.workspace);
   await a.call(path,null,404);
@@ -120,6 +127,13 @@ export async function identityTests(base,mail){
   await b.call('team/accept',{code},403);
   await b.call('team/switch',second,403);
   await b.call(path+'/sheets/1');
+  for(const {file,link,parent} of uploads){
+    const own=await b.call(file+'/link');
+    assert.equal((await fetch(new URL(own.url,base),{headers:{cookie:b.cookies()}})).status,200);
+    assert.equal((await fetch(link,{headers:{cookie:b.cookies()}})).status,403);
+    await b.call(file+'/manage',{action:'delete'},403,'PUT');
+    await b.call('files/'+randomUUID(),{name:'viewer.png',content,parent},403,'PUT');
+  }
   await b.call('projects/'+randomUUID(),entry,403,'PUT');
   await b.call(path,{...doc,version:1},403,'PUT');
   await a.call('team/member',{account:b.me.id,role:roles.find(r=>r.name==='Designer').id});

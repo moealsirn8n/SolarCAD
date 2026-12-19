@@ -4,6 +4,54 @@
  */
 
 export interface paths {
+    "/api/v1/pilot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PilotController_list"];
+        put?: never;
+        post: operations["PilotController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pilot/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PilotController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/enrollment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AuthController_enrollment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -508,6 +556,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["HealthController_ready"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReviewQueueController_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1172,6 +1236,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{id}/analysis/weather/power": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SimulationController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drawings/{id}/analysis/{job}": {
         parameters: {
             query?: never;
@@ -1254,6 +1334,7 @@ export interface components {
             drawing: components["schemas"]["Drawing"];
         };
         LayoutOptions: {
+            clearanceCm?: number;
             surface: string | "roof" | "all";
             /** @enum {string} */
             orientation: "Portrait" | "Landscape" | "Optimize" | "Mixed";
@@ -1274,6 +1355,137 @@ export interface components {
             };
         };
         Drawing: {
+            cableSpecs?: {
+                key: string;
+                area?: number;
+                od?: number;
+                color?: string;
+            }[];
+            installationSlack?: {
+                dc: number;
+                earth: number;
+            };
+            cableFit?: {
+                anchors?: {
+                    /** Format: uuid */
+                    structure: string;
+                    u: number;
+                    v: number;
+                }[];
+                order?: string[];
+                routes?: {
+                    feed: string;
+                    points?: {
+                        x: number;
+                        y: number;
+                    }[];
+                    /** Format: uuid */
+                    trayId?: string;
+                    reverse?: boolean;
+                }[];
+                area: 4 | 6;
+                earthArea: 4 | 6;
+                od4: number;
+                od6: number;
+                earthOD: number;
+                wall: number;
+                gap: number;
+                fill: number;
+                /** Format: uuid */
+                inverter?: string;
+            };
+            wallPassages?: {
+                owner: string;
+                wallId: string | "deck";
+                sleeve?: {
+                    /** Format: uuid */
+                    id: string;
+                    holeMm: number;
+                    sleeveMm: number;
+                    reverse: boolean;
+                };
+                occurrence: number;
+                entry: {
+                    edge: number;
+                    alongM: number;
+                    heightM: number;
+                };
+                exit: {
+                    edge: number;
+                    alongM: number;
+                    heightM: number;
+                };
+            }[];
+            roofPlan?: {
+                /** Format: base64 */
+                png?: string;
+                page: number;
+                /** @enum {string} */
+                source?: "image" | "dwg" | "dxf";
+                opacity?: number;
+                locked?: boolean;
+                layers?: {
+                    name: string;
+                    hidden: boolean;
+                    locked: boolean;
+                    opacity: number;
+                    paths: {
+                        closed: boolean;
+                        text?: string;
+                        points: {
+                            x: number;
+                            y: number;
+                        }[];
+                    }[];
+                }[];
+                width: number;
+                height: number;
+                hidden?: boolean;
+                reference: number;
+                expected: number;
+                measured: number;
+            };
+            cableTrays?: {
+                sleeveBends?: {
+                    x: number;
+                    y: number;
+                }[];
+                sleeveWall?: {
+                    offsetCm: number;
+                    fraction: number;
+                }[];
+                sleeveRadiusMm?: number;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                a: {
+                    x: number;
+                    y: number;
+                };
+                b: {
+                    x: number;
+                    y: number;
+                };
+                bends?: {
+                    x: number;
+                    y: number;
+                }[];
+                widthMm: number;
+                heightMm: number;
+                baseCm: number;
+                members: {
+                    /** Format: uuid */
+                    stringId: string;
+                    /** @enum {string} */
+                    pole: "positive" | "negative";
+                    /** Format: uuid */
+                    from?: string;
+                    /** Format: uuid */
+                    to?: string;
+                    at: number;
+                    reverse: boolean;
+                }[];
+            }[];
             numbering?: {
                 prefix: string;
                 start: number;
@@ -1312,6 +1524,37 @@ export interface components {
                     maxMppt?: number;
                     maxV?: number;
                 }[];
+                boards?: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                    position: {
+                        x: number;
+                        y: number;
+                    };
+                    ways: number;
+                    volts?: number;
+                    amps?: number;
+                    source: string;
+                    inlets: {
+                        /** Format: uuid */
+                        inverter: string;
+                        way: number;
+                    }[];
+                }[];
+                runs?: {
+                    feed: string;
+                    points: {
+                        x: number;
+                        y: number;
+                    }[];
+                }[];
+                thermal?: {
+                    model: string;
+                    source: string;
+                    vocCoeff?: number;
+                    vmpCoeff?: number;
+                }[];
                 combiners: {
                     /** Format: uuid */
                     id: string;
@@ -1321,6 +1564,10 @@ export interface components {
                         id: string;
                         version: number;
                         label: string;
+                    };
+                    position?: {
+                        x: number;
+                        y: number;
                     };
                     /** @enum {string} */
                     mode: "Combined" | "Separate";
@@ -1340,7 +1587,7 @@ export interface components {
                         label: string;
                     };
                     /** @enum {string} */
-                    kind: "DC isolator" | "AC protection" | "Transformer" | "Battery" | "Optimizer" | "Mounting structure" | "Other";
+                    kind: "DC isolator" | "AC protection" | "Transformer" | "Battery" | "Optimizer" | "Breaker" | "Fuse" | "Isolator" | "SPD" | "Mounting structure" | "Other";
                     quantity: number;
                     volts?: number;
                     amps?: number;
@@ -1386,6 +1633,7 @@ export interface components {
                 version: number;
                 option: number;
                 options: {
+                    clearanceCm?: number;
                     surface: string | "roof" | "all";
                     /** @enum {string} */
                     orientation: "Portrait" | "Landscape" | "Optimize" | "Mixed";
@@ -1433,9 +1681,21 @@ export interface components {
             groupNames?: {
                 [key: string]: string;
             };
+            linework?: {
+                /** Format: uuid */
+                id: string;
+                closed: boolean;
+                points: {
+                    x: number;
+                    y: number;
+                }[];
+            }[];
             dimensions?: {
                 /** Format: uuid */
                 id: string;
+                /** @enum {string} */
+                axis?: "x" | "y";
+                lockedCm?: number;
                 /** @enum {string} */
                 kind: "Distance" | "Area" | "Angle";
                 anchors: {
@@ -1443,8 +1703,17 @@ export interface components {
                     y: number;
                     /** Format: uuid */
                     target?: string;
+                    fraction?: number;
                     vertex?: number;
                 }[];
+            }[];
+            models?: {
+                key: string;
+                file: string;
+                /** @enum {string} */
+                unit: "mm" | "m";
+                turn: number;
+                data: string;
             }[];
             footprint?: {
                 widthMm: number;
@@ -1453,13 +1722,13 @@ export interface components {
             /** Format: uuid */
             site?: string;
             equipment?: {
-                module: {
+                module?: {
                     /** Format: uuid */
                     id: string;
                     version: number;
                     label: string;
                 };
-                inverter: {
+                inverter?: {
                     /** Format: uuid */
                     id: string;
                     version: number;
@@ -1535,7 +1804,9 @@ export interface components {
              *     }
              */
             roof: {
+                buildingHeightM?: number;
                 regions?: {
+                    detached?: boolean;
                     /** Format: uuid */
                     id: string;
                     name: string;
@@ -1574,6 +1845,11 @@ export interface components {
             };
             name: string;
             structures?: {
+                clearanceCm?: number;
+                /** @enum {string} */
+                plane?: "front" | "back";
+                showGaps?: boolean;
+                positionLocked?: boolean;
                 /** Format: uuid */
                 id: string;
                 x: number;
@@ -1634,6 +1910,12 @@ export interface components {
                 x: number;
                 y: number;
                 locked?: boolean;
+                wallMount?: {
+                    wallId: string | "deck";
+                    edge: number;
+                    alongM: number;
+                    heightM: number;
+                };
             }[];
             strings: {
                 /** Format: uuid */
@@ -1678,6 +1960,76 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    PilotController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PilotController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PilotController_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_enrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AuthController_register: {
         parameters: {
             query?: never;
@@ -2280,10 +2632,19 @@ export interface operations {
                         manufacturer: string;
                         model: string;
                         source: string;
-                        /** @enum {string} */
-                        kind: "module";
                         widthMm: number;
                         heightMm: number;
+                        depthMm?: number;
+                        weightKg?: number;
+                        efficiency?: number;
+                        warrantyYears?: number;
+                        sourcePages?: {
+                            [key: string]: number;
+                        };
+                        /** @enum {string} */
+                        kind: "module";
+                        performanceYears?: number;
+                        powerCoeff?: number;
                         watts: number;
                         voc: number;
                         vmp: number;
@@ -2297,6 +2658,20 @@ export interface operations {
                         manufacturer: string;
                         model: string;
                         source: string;
+                        widthMm?: number;
+                        heightMm?: number;
+                        depthMm?: number;
+                        weightKg?: number;
+                        efficiency?: number;
+                        warrantyYears?: number;
+                        sourcePages?: {
+                            [key: string]: number;
+                        };
+                        batteryMinV?: number;
+                        batteryMaxV?: number;
+                        chargeA?: number;
+                        dischargeA?: number;
+                        hybrid?: boolean;
                         /** @enum {string} */
                         kind: "inverter";
                         trackers: number;
@@ -2312,8 +2687,37 @@ export interface operations {
                         manufacturer: string;
                         model: string;
                         source: string;
+                        widthMm?: number;
+                        heightMm?: number;
+                        depthMm?: number;
+                        weightKg?: number;
+                        efficiency?: number;
+                        warrantyYears?: number;
+                        sourcePages?: {
+                            [key: string]: number;
+                        };
+                        batteryMinV?: number;
+                        batteryMaxV?: number;
+                        chargeA?: number;
+                        dischargeA?: number;
                         /** @enum {string} */
-                        kind: "Combiner" | "Conductor" | "DC isolator" | "AC protection" | "Transformer" | "Battery" | "Optimizer" | "Mounting structure" | "Other";
+                        kind: "Combiner" | "Conductor" | "DC isolator" | "AC protection" | "Transformer" | "Battery" | "Optimizer" | "Breaker" | "Fuse" | "Isolator" | "SPD" | "Mounting structure" | "Other";
+                        usableKwh?: number;
+                        chemistry?: string;
+                        cycles?: number;
+                        maxInputV?: number;
+                        maxInputA?: number;
+                        maxOutputV?: number;
+                        /** @enum {string} */
+                        circuit?: "AC" | "DC" | "AC/DC";
+                        poles?: number;
+                        interruptKa?: number;
+                        surgeKa?: number;
+                        protectionKv?: number;
+                        deviceClass?: string;
+                        cores?: number;
+                        insulation?: string;
+                        maxTempC?: number;
                         description?: string;
                         volts?: number;
                         amps?: number;
@@ -2396,6 +2800,23 @@ export interface operations {
             header: {
                 "x-readiness-token": string;
             };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReviewQueueController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -3062,6 +3483,8 @@ export interface operations {
                     action: "In review" | "Changes requested" | "Approved";
                     version: number;
                     note?: string;
+                    /** Format: uuid */
+                    expectedEvent?: string | null;
                 } | {
                     /** @enum {string} */
                     action: "Comment";
@@ -3533,10 +3956,19 @@ export interface operations {
                         manufacturer: string;
                         model: string;
                         source: string;
-                        /** @enum {string} */
-                        kind: "module";
                         widthMm: number;
                         heightMm: number;
+                        depthMm?: number;
+                        weightKg?: number;
+                        efficiency?: number;
+                        warrantyYears?: number;
+                        sourcePages?: {
+                            [key: string]: number;
+                        };
+                        /** @enum {string} */
+                        kind: "module";
+                        performanceYears?: number;
+                        powerCoeff?: number;
                         watts: number;
                         voc: number;
                         vmp: number;
@@ -3550,6 +3982,20 @@ export interface operations {
                         manufacturer: string;
                         model: string;
                         source: string;
+                        widthMm?: number;
+                        heightMm?: number;
+                        depthMm?: number;
+                        weightKg?: number;
+                        efficiency?: number;
+                        warrantyYears?: number;
+                        sourcePages?: {
+                            [key: string]: number;
+                        };
+                        batteryMinV?: number;
+                        batteryMaxV?: number;
+                        chargeA?: number;
+                        dischargeA?: number;
+                        hybrid?: boolean;
                         /** @enum {string} */
                         kind: "inverter";
                         trackers: number;
@@ -3565,8 +4011,37 @@ export interface operations {
                         manufacturer: string;
                         model: string;
                         source: string;
+                        widthMm?: number;
+                        heightMm?: number;
+                        depthMm?: number;
+                        weightKg?: number;
+                        efficiency?: number;
+                        warrantyYears?: number;
+                        sourcePages?: {
+                            [key: string]: number;
+                        };
+                        batteryMinV?: number;
+                        batteryMaxV?: number;
+                        chargeA?: number;
+                        dischargeA?: number;
                         /** @enum {string} */
-                        kind: "Combiner" | "Conductor" | "DC isolator" | "AC protection" | "Transformer" | "Battery" | "Optimizer" | "Mounting structure" | "Other";
+                        kind: "Combiner" | "Conductor" | "DC isolator" | "AC protection" | "Transformer" | "Battery" | "Optimizer" | "Breaker" | "Fuse" | "Isolator" | "SPD" | "Mounting structure" | "Other";
+                        usableKwh?: number;
+                        chemistry?: string;
+                        cycles?: number;
+                        maxInputV?: number;
+                        maxInputA?: number;
+                        maxOutputV?: number;
+                        /** @enum {string} */
+                        circuit?: "AC" | "DC" | "AC/DC";
+                        poles?: number;
+                        interruptKa?: number;
+                        surgeKa?: number;
+                        protectionKv?: number;
+                        deviceClass?: string;
+                        cores?: number;
+                        insulation?: string;
+                        maxTempC?: number;
                         description?: string;
                         volts?: number;
                         amps?: number;
@@ -3873,6 +4348,25 @@ export interface operations {
         };
     };
     SimulationController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SimulationController_history: {
         parameters: {
             query?: never;
             header?: never;

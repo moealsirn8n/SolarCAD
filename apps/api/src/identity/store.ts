@@ -67,12 +67,16 @@ export class IdentityStore {
     }catch(error){await tx.query('ROLLBACK');throw error;}
     finally{tx.release();}
   }
-  async mail(to:string,purpose:'verify'|'reset'|'invite',code:string){
+  async mail(to:string,purpose:'verify'|'reset'|'invite',code:string,expires:Date){
     const url=process.env.WEB_ORIGIN+'/account#'+purpose+'='+code;
     const title={verify:'Verify your email',reset:'Reset your password',invite:'Join a workspace'}[purpose];
-    const mail=createTransport({host:process.env.SMTP_HOST,port:1025,connectionTimeout:4000});
+    const mail=createTransport({host:process.env.SMTP_HOST,port:1025,connectionTimeout:4000,greetingTimeout:4000,socketTimeout:8000});
     try{await mail.sendMail({from:'SolarCAD <accounts@solarcad.local>',to,subject:'SolarCAD · '+title,
-      text:title+' in SolarCAD. Open this one-time link in your browser.\n\n'+url+'\n\nIf you did not request this, ignore this message.'});}
+      text:title+' in SolarCAD. Open this one-time link in your browser.\n\n'+url+
+        '\n\nExpires '+expires.toUTCString()+'. Only the newest link works.\n'+
+        (purpose==='invite'?'Sign in with the invited email address. Ask the workspace manager to resend an expired invitation.':
+          'If the link expires, request a new one from the sign-in page.')+
+        '\n\nIf you did not request this, ignore this message. Never share the link.'});}
     catch{throw new ServiceUnavailableException('Email delivery unavailable');}
   }
   async onModuleDestroy(){await this.pool.end();}

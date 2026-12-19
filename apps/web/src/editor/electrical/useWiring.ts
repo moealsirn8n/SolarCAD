@@ -1,3 +1,4 @@
+import {trayFor} from './trays';
 import type {CableChoice} from './CableSection';
 import {useCableSpacing} from './CableSpacing';
 import {useFrame} from '../cad/useFrame';
@@ -8,6 +9,7 @@ import { freeEnd,join,newCircuit,owner,wireTools,type Contact,type Pole } from '
 
 export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit:(d:Drawing)=>boolean,
   focus:(id:string)=>void,message:(s:string)=>void) {
+  const [passage,editPassage]=useState('');
   const [section,selectSection]=useState<CableChoice>();
   const spacing=useCableSpacing(d,commit,message);
   const [cablePart,selectPart]=useState<'all'|'positive'|'negative'|'jumpers'>('all');
@@ -19,11 +21,14 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
   const seed=useRef<string[]>([]);
   const [trace,setTrace]=useState<string[]>([]);
   const [start,setStart]=useState<Contact>();
+  useEffect(()=>editPassage(''),[tool,current?.id,cablePart,section?.pole,section?.from]);
   const enabled=wireTools.some(t=>t===tool);
   const assigned=useMemo(()=>new Set(d.strings.flatMap(s=>s.panels)),[d.strings]);
   const paint=useFrame();
   const pendingHits=useRef<string[]>([]);
-  function reset(){paint.clear();pendingHits.current=[];setReview(false);setTrace([]);setStart(undefined);}
+  const last=useRef<Point>();
+  const tracing=()=>last.current!==undefined;
+  function reset(){paint.clear();last.current=undefined;pendingHits.current=[];setReview(false);setTrace([]);setStart(undefined);}
   function preview(ids:string[]){
     const free=ids.filter(id=>!owner(d,id));
     if(!free.length)return;
@@ -49,17 +54,13 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
     const s=newCircuit(d.strings,trace);
     save([...d.strings,s],s);
   }
-  useEffect(()=>{
-    if(tool!=='Quick connect')return;
-    function key(e:KeyboardEvent) {
-      if((e.target as Element)?.closest('input,select,textarea'))return;
-      if(e.key==='Enter'&&review&&trace.length&&!e.repeat&&!(e.target as Element)?.closest('button')){e.preventDefault();confirm();}
-      if(e.key==='Backspace'){e.preventDefault();setTrace(trace.slice(0,-1));}
-    }
-    window.addEventListener('keydown',key);
-    return ()=>window.removeEventListener('keydown',key);
-  });
-  function visit(pt:Point,from=pt,finish=false){
+  function backtrack(){setTrace(ids=>ids.slice(0,-1));}
+  function beginTrace(pt:Point){last.current=pt;visit(pt);}
+  function visit(pt:Point,finish=false){
+    // Escape clears the active stroke even if the pointer is still captured.
+    const from=last.current;
+    if(!from)return;
+    last.current=finish?undefined:pt;
     // Capture every segment in traversal order, but publish at most once per frame.
     for(const id of crossed(d.panels,from,pt))if(!assigned.has(id))pendingHits.current.push(id);
     if(finish){paint.clear();flush(true);}
@@ -107,6 +108,7 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
     save(d.strings.includes(s)?d.strings.map(c=>c===s?next:c):[...d.strings,next],next);
   }
   function jumperRoute(s:Circuit,from:string,to:string,points:Point[]){
+    if(trayFor(d,{stringId:s.id,pole:'positive',from}))return message('Remove this link from its tray to route it separately.');
     if(points.length>32||points.some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>10000))
       return message('Use up to 32 bends within 100 m of the origin.');
     const other=s.jumpers?.filter(j=>j.from!==from)??[];
@@ -114,10 +116,24 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
   }
   function route(pole:Pole,points:Point[],s=current) {
     if(!s?.inverter||!s.panels.length)return message('Select a string with modules and an inverter input first.');
+    if(trayFor(d,{stringId:s.id,pole}))return message('Remove this lead from its tray to route it separately.');
     if(points.length>64||points.some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>10000))
       return message('Use up to 64 bends within 100 m of the origin.');
     patch(s,{[pole]:points});
   }
-  return {enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:review&&trace.length>0,preview,start,confirm,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
+  const choice=section?.id===current?.id?section:undefined;
+  const pole=cablePart==='positive'||cablePart==='negative'?cablePart:choice?.pole;
+  const tray=current&&(link||pole)?trayFor(d,{stringId:current.id,pole:pole??'positive',from:link}):undefined;
+  const [free,setFree]=useState(false),[axis,setAxis]=useState<'x'|'y'>();
+  const origin=useRef<Point[]>();
+  useEffect(()=>{origin.current=pole?current?.[pole]:undefined;setFree(false);setAxis(undefined)},[tool,current?.id]);
+  function keyboard(action:string){
+    if(action==='Free routing'){setFree(!free);setAxis(undefined);message(free?'Cable snapping on':'Free routing');return}
+    if(action==='Horizontal route'||action==='Vertical route'){setFree(false);setAxis(action==='Horizontal route'?'x':'y');message(action);return}
+    if(!current||!pole)return;
+    if(action==='Cancel cable')patch(current,{[pole]:origin.current});
+    if(action==='Undo bend'&&current[pole]?.length)route(pole,current[pole]!.slice(0,-1));
+  }
+  return {free,axis,keyboard,passage,editPassage,tray,commit,enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:tool==='Quick connect'&&review&&trace.length>0,preview,start,confirm,backtrack,beginTrace,tracing,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
 }
 export type Wiring=ReturnType<typeof useWiring>;

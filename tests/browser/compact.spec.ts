@@ -16,6 +16,27 @@ const commands=(page:Page)=>{
   return {button,plan,panel,sweep};
 };
 
+test('Enter confirms a compact array or area preview and Escape still cancels',async({page})=>{
+  await page.setViewportSize({width:1366,height:768});
+  const {button,plan,panel}=commands(page);
+  await page.goto('/designer?blank');
+  await button('Panel array').click();
+  await expect(button('Apply array')).toBeEnabled();
+  await page.keyboard.press('Enter');
+  await expect(panel(8)).toBeVisible();
+  await expect(button('Apply array')).toHaveCount(0);
+  await button('Undo').click();
+  await button('Fill area').click();
+  await page.keyboard.press('Escape');
+  await expect(button('Fill selected area')).toHaveCount(0);
+  await expect(panel(1)).toHaveCount(0);
+  await button('Fill area').click();
+  await expect(plan).toBeFocused();
+  await page.keyboard.press('NumpadEnter');
+  await expect(panel(24)).toBeVisible();
+  await expect(button('Fill selected area')).toHaveCount(0);
+});
+
 test('compact placement, orientation, brush, undo and pan preserve the canvas frame',async({page})=>{
   await page.setViewportSize({width:1366,height:768});
   const {button,plan,panel,sweep}=commands(page);
@@ -57,6 +78,58 @@ test('compact placement, orientation, brush, undo and pan preserve the canvas fr
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
   await expect(button('Electrical Design')).toBeVisible();
+});
+
+test('Fast string shortcuts confirm only after release and Escape discards the whole stroke',async({page})=>{
+  await page.setViewportSize({width:1366,height:768});
+  const {button,plan,panel,sweep}=commands(page);
+  await page.goto('/designer?blank');
+  await button('Panel array').click();
+  await button('Apply array').click();
+  await button('Fast string').click();
+  const review=page.getByRole('group',{name:'Review new string'});
+  const markers=plan.locator('[data-trace] circle');
+  const first=button('String 1');
+  async function moveToPanel(i:number){
+    const box=(await panel(i).boundingBox())!;
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  }
+  await moveToPanel(1);
+  await page.mouse.down();
+  await moveToPanel(3);
+  await expect(markers).toHaveCount(3);
+  await page.keyboard.press('Enter');
+  await expect(first).toHaveCount(0);
+  await expect(review).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await moveToPanel(4);
+  await page.mouse.up();
+  await expect(markers).toHaveCount(0);
+  await expect(review).toHaveCount(0);
+
+  await sweep(1,4);
+  await expect(review).toContainText('4 panels');
+  await expect(button('Confirm string')).toHaveAttribute('aria-keyshortcuts','Enter');
+  await expect(button('Cancel string')).toHaveAttribute('aria-keyshortcuts','Escape');
+  await page.keyboard.press('Escape');
+  await expect(review).toHaveCount(0);
+  await expect(markers).toHaveCount(0);
+  await expect(first).toHaveCount(0);
+
+  await sweep(4,1);
+  await expect(plan).toBeFocused();
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.press('Control+Enter');
+  await expect(review).toContainText('4 panels');
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(review).toHaveCount(0);
+  await expect(first).toBeVisible();
+  await expect(button('String 2')).toHaveCount(0);
+  await button('Undo').click();
+  await expect(first).toHaveCount(0);
+  await expect(panel(4)).toBeVisible();
 });
 
 test('compact string review, MPPT assignment, cable drag and SVG survive a saved workflow',async({page})=>{

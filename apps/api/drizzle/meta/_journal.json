@@ -83,6 +83,9 @@
     {"idx":12,"version":"7","when":1797372000000,"tag":"0012_shared_catalog","breakpoints":true},
     {"idx":13,"version":"7","when":1797375600000,"tag":"0013_equipment_media","breakpoints":true},
     {"idx":14,"version":"7","when":1797379200000,"tag":"0014_estimates","breakpoints":true},
-    {"idx":15,"version":"7","when":1797382800000,"tag":"0015_release_diagnostics","breakpoints":true}
+    {"idx":15,"version":"7","when":1797382800000,"tag":"0015_release_diagnostics","breakpoints":true},
+    {"idx":16,"version":"7","when":1797386400000,"tag":"0016_presentation_scope","breakpoints":true},
+    {"idx":17,"version":"7","when":1797390000000,"tag":"0017_account_delivery","breakpoints":true},
+    {"idx":18,"version":"7","when":1797393600000,"tag":"0018_pilot_records","breakpoints":true}
   ]
 }

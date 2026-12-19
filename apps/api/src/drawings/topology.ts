@@ -14,6 +14,16 @@ export function outputId(s:Connection,e?:Engineering){
   const b=e?.combiners.find(c=>c.id===s.combiner!.id);
   if(b)return b.id+'/'+(b.mode==='Combined'?'bus':s.combiner.input)+'/'+target(s);
 }
+export const acFeed=(board:string,inverter:string)=>'ac/'+board+'/'+inverter;
+export function cabinetFeeds(d:Network){
+  const ids=new Set<string>();
+  for(const b of d.engineering?.boards??[])for(const a of b.inlets)ids.add(acFeed(b.id,a.inverter));
+  for(const s of d.strings)if(s.combiner&&d.engineering?.combiners.find(b=>b.id===s.combiner?.id)?.position){
+    const id=outputId(s,d.engineering);
+    if(id)ids.add(id);
+  }
+  return ids;
+}
 export function feeds(d:Network){
   const ids=new Set<string>();
   for(const s of d.strings)if(s.inverter){
@@ -30,6 +40,22 @@ export function inputCount(d:Pick<Network,'equipment'|'engineering'>,inverter:st
 export function networkError(d:Network){
   const e=d.engineering,hosts=new Set(d.inverters.map(i=>i.id)),n=d.equipment?.trackers??2;
   const slots=new Set<string>(),inputs=new Set<string>(),outputs=new Map<string,string>(),used=new Map<string,string>();
+  const ac=new Set<string>();
+  for(const b of e?.boards??[]){
+    const ways=new Set<number>();
+    for(const a of b.inlets){
+      if(!hosts.has(a.inverter))return 'Choose an existing inverter for each AC circuit.';
+      if(ac.has(a.inverter))return 'The inverter AC output is already assigned. Disconnect it first.';
+      if(a.way>b.ways||a.way<1||ways.has(a.way))return 'Choose a separate available way for each inverter.';
+      ac.add(a.inverter);ways.add(a.way);
+    }
+  }
+  if(e?.thermal&&new Set(e.thermal.map(t=>t.model)).size!==e.thermal.length)return 'Duplicate temperature coefficient source.';
+  if(e?.runs?.length){
+    const valid=cabinetFeeds(d);
+    if(new Set(e.runs.map(r=>r.feed)).size!==e.runs.length||e.runs.some(r=>!valid.has(r.feed)))
+      return 'Unknown or duplicate cabinet cable route.';
+  }
   for(const t of e?.trackers??[]){
     const slot=t.inverter+'/'+t.mppt;
     if(slots.has(slot)||!hosts.has(t.inverter)||t.mppt>n)return 'Invalid or duplicate MPPT profile.';
@@ -69,7 +95,9 @@ export function pruneNetwork<T extends Network>(doc:T):T {
   const e=doc.engineering;
   if(!e)return doc;
   const edges=feeds(doc);
-  return {...doc,strings,engineering:{...e,
+  const boards=e.boards?.map(b=>({...b,inlets:b.inlets.filter(a=>doc.inverters.some(v=>v.id===a.inverter))}));
+  const valid=cabinetFeeds({...doc,strings,engineering:{...e,boards}});
+  return {...doc,strings,engineering:{...e,boards,runs:e.runs?.filter(r=>valid.has(r.feed)),
     routes:e.routes.filter(r=>edges.has(r.feed)),
     trackers:e.trackers.filter(t=>doc.inverters.some(v=>v.id===t.inverter)&&t.mppt<=(doc.equipment?.trackers??2))}};
 }

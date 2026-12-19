@@ -1,3 +1,4 @@
+import {Loading} from '../workspace/Appearance';
 import {CopyProject,Alternatives} from './DesignOptions';
 import {useShortlist} from './Shortlist';
 import {Portfolio} from './Portfolio';
@@ -10,6 +11,7 @@ import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import type {ProjectData,SiteData,ClientData} from '../../../api/src/project-fields';
 import type {Model,Equipment} from '../../../api/src/catalog';
 import {cleanLabel,siteLabel,isLink} from '../names';
+import GettingStarted,{StartHint} from '../pilot/GettingStarted';
 import {Workspace} from '../workspace/Workspace';
 import {SiteFields,PinMap} from './SiteFields';
 import {useRef} from 'react';
@@ -19,7 +21,7 @@ import {initialDrawing,uid} from '../editor/model';
 import './projects.css';
 
 type Row<T>={id:string;version:number;data:T};
-export type Project=Row<ProjectData>;
+export type Project=Row<ProjectData>&{created?:string};
 type Site=Row<SiteData>&{project:string};
 type Asset={id:string;site:string|null;model:string|null;revision:number|null;name:string;sha:string};
 type Library={models:Model[];files:Asset[]};
@@ -136,7 +138,7 @@ function NewDrawing({site,models,submit}:{site:Site;models:Model[];submit:Submit
   })}>
     <h2>New drawing</h2>{field('name','Drawing name',site.data.name.slice(0,80),true)}
     {(['module','inverter'] as const).map(kind=><label key={kind}>{kind==='module'?'PV module':'Inverter'}
-      <select name={kind} required onChange={e=>setChoice({...choice,[kind]:e.target.value})}>{[...new Set(available.filter(m=>m.data.kind===kind).map(m=>m.data.manufacturer))].map(maker=><optgroup label={maker} key={maker}>{available.filter(m=>m.data.kind===kind&&m.data.manufacturer===maker).map(m=><option key={key(m)} value={key(m)}>{title(m)} · {m.published?'Shared':m.global?'Example':'Private'}</option>)}</optgroup>)}</select></label>)}
+      <select name={kind} required onChange={e=>setChoice({...choice,[kind]:e.target.value})}>{[...new Set(available.filter(m=>m.data.kind===kind).map(m=>m.data.manufacturer))].map(maker=><optgroup label={maker} key={maker}>{available.filter(m=>m.data.kind===kind&&m.data.manufacturer===maker).map(m=><option key={key(m)} value={key(m)}>{title(m)}{m.data.kind==='inverter'&&m.data.hybrid!=null?' · '+typeLabel('inverter',m.data.hybrid):''} · {m.published?'Shared':m.global?'Example':'Private'}</option>)}</optgroup>)}</select></label>)}
     <div className="drawing-refs eq-choices">{(['module','inverter'] as const).map(kind=>{
       const item=available.find(m=>key(m)===choice[kind])??available.find(m=>m.data.kind===kind)!;
       return <ModelReference key={kind} kind={kind} pin={pin(item)} media={item.media}/>;
@@ -172,8 +174,8 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
   if(id&&!model)return <p>Equipment unavailable</p>;
   const data=model?.data;
   const fields=specifications(kind);
-  if(kind==='inverter')fields.push({key:'mpptInputs',label:'String inputs per MPPT'});
-  const shown=visible.filter(m=>(deleted||shortlist.favorites.include(m.id))&&match(q,m.data.manufacturer,m.data.model,m.data.kind,typeLabel(m.data.kind)));
+  if(kind==='inverter')fields.push({key:'hybrid',label:'Inverter type'},{key:'mpptInputs',label:'String inputs per MPPT'});
+  const shown=visible.filter(m=>(deleted||shortlist.favorites.include(m.id))&&match(q,m.data.manufacturer,m.data.model,m.data.kind,typeLabel(m.data.kind,m.data.kind==='inverter'&&m.data.hybrid)));
   const availability=(m:Model)=>write&&!m.platformRetired?<form onSubmit={e=>submit(e,async()=>{
     if(!m.retired&&!confirm('Remove '+title(m)+' from new drawings in this organization? Saved revisions will remain available.'))return;
     await put('catalog/'+m.id+'/availability',{version:m.version,retired:!m.retired});location.assign('/catalog');
@@ -185,11 +187,11 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
     location.assign('/'+url);
   })}>
     <h2>{model?'Publish revision':'New private model'}</h2>
-    <EquipmentFields model={model} kind={kind} change={setKind} files={draft}/>
+    <EquipmentFields records={current} model={model} kind={kind} change={setKind} files={draft}/>
     <button className="primary" disabled={draft.blocked}>{model?'Publish revision '+(model.version+1):'Publish model'}</button>
   </form>;
   return <div className="project-grid"><section className="card">
-    {model&&data?<><div className="eq-detail"><Thumbnail file={model.media?.thumbnail} kind={kind}/><div><p className="kicker">{model.published?'Shared':model.global?'Global example':'Private'} · {typeLabel(kind)}</p><h2>{title(model)}</h2><p>{data.source}</p><Datasheet file={model.media?.datasheet}/></div></div>
+    {model&&data?<><div className="eq-detail"><Thumbnail file={model.media?.thumbnail} kind={kind}/><div><p className="kicker">{model.published?'Shared':model.global?'Global example':'Private'} · {typeLabel(kind,data.kind==='inverter'&&data.hybrid)}</p><h2>{title(model)}</h2><p>{data.source}</p><Datasheet file={model.media?.datasheet}/></div></div>
       {versions.length>1&&<div className="pair">
         <label>Revision<select aria-label="Revision" value={model.version} onChange={e=>location.assign('?revision='+e.target.value)}>
           {versions.map(m=><option key={m.version}>{m.version}</option>)}</select></label>
@@ -201,7 +203,7 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
         <tbody>{fields.map(({key:k,label})=>{
           const old=specValue(other?.data,k),v=specValue(data,k);
           if(other&&differences&&old===v)return null;
-          return <tr key={k} className={other&&old!==v?'changed':''}><td>{label}</td><td>{v??'—'}</td>{other&&<td>{old??'—'}</td>}</tr>;
+          return <tr key={k} className={other&&old!==v?'changed':''}><td>{label}</td><td>{v??'—'}{data.sourcePages?.[k]&&<small> · p. {data.sourcePages[k]}</small>}</td>{other&&<td>{old??'—'}</td>}</tr>;
         })}</tbody></table>
       {versions.length>1&&<details><summary>Revision files</summary>{versions.map(m=><div className="eq-name" key={m.version}><Thumbnail kind={kind} file={m.media?.thumbnail}/><a href={'?revision='+m.version}>{title(m)}</a><Datasheet file={m.media?.datasheet}/>{!m.media?.thumbnail&&!m.media?.datasheet&&<small>No files</small>}</div>)}</details>}
       <EquipmentUsage id={id}/>
@@ -216,7 +218,7 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
         shown.map((m,i)=><div key={m.id}>
         {(i===0||shown[i-1].data.manufacturer!==m.data.manufacturer||shown[i-1].data.kind!==m.data.kind)&&<h3 className="catalog-group">{m.data.manufacturer} · {typeLabel(m.data.kind)}</h3>}
         <div className="catalog-row"><Thumbnail file={m.media?.thumbnail} kind={m.data.kind}/><a className="record-link" href={'/catalog/'+m.id}><b>{title(m)}</b>
-        <span>{rating(m.data)} · {m.published?'Shared':m.global?'Global example':'Private'}</span></a><Datasheet file={m.media?.datasheet}/>{shortlist.actions(m)}{availability(m)}</div></div>)}</>}
+        <span>{m.data.kind==='inverter'?typeLabel('inverter',m.data.hybrid)+' · ':''}{rating(m.data)} · {m.published?'Shared':m.global?'Global example':'Private'}</span></a><Datasheet file={m.media?.datasheet}/>{shortlist.actions(m)}{availability(m)}</div></div>)}</>}
     </section>
     <div className="stack">{model&&!model.global&&<Assets files={files.filter(f=>f.model===id&&f.revision===model.version)}
       parent={{kind:'sheet',model:id,revision:model.version}} write={write} submit={submit}/>}
@@ -375,14 +377,15 @@ function Browse({index}:{index:Index}){
       {index.clients.filter(c=>match(q,c.data.name,c.data.contact,c.data.email)).map(c=><a className="record-link" key={c.id} href="/clients"><b>{c.data.name}</b><span>Client · {c.data.email}</span></a>)}</>}
     {section==='search'&&sites.map(s=><a className="record-link" key={s.id} href={'/locations/'+s.id}><b>{s.data.name}</b>
       <span>{index.projects.find(p=>p.id===s.project)?.data.name} · {s.data.address||'No address recorded'}</span></a>)}
-    {section==='search'&&q.trim()&&catalog?.filter(m=>match(q,m.data.manufacturer,m.data.model,typeLabel(m.data.kind))).map(m=>
-      <a key={m.id} className="record-link" href={'/catalog/'+m.id}><b>{title(m)}</b><span>Equipment · {typeLabel(m.data.kind)} · {rating(m.data)}</span></a>)}
+    {section==='search'&&q.trim()&&catalog?.filter(m=>match(q,m.data.manufacturer,m.data.model,typeLabel(m.data.kind,m.data.kind==='inverter'&&m.data.hybrid))).map(m=>
+      <a key={m.id} className="record-link" href={'/catalog/'+m.id}><b>{title(m)}</b><span>Equipment · {typeLabel(m.data.kind,m.data.kind==='inverter'&&m.data.hybrid)} · {rating(m.data)}</span></a>)}
     {!sites.length&&section==='locations'&&<p>No locations found. <a href="/projects">Open projects</a></p>}
   </section>
     {section==='search'?<DesignLinks rows={index.designs.filter(d=>match(q,d.name))}/>:<SitesMap index={index} sites={sites}/>}</div>;
 }
 function Dashboard({index,user,open,write}:Common&{user:Account}){
   return <div className="stack">
+    {!index.projects.some(p=>!p.data.archived)&&<StartHint user={user}/>}
     <Portfolio user={user} dashboard index={index} create={write?()=>open({type:'project'}):undefined}/>
     <Workspace user={user}/>
     <SitesMap index={index} sites={index.sites}/>
@@ -461,18 +464,17 @@ function ProjectView({index,write,open,p,site,library,detail,submit,run,user}:Co
         <a className="outline" href={'/designs/'+rows[0].id+'/layout'}>Open drawing v{rows[0].version} →</a></div></>:
       <p>{sites.length?'Open the designer to start a drawing.':'Add an installation site before starting a drawing.'}</p>}</section>;
   return <>
-    <div className="actions"><a className="outline" href="/projects">← All projects</a><a className="outline" href="/dashboard">← Dashboard</a></div>
+    <div className="actions project-path"><a href="/projects">← All projects</a><a href="/dashboard">← Dashboard</a></div>
     <header className="project-banner"><div><small>Project / {data.reference}</small><h2>{data.name}</h2>
       <div>{clientName(p,index.clients)||'Client not recorded'} · {pretty(data.application??'Unspecified')} · {pretty(data.system)}</div></div>
       <Badge value={state}/></header>
     <div className="actions trail">
       {index.projects.length>1&&<select aria-label="Switch project" value={p.id} onChange={ev=>location.assign('/projects/'+ev.target.value+'/'+part)}>
         {index.projects.map(other=><option key={other.id} value={other.id}>{other.data.reference} · {other.data.name}</option>)}</select>}
-      <a href="/projects">Projects</a> / <a href={projectUrl(p)}>{data.name}</a> / {title}
-      {site&&<> / {site.data.name}</>}
+      <span className="project-crumb"><a href={projectUrl(p)}>{data.name}</a>　/　{title}{site&&<>　/　{site.data.name}</>}</span>
       <a href={'/reports?project='+p.id}>Generate project reports</a>
       <button onClick={()=>navigator.clipboard.writeText(location.href).then(()=>setMessage('Project link copied'),()=>setMessage('Copy the address from your browser.'))}>Copy project link</button>
-      <span role="status">{message}</span></div>
+      {message&&<span role="status">{message}</span>}</div>
     <div className="project-body">
       <nav className="local-nav" aria-label="Project sections"><b>Project workspace</b>
         <select aria-label="Project section" value={part} onChange={e=>location.assign(projectUrl(p,e.target.value))}>
@@ -485,7 +487,7 @@ function ProjectView({index,write,open,p,site,library,detail,submit,run,user}:Co
         <section className="card"><small className="eyeline">Project workspace</small><h2>Quick actions</h2>
           <div className="shortcuts">{[['Visual Designer','Open Designer'],['Engineering','Engineering details'],['Sites','Manage sites'],['Project Library','Project library']].map(([route,label],i)=>
             <a key={route} href={to(route)}><span>0{i+1}</span>{label} →</a>)}</div></section>
-        {write&&!data.archived&&<CopyProject project={p} sites={sites} rows={rows} put={put} run={run}/>}
+        {write&&!data.archived&&<CopyProject projects={index.projects} plans={activity?.plans} project={p} sites={sites} rows={rows} put={put} run={run}/>}
         {technical}
         <section className="card"><div className="bar"><h2>Project details</h2>{mutable&&<button onClick={()=>open({type:'project'})}>Edit project details</button>}</div>
           <p>{data.brief||'No description'}</p><p>Start · {data.startDate||'Not set'}　 Target · {data.targetDate||'Not set'}</p>
@@ -558,9 +560,15 @@ export default function Projects({user}:{user:Account}){
     {!modal&&error&&<p role="alert">{error}</p>}
     <fieldset disabled={busy}>
     {section==='catalog'?library?<>{id&&<p><a href="/catalog">← Equipment library</a></p>}<Catalog user={user} library={library} q={q}
-      search={search} submit={submit} write={write}/></>:!error&&<p role="status">Loading equipment…</p>:!index?!error&&<p role="status">Loading workspace…</p>:
+      search={search} submit={submit} write={write}/></>:!error&&<Loading>Loading equipment…</Loading>:!index?!error&&<Loading>Loading workspace…</Loading>:
       id?project?<ProjectView {...common} index={index} p={project} site={site} detail={detail} user={user} library={library} submit={submit} run={run}/>:<p>Project or site unavailable in this workspace.</p>:
-      section==='projects'?<Portfolio user={user} index={index} create={write?()=>open({type:'project'}):undefined}/>:section==='clients'?<Clients index={index} {...common}/>:
+      section==='start'?<GettingStarted index={index} user={user} create={()=>open({type:'project'})} practice={async name=>{
+        const pid=uid();
+        await put('projects/'+pid,{version:0,data:{name,reference:'PV-'+pid.slice(0,8).toUpperCase(),client:'',application:'RESIDENTIAL',
+          system:'ON_GRID',brief:'Practice project with fictional site data.',archived:false},
+          initialSite:{name:'Practice roof',address:'1 Sample Lane',latitude:null,longitude:null,elevation:null,timezone:'',source:'Manual'}});
+        location.assign('/projects/'+pid+'/visual-designer');
+      }}/>:section==='projects'?<Portfolio user={user} index={index} create={write?()=>open({type:'project'}):undefined}/>:section==='clients'?<Clients index={index} {...common}/>:
       section==='search'||section==='locations'?<Browse index={index}/>:
       <Dashboard index={index} {...common} user={user}/>}
     </fieldset>

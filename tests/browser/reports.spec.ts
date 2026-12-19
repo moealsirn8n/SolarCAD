@@ -82,6 +82,38 @@ test('wired production, report preview, estimate revision safety and recovery',a
   await page.setViewportSize({width:390,height:844});
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await capture('report-mobile');
+  await button('Customer proposal').click();
+  await page.getByRole('combobox',{name:'Proposal price',exact:true}).selectOption(saved.id);
+  await expect(page.getByRole('combobox',{name:'Simulation',exact:true})).toHaveValue(run.id);
+  await expect(page.getByRole('combobox',{name:'Simulation',exact:true})).toBeDisabled();
+  await label('Customer message').fill('Prepared for <Acme>');
+  await button('Generate preview').click();
+  const sheet=page.locator('.report-sheet');
+  await expect(sheet).toContainText('Project price');
+  await expect(sheet).toContainText('Annual scenario');
+  await expect(sheet).toContainText('SC-Y2');
+  await expect(sheet).not.toContainText(/Markup|Direct cost|alert\(42\)|Unit price/);
+  const [copy]=await Promise.all([page.waitForEvent('download'),button('Download HTML').click()]);
+  const contents=await readFile(await copy.path(),'utf8');
+  expect(contents).toContain('Prepared for &lt;Acme&gt;');
+  expect(contents).not.toMatch(/Markup|Direct cost|alert\(42\)|Unit price/);
+  const [xlsx]=await Promise.all([page.waitForEvent('download'),button('Download Excel').click()]);
+  const book=Object.values(unzipSync(new Uint8Array(await readFile(await xlsx.path())))).map(v=>strFromU8(v)).join(' ');
+  expect(book).toContain('SC-Y2');
+  expect(book).toContain('Project price');
+  expect(book).not.toMatch(/Markup|Direct cost|alert\(42\)|Unit price/);
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await button('Present proposal').click();
+  const slides=page.getByRole('dialog',{name:'Customer presentation'});
+  await expect(slides.getByRole('img',{name:/Roof plan/})).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(slides).toContainText('System overview');
+  await page.keyboard.press('Escape');
+  await expect(slides).toHaveCount(0);
+  await page.getByRole('combobox',{name:'Proposal price',exact:true}).selectOption('');
+  await expect(sheet).toHaveCount(0);
+  await button('Generate preview').click();
+  await expect(sheet).not.toContainText('Project price');
 });
 
 test('a saved feeder and scheduled battery participate in an AC load scenario',async({page})=>{

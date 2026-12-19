@@ -1,19 +1,39 @@
+import {useState} from 'react';
+import {minMountHeight,maxMountHeight,mountHeight} from '../../../../api/src/drawings/mounting';
+import {attachToFrame} from './assembly';
 import {RowTilt} from './RowTilt';
 import {grid,defaults} from './Arrays';
 import { bounds } from '../cad/cad';
 import { dimensions,uid, moveObjects, removeObjects, type Drawing, type Panel, type Structure } from '../model';
-import { duplicateFrame, fitFrame, frame, layoutFrame, mount, turnFrame, updateFrame } from './structures';
+import { mountingKinds, duplicateFrame, fitFrame, frame, layoutFrame, mount, turnFrame, updateFrame } from './structures';
+
+function MountFields({s}:{s:Structure}){
+  const [kind,set]=useState(s.kind);
+  return <>
+    <label>Structure type<input list="mount-presets" required maxLength={60} name="kind" value={kind} onChange={e=>set(e.target.value)}/></label>
+    <datalist id="mount-presets">{mountingKinds.map(k=><option key={k} value={k}/>)}</datalist>
+    <label>Low-edge height (cm)
+      <input type="number" name="clearanceCm" step="any" min={minMountHeight} max={maxMountHeight}
+        defaultValue={s.clearanceCm??''} placeholder={String(mountHeight(kind.trim()))}/>
+    </label>
+    <small>Above the roof. Leave blank for the {mountHeight(kind.trim())} cm type default.</small>
+  </>;
+}
 
 type Props={readOnly:boolean;drawing:Drawing;selected:string[];panels:Panel[];select:(ids:string[])=>void;
   edit:(d:Drawing)=>boolean;message:(value:string)=>void;fit:()=>void};
 
 export function StructureControls({readOnly,drawing:d,selected,panels,select,edit,message,fit}:Props) {
+  if((d.structures?.filter(f=>selected.includes(f.id)).length??0)>1)return null;
   const s=d.structures?.find(f=>selected.includes(f.id) || (panels.length && panels.every(p=>p.structureId===f.id)));
   if(!s) {
     if(!panels.length || panels.some(p=>p.structureId)) return null;
     return <>{!!d.structures?.length&&<label>Mount on structure<select value="" disabled={panels.some(p=>p.locked)} onChange={e=>{
       const structureId=e.target.value;
-      if(edit({...d,panels:d.panels.map(p=>panels.includes(p)?{...p,structureId}:p)}))select([structureId]);
+      const target=d.structures?.find(f=>f.id===structureId);
+      if(!target)return;
+      try{if(edit(attachToFrame(d,target,panels)))select([structureId]);}
+      catch(e){message((e as Error).message);}
     }}><option disabled value="">Choose structure…</option>{d.structures.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>}
     <button disabled={panels.some(p=>p.locked)} onClick={()=>{
       const f=frame(d,bounds(panels));
@@ -44,14 +64,14 @@ export function StructureControls({readOnly,drawing:d,selected,panels,select,edi
     if(edit(result))select([s.id]);
   }
   function field(label:string,key:keyof Structure,min:number,max:number,step='any') {
-    return <label>{label}<input type="number" name={key} min={min} max={max} step={step} required defaultValue={Number(s![key])}/></label>;
+    return <label>{label}<input type="number" name={key} readOnly={s?.positionLocked&&(key==='x'||key==='y')} min={min} max={max} step={step} required defaultValue={Number(s![key])}/></label>;
   }
   return <form className="structure-form" key={JSON.stringify({...s,panelsLocked:undefined})} onSubmit={event=>{
     event.preventDefault();
     const data=new FormData(event.currentTarget);
     const action=(event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
     const num=(key:string)=>Number(data.get(key));
-    const f={...s,name:String(data.get('name')).trim(),kind:String(data.get('kind')).trim(),
+    const f={...s,clearanceCm:data.get('clearanceCm')?num('clearanceCm'):undefined,name:String(data.get('name')).trim(),kind:String(data.get('kind')).trim(),
       x:num('x'),y:num('y'),w:num('w'),h:num('h'),gapX:num('gapX'),gapY:num('gapY'),edge:num('edge'),
       columns:num('columns'),tilt:num('tilt'),azimuth:num('azimuth'),landscape:data.get('orientation')==='landscape'};
     if(!f.name||!f.kind)return message('Enter a structure name and type.');
@@ -86,7 +106,8 @@ export function StructureControls({readOnly,drawing:d,selected,panels,select,edi
     } catch(error){message((error as Error).message);}
   }}>
     <h3>Mounting structure</h3>
-    <RowTilt d={d} select={select} members={members} base={s} selected={selected} readOnly={readOnly} change={edit}/>
+    {!s.plane&&<RowTilt d={d} select={select} members={members} base={s} selected={selected} readOnly={readOnly} change={edit}/>}
+    <small>{s.positionLocked?'Position locked. Unlock above to move.':s.panelsLocked?'Drag a member to move this frame and its panels together.':'Unlocked · members can move individually.'} Free panels fully inside a new locked frame attach automatically.</small>
     {has&&<><b>{new Set(members.map(p=>p.y)).size} rows · {new Set(members.map(p=>p.x)).size} columns</b>
       {(['row','column'] as const).map(axis=><div key={axis} className="pair">
         <button disabled={locked} type="button" onClick={()=>edge(axis,true)}>+ {axis}</button>
@@ -97,11 +118,11 @@ export function StructureControls({readOnly,drawing:d,selected,panels,select,edi
     </>}
     <p>{members.length} modules · {+(s.w/100).toFixed(3)} × {+(s.h/100).toFixed(3)} m</p>
     <label>Structure name<input required maxLength={60} name="name" defaultValue={s.name}/></label>
-    <label>Structure type<input required maxLength={60} name="kind" defaultValue={s.kind}/></label>
+    <MountFields s={s}/>
     <div className="coords">{field('Tilt (°)','tilt',0,90)}{field('Azimuth (°)','azimuth',0,360)}</div>
     <div className="coords">{field('Frame X (cm)','x',-10000,10000)}{field('Frame Y (cm)','y',-10000,10000)}</div>
     <div className="coords">{field('Width (cm)','w',1,20000)}{field('Height (cm)','h',1,20000)}</div>
-    <label className="frame-lock"><input type="checkbox" checked={s.panelsLocked} onChange={e=>edit(updateFrame(d,{...s,panelsLocked:e.target.checked}))}/> Lock panels to structure</label>
+    {!has&&<label className="frame-lock"><input type="checkbox" checked={s.panelsLocked} onChange={e=>edit(updateFrame(d,{...s,panelsLocked:e.target.checked}))}/> Lock panels to structure</label>}
     <button value="apply">Apply properties</button>
     <h3>Panel layout</h3>
     <label>Panel orientation<select name="orientation" defaultValue={s.landscape?'landscape':'portrait'}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>

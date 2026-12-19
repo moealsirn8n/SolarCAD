@@ -1,7 +1,9 @@
-import {useState} from 'react';
+import {lazy,Suspense,useState} from 'react';
 import type {Account} from '../session';
 import type {Model} from '../../../api/src/catalog';
 import {specifications,specValue} from './EquipmentFields';
+
+const DrawingCheck=lazy(()=>import('./DrawingCheck'));
 
 export function useFavorites(user:Account,kind:'projects'|'equipment'){
   const key=['sc.favorites',user.id,user.org,user.active,kind].join('.');
@@ -28,10 +30,11 @@ export function useShortlist(models:Model[],user:Account){
   const favorites=useFavorites(user,'equipment');
   const [list,set]=useState<string[]>([]);
   const [different,filter]=useState(false);
+  const [check,screen]=useState(false);
   const picked=models.filter(m=>list.includes(m.id)&&!m.retired);
   const kind=picked[0]?.data.kind;
   const fields=kind?specifications(kind):[];
-  if(kind==='inverter')fields.push({key:'mpptInputs',label:'String inputs per MPPT'});
+  if(kind==='inverter')fields.push({key:'hybrid',label:'Inverter type'},{key:'mpptInputs',label:'String inputs per MPPT'});
   function actions(m:Model){
     if(m.retired)return null;
     const selected=list.includes(m.id);
@@ -53,6 +56,10 @@ export function useShortlist(models:Model[],user:Account){
           return (!different||changed)&&<tr key={key} className={changed?'changed':''}><th>{label}</th>
             {values.map((v,i)=><td key={picked[i].id}>{v??'—'}</td>)}</tr>;
         })}</tbody></table></div></>}
+    {(kind==='module'||kind==='inverter')&&<>
+      <button type="button" aria-expanded={check} onClick={()=>screen(!check)}>{check?'Close engineering check':'Check against drawing'}</button>
+      {check&&<Suspense fallback={<p>Loading checks…</p>}><DrawingCheck models={picked}/></Suspense>}
+    </>}
   </div>;
   return {actions,comparison,favorites};
 }

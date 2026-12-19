@@ -1,0 +1,21 @@
+.review-queue .card{margin-bottom:16px}
+.review-queue .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.review-queue .bar :is(p,h2){margin:4px 0}
+.rq-states{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0}
+.sc-page .review-queue .rq-states button{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;text-align:left;font-weight:600;padding:12px;background:#f3f8f6;color:#285653;border-color:#d5e4e0}
+.sc-page .review-queue .rq-states button[aria-pressed=true]{background:#115f53;color:white;border-color:#115f53}
+.rq-states strong{font-size:21px;font-variant-numeric:tabular-nums}
+.rq-filters{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+.sc-page .review-queue .rq-filters label{display:flex;align-items:center;gap:6px;margin:0}
+.sc-page .review-queue .rq-filters input{margin:0;width:auto}
+.sc-page .review-queue .rq-filters input[type=search]{flex:1 1 220px;min-width:0}
+.rq-item{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1.15fr) minmax(0,1fr) auto;gap:16px;align-items:center;padding:18px 0;border-top:1px solid #dbe8e5;overflow-wrap:anywhere}
+.rq-item:first-of-type{margin-top:15px}
+.sc-page .rq-item h3{font-size:16px;margin:5px 0}
+.review-queue small{display:block;color:#51676c;margin-top:4px;line-height:1.5}
+.rq-status{display:inline-block;border-radius:6px;font-size:12px;font-weight:700;padding:4px 9px;background:#edf1f4;color:#344955}
+.rq-status[data-state="Approved"]{background:#d8f4e6;color:#136443}
+.rq-status[data-state="Changes requested"]{background:#fff0d9;color:#814709}
+.rq-status[data-state="In review"]{background:#e0eeff;color:#15559b}
+@media(max-width:1150px){.rq-item{grid-template-columns:repeat(2,minmax(0,1fr))}.rq-states{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}}
+@media(max-width:600px){.rq-item{grid-template-columns:minmax(0,1fr);gap:9px}.rq-filters{gap:10px}.rq-item a{padding:7px 0}.sc-page .review-queue .rq-states button{padding:8px}}

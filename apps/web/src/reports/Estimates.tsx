@@ -8,7 +8,7 @@ import type {Preview} from './export';
 
 const fresh=(bom:Material[]):Offer=>({name:'Project estimate',prices:bom.map(()=>NaN),extras:[],markup:0,tax:0,notes:'',retail:0,credit:0,maintenance:0});
 const money=(v:number)=>v.toLocaleString('en-GB',{style:'currency',currency:'AED'});
-export function Estimates({design,bom,runs,write,preview}:{design:Design;bom:Material[];runs:Run[];write:boolean;preview:(p?:Preview)=>void}){
+export function Estimates({design,bom,runs,write,manage=write,preview}:{design:Design;bom:Material[];runs:Run[];write:boolean;manage?:boolean;preview:(p?:Preview)=>void}){
   const path='drawings/'+design.id+'/estimates';
   const [items,list]=useState<Estimate[]>([]),[selected,pick]=useState<Estimate>(),[offer,set]=useState(()=>fresh(bom));
   const [history,versions]=useState<Estimate[]>([]),[error,fail]=useState(''),[busy,wait]=useState(false);
@@ -59,11 +59,11 @@ export function Estimates({design,bom,runs,write,preview}:{design:Design;bom:Mat
     <div className="report-actions">
       <label>Saved estimates<select disabled={busy} value={selected?.id??''} onChange={e=>{versions([]);open(items.find(i=>i.id===e.target.value));}}>
         <option value="">New estimate</option>
-        {items.filter(i=>deleted||!i.deleted).map(i=><option key={i.id} value={i.id}>{i.data.offer.name} · v{i.version} · R{i.revision}{i.deleted?' · Deleted':''}</option>)}
+        {items.filter(i=>i.version===design.version&&(deleted||!i.deleted)).map(i=><option key={i.id} value={i.id}>{i.data.offer.name} · v{i.version} · R{i.revision}{i.deleted?' · Deleted':''}</option>)}
       </select></label>
       <label className="report-check"><input type="checkbox" checked={deleted} onChange={e=>{include(e.target.checked);if(selected?.deleted)open();}}/>Show deleted</label>
       {selected&&<button disabled={busy} onClick={async()=>{wait(true);try{versions(await call<Estimate[]>(path+'/'+selected.id));}catch(e){fail((e as Error).message);}finally{wait(false);}}}>Revision history</button>}
-      {selected&&write&&latest?.revision===selected.revision&&<button disabled={busy} onClick={()=>void save(selected.deleted?'restore':'delete')}>{selected.deleted?'Restore estimate':'Delete estimate'}</button>}
+      {selected&&manage&&latest?.revision===selected.revision&&<button disabled={busy} onClick={()=>void save(selected.deleted?'restore':'delete')}>{selected.deleted?'Restore estimate':'Delete estimate'}</button>}
     </div>
     {!!history.length&&<div className="report-actions">{history.map(i=><button key={i.revision} disabled={busy} onClick={()=>open(i)}>R{i.revision} · {money(i.data.total)}{i.deleted?' · Deleted':''}</button>)}</div>}
     {selected&&locked&&!busy&&<p>Viewing a saved revision. Choose the current active estimate or start a new estimate to edit.</p>}

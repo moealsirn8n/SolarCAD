@@ -2,22 +2,25 @@ import {EquipmentFields,equipmentValues} from '../../web/src/projects/EquipmentF
 import {useMediaDraft} from '../../web/src/projects/EquipmentMedia';
 import type {Media} from '../../api/src/projects/equipment-types';
 import {useState,type FormEvent} from 'react';
-import {Modal,money,resources,units,type Feature,type Plan} from '../../web/src/Billing';
+import {OrganizationLimits} from './OrganizationLimits';
+import {Modal,money,resources,units,type Usage,type Feature,type Plan} from '../../web/src/Billing';
 import type {Equipment} from '../../api/src/catalog';
 
 export type Organization={created:string;id:string;name:string;owner:string;status:string;cycle:string;offer:string;version:number;revision:number;
-  plan:string;suspended:boolean;due:string;pending:string;usage:Record<keyof typeof units,number>};
+  plan:string;suspended:boolean;due:string;pending:string;limits:Usage;usage:Record<keyof typeof units,number>};
 export type Announcement={updated:string;id:string;title:string;body:string;visible:boolean};
 export type Model={media?:Media;id:string;data:Equipment;version:number;retired:boolean};
 export type Editor={kind:'plan';data?:Plan}|{kind:'subscription';data:Organization}|{kind:'equipment';data?:Model}|{kind:'message';data?:Announcement};
 
-export function Edit({editor,close,submit,busy,error,plans,features}:{editor:Editor;close:()=>void;submit:(data:unknown)=>void;busy:boolean;error:string;plans:Plan[];features:Feature[]}){
+export function Edit({records,editor,close,submit,busy,error,plans,features}:{records:Model[];editor:Editor;close:()=>void;submit:(data:unknown)=>void;busy:boolean;error:string;plans:Plan[];features:Feature[]}){
   const files=useMediaDraft();
   const [kind,select]=useState<Equipment['kind']>(editor.kind==='equipment'&&editor.data?editor.data.data.kind:'module');
   const plan=editor.kind==='plan'?editor.data:undefined;
   const message=editor.kind==='message'?editor.data:undefined;
   const model=editor.kind==='equipment'?editor.data:undefined;
   const t=plan?.terms;
+  const [offer,choose]=useState(editor.kind==='subscription'&&plans.some(p=>p.active&&p.id===editor.data.offer)?editor.data.offer:'');
+  const proposed=plans.find(p=>p.id===offer&&p.active);
   const subject={equipment:'shared equipment',subscription:'subscription',plan:'plan',message:'announcement'}[editor.kind];
   function send(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -44,9 +47,11 @@ export function Edit({editor,close,submit,busy,error,plans,features}:{editor:Edi
       </>}
       {editor.kind==='subscription'&&<>
         <b>{editor.data.name} · {editor.data.plan} v{editor.data.version}</b>
-        <label>Plan revision<select name="offer" defaultValue={editor.data.offer}>{plans.filter(p=>p.active).map(p=>
+        <label>Plan revision<select name="offer" required value={offer} onChange={e=>choose(e.target.value)}>
+          <option value="" disabled>Select an active plan revision</option>{plans.filter(p=>p.active).map(p=>
           <option key={p.id} value={p.id}>{p.terms.name} v{p.version} · {money(p.terms.monthly)} / {money(p.terms.annual)}</option>)}</select></label>
         <label>Interval<select name="cycle" defaultValue={editor.data.cycle}><option value="monthly">Monthly</option><option value="annual">Annual</option></select></label>
+        {proposed&&<OrganizationLimits org={editor.data} proposed={proposed.terms.limits}/>}
         <p>This operator action replaces any scheduled change immediately. Paid tiers create a sandbox invoice. No money will be collected.</p>
       </>}
       {editor.kind==='message'&&<>
@@ -55,12 +60,12 @@ export function Edit({editor,close,submit,busy,error,plans,features}:{editor:Edi
         <label className="op-check"><input type="checkbox" name="visible" defaultChecked={message?.visible}/>Publish to all customer workspaces</label>
       </>}
       {editor.kind==='equipment'&&<>
-        <fieldset disabled={busy} className="eq-body"><EquipmentFields shared model={model} kind={kind} change={select} files={files}/></fieldset>
+        <fieldset disabled={busy} className="eq-body"><EquipmentFields records={records} shared model={model} kind={kind} change={select} files={files}/></fieldset>
         <small>Revision {(model?.version??0)+1} will be shared with all organizations. Earlier drawings keep their specifications and files.</small>
       </>}
       {error&&<p role="alert">{error}</p>}
       <div className="bill-tools"><button type="button" onClick={close}>Cancel</button>
-        <button className="bill-primary" disabled={busy||files.blocked}>{editor.kind==='plan'?'Publish plan':editor.kind==='equipment'?'Publish equipment':editor.kind==='subscription'?'Apply now':'Save announcement'}</button></div>
+        <button className="bill-primary" disabled={busy||files.blocked||editor.kind==='subscription'&&!proposed}>{editor.kind==='plan'?'Publish plan':editor.kind==='equipment'?'Publish equipment':editor.kind==='subscription'?'Apply now':'Save announcement'}</button></div>
     </form>
   </Modal>;
 }

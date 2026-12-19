@@ -90,3 +90,30 @@ export function parallelLanes(a:Point,b:Point,targets:Target[],spacing:number){
   }
   return {overlap:nearby.some(t=>Math.abs(level-t.level)<spacing-epsilon),best};
 }
+
+export type NamedRoute={key:string;name:string;path:Point[]};
+
+// Offer only parallel sections that share some length. A run that just touches
+// the end of the selection can obstruct a lane but is a poor alignment reference.
+export function laneChoices(a:Point,b:Point,routes:NamedRoute[],spacing:number){
+  const axis=Math.abs(a.x-b.x)>=Math.abs(a.y-b.y)?'y':'x';
+  const along=axis==='y'?'x':'y';
+  const level=(a[axis]+b[axis])/2;
+  const refs=routes.flatMap(r=>r.path.slice(1).flatMap((q,i)=>{
+    const p=r.path[i];
+    const span=Math.min(Math.max(a[along],b[along]),Math.max(p[along],q[along]))-
+      Math.max(Math.min(a[along],b[along]),Math.min(p[along],q[along]));
+    if(p[axis]!==q[axis]||span<=epsilon)return [];
+    return [{key:r.key+'/'+i,name:r.name+' · §'+(i+1),level:p[axis],span}];
+  })).sort((r,s)=>Math.abs(r.level-level)-Math.abs(s.level-level)||s.span-r.span);
+  const targets=axes(routes.map(r=>r.path)).filter(t=>t.axis===axis&&intersects(a,b,t));
+  function besideLevel(reference:number,side:-1|1){
+    let candidate=rounded(reference+side*spacing);
+    for(let i=0;i<targets.length;i++){
+      const t=targets[side>0?i:targets.length-1-i];
+      if(Math.abs(t.level-candidate)<spacing-epsilon)candidate=rounded(t.level+side*spacing);
+    }
+    return Math.abs(candidate)<=10000?candidate:undefined;
+  }
+  return {refs,besideLevel,targets};
+}

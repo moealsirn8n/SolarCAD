@@ -1,3 +1,4 @@
+import {cablePlan} from './electrical/moveCables';
 import {SpatialIndex,panelLimit} from '../../../api/src/drawings/spatial';
 import type {Accepted,Variant} from '../../../api/src/drawings/layout-types';
 import type { Sheet } from '../../../api/src/drawings/sheet';
@@ -14,6 +15,10 @@ import type {Engineering,Connection} from '../../../api/src/drawings/topology';
 export type Circuit = Connection & { jumpers?:{from:string;to:string;points:Point[]}[]; id: string; name: string; panels: string[]; inverter: string | null; mppt: number; positive?:Point[]; negative?:Point[] };
 export const defaultRoof = { width: 1000, height: 800, setback: 50 };
 export type Structure = Point & {
+  clearanceCm?:number;
+  plane?:'front'|'back';
+  showGaps?:boolean;
+  positionLocked?:boolean;
   id:string; w:number; h:number; name:string; kind:string; tilt:number; azimuth:number;
   columns:number; gapX:number; gapY:number; edge:number; landscape:boolean; panelsLocked:boolean;
 };
@@ -27,9 +32,12 @@ export function equipmentName(d:Pick<Drawing,'equipment'|'ratings'>,kind:keyof t
   const r=d.ratings??reference;
   return (ratingFields[kind].some(key=>r[key]!==reference[key])?'Manual ':'Reference ')+kind;
 }
-export type Anchor=Point & {target?:string;vertex?:number};
-export type Dimension={id:string;kind:'Distance'|'Area'|'Angle';anchors:Anchor[]};
-export type Drawing = { numbering?:import('../../../api/src/drawings/numbering').Numbering; engineering?:Engineering; layout?:Accepted; cadHistory?:CadEntry[]; dimensions?:Dimension[];layers?:{id:string;name:string;hidden:boolean}[];groupNames?:Record<string,string>; footprint?:Footprint; site?:string; equipment?:EquipmentSelection; sheet?:Sheet; ratings?:Ratings; climate?:Climate; structures?:Structure[]; roof: Roof; name: string; panels: Panel[]; inverters: Device[]; strings: Circuit[] };
+export type Anchor=Point & {target?:string;vertex?:number;fraction?:number};
+export type SketchLine={id:string;closed:boolean;points:Point[]};
+export type Dimension={id:string;axis?:'x'|'y';lockedCm?:number;kind:'Distance'|'Area'|'Angle';anchors:Anchor[]};
+export type TrayMember={stringId:string;pole:'positive'|'negative';from?:string;to?:string;at:number;reverse:boolean};
+export type CableTray={sleeveBends?:Point[];sleeveWall?:{offsetCm:number;fraction:number}[];sleeveRadiusMm?:number;id:string;name:string;a:Point;b:Point;bends?:Point[];widthMm:number;heightMm:number;baseCm:number;members:TrayMember[]};
+export type Drawing = { cableSpecs?:import('../../../api/src/drawings/passages').CableSpec[]; installationSlack?:{dc:number;earth:number}; cableFit?:import('../../../api/src/drawings/passages').CableFit; wallPassages?:import('../../../api/src/drawings/passages').WallPassage[]; models?:import('../../../api/src/drawings/equipment-model').EquipmentModel[]; linework?:SketchLine[]; roofPlan?:import('../../../api/src/drawings/geometry').RoofPlan; cableTrays?:CableTray[]; numbering?:import('../../../api/src/drawings/numbering').Numbering; engineering?:Engineering; layout?:Accepted; cadHistory?:CadEntry[]; dimensions?:Dimension[];layers?:{id:string;name:string;hidden:boolean}[];groupNames?:Record<string,string>; footprint?:Footprint; site?:string; equipment?:EquipmentSelection; sheet?:Sheet; ratings?:Ratings; climate?:Climate; structures?:Structure[]; roof: Roof; name: string; panels: Panel[]; inverters: (Device & {wallMount?:import('../../../api/src/drawings/geometry').WallMount})[]; strings: Circuit[] };
 export const uid = () => crypto.randomUUID();
 export function initialDrawing(blank = false): Drawing {
   if (blank) return { roof: { ...defaultRoof }, name: 'Untitled rooftop', panels: [], inverters: [], strings: [] };
@@ -103,15 +111,69 @@ export function findings(d: Drawing) {
   return issues;
 }
 export function removeObjects(d: Drawing, ids: string[]): Drawing {
-  return { ...d, structures:d.structures?.filter(s=>!ids.includes(s.id)),
+  const removing=new Set(ids);
+  const linework=d.linework?.filter(r=>!removing.has(r.id));
+  const roof=d.roof.regions?.some(r=>removing.has(r.id))?
+    {...d.roof,regions:d.roof.regions.filter(r=>!removing.has(r.id))}:d.roof;
+  if(![...d.panels,...d.inverters,...d.structures??[],...d.strings].some(v=>removing.has(v.id)))return {...d,roof,linework};
+  return { ...d,roof,linework, structures:d.structures?.filter(s=>!ids.includes(s.id)),
     panels: d.panels.filter(p => !ids.includes(p.id)).map(p=>p.structureId && ids.includes(p.structureId)?{...p,structureId:undefined}:p), inverters: d.inverters.filter(i => !ids.includes(i.id)),
     strings: d.strings.filter(s => !ids.includes(s.id)).map(s => ({ ...s, panels: s.panels.filter(id => !ids.includes(id)), ...(s.inverter && ids.includes(s.inverter) ? {inverter:null,port:undefined,combiner:undefined,positive:undefined,negative:undefined} : {}) })) };
 }
 export function moveObjects(d: Drawing, ids: string[], delta: Point): Drawing {
-  const selected=new Set(ids);
-  const parentIds=new Set(d.panels.filter(p=>p.structureId&&selected.has(p.id)).map(p=>p.structureId));
-  const frames=new Set(d.structures?.filter(s=>selected.has(s.id)||s.panelsLocked&&parentIds.has(s.id)).map(s=>s.id));
-  const moving=new Set([...ids,...frames,...d.panels.filter(p=>p.structureId && frames.has(p.structureId)).map(p=>p.id)]);
-  const move = <T extends Device>(p: T) => moving.has(p.id) ? { ...p, x: p.x + delta.x, y: p.y + delta.y } : p;
-  return { ...d, structures:d.structures?.map(move), panels: d.panels.map(move), inverters: d.inverters.map(move) };
+  return prepareObjectMove(d,ids).at(delta);
+}
+
+export function fixedFrame(d:Drawing,ids:ReadonlySet<string>){
+  const fixed=d.structures?.filter(s=>s.positionLocked);
+  if(!fixed?.length)return;
+  const parents=new Set(d.panels.filter(p=>ids.has(p.id)).map(p=>p.structureId));
+  return fixed.find(s=>ids.has(s.id)||parents.has(s.id));
+}
+
+// Also guard edits that rebuild coordinates without a drag, such as numeric alignment.
+export function movesFixedFrame(d:Drawing,next:Drawing){
+  const fixed=new Map(d.structures?.filter(s=>s.positionLocked).map(s=>[s.id,s]));
+  if(!fixed.size)return false;
+  if(next.structures?.some(s=>{
+    const before=fixed.get(s.id);
+    return before&&(before.x!==s.x||before.y!==s.y);
+  }))return true;
+  if(next.panels===d.panels)return false;
+  const held=new Map(d.panels.filter(p=>p.structureId&&fixed.has(p.structureId)).map(p=>[p.id,p]));
+  return next.panels.some(p=>{
+    const before=held.get(p.id);
+    return before&&(before.x!==p.x||before.y!==p.y);
+  });
+}
+
+export function prepareObjectMove(d:Drawing,ids:string[],followLocks=true) {
+  const moving=new Set(ids);
+  const links=new Map<string,string[]>();
+  function link(a:string,b:string){
+    if(!links.has(a))links.set(a,[]);
+    links.get(a)!.push(b);
+  }
+  for(const p of d.panels)if(p.structureId)link(p.structureId,p.id);
+  const attached=new Set(d.structures?.filter(s=>s.panelsLocked).map(s=>s.id));
+  for(const p of d.panels)if(p.structureId&&attached.has(p.structureId))link(p.id,p.structureId);
+  if(followLocks)for(const m of d.dimensions??[]){
+    if(m.lockedCm==null)continue;
+    const [a,b]=m.anchors;
+    if(a.target&&b.target){link(a.target,b.target);link(b.target,a.target);}
+  }
+  // Set iteration visits each newly linked object exactly once, even in a cycle.
+  for(const id of moving)for(const other of links.get(id)??[])moving.add(other);
+  const fixed=fixedFrame(d,moving);
+  const cables=cablePlan(d,moving);
+  function at(delta:Point):Drawing {
+    if(fixed||!delta.x&&!delta.y)return d;
+    const move = <T extends Device>(p: T) => moving.has(p.id) ? { ...p, x: p.x + delta.x, y: p.y + delta.y } : p;
+    const translate=<T extends {id:string;points:Point[]}>(p:T)=>moving.has(p.id)?
+      {...p,points:p.points.map(q=>({x:q.x+delta.x,y:q.y+delta.y}))}:p;
+    const roof=d.roof?.regions?.some(r=>moving.has(r.id))?{...d.roof,regions:d.roof.regions.map(translate)}:d.roof;
+    const linework=d.linework?.some(l=>moving.has(l.id))?d.linework.map(translate):d.linework;
+    return { ...d, roof,linework,structures:d.structures?.map(move), panels: d.panels.map(move), inverters: d.inverters.map(move), strings:cables(delta) };
+  }
+  return {moving,at,fixed};
 }

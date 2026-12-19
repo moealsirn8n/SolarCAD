@@ -1,0 +1,8 @@
+.wall-pass .slack-report{display:grid;min-width:0;gap:7px;padding:6px 0;font-size:11px}
+.wall-pass .slack-report table{width:100%;border-collapse:collapse;color:inherit;font-size:inherit;font-variant-numeric:tabular-nums}
+.wall-pass .slack-report :is(th,td){padding:5px 3px;text-align:right;background:#132638;color:#dcecf7;border-bottom:1px solid #31495c;white-space:nowrap}
+.wall-pass .slack-report th:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere;width:44%}
+.wall-pass .slack-report :is(thead th,th[colspan]){background:#223d54;color:#b5d5ed}
+.wall-pass .slack-report td:last-child{font-weight:700;color:#75eed2}
+.wall-pass .slack-scroll{overflow:auto;max-height:32vh}
+.wall-pass .slack-scroll thead{position:sticky;top:0}

@@ -21,7 +21,7 @@ const command=z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('Template'),version,enabled:z.boolean()}),
   z.strictObject({action:z.literal('Duplicate'),version,name:label,fromTemplate:z.uuid().optional()}),
   z.strictObject({action:z.literal('Restore'),version,expected:version}),
-  z.strictObject({action:z.enum(statuses),version,note:note.optional()}),
+  z.strictObject({action:z.enum(statuses),version,note:note.optional(),expectedEvent:z.uuid().nullable().optional()}),
   z.strictObject({action:z.literal('Comment'),version,body:note}),
   z.strictObject({action:z.literal('Edit'),version,id:z.uuid(),body:note}),
   z.strictObject({action:z.enum(['Remove','Resolve','Reopen']),version,id:z.uuid()}),
@@ -44,7 +44,7 @@ async function snapshot(tx:Tx,id:string,v:number){
 const author=(column:typeof versions.author|typeof activity.actor|typeof discussion.author)=>sql<string>`coalesce(public.design_author(${column}),'Earlier contributor')`;
 const status=sql<string>`coalesce((select a.action from design_activity a where a.org_id=design_versions.org_id
  and a.workspace_id=design_versions.workspace_id and a.drawing_id=design_versions.drawing_id
- and a.version=design_versions.version and a.action in ('In review','Approved','Changes requested') order by a.created desc limit 1),'Draft')`;
+ and a.version=design_versions.version and a.action in ('In review','Approved','Changes requested') order by a.created desc,a.id desc limit 1),'Draft')`;
 
 @ApiTags('Design revisions')
 @Controller('presentations')
@@ -98,7 +98,11 @@ export class ReviewsController {
       const [row]=await tx.select({site:drawings.site}).from(drawings).where(eq(drawings.id,id));
       if(!row)throw new NotFoundException();
       const revisions=await tx.select({version:versions.version,created:versions.created,author:author(versions.author),
-        label:versions.label,template:versions.template,status,name:sql<string>`${versions.snapshot}->>'name'`})
+        label:versions.label,template:versions.template,status,
+        decisionId:sql<string|null>`(select a.id from design_activity a where a.org_id=design_versions.org_id
+          and a.workspace_id=design_versions.workspace_id and a.drawing_id=design_versions.drawing_id
+          and a.version=design_versions.version and a.action in ('In review','Approved','Changes requested')
+          order by a.created desc,a.id desc limit 1)`,name:sql<string>`${versions.snapshot}->>'name'`})
         .from(versions).where(eq(versions.drawingId,id)).orderBy(desc(versions.version));
       const templates=await tx.select({id:versions.drawingId,version:versions.version,label:versions.label,
         name:sql<string>`${versions.snapshot}->>'name'`}).from(versions).innerJoin(drawings,eq(drawings.id,versions.drawingId))
@@ -106,7 +110,7 @@ export class ReviewsController {
       const alternatives=await tx.select({id:drawings.id,version:drawings.version,name:sql<string>`${drawings.drawing}->>'name'`})
         .from(drawings).where(and(eq(drawings.archived,false),row.site?eq(drawings.site,row.site):sql`${drawings.site} is null`)).orderBy(desc(drawings.updated));
       const events=await tx.select({id:activity.id,version:activity.version,created:activity.created,author:author(activity.actor),action:activity.action,detail:activity.detail})
-        .from(activity).where(eq(activity.drawingId,id)).orderBy(desc(activity.created)).limit(250);
+        .from(activity).where(eq(activity.drawingId,id)).orderBy(desc(activity.created),desc(activity.id)).limit(250);
       const links=await tx.select({id:shares.id,version:shares.version,expires:shares.expires,revoked:shares.revoked})
         .from(shares).where(eq(shares.drawingId,id)).orderBy(desc(shares.created));
       return {revisions,templates,alternatives,events,links};
@@ -180,8 +184,13 @@ export class ReviewsController {
         await tx.update(discussion).set(action==='Edit'||action==='Remove'?{body:action==='Edit'?c.body:'',updated:new Date()}:{resolved:action==='Resolve'}).where(match);
         detail=c.id;
       }else{
-        const [r]=await tx.select({status}).from(versions).where(revision(id,v));
-        if(action==='In review'?r.status!=='Draft'&&r.status!=='Changes requested':r.status!=='In review')
+        const previous=await tx.execute(sql`select id,action from design_activity
+          where org_id=${s.org} and workspace_id=${s.workspace} and drawing_id=${id} and version=${v}
+          and action in ('In review','Changes requested','Approved') order by created desc,id desc limit 1`);
+        const last=previous.rows[0],current=last?.action??'Draft';
+        if(c.expectedEvent!==undefined&&c.expectedEvent!==(last?.id??null))
+          throw new ConflictException('Another review round has started. Refresh before deciding.');
+        if(action==='In review'?current!=='Draft'&&current!=='Changes requested':current!=='In review')
           throw new ConflictException('Review state changed. Refresh to see the decision.');
         if(action==='Changes requested'&&!c.note)throw new BadRequestException('Explain the requested changes.');
         if(action==='Approved'){

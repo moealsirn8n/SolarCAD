@@ -1,5 +1,6 @@
 import {energyFlow,flowScope,type FlowSettings} from './energy-flow';
 import {buildScene,dot,shade,solarPosition,type Location} from './solar';
+export type PanelEnergy={id:string;dc:number;lost:number};
 export type Weather={ghi:number;diffuse:number;cell:number};
 export type Inputs=Location&{flow?:FlowSettings;year:number;source:string;weather:Weather[];loss:number;efficiency:number;gamma:number;ac:number;albedo:number;obstacles:boolean};
 export const method='SC-Y1';
@@ -10,8 +11,9 @@ export function example(ac=10):Inputs{
     loss:12,efficiency:96,gamma:-.35,ac,albedo:.2,obstacles:true};
 }
 export const scope='Preliminary whole-array estimate · Representative days, isotropic sky, geometric beam shade and a shared AC limit. Excludes terrain, bifacial gain, string mismatch, bypass diodes and dispatch.';
-export async function estimate(doc:Parameters<typeof buildScene>[0]&Parameters<typeof energyFlow>[0],input:Inputs,pause:()=>Promise<void>=async()=>{}){
+export async function estimate(doc:Parameters<typeof buildScene>[0]&Parameters<typeof energyFlow>[0],input:Inputs,pause:()=>Promise<void>=async()=>{},detail?:PanelEnergy[]){
   const scene=buildScene(doc),kw=scene.panels.reduce((s,p)=>s+p.watts,0)/1000;
+  if(detail)for(const p of scene.panels)detail.push({id:p.id,dc:0,lost:0});
   if(!kw)throw Error('Place at least one module before running analysis.');
   const flow=input.flow?energyFlow(doc,scene,input.flow,input.ac,input.efficiency):undefined;
   const monthly:{month:string;date:string;days:number;ac:number;dc:number;poa:number;clipping:number;shadeLoss:number}[]=[];
@@ -37,6 +39,7 @@ export async function estimate(doc:Parameters<typeof buildScene>[0]&Parameters<t
         poa+=irradiance*p.watts/1000/kw;
         const factor=p.watts/1000*Math.max(0,1+input.gamma/100*(w.cell-25))*(1-input.loss/100);
         const power=(irradiance-blocked)*factor;
+        if(detail){detail[i].dc+=power*days;detail[i].lost+=blocked*factor*days;}
         raw+=power;
         if(flow)powers.push(power);
         shadeLoss+=blocked*factor;

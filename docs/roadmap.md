@@ -2,6 +2,8 @@
 
 **Current project direction.** Build SolarCAD independently. SolarWise supplies the visual and workflow reference only. Earlier extraction, import and migration proposals below are historical and superseded.
 
+**Approved update.** [Phase 15K](phase-15k.md) covers only 15K.1, 15K.2, 15K.3, 15K.6, 15K.7 and 15K.8. The checklist defines the approved scope and the review for each area.
+
 **Current focus.** Start with the Visual Designer and CAD tools. [Phase 15](#phase-15--private-beta-preparation) covers 15A, 15B, 15C, 15D, 15F, 15I and 15J. The interface remains open to revision throughout private testing. The immediate target is a free, invitation-only pilot. The original Phase 1–14 milestones below remain as project history.
 
 **Current status.** [Phase 13](phase-13.md), [13B](phase-13b.md), [13C–13E](phase-13cde.md) and [13F–13G](phase-13fg.md) have local implementations. The two original example models use the shared equipment catalog. Visual and engineering acceptance, staging measurements, security review and production acceptance remain open. [Phase 14](phase-14.md) has passed local integration and recovery exercises. The hosted release workflow and owner sign-off are pending.
@@ -233,35 +235,38 @@ The designer supports directional selection, wired and unassigned selections, cu
 
 ## Phase 15 — Private beta preparation
 
-The owner selected seven workstreams. Preserve the existing projects, drawing history, equipment revisions, permissions and CAD behavior. Use SolarCAD's own components throughout.
+The release sequence keeps existing projects, drawing history, equipment revisions, permissions and CAD behavior intact. Use SolarCAD's own components. The numbered checkpoints below supersede the earlier 15B numbering. The [source and build guide](phase-15a.md) describes the first release check.
 
-| Phase | Work in scope | Evidence for review |
-| --- | --- | --- |
-| 15A | Protect the current source, review ignored files, establish a release branch and run hosted CI. | A clean checkout of the recorded revision builds and passes the release checks. Secrets, local backups and customer files stay out of Git. |
-| 15B | Refine the SaaS interface and CAD workflows in short, testable changes. Continue through 15J. | Compare each changed workflow with its baseline. Record what testers could complete, where they got stuck and what changed. |
-| 15C | Check the electrical calculations, simulation, SLD, equipment schedules and reports against independently reviewed examples. | Record reference inputs, tolerances, results and limitations. Clearly identify preliminary outputs. |
-| 15D | Review access, tenant boundaries, administrator privileges, uploads and shared links. | Exercise owner, engineer, viewer and unrelated accounts against the same records. Record findings, fixes and retests. |
-| 15F | Configure real verification, invitation and password reset messages in a test environment. | Verify delivery, expiry, single use and recovery from a failed delivery with controlled test accounts. |
-| 15I | Prepare the product pages, onboarding, support, pricing information, privacy notice and terms. | A new tester understands the free pilot, can create a first project and knows where to get help. |
-| 15J | Run a private pilot, collect structured feedback, prioritize defects and retest fixes. | Track the affected workflow, severity, reproduction steps, owner and outcome. Record the decision to continue testing or advance. |
+| Phase | Scope | Priority | Evidence for review |
+| --- | --- | --- | --- |
+| 15A | Source protection, version control and reproducible builds | Critical | Recover a committed baseline from Git, check excluded files and verify matching clean build outputs and hosted release tests on the same revision. |
+| 15B.1 | Designer ribbon cleanup and contextual controls | Critical | Each tab presents tools for the current job. Check selection changes, keyboard access, narrow displays, recovery and less common commands. |
+| 15B.2 | Entire SaaS interface and design consistency | Critical | Compare navigation, forms, filters, feedback and saved preferences across the workspace and admin views. |
+| 15B.3 | Dashboard and advanced project management | High | Duplicate a project with selectable content. Compare independent alternatives within one project and select a preferred design. Tasks and discussions stay excluded. |
+| 15B.4 | Professional CAD editing and precision tools | High | Select rows and modules, edit precise dimensions, snap, drag and undo without losing references. |
+| 15B.5 | Advanced cable routing and electrical interaction | High | Pick adjacent DC leads, adjust parallel spacing in 2D and 3D, confirm strings and verify MPPT connections. |
+| 15B.6 | Mounting structures and realistic 3D | High | Check group movement, front and back tilt, supports, cable attachment and roof geometry across views. |
+| 15B.7 | Equipment library and engineering integration | High | Compare compatible models, preview a replacement, recheck affected calculations and retain existing revision snapshots. |
+| 15B.8 | Simulation and design comparison | High | Compare yield, shade and losses for the chosen revisions. Identify outdated or missing results separately from zero. |
+| 15B.9 | Reports, proposals and customer presentation | High | Verify the chosen revision, assumptions, ratings and units across the report, proposal, presentation and downloadable files. |
+| 15B.10 | Collaboration and approval workflows | Medium | Exercise edit locking, review, approval, resubmission and revision history for permitted users. |
+| 15B.11 | Administration and platform management | Medium | Check role changes, organization settings, shared equipment, plan limits and audit events across accounts. |
+| 15B.12 | Performance, accessibility and usability testing | High | Record large drawing performance, keyboard and focus behavior, legibility and task completion on desktop and narrow screens. |
+| 15C | Independent engineering verification | Critical | Record reviewed examples, tolerances, results and limitations for calculations, simulation, diagrams, schedules and reports. Mark preliminary outputs. |
+| 15D | Security and tenant isolation review | Critical | Review owner, engineer, viewer, operator and unrelated account access to records, uploads and shared links. Log fixes and retests. |
+| 15F | Email and account recovery | Critical | Verify controlled delivery, expiry, single use and recovery from failed verification, invitation and password reset messages. |
+| 15I | Onboarding, product pages and support | High | A tester can understand the free pilot, pricing and terms, find the privacy notice, create a first project and get help. |
+| 15J | Private beta testing and refinement | Critical | Record workflow feedback, issue severity, steps, owners, fixes and retest outcomes before a decision on wider testing. |
 
-### Approved 15B update
+See the [15C reference calculations](phase-15c.md), [15D permission checks](phase-15d.md) and [15F mail recovery guide](phase-15f.md) for the local verification scope. Professional review, external security assessment and delivery through a production email provider remain outstanding.
 
-These are delivery checkpoints within 15B. They do not change the launch stages or add tasks and discussions. Each checkpoint needs its own review before it can be called complete.
+Each phase needs evidence for its own scope. Existing features provide the baseline for review. Record unfinished items and carry them forward through pilot testing.
 
-| Phase | Work | Acceptance example |
-| --- | --- | --- |
-| 15B.1 | Ribbon and visual cleanup | Switch tabs without seeing the same tool groups repeated. Reach file actions, recovery and less common tools on a narrow display. |
-| 15B.2 | SaaS interface | Find a project quickly, filter the portfolio, and return to the same workspace preferences. |
-| 15B.3 | Project duplication and alternatives | Choose content to copy into a new project. Create independent alternatives in one project and select the preferred design. |
-| 15B.4 | Professional CAD | Edit selected modules with precise controls, verify selection feedback and undo the operation. |
-| 15B.5 | Cable management | Select adjacent DC leads, space parallel runs and inspect routes without moving fixed connections. |
-| 15B.6 | Mounting and 3D | Inspect the mounting geometry and row tilt in 3D and check how supports and cables follow changes. |
-| 15B.7 | Electrical engineering | Identify an issue, find its affected equipment and recheck the corrected drawing. |
-| 15B.8 | Simulation and comparison | Compare alternatives using their own revisions, energy, shading and losses. Distinguish missing or outdated results from zero. |
-| 15B.9 | Equipment library | Find, shortlist and compare compatible equipment without changing the revisions pinned to existing drawings. |
+The [15I and 15J pilot guide](phase-15i-j.md) covers getting started, enrollment controls, feedback and owner decisions. Automated test results are separate from pilot feedback. Human testing and a decision on wider access remain open.
 
 ### Interface review during 15B and 15J
+
+The [15B.1–15B.3 guide](phase-15b-workspace.md) covers the ribbon, shared workspace and project changes. The [15B.4–15B.6 guide](phase-15b-designer.md) covers precision positioning, parallel cable routing and adjustable 3D supports. The [15B.7–15B.9 guide](phase-15b-engineering.md) covers equipment screening, revision comparisons and customer proposals. The [15B.10–15B.12 guide](phase-15b-review.md) covers design reviews, administration and usability checks. Pilot feedback is still needed.
 
 The first [15B designer update](phase-15b.md) implements compact CAD controls, row-specific tilt, string review, inverter input management and direct cable editing. User testing and the remaining SaaS interfaces are still open.
 

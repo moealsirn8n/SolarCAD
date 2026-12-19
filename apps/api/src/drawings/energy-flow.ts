@@ -7,7 +7,7 @@ export type FlowSettings={
   demand:number[]; gridLimit?:number;
   storage?:{usable:number;power:number;roundTrip:number};
 };
-export const flowScope='SC-Y2 · Representative hourly PV, connected strings, independent inverter limits and AC load balance. Optional series sensitivity and scheduled wiring losses. No diode, nonlinear MPPT or battery aging model.';
+export const flowScope='SC-Y2 · Preliminary estimate · Representative hourly PV, connected strings, independent inverter limits and AC load balance. Optional series sensitivity and scheduled wiring losses. No diode, nonlinear MPPT or battery aging model.';
 
 type Doc=Parameters<typeof electricalReport>[0];
 const empty=()=>({load:0,pv:0,direct:0,charge:0,discharge:0,imported:0,exported:0,curtailed:0,storageLoss:0,

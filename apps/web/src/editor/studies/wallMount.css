@@ -1,0 +1,6 @@
+.wall-mount{border:1px solid #517384;border-radius:6px;margin:10px 0;padding:10px;display:grid;gap:8px;min-width:0}
+.wall-mount legend{font-weight:650;padding:0 5px}
+.wall-mount label{display:grid;gap:4px}
+.wall-mount select,.wall-mount input,.wall-mount button{width:100%;min-width:0;box-sizing:border-box}
+.wall-mount small{line-height:1.4}
+.wall-mount button.sun-primary:not(:disabled){background:#087867;border-color:#12a48b;color:white}

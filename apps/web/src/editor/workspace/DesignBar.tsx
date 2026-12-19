@@ -1,8 +1,11 @@
+import {HelpButton} from '../../learn/HelpButton';
+import {useRibbonWidth} from './useRibbonWidth';
 import {useFrame} from '../cad/useFrame';
-import {StudioIcon,StudioLogo} from './StudioIcon';
+import {ThemeButton,ProductNav} from '../../workspace/Appearance';
+import {StudioIcon} from './StudioIcon';
 import {exportPlan} from '../exports/exportPlan';
 import {Glyph} from './Glyph';
-import {useState,useEffect,useRef} from 'react';
+import {useState,useEffect,useLayoutEffect,useRef} from 'react';
 import {call,scopedFetch} from '../../session';
 import {cleanLabel} from '../../names';
 import type {Drawing} from '../model';
@@ -15,6 +18,7 @@ export function DesignBar({compact,expand,editing,revisions,drawing,id,version,r
   editing:ReturnType<typeof useEditing>;revisions:()=>void;drawing:Drawing;id:string;version:number;readOnly:boolean;archived:boolean;dirty:boolean;loading:boolean;disableSave:boolean;
   onSave:(copy?:boolean)=>void;undo?:()=>void;redo?:()=>void;validate:()=>void;canvas:boolean;only:boolean;toggle:()=>void;commands:()=>void;message:(s:string)=>void;recent:string;
 }){
+  const narrow=useRibbonWidth()<920;
   const [files,showFiles]=useState(false);
   useEffect(()=>{
     if(!files)return;
@@ -50,26 +54,27 @@ export function DesignBar({compact,expand,editing,revisions,drawing,id,version,r
     catch{message('Fullscreen is unavailable in this browser.');}
   }
   return <>
-    <header className="design-mast">
-      <a className="brand-cad" href="/drawings">{compact?<StudioLogo/>:<><Glyph name="sun" color="#ffcc64" size={23}/> SolarCAD</>}</a>
+    <header className={'design-mast'+(narrow?' narrow-mast':'')}>
+      {compact?<ProductNav designer/>:<a className="brand-cad" href="/drawings"><Glyph name="sun" color="#ffcc64" size={23}/> SolarCAD</a>}
       <div className="design-identity"><small>{project?<a href={'/projects/'+project.id}>{project.data.name}</a>:compact?<a href="/drawings">Drawings</a>:'SolarCAD'}{compact?<StudioIcon name="chev" size={15}/>:' / Engineering workspace'}</small>
         <h1 title={drawing.name}>{drawing.name}</h1><small className={dirty?'modified':''}>{loading?'Loading…':archived?'Archived':dirty?'Unsaved changes':version?'Saved · v'+version:'Unsaved drawing'}</small></div>
       <div className="design-buttons">
-        {compact?<><button onClick={()=>showFiles(!files)} aria-controls="file-strip" aria-expanded={files}><Glyph name="folder"/>File</button>
-          <button onClick={commands} aria-label="Commands · Ctrl+K" title="Commands · Ctrl+K"><StudioIcon name="adjust"/></button>
-          <button className="studio-canvas" onClick={toggle}><StudioIcon name="focus"/>{only?'Show workspace':'Canvas only'}</button>
-          <button onClick={()=>void exportPlan(drawing.name,'svg').catch(()=>message('Could not export SVG.'))}><StudioIcon name="download"/>Export SVG</button></>:<>
+        <button type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={()=>window.dispatchEvent(new Event('sc-shortcuts'))}>⌨</button><HelpButton designer/><ThemeButton/>
+        {compact?<><button aria-label="File" title="File" onClick={()=>showFiles(!files)} aria-controls="file-strip" aria-expanded={files}><Glyph name="folder"/><span>File</span></button>
+          {(!narrow||files)&&<button onClick={commands} aria-label="Commands · Ctrl+K" title="Commands · Ctrl+K"><StudioIcon name="adjust"/></button>}
+          <button className="studio-canvas" aria-label={only?'Show workspace':'Canvas only'} onClick={toggle}><StudioIcon name="focus"/>{only?'Show workspace':'Canvas only'}</button>
+          {(!narrow||files)&&<button onClick={()=>void exportPlan(drawing.name,'svg').catch(()=>message('Could not export SVG.'))}><StudioIcon name="download"/>Export SVG</button>}</>:<>
         <button onClick={()=>showFiles(!files)} aria-controls="file-strip" aria-expanded={files}><Glyph name="folder"/>File</button>
-        {canvas&&<button onClick={expand}>Compact ribbon</button>}
+        {canvas&&<button className="compact-switch" onClick={expand}>Compact ribbon</button>}
         <button disabled={!undo} onClick={undo} title="Undo" aria-label="Undo"><Glyph name="undo"/></button><button disabled={!redo} onClick={redo} title="Redo" aria-label="Redo"><Glyph name="redo"/></button>
         <button onClick={validate}>Validate</button>
         <button disabled={!canvas} onClick={()=>window.print()} aria-label="Layout PDF" title="Print layout"><Glyph name="print"/></button>
         <button onClick={commands}>Commands · Ctrl+K</button>
-        <button disabled={!canvas} onClick={toggle}>{only?'Show workspace':'Canvas only'}</button>
+        <button className="canvas-switch" disabled={!canvas} onClick={toggle}>{only?'Show workspace':'Canvas only'}</button>
         <button onClick={fullscreen}>Fullscreen / exit</button></>}
         {!readOnly&&(!compact||files)&&<a href={fresh} title="New drawing" aria-label="New drawing"><Glyph name="new"/></a>}
-        <button disabled={disableSave} onClick={()=>onSave()} aria-label="Save drawing" title="Save draft · Ctrl+S"><Glyph name="save" color="#81caff"/>{compact&&' Save'}</button>
-        {(!compact||projectId)&&<button className="use-design" disabled={busy||disableSave||dirty||!projectId||!drawing.panels.length||!version||!!current?.primaryFor}
+        <button disabled={disableSave} onClick={()=>onSave()} aria-label="Save drawing" title="Save draft · Ctrl+S"><Glyph name="save" color="#81caff"/>{compact&&<span>Save</span>}</button>
+        {(!compact||projectId)&&(!narrow||files)&&<button className="use-design" disabled={busy||disableSave||dirty||!projectId||!drawing.panels.length||!version||!!current?.primaryFor}
           onClick={()=>apply('primary')}>{current?.primaryFor?'Project design':'Set as project design'}</button>}
       </div>
     </header>
@@ -102,24 +107,40 @@ export function DesignBar({compact,expand,editing,revisions,drawing,id,version,r
 export function Commands({close,items}:{close:()=>void;items:[string,()=>void][]}){
   const [search,setSearch]=useState('');
   const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const el=ref.current!;el.showModal();return ()=>el.close();},[]);
+  useLayoutEffect(()=>{
+    const el=ref.current!;
+    el.showModal();
+    el.querySelector('input')?.focus();
+    return ()=>el.close();
+  },[]);
   const filtered=items.filter(([title])=>title.toLowerCase().includes(search.trim().toLowerCase()));
   function run(action:()=>void){close();action();}
-  return <dialog className="design-commands" aria-label="Designer commands" ref={ref} onCancel={close}>
+  return <dialog className="design-commands" aria-label="Designer commands" ref={ref} onCancel={close}
+    onKeyDown={e=>{
+      e.stopPropagation();
+      if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+      const options=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('input,button[data-command]'));
+      const current=options.indexOf(document.activeElement as HTMLElement);
+      if(current<0)return;
+      e.preventDefault();
+      options[(current+(e.key==='ArrowDown'?1:-1)+options.length)%options.length].focus();
+    }}>
     <button onClick={close}>Close</button><h2>Commands</h2>
-    <input autoFocus value={search} aria-label="Find command" placeholder="Search commands…" onChange={e=>setSearch(e.target.value)}
-      onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'&&filtered.length)run(filtered[0][1]);}}/>
-    {filtered.map(([title,action])=><button key={title} onClick={()=>run(action)}>{title}</button>)}
-    {!filtered.length&&<p>No matching commands</p>}
+    <small id="command-help">↑ ↓ to navigate · Enter to run · Esc to close</small>
+    <input aria-describedby="command-help" value={search} aria-label="Find command" placeholder="Search commands…" onChange={e=>setSearch(e.target.value)}
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&filtered.length){e.preventDefault();run(filtered[0][1]);}}}/>
+    {filtered.map(([title,action])=><button data-command="" key={title} onClick={()=>run(action)}>{title}</button>)}
+    {!filtered.length&&<p role="status">No matching commands</p>}
   </dialog>;
+}
+export function resizePanel(side:'left'|'right',width:number,persist=true){
+  const value=Math.min(440,Math.max(190,width))+'px';
+  document.querySelector<HTMLElement>('.editor')?.style.setProperty('--'+side,value);
+  if(persist)localStorage.setItem('sc.panel.'+side,value);
 }
 export function Resize({side}:{side:'left'|'right'}){
   const paint=useFrame();
-  function resize(width:number,persist=true){
-    const value=Math.min(440,Math.max(190,width))+'px';
-    document.querySelector<HTMLElement>('.editor')?.style.setProperty('--'+side,value);
-    if(persist)localStorage.setItem('sc.panel.'+side,value);
-  }
+  const resize=(width:number,persist=true)=>resizePanel(side,width,persist);
   return <div role="separator" tabIndex={0} aria-orientation="vertical" aria-label={'Resize '+side+' panel'} className="rail-resize"
     onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
     onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){

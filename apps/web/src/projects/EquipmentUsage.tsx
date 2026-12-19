@@ -32,8 +32,8 @@ export function exportCatalog(models:Model[]){
   const headers=[...new Set(models.flatMap(m=>Object.keys(m.data)))].filter(k=>!['kind','manufacturer','model'].includes(k));
   downloadCsv('SolarCAD-equipment',[
     ['Type','Manufacturer','Model','Revision','Scope','Status','Image','Datasheet',...headers],
-    ...models.map(m=>[typeLabel(m.data.kind),m.data.manufacturer,m.data.model,m.version,m.global?'Shared':'Private',
-      m.retired?'Deleted':'Active',m.media?.thumbnail?.name,m.media?.datasheet?.name,...headers.map(k=>Reflect.get(m.data,k))])
+    ...models.map(m=>[typeLabel(m.data.kind,m.data.kind==='inverter'&&m.data.hybrid),m.data.manufacturer,m.data.model,m.version,m.global?'Shared':'Private',
+      m.retired?'Deleted':'Active',m.media?.thumbnail?.name,m.media?.datasheet?.name,...headers.map(k=>k==='sourcePages'?JSON.stringify(m.data.sourcePages??{}):Reflect.get(m.data,k))])
   ]);
 }
 

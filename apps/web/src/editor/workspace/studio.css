@@ -113,6 +113,8 @@
 .tool-Brush,.tool-Ruler{cursor:crosshair}
 .confirm-trace{display:flex;flex-wrap:wrap;align-items:center;gap:10px;position:absolute;z-index:2;left:50%;bottom:52px;transform:translateX(-50%);width:max-content;max-width:96%;padding:10px 14px;color:white;background:#13263c;border:1px solid #4382a9;box-shadow:0 4px 18px #15284440;border-radius:9px}
 .confirm-trace small{display:block;color:#d1e9f9}
+.confirm-trace button kbd{display:inline-block;margin-left:4px;padding:1px 4px;border:1px solid currentColor;border-radius:4px;font:11px/1.2 var(--mono,monospace);opacity:.85}
+@media(max-width:1120px){.confirm-trace button kbd{display:none}}
 .studio .confirm-trace button:first-of-type{background:#087d64;color:white;border-color:#24a68c}
 
 .module-pages{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;font-size:11px}

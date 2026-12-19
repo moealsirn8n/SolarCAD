@@ -490,6 +490,7 @@ Standalone Python document renderer.
 
 | File | Purpose |
 | --- | --- |
+| [`.dockerignore`](../apps/exporter/.dockerignore) | Limits exporter build inputs to Python source and locked dependencies. |
 | [`Dockerfile`](../apps/exporter/Dockerfile) | Python runtime, dependency installation, non-root process and entry point. |
 | [`requirements.txt`](../apps/exporter/requirements.txt) | Pinned PDF, spreadsheet, image, CAD and PostgreSQL dependencies. |
 | [`worker.py`](../apps/exporter/worker.py) | Claims jobs, renews leases, publishes artifact hashes and handles expiry. |
@@ -541,6 +542,8 @@ Repository entry points and project-wide configuration.
 | [`compose.release.yaml`](../compose.release.yaml) | Selects the API, migrator, worker, exporter and web images for a release. |
 | [`compose.prebuilt.yaml`](../compose.prebuilt.yaml) | Compose overrides for starting services from prebuilt artifacts. |
 | [`.env.example`](../.env.example) | Local configuration template. The setup script fills secret values in a private copy. |
+| [`.nvmrc`](../.nvmrc) | Pins Node for release checks. |
+| [`pre-commit`](../.githooks/pre-commit) | Runs the source check when the local Git hook is enabled. |
 | [`.gitattributes`](../.gitattributes) | Enables automatic Git text normalization. |
 | [`.gitignore`](../.gitignore) | Excludes generated files, secrets, installation folders and test artifacts. |
 | [`.dockerignore`](../.dockerignore) | Excludes local and generated files from Docker build contexts. |
@@ -573,6 +576,8 @@ Commands for developers, test environments and local operators.
 | [`roof-sheet.mjs`](../scripts/roof-sheet.mjs) | Renders the reference roof layout as SVG. |
 | [`seed.mjs`](../scripts/seed.mjs) | Writes generated drawing assets and sample data used at startup. |
 | [`compose-smoke.mjs`](../scripts/compose-smoke.mjs) | Exercises service startup and availability with Compose. |
+| [`release/source.mjs`](../scripts/release/source.mjs) | Checks staged blobs, filenames and npm dependency integrity. |
+| [`release/reproduce.mjs`](../scripts/release/reproduce.mjs) | Compares clean builds of a committed revision. |
 | [`release/build.mjs`](../scripts/release/build.mjs) | Builds a named candidate image set for staging. |
 | [`release/stack.mjs`](../scripts/release/stack.mjs) | Isolates disposable Compose projects and recovery volumes from the source database. |
 | [`release/backup.mjs`](../scripts/release/backup.mjs) | Runs backup, verification and durable restore commands. |
@@ -594,6 +599,7 @@ Suite entry points, service probes and the independent numerical reference.
 
 | File | Purpose |
 | --- | --- |
+| [`source.test.mjs`](../tests/source.test.mjs) | Tests source checks, partial staging and redaction. |
 | [`release/contract.test.cjs`](../tests/release/contract.test.cjs) | Jest checks for OpenAPI probe security, ledger ordering, line endings and schema drift. |
 | [`baseline.test.mjs`](../tests/baseline.test.mjs) | Vitest entry for reference data, changes between revisions and the two case collections. |
 | [`phase2-runtime.cjs`](../tests/phase2-runtime.cjs) | Exercises database restrictions and transactions inside the API container. |
@@ -694,6 +700,7 @@ Design history, operating instructions and feature acceptance notes.
 | [`phase-13.md`](../docs/phase-13.md) | Shared equipment, access controls, local performance results and recovery verification. |
 | [`phase-13b.md`](../docs/phase-13b.md) | Equipment photo cards, datasheets, supported categories, usage and revision review. |
 | [`phase-13cde.md`](../docs/phase-13cde.md) | Workspace filters, equipment schedules, drawing references and CAD workflows. |
+| [`phase-15a.md`](../docs/phase-15a.md) | Release source, recovery and reproducibility guide. |
 | [`phase-15b.md`](../docs/phase-15b.md) | Compact designer workflow and verification. |
 | [`phase-14.md`](../docs/phase-14.md) | Local release results, API procedure, backups, staged deployment, recovery and rollback. |
 | [`phase-13fg.md`](../docs/phase-13fg.md) | Electrical and production model assumptions, reporting, estimates and billing readiness. |

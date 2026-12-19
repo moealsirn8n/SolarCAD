@@ -12,3 +12,103 @@
 .workspace button:disabled{cursor:default;opacity:.5}
 .drawing-pages{border-top:1px solid var(--line);background:#fafbf9}
 @media(max-width:540px){.drawing-filter,.workspace .drawing-record,.drawing-pages{padding:12px;gap:8px}.drawing-filter input{width:56%}.workspace .new-draft{padding:9px}}
+
+.workspace .drawing-open{display:flex;align-items:center;flex:1;gap:16px;min-width:0}
+.workspace .drawing-record[data-selected=true]{background:#edf9f5;border-color:#99c8bb}
+.workspace .drawing-gallery .drawing-record{grid-template-columns:auto 1fr;justify-content:stretch}
+.drawing-gallery .drawing-delete{grid-area:1/2;justify-self:end}
+.drawing-gallery .drawing-open{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-self:end}
+.drawing-gallery .drawing-open>span:first-child{grid-column:1/-1}
+.workspace input[type=checkbox]{width:17px;height:17px;flex:none;cursor:pointer;accent-color:var(--green,#087965);margin:0;padding:0}
+.workspace .drawing-select,.drawing-notice [role=status],.drawing-confirm footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.workspace .drawing-select{border-top:1px solid var(--line);padding:8px 22px;min-height:54px;background:#f7faf9}
+.workspace .drawing-select[data-active=true]{background:#e0f3ec}
+.drawing-select label{display:flex;align-items:center;gap:16px;cursor:pointer;font-weight:600}
+.drawing-select span{margin-right:auto;color:#085946;font-size:13px;background:#fff9;border-radius:12px;padding:3px 9px}
+.workspace :is(.drawing-delete,.drawing-danger){display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:13px;min-height:36px}
+.workspace button.drawing-delete{color:#aa3033;background:transparent;border-color:transparent;padding:7px 9px}
+.workspace button.drawing-delete:hover:not(:disabled){background:#fff1f1;border-color:#ecc5c5}
+.workspace button.drawing-danger{background:#b32932;border-color:#b32932;color:white}
+.workspace button.drawing-danger:hover:not(:disabled){background:#96252b;border-color:#96252b}
+.drawing-notice{font-size:14px;scroll-margin-block:86px 16px;outline-offset:-3px}
+.drawing-notice [role=status]{background:#e7f6ef;color:#145541;padding:12px 22px}
+.drawing-notice [role=alert]{background:#fff5eb;color:#833c12;padding:14px 22px;overflow-wrap:anywhere}
+.drawing-notice ul{padding-left:18px;margin:5px 0 0;max-height:24vh;overflow:auto}
+.workspace .drawing-confirm{width:min(470px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box;padding:22px;border:0;border-radius:14px;color:var(--ink);box-shadow:0 16px 48px #0e292844}
+.drawing-confirm::backdrop{background:#0b252b75}
+.workspace .drawing-confirm h3{font-size:21px;margin:0}
+.workspace .drawing-confirm p:not(.kicker){margin:10px 0 16px;line-height:1.5}
+.drawing-confirm ul{max-height:32dvh;overflow:auto;overscroll-behavior:contain;list-style:none;line-height:1.4;padding:0;margin:0;border:1px solid var(--line);border-radius:8px;background:#f8fbfa}
+.drawing-confirm li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px;gap:6px 12px;font-size:14px;overflow-wrap:anywhere}
+.drawing-confirm li+li{border-top:1px solid var(--line)}
+.drawing-confirm small{color:var(--muted);font:12px var(--mono)}
+.drawing-confirm footer{justify-content:flex-end;margin-top:20px}
+.drawing-confirm footer span{margin-right:auto}
+@media(max-width:650px){
+ .sc-page .drawing-filter{flex-wrap:wrap}
+ .sc-page .drawing-filter input{flex-basis:100%}
+ .workspace .drawing-tools{width:100%;justify-content:space-between}
+ .workspace .drawing-select{display:grid;grid-template-columns:auto 1fr;padding:10px 12px;gap:10px 8px}
+ .drawing-select label{gap:8px}
+ .drawing-select span{margin-right:0;margin-left:auto;text-align:right}
+ .workspace .drawing-select button{padding:8px 6px;font-size:13px}
+ .workspace .drawing-open{flex-wrap:wrap;gap:5px}
+ .workspace .drawing-open time{margin:0;text-align:left;font-size:12px}
+ .workspace .drawing-open>span:first-child{width:100%}
+ .workspace .drawing-open>span:last-child,.workspace .drawing-list .drawing-delete span{display:none}
+ .workspace .drawing-confirm{padding:16px}
+}
+
+@media screen {
+  .sc-page .workspace .page-heading {
+    align-items:center;
+    flex-wrap:wrap;
+    margin:0 0 18px;
+    padding-inline:clamp(10px,1.5vw,22px);
+  }
+  .sc-page .workspace .page-heading h2 {margin:0;line-height:1.3}
+  :root .sc-page .workspace .page-heading .kicker {margin:0 0 6px;color:var(--ui-sub);font:650 12px/1.5 var(--ui-font);letter-spacing:.09em}
+  .sc-dashboard .projects .stack>.workspace {margin-block:10px}
+  .sc-page .workspace .drawing-open>span:first-child {min-width:0}
+  .workspace .drawing-record time {color:var(--ui-sub)}
+  :root .sc-page .workspace>p:not(.kicker) {color:var(--ui-sub);overflow-wrap:anywhere}
+  :root[data-appearance=dark] .sc-page .workspace .drawing-record:hover:not([data-selected=true]) {box-shadow:inset 3px 0 var(--ui-sub)}
+  :root[data-appearance=dark] .sc-page .workspace :is(.drawing-select,.drawing-confirm ul,.drawing-record:hover,.drawing-record:focus-within) {
+    background:var(--ui-second);
+    color:var(--ui-ink);
+    border-color:var(--ui-line);
+  }
+  :root[data-appearance=dark] .sc-page .workspace :is(.drawing-record[data-selected=true],.drawing-select[data-active=true],.drawing-notice [role=status]) {
+    background:var(--ui-tint);
+    color:var(--ui-ink);
+    border-color:var(--ui-line);
+  }
+  :root[data-appearance=dark] .workspace .drawing-select span {
+    background:var(--ui-bg);
+    color:var(--ui-accent);
+  }
+  :root[data-appearance=dark] .workspace .drawing-record[data-selected=true] {
+    box-shadow:inset 3px 0 var(--ui-accent);
+  }
+  :root[data-appearance=dark] .sc-page .workspace button.drawing-delete {
+    color:var(--ui-danger);
+    border-color:transparent;
+    background:transparent;
+  }
+  :root[data-appearance=dark] .sc-page .workspace button.drawing-delete:hover:enabled {
+    color:var(--ui-danger);
+    background:var(--ui-alert);
+    border-color:currentColor;
+  }
+  :root[data-appearance=dark] .sc-page .workspace button.drawing-danger {
+    background:#ad303b;
+    color:white;
+    border-color:transparent;
+  }
+  :root[data-appearance=dark] .sc-page .workspace button.drawing-danger:hover:enabled {background:#bf3542}
+  :root[data-appearance=dark] .sc-page .workspace button:disabled {
+    opacity:1;
+    background:var(--ui-bg);
+    color:var(--ui-sub);
+  }
+}

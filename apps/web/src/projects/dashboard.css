@@ -1,0 +1,99 @@
+/* The dashboard keeps the full navigation rail in the workspace menu. */
+.sc-shell.sc-dashboard{display:block}
+.sc-dashboard .sc-rail{display:none}
+.sc-dashboard.nav-open .sc-rail{display:flex;position:fixed;inset:0 auto 0 0;width:min(265px,85vw);z-index:32}
+.sc-dashboard .sc-rail footer button{display:none}
+.sc-dashboard .sc-rail .sc-close-menu{display:flex;margin-left:auto}
+.sc-dashboard .sc-mask{display:block;position:fixed;inset:0;border:none;background:#0d252e80;z-index:31}
+:root .sc-dashboard .sc-top{display:flex;align-items:center;gap:6px;padding:8px 3%;min-height:64px}
+:root .sc-dashboard .sc-top .sc-menu{display:flex;order:1}
+:root .sc-dashboard .sc-top .sc-product-nav{margin-right:auto}
+:root .sc-dashboard .sc-top>a:not(.sc-person) :is(span,kbd),:root .sc-dashboard .sc-top .sc-person span,:root .sc-dashboard .sc-top button:not(.sc-theme) span{display:none}
+:root .sc-dashboard .sc-top :is(button,a):not(.sc-wordmark){border:0}
+:root .sc-dashboard .sc-top>:is(button,a){padding:8px}
+:root .sc-dashboard .sc-top select{color:var(--ui-sub);font-size:12px;border-radius:20px}
+:root .sc-dashboard .sc-page>main.projects{max-width:1360px;margin:auto;padding:32px 4.2% 24px}
+.sc-dashboard .projects>.stack{gap:20px}
+:root .sc-dashboard .portfolio-home{min-width:0;font:14px/1.45 var(--ui-font);color:var(--ui-ink)}
+:root .sc-dashboard .portfolio-home :is(h1,h2,p){margin:0}
+:root .sc-dashboard .portfolio-home :is(button,a){display:flex;align-items:center;gap:8px;justify-content:center;text-decoration:none;font-weight:600;cursor:pointer;color:var(--ui-ink)}
+:root .sc-dashboard .portfolio-home button{background:transparent;border:0;border-radius:7px;min-height:38px;padding:9px 12px;margin:0;font-size:14px}
+:root .sc-dashboard .portfolio-home button:hover{background:var(--ui-second)}
+:root .sc-dashboard .portfolio-home small{color:var(--ui-sub);font:13px var(--ui-font)}
+:root .sc-dashboard .portfolio-home h1{font-size:clamp(25px,2.2vw,35px);letter-spacing:-.04em;line-height:1.45}
+:root .sc-dashboard .projects .portfolio-home p{font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--ui-accent);margin-bottom:5px}
+.home-title,.home-links,.plot-title,.home-caption{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.home-title,.plot-title{justify-content:space-between}
+:root .sc-dashboard .portfolio-home .home-cta{color:var(--ui-surface);background:var(--ui-accent);padding:9px 12px;border-radius:7px;overflow-wrap:anywhere}
+:root .sc-dashboard .portfolio-home .home-cta:hover{filter:brightness(1.1)}
+.home-metrics,.home-plots>section{background:var(--ui-surface);border:1px solid var(--ui-line);border-radius:14px;box-shadow:0 2px 3px #092b3904}
+.home-metrics{display:grid;grid-template-columns:repeat(4,1fr);padding:22px 0;margin:22px 0}
+:root .sc-dashboard .home-metrics a{justify-content:flex-start;gap:15px;padding:0 9%;min-width:0}
+.home-metrics a+a{border-left:1px solid var(--ui-line)}
+.home-metrics svg{padding:11px;box-sizing:content-box;background:var(--ui-tint);color:var(--ui-accent);border-radius:12px}
+.home-metrics a:nth-child(2) svg,.home-metrics a:nth-child(3) svg{color:var(--ui-blue);background:color-mix(in srgb,currentColor 12%,transparent)}
+.home-metrics a:nth-child(3) svg{color:var(--ui-amber)}
+.home-metrics strong{display:block;font-size:26px;letter-spacing:-.035em;font-weight:650;overflow-wrap:anywhere}
+.home-metrics a:hover strong{color:var(--ui-accent)}
+.home-plots{display:grid;grid-template-columns:1.65fr 1fr;gap:20px}
+.home-plots>section{padding:22px 24px;min-width:0}
+:root .sc-dashboard .home-plots h2{font:700 17px/1.45 var(--ui-font)}
+.plot-unit{display:flex;padding:3px;background:var(--ui-second);border-radius:9px}
+:root .sc-dashboard .portfolio-home .plot-unit button{font-size:12px;min-height:28px;padding:5px 11px;color:var(--ui-sub)}
+:root .sc-dashboard .plot-unit button[aria-pressed=true]{background:var(--ui-surface);color:var(--ui-accent);box-shadow:0 1px 5px #0b27321a}
+.home-bars{display:flex;gap:3%;height:180px;padding:0 1%;margin:19px 0 0;position:relative}
+.home-bars:before{position:absolute;inset:0 0 30px;content:'';background:repeating-linear-gradient(to top,var(--ui-line) 0 1px,transparent 1px 25%)}
+:root .sc-dashboard .home-plots .home-bars button{flex:1;position:relative;justify-content:end;flex-direction:column;font-size:12px;color:var(--ui-sub);padding:0;min-width:0;gap:5px}
+.home-bars b{font-size:12px;color:var(--ui-ink);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.home-bars i{width:76%;background:var(--ui-bar);opacity:.75;max-width:50px;border-radius:5px 5px 0 0}
+.home-bars span{height:25px}
+.home-bars button:is(:hover,[aria-pressed=true]) i{opacity:1;background:var(--ui-accent)}
+.home-donut{display:flex;align-items:center;justify-content:space-around;gap:14px;margin-top:23px}
+:root .sc-dashboard .home-plots button.plot-ring{padding:0;width:min(44%,153px);aspect-ratio:1;border-radius:50%;flex:none}
+.plot-ring span{display:grid;align-content:center;border-radius:50%;width:75%;height:75%;background:var(--ui-surface);font:13px var(--ui-font);color:var(--ui-sub)}
+.plot-ring b{font-size:27px;line-height:1.15;color:var(--ui-ink)}
+.home-donut>div{flex:1;max-width:210px}
+:root .sc-dashboard .home-plots .home-donut div button{justify-content:flex-start;width:100%;padding:9px 7px;font-size:13px;font-weight:500;text-align:left}
+:root .sc-dashboard .home-plots :is(.home-donut,.home-bars) button[aria-pressed=true]{background:var(--ui-tint);color:var(--ui-accent)}
+.home-donut div button b{margin-left:auto}
+.home-donut i,.stage-dot i{height:9px;width:9px;border-radius:50%;display:inline-block;flex:none}
+.home-caption{margin-top:12px;color:var(--ui-sub);font-size:12px}
+.home-caption span{margin-right:auto}
+:root .sc-dashboard .portfolio-home .home-caption a{color:var(--ui-accent)}
+:root .sc-dashboard .portfolio .mobile-project-tools{display:inline-flex}
+:root .sc-dashboard .home-summary :is(form.filters,.project-switches select,.view-pair){display:none}
+:root .sc-dashboard .home-summary .project-switches{margin:4px 0}
+:root .sc-dashboard .home-summary .project-switches button{padding:4px 9px;font-size:12px;min-height:30px}
+:root .sc-dashboard .home-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;min-width:0;margin-top:8px}
+:root .sc-dashboard .home-table :is(td,th){border-bottom:1px solid var(--ui-line);padding:10px 8px;background:none}
+:root .sc-dashboard .home-table th{font-size:12px;color:var(--ui-sub)}
+:root .sc-dashboard .home-table td:first-child>a{color:var(--ui-ink);font-weight:600}
+:root .sc-dashboard .home-table td:first-child>a:hover{text-decoration:underline}
+:root .sc-dashboard .home-table td button{padding:3px 8px;min-height:30px}
+.stage-dot{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+@media(max-width:1100px){
+  .home-plots{grid-template-columns:1.3fr 1fr}
+  .home-plots>section{padding:16px}
+  :root .sc-dashboard .home-metrics a{gap:9px;padding:0 6%}
+  .home-metrics svg{padding:7px}
+  :root .sc-dashboard .sc-top .sc-product-nav a:first-child{margin-right:2px}
+}
+@media(max-width:985px){
+  :root .sc-dashboard .sc-top .sc-product-nav a:not(.sc-wordmark) span,.home-metrics svg{display:none}
+  .home-plots{grid-template-columns:1fr 1fr;gap:12px}
+  .home-donut{margin-top:38px}
+  :root .sc-dashboard .sc-page>main.projects{padding:20px 3%}
+}
+@media(max-width:760px){
+  .home-plots{grid-template-columns:1fr}
+  .home-metrics{grid-template-columns:1fr 1fr;row-gap:14px;padding:12px 0}
+  .home-metrics strong{font-size:21px}
+  .home-metrics a:nth-child(3){border:0}
+  .home-donut{margin-top:18px}
+  :root .sc-dashboard .sc-top{gap:2px}
+  :root .sc-dashboard .sc-top .sc-product-nav a.sc-wordmark{font-size:16px}
+  :root .sc-dashboard .sc-top .sc-product-nav a{padding:5px}
+  :root .sc-dashboard .home-table :is(th,td):is(:nth-child(2),:nth-child(4)){display:none}
+}
+@media(max-width:560px){:root .sc-dashboard .sc-top :is(.sc-wordmark b,.sc-person){display:none}}
+@media(max-width:390px){:root .sc-dashboard .sc-top :is(a,button){padding:5px;min-width:30px}.home-donut{gap:4px}}

@@ -16,6 +16,9 @@
 .sun-board{position:relative;grid-row:2;background:#182432;min-height:0;overflow:hidden}
 .sun-stage,.sun-stage canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .sun-stage canvas:active{cursor:grabbing}
+.sun-stage .site-dimensions{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:1;font:12px "Segoe UI",sans-serif}
+.site-dimensions .frame-dimensions [role=button]{cursor:grab}
+.site-dimensions .frame-dimensions path{filter:drop-shadow(0 1px 1px #102634)}
 .sun-drag,.sun-snap{position:absolute;pointer-events:none;z-index:2}
 .sun-drag{left:50%;top:12%;transform:translateX(-50%);padding:6px 10px;background:#0d2438f2;border:1px solid #48dfc8;color:#a0f8e8;font:600 12px/1.4 "IBM Plex Mono",monospace;border-radius:4px;white-space:nowrap}
 .sun-picked{position:absolute;z-index:1;pointer-events:none;transform-origin:left center;height:5px;margin-top:-2.5px;border-radius:4px;background:#73edff;box-shadow:0 0 0 1px #183345,0 0 6px #31d3fe}
@@ -33,6 +36,8 @@
 .workbench .sun-clock input{width:auto}
 .workbench .sun-clock input[type=range]{flex:1;min-width:90px}
 .sun-clock strong,.sun-hud b{color:#ffd580;font:600 15px "IBM Plex Mono",monospace}
+.workbench .sun-hud [role=alert]{display:flex;align-items:center;flex-wrap:wrap;gap:6px;pointer-events:auto;color:#ffd794;max-width:min(460px,68vw)}
+.workbench .sun-hud [role=alert] button{border:1px solid #589bbc;background:#204563;color:white;padding:4px 9px}
 .sun-hud,.sun-help{position:absolute;left:14px;top:14px;color:#dce8f7;padding:8px 12px;pointer-events:none;background:#101a28da;border:1px solid #455669;border-radius:3px}
 .sun-help{top:auto;bottom:14px;font-size:12px;color:#abc1d7}
 .sun-pair{display:grid;grid-template-columns:1fr 1fr;gap:0 9px}
@@ -78,3 +83,30 @@
 .flow-chart i{background:#45c7ba;width:35%;max-width:12px}
 .flow-chart i+i{background:#ecb862}
 .flow-chart span{position:absolute;bottom:-18px;font-size:11px}
+
+.workbench .study .sun-bar .mount-view{width:136px;flex:none;background:#1a3146;border-color:#4e7898}
+.workbench .study details.mount-inspect{margin:10px 0;padding:8px;background:#1b2a3b;border:1px solid #42566c;border-radius:5px}
+.mount-inspect summary{font:600 12px/1.55 "Segoe UI",sans-serif}
+.mount-inspect small{color:#b4c9dc;font:12px/1.45 "Segoe UI",sans-serif}
+.mount-height{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;color:#bfd5e9;font:12px/1.45 "Segoe UI",sans-serif}
+.mount-height span{padding:7px 10px;border-left:2px solid #69b5eb;background:#253a50}
+.mount-height span:last-child{border-color:#53d5c1}
+.mount-height b{display:block;font:600 16px/1.5 "Segoe UI",sans-serif;color:#fff}
+
+.workbench .study .frame-height{padding:10px 11px;min-width:0;display:grid;gap:7px;margin:10px 0 0;border-radius:6px;background:#192f42;border:1px solid #406788}
+.frame-height strong{color:#bce4ff;font-size:12px;overflow-wrap:anywhere}
+.workbench .study .frame-height label,.frame-height>div{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0}
+.workbench .study .frame-height input[type=number]{width:82px;flex:none;padding:4px;color:#9bf4ea;font-weight:600}
+.workbench .study .frame-height input[type=range]{padding:0;height:20px;min-height:20px;margin:0;cursor:ew-resize;accent-color:#49d6c6;touch-action:none}
+.frame-height small{font-size:11px;color:#b4c9dc}
+.workbench .study .frame-height button{font-size:11px;min-height:24px;padding:2px 6px}
+
+.workbench .study .column-editor{margin:6px 0 10px;padding:8px 10px;border-radius:5px;background:#1c3446;border:1px solid #365870}
+.workbench .study .column-editor summary{font-size:12px;color:#a5ebdb}
+.column-editor small{display:block;font-size:11px;line-height:1.5;margin-top:6px;color:#c2d4e7}
+.workbench .study .column-editor [role=alert]{color:#ffc192}
+.workbench .study .column-editor button.sun-primary{width:100%}
+.workbench .study .assembly-actions button[aria-pressed=true]:disabled{color:#91ecdc;background:#174b4f;border-color:#459487;opacity:1}
+
+.sun-tray-knots{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.sun-tray-knots>span{position:absolute;left:-4px;top:-4px;width:8px;height:8px;box-sizing:border-box;border:1px solid white;border-radius:50%;background:#15769f;box-shadow:0 0 0 1px #183345}

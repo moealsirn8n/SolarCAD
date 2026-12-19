@@ -2,9 +2,13 @@
 
 See the [repository structure](docs/structure.md) for the architecture review and the [file guide](docs/file-guide.md) for the purpose, location and former path of each file.
 
+**Phase 15A.** The [source and build guide](docs/phase-15a.md) covers the release branch, staged file checks, recovery and two clean builds with `npm run release:reproduce`.
+
+**Phases 15B.1–15B.3.** The [workspace and project guide](docs/phase-15b-workspace.md) covers contextual controls, workspace preferences, portfolio filters, duplication and design comparisons.
+
 **Phase 15B.** The [Visual Designer guide](docs/phase-15b.md) covers the compact toolbar, cable editing, multi-input MPPTs and independent row tilt. Choose **All tools** for the full CAD ribbon used in the earlier walkthroughs.
 
-**Phase 15.** The [private beta plan](docs/roadmap.md#phase-15--private-beta-preparation) keeps UI and workflow improvements active through pilot testing. It covers 15A, 15B, 15C, 15D, 15F, 15I and 15J. Public registration and commercial launch are separate future decisions.
+**Phase 15.** The [private beta plan](docs/roadmap.md#phase-15--private-beta-preparation) keeps UI and workflow improvements active through pilot testing. It covers 15A, 15B, 15C, 15D, 15F, 15I and 15J. Public registration and commercial launch are separate future decisions. See the [15I and 15J pilot guide](docs/phase-15i-j.md) for invitation-only setup, first projects and feedback.
 
 **Phase 14.** The [release and recovery guide](docs/phase-14.md) covers fresh setup, the design approval and export scenario, browser and API checks, staged upgrades, backups and rollback. Operators can inspect the active build and migration status in [System health](http://localhost:4180/admin/?tab=System%20health). The current release has local acceptance evidence. Hosted CI and owner review remain open.
 

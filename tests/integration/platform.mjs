@@ -35,6 +35,10 @@ export async function platformTests(base,mail,db,secret){
   await b.call('platform/manage',{action:'flag',key:'reports',enabled:false},403);
   db("insert into platform_operators(account) values('"+a.me.id+"')");
   const before=await admin();
+  for(const o of before.organizations){
+    assert.ok(o.limits);
+    for(const k of ['storage','designs','seats','projects','api'])assert.equal(typeof o.limits[k],'number');
+  }
   const paid=before.plans.find(p=>p.terms.trial);
   assert.ok(paid);
   const terms={...paid.terms,name:'Meter '+randomUUID().slice(0,8),monthly:4500,annual:47500,trial:4,
@@ -43,6 +47,12 @@ export async function platformTests(base,mail,db,secret){
   const plan=(await admin()).plans.find(p=>p.plan===id);
   const path='drawings/'+randomUUID(),drawing={name:'Quota',panels:[],inverters:[],strings:[]};
   await b.call(path,{drawing,version:0},200,'PUT');
+  // Operator capability is independent of drawing membership.
+  await a.call(path,null,404);
+  await a.call(path+'/engineering',null,404);
+  await a.call(path+'/revisions/1',null,404);
+  await a.call(path,{version:1,drawing},404,'PUT');
+  assert.ok(!(await a.call('reviews')).items.some(i=>path==='drawings/'+i.id));
   const engineering=await b.call(path+'/engineering');
   const change=async(action,offer=plan.id,cycle='monthly')=>b.call('subscriptions/change',{action,cycle,offer,revision:(await billing()).state.revision});
   await change('trial');

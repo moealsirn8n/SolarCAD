@@ -1,0 +1,35 @@
+.workbench .assembly-controls{margin:9px 0;padding:10px;border:1px solid #406582;background:#182c3e;border-radius:6px;display:grid;gap:7px;min-width:0;color:#dcecf9;font:12px/1.4 "Segoe UI",sans-serif}
+.workbench .assembly-caption,.workbench .assembly-angle,.workbench .assembly-controls label.assembly-lock{display:flex;align-items:center;gap:6px;margin:0}
+.assembly-caption{justify-content:space-between}
+.assembly-caption b{overflow-wrap:anywhere;color:#a0eadd}
+.assembly-caption span{white-space:nowrap}
+.workbench .assembly-controls small{font-size:11px;color:#b7ccdf}
+.workbench .assembly-controls small[role=alert]{color:#ffbd94}
+.workbench .assembly-actions,.assembly-angle>div{display:flex;gap:5px;flex-wrap:wrap}
+.workbench .assembly-angle{align-items:end}
+.workbench .assembly-angle label{margin:0;flex:1;min-width:60px}
+.workbench .assembly-angle input[type=number]{width:100%;margin:3px 0 0;height:29px}
+.workbench .assembly-controls button{min-width:0;flex:1 0 auto;min-height:28px;font-size:12px;width:auto;padding:4px 6px;white-space:normal}
+.workbench .assembly-controls button[aria-pressed=true]{border-color:#5bd6bf;background:#215052}
+.workbench .assembly-controls button.position-lock{display:flex;align-items:center;justify-content:center;gap:6px;color:#c8e6fa;border:1px solid #52718a;background:#233b50}
+.workbench .assembly-controls button.position-lock[aria-pressed=true],.workbench .assembly-controls button.position-lock[aria-pressed=mixed]{background:#473722;border-color:#e2a352;color:#ffda98}
+.workbench .assembly-controls button.position-lock:hover{border-color:#a9e5ff}
+.workbench .assembly-controls .assembly-lock input{width:auto;height:auto}
+.workbench .assembly-actions:empty{display:none}
+
+.workbench .frame-spacing{margin:8px 0;padding:9px;background:#1b2d3e;border:1px solid #3f5971;border-radius:6px;color:#daecfa;font:12px/1.4 "Segoe UI",sans-serif}
+.workbench .frame-spacing summary{color:#b7e6ff;cursor:pointer;font-weight:600}
+.workbench .frame-spacing fieldset{min-width:0;border:none;margin:8px 0 0;padding:0}
+.workbench .frame-spacing label.gap-field{display:grid;grid-template-columns:minmax(0,1fr) 70px 21px;align-items:center;gap:5px;margin:5px 0}
+.workbench .frame-spacing .gap-field span{overflow-wrap:anywhere}
+.workbench .frame-spacing label.assembly-lock{display:flex;align-items:center;gap:6px}
+.workbench .frame-spacing small{font-size:11px;color:#bbcdde}
+.workbench .frame-spacing small[role=alert]{display:block;color:#ffc389;margin:7px 0}
+.workbench .frame-spacing .gap-field input{margin:0}
+.workbench .frame-spacing .assembly-actions button{width:auto;flex:1;padding:5px 2px}
+.frame-dimensions [role=button]{outline:none;touch-action:none;user-select:none}
+.frame-dimensions [data-gap-axis=x]{cursor:ew-resize}
+.frame-dimensions [data-gap-axis=y]{cursor:ns-resize}
+.live-size strong{color:#74efde}
+.live-size.blocked,.sun-drag.blocked{color:#ffc2b0;border-color:#ff9174}
+.frame-dimensions [role=button]:is(:hover,:focus-visible) rect{fill:#214961;stroke-width:2}

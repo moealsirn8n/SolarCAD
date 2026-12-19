@@ -2,7 +2,7 @@ import {feedId,type Sheet,type Part,type Link} from './sheet';
 type Drawing=ReturnType<typeof import('./validation').validateSave>['drawing'];
 type Point={x:number;y:number};
 import {electricalReport} from './engineering';
-import {outputId} from './topology';
+import {acFeed,outputId} from './topology';
 import {sizing} from './sizing';
 
 export type Block=Point & Omit<Part,'kind'> & {kind:Part['kind']|'PV string'|'Inverter'|'Combiner';source:boolean;warning?:boolean;height?:number};
@@ -17,7 +17,7 @@ export function sourceReport(d:Drawing){
   return {report,engineering:electricalReport(d,report)};
 }
 export function diagram(d:Drawing,sheet:Sheet,{report,engineering}=sourceReport(d)) {
-  const shift=engineering.combiners.some(b=>b.used)?502:0;
+  const shift=engineering.combiners.some(b=>b.used||b.position)?502:0;
   const outputs=new Set<string>();
   const blocks:Block[]=[];
   const wires:Wire[]=[];
@@ -71,6 +71,22 @@ export function diagram(d:Drawing,sheet:Sheet,{report,engineering}=sourceReport(
   });
   report.rows.filter(row=>row.inv<0).forEach(string);
   const columns=new Map(d.inverters.map(v=>[v.id,0]));
+  for(const b of engineering.combiners)if(b.position&&!b.used){
+    block({id:b.id,name:b.name,kind:'Combiner',source:true,x:554,y,warning:true,detail:b.mode+' · 0 / '+b.inputs+' inputs'});
+    y+=148;
+  }
+  let boardY=118;
+  for(const b of engineering.boards){
+    const height=Math.max(H,b.used*48);
+    block({id:b.id,kind:'Distribution board',name:b.name,x:1056+shift,y:boardY,source:true,height,warning:!b.used,
+      detail:'AC · '+b.used+' / '+b.ways+' ways · '+b.kw+' kW\n'+(b.volts??'—')+' V · '+(b.amps??'—')+' A'});
+    columns.set(b.id,1);
+    boardY+=height+40;
+    for(const a of [...b.inlets].sort((x,y)=>x.way-y.way)){
+      const id=acFeed(b.id,a.inverter);
+      wire({id,from:a.inverter,to:b.id,label:'AC · Way '+a.way},true);
+    }
+  }
   // Assign downstream columns from the inverter outward, including disconnected symbols.
   for(let i=0;i<sheet.parts.length;i++){
     const prior=columns.size;
@@ -79,7 +95,7 @@ export function diagram(d:Drawing,sheet:Sheet,{report,engineering}=sourceReport(
   }
   const counts=new Map<number,number>();
   for(const part of sheet.parts){
-    const col=Math.min(6,columns.get(part.id)??1);
+    const col=Math.min(6,Math.max(engineering.boards.length?2:1,columns.get(part.id)??1));
     const n=counts.get(col)??0;
     counts.set(col,n+1);
     block({...part,source:false,x:1056+shift+(col-1)*502,y:118+n*148});

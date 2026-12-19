@@ -1,8 +1,20 @@
 import './unit/scale-cases.mjs';
+import './unit/roof-plan-cases.mjs';
+import './unit/import-review.mjs';
+import './unit/precision.mjs';
+import './unit/cabinets.mjs';
+import './unit/studio7.mjs';
+import './unit/multibuilding.mjs';
+import './unit/passages.mjs';
+import './unit/smart-equipment.mjs';
+import './unit/revision-workflows-cases.mjs';
+import './unit/designer-cases.mjs';
+import './unit/panel-fit-cases.mjs';
 import './unit/flow-cases.mjs';
 import {differences} from '../apps/web/src/editor/revisionDiff.ts';
 import './unit/solar-cases.mjs';
 import './unit/engineering-cases.mjs';
+import './unit/phase15c.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { buildSeed } from '../scripts/reference-seed.mjs';
@@ -116,3 +128,5 @@ test('parallel routing offers an unoccupied lane on either axis',()=>{
   const vertical=axes([[{x:70,y:100},{x:70,y:30}]]);
   assert.equal(parallelLanes({x:69,y:0},{x:69,y:40},vertical,15).best,55);
 });
+
+import './unit/structure-cases.mjs';

@@ -1,3 +1,4 @@
+import {PilotController} from './pilot/controller';
 import {apiVersion} from './operations/release';
 import {rateStorage} from './operations/redis';
 import {observe} from './operations/telemetry';
@@ -21,7 +22,7 @@ import { HealthModule } from './health.module';
 import {drawing,settings} from './drawings/validation';
 import { DrawingModule } from './drawings/module';
 
-@Module({ imports: [ThrottlerModule.forRoot({storage:rateStorage,throttlers:[{ttl:60000,limit:1500}]}),DatabaseModule, IdentityModule, PlatformModule, HealthModule, DrawingModule],providers:[{provide:APP_GUARD,useClass:ThrottlerGuard}] })
+@Module({ controllers:[PilotController],imports: [ThrottlerModule.forRoot({storage:rateStorage,throttlers:[{ttl:60000,limit:1500}]}),DatabaseModule, IdentityModule, PlatformModule, HealthModule, DrawingModule],providers:[{provide:APP_GUARD,useClass:ThrottlerGuard}] })
 class AppModule {}
 
 async function start() {

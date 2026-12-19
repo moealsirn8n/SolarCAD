@@ -14,16 +14,24 @@ async function setup(page:Page){
   const picker=page.getByRole('dialog',{name:'Project Equipment'});
   const choose=(name:string)=>picker.getByRole('button',{name,exact:true});
   const sidebar=page.getByRole('region',{name:'Project Equipment'});
-  return {module,inverter,put,button,picker,choose,sidebar};
+  return {models,module,inverter,put,button,picker,choose,sidebar};
 }
 
 const jinko={kind:'module',manufacturer:'Jinko',model:'66HL4M-BDV',source:'Test fixture',widthMm:1134,heightMm:2382,
   watts:650,voc:50.28,vmp:41.58,imp:15.64,isc:16.44,systemV:1500,vocCoeff:-.25,iscCoeff:.045};
 
 test('apply Jinko 650 W alone with an empty inverter library, reload and lay out eight panels',async({page})=>{
-  const {put,button,picker,choose,sidebar}=await setup(page);
-  const models:Model[]=(await (await page.request.get('/api/v1/catalog')).json()).models;
-  for(const m of models)await put('catalog/'+m.id+'/availability',{version:m.version,retired:true});
+  const {models,put,button,picker,choose,sidebar}=await setup(page);
+  // The full release suite leaves retired and historical shared revisions in the catalog.
+  // Availability changes are valid only on the latest, active revision of each model.
+  const latest=new Map<string,Model>();
+  for(const m of models){
+    if(m.data.kind!=='module'&&m.data.kind!=='inverter')continue;
+    if(m.version>(latest.get(m.id)?.version??0))latest.set(m.id,m);
+  }
+  for(const m of latest.values()){
+    if(!m.retired)await put('catalog/'+m.id+'/availability',{version:m.version,retired:true});
+  }
   const mod=randomUUID(),host=randomUUID(),id=randomUUID(),path='drawings/'+id;
   await put('catalog/'+mod,{version:0,data:jinko});
   const strings=[1,2].map(mppt=>({id:randomUUID(),name:'String '+mppt,panels:[],inverter:host,mppt}));
@@ -33,6 +41,9 @@ test('apply Jinko 650 W alone with an empty inverter library, reload and lay out
   await expect(choose('Apply equipment')).toBeDisabled();
   await expect(picker.locator('.pe-result')).toHaveCount(1);
   await choose('Select Jinko 66HL4M-BDV R1').click();
+  await picker.getByText(/Engineering impact/).click();
+  await expect(picker.getByRole('table',{name:'Engineering comparison'})).toContainText('Primary modules per string');
+  await expect(sidebar).toContainText('Reference module');
   await expect(choose('Inverter')).toContainText('Reference inverter · 10 kW');
   await expect(picker).toContainText('Your current inverter stays unchanged');
   await choose('Keep current panel').click();
@@ -78,9 +89,10 @@ test('the reference layout explains why 24 Jinko panels do not fit, and an inver
   await page.goto('/');
   await button('Change panel').click();
   await choose('Select Jinko 66HL4M-BDV R1').click();
-  await choose('Apply equipment').click();
-  await expect(picker.getByRole('alert')).toContainText('24 panels need 64.83 m²');
-  await expect(picker.getByRole('alert')).toContainText('63.00 m²');
+  await expect(picker.getByRole('region',{name:'Panel fit preview'})).toContainText('15 panels fit on current roof');
+  await picker.getByLabel('Auto-arrange panels').check();
+  await expect(picker.getByRole('alert')).toContainText('Expand the roof to keep all 24 panels');
+  await expect(choose('Apply equipment')).toBeDisabled();
   await expect(sidebar).toContainText('500 W');
   await choose('Keep current panel').click();
   await choose('Inverter').click();
@@ -227,9 +239,16 @@ test('equipment selection respects panel overlap, catalog refresh, pending layou
   await put('catalog/'+randomUUID(),{version:0,data});
   await choose('Refresh').click();
   await choose('Select Studio Wide R1').click();
-  await choose('Apply equipment').click();
+  const arrange=picker.getByLabel('Auto-arrange panels');
+  await expect(arrange).not.toBeChecked();
+  await expect(picker.getByText('Keep current arrangement')).toBeVisible();
   await expect(picker.getByRole('alert')).toContainText(/frame|overlap|roof/);
-  await choose('Cancel').click();
+  await expect(choose('Apply equipment')).toBeEnabled();
+  await arrange.check();
+  await expect(picker.getByText(/Rearrange 8/)).toBeVisible();
+  await choose('Apply equipment').click();
+  await expect(sidebar).toContainText('Studio Wide');
+  await button('Undo').click();
   await expect(sidebar).toContainText('SolarCAD P500');
   await page.setViewportSize({width:390,height:844});
   await page.keyboard.press('Control+k');
@@ -275,4 +294,95 @@ test('equipment picker preserves the drawing when the library is offline or inpu
   await expect(page.getByText('Saved · v2')).toBeVisible();
   const saved=(await (await page.request.get('/api/v1/'+path)).json()).drawing;
   expect(saved.strings[0]).toMatchObject({inverter:inv,mppt:1,port:2});
+});
+
+test('six landscape Jinko panels auto-expand the rectangular roof only on placement',async({page})=>{
+  const {put,button,picker,choose}=await setup(page);
+  const path='drawings/'+randomUUID();
+  await put('catalog/'+randomUUID(),{version:0,data:jinko});
+  await put(path,{version:0,drawing:{name:'Small roof',panels:[],inverters:[],strings:[],roof:{width:365,height:565,setback:50}}});
+  await page.setViewportSize({width:1360,height:820});
+  await page.goto('/designs/'+path.split('/')[1]+'/layout');
+  await button('All tools').click();
+  await button('Change panel').click();
+  await choose('Select Jinko 66HL4M-BDV R1').click();
+  await expect(picker.getByRole('region',{name:'Panel fit preview'})).toContainText('Portrait 2 · Landscape 3');
+  await choose('Apply equipment').click();
+  const height=page.getByLabel('Roof height dimension',{exact:true});
+  const width=page.getByLabel('Roof width dimension',{exact:true});
+  await expect(height).toHaveText('5650 mm');
+  await page.getByLabel('Grid rows').fill('6');
+  await page.getByLabel('Grid columns').fill('1');
+  await button('Landscape').click();
+  await button('Generate grid').click();
+  const review=page.locator('.array-review');
+  await expect(review).toContainText('6 panels · 3.90 kWp');
+  await expect(review).toContainText('3 of 6 fit now');
+  await expect(height).toHaveText('8304 mm');
+  if(process.env.SC_CAPTURE)await page.screenshot({path:'.local/fit-tests/fit-grid.png'});
+  const auto=page.getByLabel('Auto-expand roof');
+  await auto.uncheck();
+  await expect(height).toHaveText('5650 mm');
+  await expect(button('Place panels')).toBeDisabled();
+  await auto.check();
+  await button('Cancel placement').click();
+  await expect(height).toHaveText('5650 mm');
+  await button('Generate grid').click();
+  await button('Place panels').click();
+  await expect(height).toHaveText('8304 mm');
+  await expect(width).toHaveText('3650 mm');
+  await expect(page.getByText('6 panels selected',{exact:true})).toBeVisible();
+  await button('Undo').click();
+  await expect(height).toHaveText('5650 mm');
+  await expect(page.locator('[data-object]')).toHaveCount(0);
+  await button('Redo').click();
+  await button('Save drawing').click();
+  await expect(page.getByText('Saved · v2')).toBeVisible();
+  await page.reload();
+  await expect(height).toHaveText('8304 mm');
+  const saved=(await (await page.request.get('/api/v1/'+path)).json()).drawing;
+  expect(saved.panels).toHaveLength(6);
+  expect(saved.roof.width).toEqual(365);
+  expect(saved.roof.height).toBeCloseTo(830.4,6);
+  expect(saved.structures).toHaveLength(1);
+  expect(saved.structures[0].h).toBeCloseTo(730.4,6);
+  for(const panel of saved.panels)expect(panel).toMatchObject({structureId:saved.structures[0].id,landscape:true});
+});
+
+test('preview and expand for a model change without dropping wired modules',async({page})=>{
+  const {put,button,picker,choose,sidebar}=await setup(page);
+  await put('catalog/'+randomUUID(),{version:0,data:jinko});
+  await page.setViewportSize({width:1380,height:850});
+  await page.goto('/');
+  await button('Save drawing').click();
+  await expect(page.getByText('Saved · v1')).toBeVisible();
+  const path='/api/v1/drawings/'+new URL(page.url()).pathname.split('/')[2];
+  const before=(await (await page.request.get(path)).json()).drawing;
+  await button('Change panel').click();
+  await choose('Select Jinko 66HL4M-BDV R1').click();
+  const fit=picker.getByRole('region',{name:'Panel fit preview'});
+  await fit.getByLabel('Auto-arrange panels').check();
+  await expect(fit).toContainText('Portrait 14 · Landscape 15');
+  await expect(choose('Apply equipment')).toBeDisabled();
+  if(process.env.SC_CAPTURE)await page.screenshot({path:'.local/fit-tests/fit-model.png'});
+  await fit.getByLabel(/Expand roof to/).check();
+  await expect(fit).toContainText('Rearrange 24');
+  await expect(choose('Apply equipment')).toBeEnabled();
+  await page.setViewportSize({width:390,height:844});
+  expect(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+  if(process.env.SC_CAPTURE)await page.screenshot({path:'.local/fit-tests/fit-mobile.png'});
+  await choose('Apply equipment').click();
+  await page.setViewportSize({width:1380,height:850});
+  await expect(sidebar).toContainText('650 W');
+  await button('Undo').click();
+  await expect(sidebar).toContainText('500 W');
+  await button('Redo').click();
+  await button('Save drawing').click();
+  await expect(page.getByText('Saved · v2')).toBeVisible();
+  const saved=(await (await page.request.get(path)).json()).drawing;
+  expect(saved.strings).toEqual(before.strings);
+  expect(saved.panels.map((p:{id:string})=>p.id)).toEqual(before.panels.map((p:{id:string})=>p.id));
+  expect(saved.roof.width*saved.roof.height).toBeGreaterThan(800000);
+  await page.reload();
+  await expect(sidebar).toContainText('Jinko 66HL4M-BDV');
 });

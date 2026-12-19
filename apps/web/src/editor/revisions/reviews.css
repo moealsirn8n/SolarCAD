@@ -63,3 +63,34 @@
 .client-plan .rev-roof{flex:1;min-height:280px;background-color:#192b3b}
 @media(max-width:1150px){.workbench .design-list nav a:nth-child(n+3){display:none}.studio.workbench .review-work{grid-template-columns:200px minmax(0,1fr) 249px}.studio.workbench .review-work>aside,.studio.workbench .review-work>section{padding:10px}.studio.workbench .review-work .rev-metrics{gap:14px}}
 @media(max-width:850px){.studio.workbench .review-work{display:flex;flex-direction:column}.studio.workbench .review-work>aside:first-child{max-height:235px}.review-main{min-height:440px}.workbench .design-list{overflow:auto}.client-plan .rev-metrics{gap:14px}}
+
+.review-work .review-lock,.review-work .review-guide{display:grid;gap:6px;margin:10px 0 14px;padding:10px 12px;border-radius:6px;border:1px solid #40596c;background:#172838;color:#dfeaf5;font-size:13px}
+.review-work .review-guide{border-left:3px solid #4ad2be}
+.review-work .review-lock a{color:#88d7ff;font-weight:600}
+.review-work .review-lock small{color:#c0d2e1}
+.studio.workbench .review-work button[aria-pressed=true]:not(.revision-row){color:white;background:#215c82;border-color:#61bafa}
+
+.review-sections,.review-mobile-error{display:none}
+.studio.workbench .review-work a{background:#213b50;color:#b7e4ff;text-decoration:underline;text-underline-offset:3px;line-height:1.5}
+.studio.workbench .review-work a:hover{background:#2c4b65;color:#fff}
+.studio.workbench .review-work .review-show{position:fixed;inset:0;max-width:none;max-height:none;width:100vw;height:100dvh;padding:0;border:none;background:#13202c;color:#f1f6ff}
+.studio.workbench .review-show .client-plan{overflow:auto}
+.studio.workbench .review-work :is(a,button,input,select,textarea,summary):focus-visible,
+.studio.workbench .design-commands :is(input,button):focus-visible{outline:3px solid #ffbd57;outline-offset:2px;scroll-margin:10px}
+.studio.workbench .design-commands button[data-command]:focus-visible{background:#164a72;color:white}
+.studio.workbench .design-commands #command-help{display:block;margin:4px 0 12px;color:#365675}
+@media(max-width:850px){
+ .studio.workbench .review-sections{display:flex;align-items:center;gap:4px;background:#172330;padding:6px}
+ .studio.workbench .review-sections button{flex:1;margin:0;min-height:40px}
+ .studio.workbench .review-work[data-pane] :is(.review-history,.review-main,.review-decision){flex:1 1 auto;min-height:0;max-height:none;overflow:auto;padding:12px}
+ .studio.workbench .review-work:not([data-pane="History"])>.review-history,
+ .studio.workbench .review-work:not([data-pane="Design"])>.review-main,
+ .studio.workbench .review-work:not([data-pane="Review"])>.review-decision{display:none}
+ .studio.workbench .review-work :is(input,button,select){min-height:40px}
+ .studio.workbench .review-work :is(input,textarea,select){font-size:16px}
+ .studio.workbench .review-work .review-main nav button{padding:7px 9px}
+ .studio.workbench .review-work .review-main header>div{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+ .studio.workbench .review-work .review-row{gap:6px}
+ .review-pair{grid-template-columns:1fr}
+ .review-mobile-error{display:block}
+}

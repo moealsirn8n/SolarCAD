@@ -49,6 +49,21 @@ test('operator publishes a new version and manages customer notices',async({page
   const link=(name:string)=>page.getByRole('link',{name,exact:true});
   await page.setViewportSize({width:1536,height:960});
   await page.goto('/admin/');
+  await link('Organizations').click();
+  const me=await (await page.request.get('/api/v1/auth/me')).json();
+  await page.getByRole('searchbox',{name:'Search Organizations'}).fill(me.email);
+  await page.getByRole('button',{name:/^Inspect Browser fixture/}).first().click();
+  const details=page.getByRole('dialog',{name:'Organization details'});
+  await expect(details).toContainText(me.email);
+  await expect(details.getByRole('progressbar')).toHaveCount(5);
+  await details.getByRole('button',{name:'Change plan'}).click();
+  await expect(page.getByRole('dialog')).toContainText('Plan impact');
+  await button('Cancel').click();
+  await link('Security events').click();
+  await page.getByRole('combobox',{name:'Organization',exact:true}).selectOption(me.org);
+  await expect(page.locator('.op-table')).toContainText(me.email);
+  const [events]=await Promise.all([page.waitForEvent('download'),button('Download filtered CSV').click()]);
+  expect(events.suggestedFilename()).toBe('SolarCAD-security.csv');
   await link('Billing readiness').click();
   await expect(page.getByText('Invoice reconciliation')).toBeVisible();
   await expect(button('Download checklist')).toBeEnabled();
@@ -77,17 +92,19 @@ test('operator publishes a new version and manages customer notices',async({page
   await page.getByLabel('Datasheet file').setInputFiles({name:'module.pdf',mimeType:'application/pdf',buffer:sheet});
   await expect(page.getByAltText('New thumbnail')).toBeVisible();
   const spec=(await (await page.request.get('/api/v1/catalog')).json()).models[0].data;
-  for(const [k,v] of Object.entries({...spec,manufacturer:'Operator fixture',model:'Shared 500'})){
+  // Retired shared models still reserve their names across test runs.
+  const manufacturer=`Operator fixture ${id.slice(0,8)}`;
+  for(const [k,v] of Object.entries({...spec,manufacturer,model:'Shared 500'})){
     if(k!=='kind')await page.locator('input[name="'+k+'"]').fill(String(v));
   }
   await button('Publish equipment').click();
-  const card=page.getByRole('article',{name:'Operator fixture Shared 500'});
+  const card=page.getByRole('article',{name:`${manufacturer} Shared 500`});
   await card.scrollIntoViewIfNeeded();
   await expect(card.getByAltText('module.jpg')).toBeVisible();
   await expect(card.getByText('Datasheet')).toBeVisible();
   if(process.env.SC_CAPTURE)await page.screenshot({path:'../shared-cards.png'});
   await button('List').click();
-  const row=page.getByRole('row').filter({hasText:'Operator fixture'});
+  const row=page.getByRole('row').filter({hasText:manufacturer});
   await expect(row).toContainText('Shared 500');
   await row.scrollIntoViewIfNeeded();
   await row.getByRole('button',{name:'Preview module.jpg'}).click();
@@ -98,7 +115,7 @@ test('operator publishes a new version and manages customer notices',async({page
   const [download]=await Promise.all([page.waitForEvent('download'),link('Download').click()]);
   expect(download.suggestedFilename()).toEqual('module.pdf');
   await button('Close preview').click();
-  await page.getByLabel('Filter by manufacturer').selectOption({label:'Operator fixture'});
+  await page.getByLabel('Filter by manufacturer').selectOption({label:manufacturer});
   await page.getByLabel('Filter by type').selectOption('module');
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await row.getByText('Edit model').click();

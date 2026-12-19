@@ -1,11 +1,20 @@
 // Pure planar geometry shared by the editor and the drawing API. Units are cm.
 export type Vertex = { x: number; y: number };
+// Distances are in cm, as for the traced roof. The calibrated background stays fixed in plan coordinates.
+export type PlanPath={points:Vertex[];closed:boolean;text?:string};
+export type PlanLayer={name:string;hidden:boolean;locked:boolean;opacity:number;paths:PlanPath[]};
+export type RoofPlan = {
+  png?:string; page:number; source?:'image'|'dxf'|'dwg'; locked?:boolean; opacity?:number; layers?:PlanLayer[]; width:number; height:number; hidden?:boolean;
+  reference:number; expected:number; measured:number;
+};
 type Rect = Vertex & { w: number; h: number };
 export const cadActions=['Site geometry','Dimensions','Layers','Panel layout','Structures','Strings','Equipment','Groups'] as const;
 export type CadEntry={action:typeof cadActions[number];time:number;added:number;removed:number;modified:number};
 export const kinds=['Roof face','Obstacle','Walkway','Parapet','Mounting area'] as const;
-export type Region={id:string;name:string;kind:typeof kinds[number];points:Vertex[];height:number;tilt:number;azimuth:number;margin:number;layer?:string};
+export type WallMount={wallId:string;edge:number;alongM:number;heightM:number};
+export type Region={detached?:boolean;id:string;name:string;kind:typeof kinds[number];points:Vertex[];height:number;tilt:number;azimuth:number;margin:number;layer?:string};
 export type Roof = {
+  buildingHeightM?:number;
   regions?:Region[];
   north?:number;origin?:Vertex;
   width: number; height: number; setback: number;
@@ -93,11 +102,32 @@ export function conflict(roof:Roof,rect:Rect){
   return roof.regions?.find(r=>!['Roof face','Mounting area'].includes(r.kind)&&breaches(rect,r.points,r.margin,false));
 }
 
-export function placementIssue(roof: Roof, rect: Rect) {
+export function mainOutline(r:Roof){
+  return r.boundary??[{x:0,y:0},{x:r.width,y:0},{x:r.width,y:r.height},{x:0,y:r.height}];
+}
+export function separateBuildings(r:Roof){
+  return (r.regions??[]).filter(f=>f.kind==='Roof face'&&f.detached);
+}
+export function footprintsOverlap(a:Vertex[],b:Vertex[]){
+  return contains(a[0],b)||contains(b[0],a)||a.some((v,i)=>b.some((q,j)=>
+    intersects(v,a[(i+1)%a.length],q,b[(j+1)%b.length])));
+}
+export function buildingIssue(r:Roof){
+  const occupied=[mainOutline(r)];
+  for(const f of separateBuildings(r)){
+    if(f.height<=0)return 'Enter a building height above ground.';
+    if(occupied.some(other=>footprintsOverlap(f.points,other)))return 'Leave a gap between buildings. Use a roof level for a raised area on the same building.';
+    occupied.push(f.points);
+  }
+}
+// A module must fit entirely on one building, never in the space between them.
+export function placementIssue(roof: Roof, rect: Rect,primaryOnly=false) {
   const { x,y,w,h }=rect;
   const { width,height,setback,boundary }=roof;
   if (boundary ? breaches(rect,boundary,setback,true) :
-    x<setback || y<setback || x+w>width-setback || y+h>height-setback) return 'boundary';
+    x<setback || y<setback || x+w>width-setback || y+h>height-setback) {
+    if(primaryOnly||!roof.regions?.some(f=>f.detached&&f.kind==='Roof face'&&!breaches(rect,f.points,f.margin,true)))return 'boundary';
+  }
   if (conflict(roof,rect)||roof.exclusions?.some(zone=>breaches(rect,zone,roof.clearance??0,false))) return 'exclusion';
   return null;
 }

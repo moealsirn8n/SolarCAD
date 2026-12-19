@@ -86,7 +86,11 @@ test('sweep selection and fast strings require confirmation after release',async
   await expect(page.getByText('5 panels selected',{exact:true})).toBeVisible();
   await btn('Make string').click();
   await expect(btn('Confirm string')).toBeVisible();
-  await btn('Cancel string').click();
+  await expect(page.getByLabel('Interactive roof plan')).toBeFocused();
+  await page.keyboard.press('NumpadEnter');
+  await expect(btn('String 1')).toBeVisible();
+  await btn('Undo').click();
+  await expect(btn('String 1')).toHaveCount(0);
   await btn('Fast string').click();
   await sweep();
   await expect(btn('String 1')).toHaveCount(0);

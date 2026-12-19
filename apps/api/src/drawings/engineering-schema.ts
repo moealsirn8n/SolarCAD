@@ -1,4 +1,4 @@
-import {maxTrackers} from '../projects/equipment-types';
+import {devices,maxTrackers} from '../projects/equipment-types';
 import {z} from 'zod';
 
 const id=z.string().uuid();
@@ -8,6 +8,8 @@ const name=z.string().trim().min(1).max(60);
 const rating=z.number().min(.000001).max(1000000);
 const opt=rating.optional();
 const count=z.int().min(1).max(32);
+const position=z.object({x:z.number().min(-10000).max(10000),y:z.number().min(-10000).max(10000)});
+const coefficient=z.number().min(-1).max(0).optional();
 export const terminal=z.object({id,input:count});
 export const engineering=z.object({
   schema:z.literal(1), revision:z.int().positive(), basis:text.optional(),
@@ -16,8 +18,14 @@ export const engineering=z.object({
     reactance:z.number().min(0).max(1000),maxDrop:z.number().min(.001).max(100),protection:rating,source:text.min(1)}).optional(),
   trackers:z.array(z.object({inverter:id,mppt:z.int().min(1).max(maxTrackers),ports:count,source:text,
     maxImp:opt,maxIsc:opt,minMppt:opt,maxMppt:opt,maxV:opt})).max(100),
-  combiners:z.array(z.object({id,name,catalog,mode:z.enum(['Combined','Separate']),inputs:count,source:text,maxV:opt,maxA:opt})).max(50),
-  equipment:z.array(z.object({id,name,catalog,kind:z.enum(['DC isolator','AC protection','Transformer','Battery','Optimizer','Mounting structure','Other']),
+  // Optional for existing engineering snapshots and drawings without placed cabinets.
+  boards:z.array(z.object({id,name,position,ways:count,volts:opt,amps:opt,source:text,
+    inlets:z.array(z.object({inverter:id,way:count})).max(32)})).max(50).optional(),
+  runs:z.array(z.object({feed:z.string().min(1).max(120),points:z.array(position).min(1).max(60)})).max(150).optional(),
+  thermal:z.array(z.object({model:text.min(1),source:text.min(1),vocCoeff:coefficient,vmpCoeff:coefficient})
+    .refine(t=>t.vocCoeff!=null||t.vmpCoeff!=null)).max(100).optional(),
+  combiners:z.array(z.object({id,name,catalog,position:position.optional(),mode:z.enum(['Combined','Separate']),inputs:count,source:text,maxV:opt,maxA:opt})).max(50),
+  equipment:z.array(z.object({id,name,catalog,kind:z.enum([...devices,'Mounting structure','Other']),
     quantity:z.int().min(1).max(10000),volts:opt,amps:opt,capacity:opt,source:text})).max(100),
   conductors:z.array(z.object({id,name,catalog,material:z.enum(['Copper','Aluminium']),area:rating,
     resistance:opt,alpha:z.number().min(0).max(.01).optional(),amps:opt,source:text})).max(100),

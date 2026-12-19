@@ -28,3 +28,44 @@
   .projects .alternatives .option-line{gap:10px}
   .projects .alternatives .option-line button{font-size:12px;padding:8px}
 }
+
+.sc-page .projects :is(.copy-presets,.copy-total,.option-tools,.option-baseline){display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-block:12px}
+.sc-page .projects :is(.copy-presets,.option-tools) button{padding:6px 10px;min-height:34px;font-size:12px}
+.copy-presets>:first-child{margin-right:auto}
+.sc-page .projects .copy-project :is(.copy-plans,.copy-presets label,.check-row label){display:flex;align-items:center;gap:7px;line-height:1.4;overflow-wrap:anywhere;margin:0;min-width:0}
+.sc-page .projects .copy-project .copy-plans{margin:12px 0 18px}
+.sc-page .projects .copy-project input[type=checkbox]{margin:0;width:16px;height:16px;flex:none}
+.sc-page .projects .copy-site{padding:0 12px;margin-bottom:8px;border:1px solid #deeaeb;border-radius:10px;background:#f8fbfb}
+.sc-page .projects .copy-site .check-row{padding-top:0}
+.sc-page .projects .copy-site label:has(:disabled){color:#69797a}
+.sc-page .projects .copy-total,.sc-page .projects .option-baseline{background:#e9f5f1;border:1px solid #cae6dd;padding:10px 13px;margin-bottom:0;color:#185b52;border-radius:10px;justify-content:space-between;font-size:14px;font-weight:610}
+.sc-page .projects .option-tools :is(input,select){flex:1 1 150px;width:auto;margin:0}
+.sc-page .projects .option-tools span{font-size:13px;color:#496466}
+.sc-page .projects .option-line{padding:14px 10px;gap:10px;border:1px solid #d9e5e4;margin-top:10px;border-radius:10px}
+.sc-page .projects .option-line[data-selected=true]{background:#f0faf7;border-color:#63aea1}
+.sc-page .projects .option-line button{font-size:12px;padding:6px 9px;min-height:34px}
+.sc-page .projects .option-line strong{background:#d4f0e4;color:#116452;font-size:12px;padding:6px 9px;border-radius:6px}
+.sc-page .projects .option-line input[type=checkbox]{height:18px;width:18px;flex:none}
+.sc-page .projects .option-archive{display:inline-flex;align-items:center;justify-content:center}
+.sc-page .projects .option-archive:hover{color:#a94321}
+.sc-page .projects .option-archive-list summary{cursor:pointer;font-weight:650}
+.sc-page .projects .option-archive-list .bar{margin-block:12px}
+.sc-page .projects .option-baseline label{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0}
+.sc-page .projects .option-baseline select{width:auto;max-width:min(310px,65vw);margin:0}
+.sc-page .projects #comparison{min-width:0}
+.sc-page .projects .option-metrics tr>:first-child{position:sticky;left:0;background:#f3f8f8;z-index:1;min-width:128px}
+.sc-page .projects .option-metrics tr>:nth-child(2){background:#e9f6f1}
+@media(max-width:620px){
+ .sc-page .projects .option-line button{flex:1}
+ .sc-page .projects .option-line .option-archive{flex:0 0 auto}
+ .sc-page .projects .option-metrics tr>:first-child{position:static}
+ .sc-page .projects .option-baseline select{display:block;max-width:100%}
+}
+
+.sc-page .projects .simulation-comparison .bar{margin:14px 0}
+.sc-page .projects .simulation-comparison select{display:block;width:210px;max-width:64vw;margin:6px 0}
+.simulation-comparison td a{display:block}
+.study-warning{background:#fff5d8;color:#784400;border-left:3px solid #dc9a26;padding:10px}
+.sc-page .projects .study-months td{min-width:150px;position:relative;text-align:right;font-variant-numeric:tabular-nums;isolation:isolate}
+.study-months td i{position:absolute;inset:15% auto 15% 0;background:#b6e9de;z-index:-1;border-radius:0 4px 4px 0}
+.study-months td:nth-child(odd) i{background:#c0e1fa}

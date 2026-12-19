@@ -2,6 +2,12 @@
 
 Open a project drawing or the [local example](http://localhost:4180/). The compact toolbar opens by default. **All tools** opens the full ribbon, and **Compact ribbon** brings back the new layout. The browser remembers your choice. **File** contains saved designs and revision controls. The bottom bar opens the SLD, validation, 3D, analysis, revisions and exports. Press **Ctrl+K** to search commands.
 
+## Contextual ribbon (15B.1)
+
+The compact ribbon keeps selection and navigation close at hand. Selecting modules brings up orientation, tilt and terminal controls. During placement, orientation and flip apply to the preview. In Electrical Design the ribbon prioritizes string and cable tools. **More** lists the remaining commands by task and includes keyboard shortcuts. Escape closes it without clearing the selection. Arrow keys, Home and End move between tools and full ribbon tabs.
+
+On narrow displays, use **File** for additional drawing actions and **All tools** for the full ribbon. The section selector replaces the tab row on phones. The inspector keeps selection totals and the plan offers the string actions.
+
 ## Find a tool
 
 | Full ribbon tab | Commands |
@@ -25,7 +31,15 @@ Search by model, manufacturer or rating. Filter by manufacturer, power, library 
 
 Select a model and click **Apply equipment**, then save with **Ctrl+S**. You can change just the module, just the inverter, or both at once. For a panel-only change, leave the inverter tab on **Current**. The existing inverter, input configuration and wiring stay in place even if there is no inverter in the library. **Keep current panel** or **Keep current inverter** cancels just that selection before applying.
 
-The change applies to this drawing only. The new module sets the size and power for new panels and updates existing standard panels where they fit. Individually assigned modules keep their models. If a larger panel would overlap or an inverter change would lose a wired input, adjust the layout or connections first. **Undo** restores both choices together.
+When you select a different panel, the preview compares portrait and landscape grids on the current roof or mounting area. The estimate uses the displayed gaps, setbacks, obstacles, inverters and individually assigned modules. It compares two regular grids, so a custom or mixed layout may fit a different number.
+
+**Auto-arrange panels** turns on if the replacement panels would overlap or no longer fit their positions. You can also turn it on to repack a layout. The preview shows the proposed placement before you apply it. If the current roof is too small, check **Expand roof to …** to accept the proposed dimensions. SolarCAD keeps panel IDs, string order and individual model assignments. Locked panels must be unlocked to move them. Arrays spanning multiple mounting areas or sharing frames with individually assigned models may require separate adjustments. **Undo** restores the previous equipment, layout and roof together.
+
+## Fit the roof to a grid
+
+Choose **Panel array** or **Generate grid**, set the rows, columns, orientation and gaps, and leave **Auto-expand roof** checked. For a whole rectangular roof, SolarCAD extends the right or bottom edge as needed and shows the previous outline with a dashed line. Use **Apply array** or **Place panels** to commit the roof and panels together. Escape cancels placement. Uncheck **Auto-expand roof** for a fixed surveyed roof. Custom polygons, individual faces, mounting areas and area fills keep their boundaries.
+
+For example, six landscape 1134 × 2382 mm panels in one column need 6804 mm for the panels, 500 mm for five gaps of 100 mm, and 1000 mm for two setbacks of 500 mm. A 3650 × 5650 mm roof grows to **3650 × 8304 mm**. At 650 W each, the six panels total **3.90 kWp**.
 
 ## Resize the roof
 

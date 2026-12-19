@@ -59,6 +59,13 @@ test('3D mounted groups move with their frame, custom leads and jumpers in one u
   const tilt=page.getByLabel('Selected panels tilt (°)');
   await expect(tilt).toBeFocused();
   await tilt.fill('17');await button('Apply tilt').click();
+  // A locked frame now moves as one unit, even when only a group was picked.
+  const linked=page.getByLabel('Lock panels to structure');
+  await expect(linked).toBeChecked();
+  await drag(500,400,600,400);await page.mouse.up();
+  await expect(button('Select whole frame')).toBeVisible();
+  await button('Undo').click();
+  await linked.uncheck();
   await drag(500,400,600,400);
   await page.keyboard.press('Escape');await page.mouse.up();
   await expect(button('Select whole frame')).toBeVisible();
@@ -68,6 +75,7 @@ test('3D mounted groups move with their frame, custom leads and jumpers in one u
   await expect(button('Select whole frame')).toBeVisible();
   await button('Redo').click();
   await expect(button('Select whole frame')).toHaveCount(0);
+  await linked.check();
   await drag(600,400,650,400);await page.mouse.up();
   const saved=await save();
   const by=saved.panels[0].x-450;
@@ -178,6 +186,79 @@ test('pick an overlapping DC lead by name in 3D and switch strings by clicking a
   expect(saved.strings[1].positive[2]).toEqual({x:600,y:367});
 });
 
+test('tray crossings stay distinct from links on the same structure when routing',async({page})=>{
+  const structures=[60,560].map((x,i)=>({id:randomUUID(),name:'Frame '+(i+1),x,y:100,w:320,h:200,kind:'Roof mount',
+    tilt:0,azimuth:180,clearanceCm:75,columns:3,edge:0,gapX:10,gapY:10,landscape:false,panelsLocked:true}));
+  const panels=structures.flatMap(s=>[0,220].map(dx=>({id:randomUUID(),x:s.x+dx,y:s.y,landscape:false,structureId:s.id})));
+  const strings=[{id:randomUUID(),name:'East',panels:panels.map(p=>p.id),inverter:null,mppt:1}];
+  const {button,save}=await site(page,{structures,panels,strings,inverters:[]});
+  await button('Edit cables').click();
+  const cable=page.getByLabel('DC cable',{exact:true});
+  await cable.selectOption({label:'East · Link 1'});
+  await expect(page.getByText('Panel link · Under modules')).toBeVisible();
+  const length=page.locator('.route-lengths strong');
+  const first=await length.innerText();
+  await cable.selectOption({label:'East · Link 2'});
+  await expect(page.getByText('Cable tray · Between structures')).toBeVisible();
+  const crossing=parseFloat(await length.innerText());
+  await button('Break twice').click();
+  await page.getByLabel('Y position (cm)',{exact:true}).fill('325');
+  await button('Set position').click();
+  expect(parseFloat(await length.innerText())).toBeGreaterThan(crossing);
+  await cable.selectOption({label:'East · Link 1'});
+  await expect(length).toHaveText(first);
+  const saved=await save();
+  expect(saved.strings[0].jumpers).toHaveLength(1);
+  expect(saved.strings[0].jumpers[0]).toMatchObject({from:panels[1].id,to:panels[2].id});
+  expect(saved.structures).toEqual(structures);
+});
+
+test('break a lead repeatedly, drag a bypass and check the modelled length in both views',async({page})=>{
+  const data=cables();
+  const frame={id:randomUUID(),name:'Frame',kind:'Roof mount',x:80,y:80,w:100,h:200,
+    tilt:0,azimuth:180,clearanceCm:80,columns:1,edge:0,gapX:10,gapY:10,landscape:false,panelsLocked:true};
+  const panels=[{...data.panels[0],structureId:frame.id},data.panels[1]];
+  const {button,drag,xy,save}=await site(page,{...data,panels,structures:[frame]});
+  await button('Edit cables').click();
+  const cable=page.getByLabel('DC cable',{exact:true});
+  const section=page.getByLabel('Cable section',{exact:true});
+  await cable.selectOption({label:'String 1 · Positive +'});
+  await section.selectOption('2');
+  const length=page.locator('.route-lengths strong');
+  await expect(page.getByText('Cable tray · To inverter')).toBeVisible();
+  const before=parseFloat((await length.innerText())!);
+  const count=await section.locator('option').count();
+  await page.mouse.dblclick(...xy(325,300));
+  await expect(section.locator('option')).toHaveCount(count+1);
+  await expect(section).toHaveValue('3');
+  await expect(length).toHaveText(before.toFixed(3)+' m');
+  await page.mouse.dblclick(...xy(495,300));
+  await expect(section.locator('option')).toHaveCount(count+2);
+  await page.keyboard.down('Alt');
+  await drag(410,300,410,245);await page.mouse.up();
+  await page.keyboard.up('Alt');
+  const y=page.getByLabel('Y position (cm)',{exact:true});
+  await y.fill('240');await button('Set position').click();
+  await expect(length).toHaveText((before+1.2).toFixed(3)+' m');
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  await cable.selectOption({label:'String 1 · Positive +'});
+  await expect(length).toHaveText((before+1.2).toFixed(3)+' m');
+  await section.selectOption('4');
+  await button('Break twice').click();
+  await expect(section).toHaveValue('5');
+  await y.fill('200');await button('Set position').click();
+  await expect(length).toHaveText((before+2).toFixed(3)+' m');
+  await button('Undo').click();
+  await expect(length).toHaveText((before+1.2).toFixed(3)+' m');
+  await button('Redo').click();
+  const saved=await save();
+  const points=saved.strings[0].positive;
+  expect(points).toHaveLength(data.strings[0].positive.length+8);
+  for(let i=1;i<points.length;i++)expect(points[i].x===points[i-1].x||points[i].y===points[i-1].y).toBe(true);
+  expect(saved.strings[1]).toEqual(data.strings[1]);
+  expect(saved.inverters).toEqual(data.inverters);
+});
+
 test('3D cable drag spaces parallel runs in X and Y with Alt bypass and fixed ports',async({page})=>{
   const drawing=cables(),{button,drag,save,xy}=await site(page,drawing);
   await button('Edit cables').click();
@@ -233,4 +314,164 @@ test('2D cable slide previews alignment and commits the selected spacing on rele
   await expect(page.getByLabel('Cable aligned on Y')).toBeVisible();
   await page.mouse.up();
   await expect(path).toHaveAttribute('points',/220,388 688,388 688,640/);
+});
+
+test('exact placement preserves the chosen anchor, cable and selection across views and undo',async({page})=>{
+  const drawing=cables();
+  const {button,save,xy}=await site(page,drawing);
+  await page.mouse.click(...xy(130,180));
+  const move=page.getByText('Move by exact distance');
+  await move.click();
+  await button('Center anchor').click();
+  await button('Position').click();
+  await expect(page.getByLabel('Target X (cm)')).toHaveValue('130');
+  await page.getByLabel('Target X (cm)').fill('980');
+  await expect(page.getByText('1 outside usable roof')).toBeVisible();
+  await page.getByLabel('Target X (cm)').fill('250.5');
+  await button('Move selection').click();
+  await expect(page.getByText('Anchor at 200.5, 80 cm')).toBeVisible();
+  await button('Undo').click();
+  await button('Redo').click();
+  await button('2D Layout').click();
+  await move.click();
+  await button('Bottom right anchor').click();
+  await button('Position').click();
+  await expect(page.getByLabel('Target X (cm)')).toHaveValue('300.5');
+  await expect(page.getByLabel('Target Y (cm)')).toHaveValue('280');
+  const saved=await save();
+  expect(saved.panels[0]).toMatchObject({x:200.5,y:80});
+  expect(saved.strings[0].positive[0]).toEqual({x:340.5,y:180});
+  expect(saved.strings[1]).toMatchObject(drawing.strings[1]);
+});
+
+test('route beside a named lead on either side in 3D and 2D, preserving MPPT and string IDs',async({page})=>{
+  const data=cables();
+  const {button,save}=await site(page,data);
+  await button('Edit cables').click();
+  const cable=page.getByLabel('DC cable',{exact:true});
+  const section=page.getByLabel('Cable section',{exact:true});
+  const ref=page.getByLabel('Route beside');
+  const y=page.getByLabel('Y position (cm)',{exact:true});
+  const choose=async()=>{
+    await cable.selectOption({label:'String 2 · Positive +'});
+    await section.selectOption('2');
+    await ref.selectOption(data.strings[0].id+'/positive/2');
+  };
+  await choose();
+  await expect(page.getByText('INV-1 · MPPT 2 · Port 1')).toBeVisible();
+  await page.getByRole('button',{name:/↑ Above/}).click();
+  await expect(y).toHaveValue('290');
+  await button('Electrical Design').click();await button('String 2').click();await button('Edit cable').click();
+  await choose();
+  await expect(y).toHaveValue('290');
+  await page.getByRole('button',{name:/↓ Below/}).click();
+  await expect(y).toHaveValue('310');
+  await button('Undo').click();
+  await expect(y).toHaveValue('290');
+  await button('Redo').click();
+  const saved=await save();
+  expect(saved.strings[0]).toMatchObject(data.strings[0]);
+  expect(saved.strings[1]).toMatchObject({...data.strings[1],positive:data.strings[1].positive.map((p,i)=>
+    i===1||i===2?{...p,y:310}:p)});
+});
+
+test('pick a short panel link in the plan inspector without hitting a neighboring lead',async({page})=>{
+  const {strings,panels,inverters}=cables();
+  const a=panels[0],b={...panels[1],x:200,y:a.y};
+  const data={panels:[a,b],inverters,strings:[{...strings[0],panels:[a.id,b.id]}]};
+  const {button,save}=await site(page,data);
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  await page.getByLabel('DC cable',{exact:true}).selectOption({label:'String 1 · Link 1'});
+  await page.getByLabel('Y position (cm)',{exact:true}).fill('205');
+  await button('Set position').click();
+  await expect(page.locator('[data-selected-section]')).toHaveAttribute('points',/159,205 221,205/);
+  const saved=await save();
+  expect(saved.strings[0].jumpers).toEqual([{from:a.id,to:b.id,points:[{x:159,y:205},{x:221,y:205}]}]);
+  expect(saved.strings[0].positive).toEqual(data.strings[0].positive);
+});
+
+test('inspect and change mounting hardware, fit a selection and save without rewriting cable routes',async({page})=>{
+  const data=cables();
+  const frame={id:randomUUID(),x:50,y:50,w:160,h:650,name:'Canopy A',kind:'Roof mount',tilt:15,azimuth:180,
+    columns:1,gapX:10,gapY:160,edge:10,landscape:false,panelsLocked:true};
+  const panels=data.panels.map((p,i)=>({...p,structureId:frame.id,inclination:{tilt:15,reverse:i===1}}));
+  const {button,save}=await site(page,{...data,panels,structures:[frame]});
+  const view=page.getByLabel('Mounting view');
+  const kind=page.getByLabel('Mount type',{exact:true});
+  const scene=()=>page.getByLabel('Interactive 3D site').evaluate(async(el:HTMLCanvasElement)=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return el.toDataURL();
+  });
+  const solid=await scene();
+  await view.selectOption('Transparent');
+  await expect(page.locator('.mount-height')).toContainText('15 cm');
+  const transparent=await scene();
+  expect(transparent!==solid).toBeTruthy();
+  await view.selectOption('Supports only');
+  expect((await scene())!==transparent).toBeTruthy();
+  await expect(button('Undo')).toBeDisabled();
+  await kind.selectOption('Carport');
+  await expect(page.locator('.mount-height')).toContainText('240 cm');
+  await expect(page.locator('.mount-inspect')).toContainText('4 posts');
+  await button('Undo').click();await expect(kind).toHaveValue('Roof mount');
+  await button('Redo').click();
+  await page.getByLabel('Site object').selectOption(panels[1].id);
+  const before=await scene();
+  await button('Fit selection').click();
+  expect((await scene())!==before).toBeTruthy();
+  await view.selectOption('Solid');
+  await button('2D Layout').click();
+  await expect(page.getByLabel('Structure type',{exact:true})).toHaveValue('Carport');
+  const saved=await save();
+  expect(saved.structures[0].kind).toBe('Carport');
+  expect(saved.panels).toEqual(panels);
+  expect(saved.strings).toEqual(data.strings);
+});
+
+test('lower a carport with live preview, undo one drag, set exact height and reopen',async({page})=>{
+  const data=cables();
+  const frame={id:randomUUID(),x:50,y:50,w:160,h:650,name:'Carport A',kind:'Carport',tilt:15,azimuth:180,
+    columns:1,gapX:10,gapY:160,edge:10,landscape:false,panelsLocked:true};
+  const panels=data.panels.map((p,i)=>({...p,structureId:frame.id,inclination:{tilt:15,reverse:i===1}}));
+  const {button,save}=await site(page,{...data,panels,structures:[frame]});
+  const view=page.getByLabel('Mounting view');
+  await view.selectOption('Transparent');
+  const strength=page.getByLabel('Low-edge height (cm)',{exact:true});
+  const slider=page.getByLabel('Adjust structure height',{exact:true});
+  await expect(strength).toHaveValue('240');
+  const box=(await slider.boundingBox())!;
+  const canvas=page.getByLabel('Interactive 3D site');
+  const read=()=>canvas.evaluate(async(el:HTMLCanvasElement)=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return el.toDataURL();
+  });
+  const before=await read();
+  await page.mouse.move(box.x+.8*box.width,box.y+box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x+.23*box.width,box.y+box.height/2,{steps:6});
+  expect((await read())!==before).toBeTruthy();
+  await expect(button('Undo')).toBeDisabled();
+  await page.mouse.up();
+  expect(Number(await strength.inputValue())).toBeLessThan(100);
+  await button('Undo').click();
+  await expect(strength).toHaveValue('240');
+  await expect(button('Undo')).toBeDisabled();
+  await strength.fill('32.5');await strength.press('Enter');
+  await expect(page.locator('.mount-height')).toContainText('32.5 cm');
+  await button('Reset height').click();
+  await expect(strength).toHaveValue('240');
+  await button('Undo').click();
+  await page.getByLabel('Site object').selectOption(panels[0].id);
+  await button('2D Layout').click();
+  await expect(strength).toHaveValue('32.5');
+  await strength.fill('40');await button('Apply properties').click();
+  const saved=await save();
+  expect(saved.structures[0]).toMatchObject({...frame,clearanceCm:40});
+  expect(saved.panels).toEqual(panels);
+  expect(saved.strings).toEqual(data.strings);
+  await page.reload();
+  await button('3D').click();
+  await expect(strength).toHaveValue('40');
+  await view.selectOption('Supports only');
+  await expect(page.locator('.mount-height')).toContainText('40 cm');
 });

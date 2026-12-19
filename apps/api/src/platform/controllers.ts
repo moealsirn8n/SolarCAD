@@ -85,7 +85,7 @@ class PlatformAdmin {
     return this.store.operator(p.id,async tx=>{
       const rows=async(text:string)=>(await tx.query(text)).rows;
       const organizations=await rows(`SELECT o.id,o.name,o.created,s.revision,s.suspended,s.status,s.offer,s.cycle,s.due,s.generation,
-        s.event_sequence,v.version,v.terms->>'name' AS plan,a.email AS owner,sc_usage(o.id) AS usage,n.terms->>'name' AS pending
+        s.event_sequence,v.version,v.terms->>'name' AS plan,v.terms->'limits' AS limits,a.email AS owner,sc_usage(o.id) AS usage,n.terms->>'name' AS pending
         FROM organizations o JOIN subscriptions s ON o.id=s.org JOIN plan_versions v ON v.id=s.offer
         LEFT JOIN plan_versions n ON n.id=s.pending LEFT JOIN organization_profiles op ON op.org_id=o.id
         LEFT JOIN accounts a ON a.id=op.account ORDER BY o.created DESC`);
@@ -114,7 +114,9 @@ class PlatformAdmin {
         jobs:await rows(`SELECT id,org_id,created,version,state,progress,attempts,message,bytes,expires FROM design_exports
           WHERE state<>'deleted' ORDER BY created DESC LIMIT 200`),
         audit:await rows(`SELECT l.*,a.email FROM platform_log l LEFT JOIN accounts a ON a.id=l.actor ORDER BY l.created DESC LIMIT 250`),
-        security:await rows(`SELECT i.id,i.created,i.action,i.org_id,a.email FROM identity_events i LEFT JOIN accounts a
+        security:await rows(`SELECT i.id,i.created,i.action,i.org_id,a.email,
+          CASE WHEN i.action IN ('member.updated','member.removed','owner.transferred') THEN i.target END AS member
+          FROM identity_events i LEFT JOIN accounts a
           ON a.id=i.account ORDER BY i.created DESC LIMIT 250`)};
     });
   }

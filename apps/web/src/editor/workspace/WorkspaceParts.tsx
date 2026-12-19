@@ -1,5 +1,5 @@
 import {moduleAngles} from '../../../../api/src/drawings/inclination';
-import {useEffect,useRef} from 'react';
+import {useLayoutEffect,useEffect,useRef} from 'react';
 import {Glyph} from './Glyph';
 import {dimensions,type Drawing} from '../model';
 import {kw} from '../sizing';
@@ -45,13 +45,30 @@ export function CommandLine({items,tool,commands,message}:{items:Command[];tool:
 }
 export function ContextMenu({at,close,items}:{at:{x:number;y:number};close:()=>void;items:Command[]}){
   const ref=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const node=ref.current!,box=node.getBoundingClientRect();
+    node.style.left=Math.max(6,Math.min(at.x,innerWidth-box.width-6))+'px';
+    node.style.top=Math.max(6,Math.min(at.y,innerHeight-box.height-6))+'px';
+    const before=document.activeElement;
+    node.querySelector('button')?.focus({preventScroll:true});
+    return ()=>{if(before instanceof HTMLElement||before instanceof SVGElement)before.focus({preventScroll:true});};
+  },[at]);
   useEffect(()=>{
     const outside=(e:PointerEvent)=>{if(!ref.current?.contains(e.target as Node))close()};
     const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')close()};
     window.addEventListener('pointerdown',outside);window.addEventListener('keydown',esc);
     return ()=>{window.removeEventListener('pointerdown',outside);window.removeEventListener('keydown',esc)};
   },[close]);
-  return <div ref={ref} className="cad-context" role="menu" style={{left:Math.max(0,Math.min(at.x,innerWidth-200)),top:Math.max(0,Math.min(at.y,innerHeight-260))}}>
+  return <div ref={ref} className="cad-context" role="menu" onContextMenu={e=>e.preventDefault()} onKeyDown={e=>{
+    e.stopPropagation();
+    if(e.key==='Escape'||e.key==='Tab'){close();return;}
+    const nodes=Array.from(e.currentTarget.querySelectorAll('button'));
+    const i=nodes.indexOf(e.target as HTMLButtonElement);
+    if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+      e.preventDefault();
+      nodes[e.key==='Home'?0:e.key==='End'?nodes.length-1:(i+(e.key==='ArrowUp'?-1:1)+nodes.length)%nodes.length]?.focus();
+    }
+  }}>
     {items.map(([name,run])=><button role="menuitem" key={name} onClick={()=>{close();run()}}>{name}</button>)}
   </div>
 }

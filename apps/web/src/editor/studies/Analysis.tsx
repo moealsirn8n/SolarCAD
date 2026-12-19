@@ -1,7 +1,10 @@
 import {FlowInputs,FlowResults} from './FlowStudy';
 import {useEffect,useRef,useState} from 'react';
 import {type Run,type Weather,type Inputs,months,scope} from '../../../../api/src/drawings/yield';
-import {Geo,validZone,type StudyProps} from './SolarStudy';
+import {validZone} from './useStudy';
+import {History} from './History';
+import {ReferenceStudy} from './ReferenceStudy';
+import {Geo,type StudyProps} from './SolarStudy';
 import {uid} from '../model';
 import {call,scopedFetch} from '../../session';
 
@@ -43,7 +46,7 @@ function parseCSV(text:string){
     return {ghi,diffuse,cell};
   });
 }
-export function Analysis({input:i,update,id,d,dirty,version,save,saving,readOnly,origin,switchView}:StudyProps&{origin:string;switchView:(analysis:boolean)=>void}){
+export function Analysis({input:i,update,zone,id,d,dirty,version,save,saving,readOnly,origin,switchView,maps}:StudyProps&{maps:()=>void;origin:string;switchView:(analysis:boolean)=>void}){
   const locationReady=origin!=='Loading site…'&&validZone(i.timezone);
   const [runs,list]=useState<Run[]>([]),[selected,select]=useState(''),[compare,against]=useState('');
   const [name,rename]=useState('Base case'),[busy,wait]=useState(false),[error,fail]=useState(''),[archived,show]=useState(false);
@@ -81,7 +84,7 @@ export function Analysis({input:i,update,id,d,dirty,version,save,saving,readOnly
     }catch(e){fail((e as Error).message);}finally{wait(false);}
   }
   function editWeather(m:number,k:keyof Weather,n:number){
-    update({...i,source:i.source.startsWith('Synthetic')?'Edited example · verify source':i.source,weather:i.weather.map((row,index)=>index===m?{...row,[k]:n}:row)});
+    update({...i,source:i.source.startsWith('Synthetic')?'Edited example · verify source':i.source.startsWith('NASA POWER')?'Edited · '+i.source:i.source,weather:i.weather.map((row,index)=>index===m?{...row,[k]:n}:row)});
   }
   return <section className="study analysis">
     <div className="sun-bar"><b>Energy analysis</b><button onClick={()=>switchView(false)}>← 3D site</button>
@@ -95,10 +98,11 @@ export function Analysis({input:i,update,id,d,dirty,version,save,saving,readOnly
           <h3>Scenario</h3>
           <label>Run name<input required maxLength={120} value={name} onChange={e=>rename(e.target.value)}/></label>
           <FlowInputs input={i} update={update} d={d}/>
-          <p>{origin}</p><Geo input={i} update={update}/>
+          <p>{origin}</p><Geo input={i} update={update} zone={zone}/>
           <div className="sun-pair">{fields.map(([k,label,min,max])=><label key={k}>{label}
             <input type="number" required min={min} max={max} step={k==='year'?1:'any'} value={number(i[k])} onChange={e=>update({...i,[k]:e.target.valueAsNumber})}/></label>)}</div>
           <label className="sun-check"><input type="checkbox" checked={i.obstacles} onChange={e=>update({...i,obstacles:e.target.checked})}/>Include obstacles and parapets</label>
+          <History input={i} update={update} id={id} saved={!!version}/>
           <h3>Monthly weather</h3>
           <label>Weather source<input required maxLength={120} value={i.source} onChange={e=>update({...i,source:e.target.value})}/></label>
           <p>Daily horizontal irradiation in kWh/m², diffuse share and representative daytime cell temperature. Example data are synthetic.</p>
@@ -128,12 +132,16 @@ export function Analysis({input:i,update,id,d,dirty,version,save,saving,readOnly
       {current&&result?<><h2>{current.name} <small>{result.method} · v{current.version} · {new Date(current.created).toLocaleString()}</small></h2>
         {(dirty||current.version!==version||!sameInputs(current.inputs,i))&&<p>Saved result. The current drawing or input form may differ. Use the saved assumptions below to reproduce the scenario.</p>}
         <div className="sun-stats">{[['Annual AC',fmt(result.ac)+' kWh'],['Specific yield',fmt(result.specific)+' kWh/kWp'],['Performance ratio',result.pr==null?'—':fmt(100*result.pr)+'%'],['Clipping',fmt(result.clipping)+' kWh'],['DC shade loss',fmt(result.shadeLoss)+' kWh']].map(([key,value])=><div key={key}>{key}<strong>{value}</strong></div>)}</div>
+        <ReferenceStudy key={current.id} run={current} download={download}/>
         <h3>Monthly AC energy · kWh</h3>
         {other&&<p>Gold · {other.name} · {fmt(other.result.ac)} kWh · Difference {fmt(result.ac-other.result.ac)} kWh
           {weatherCSV(current.inputs.weather)!==weatherCSV(other.inputs.weather)&&' · Different weather profiles'}</p>}
         <div className="sun-chart">{result.monthly.map((m,j)=><div key={m.month}>
           <b>{fmt(m.ac)}</b><div><i style={{height:100*m.ac/max+'%'}}/>{other&&<i style={{height:100*other.result.monthly[j].ac/max+'%'}}/>}</div>{m.month}</div>)}</div>
         <div className="sun-actions">
+          <button disabled={dirty||current.version!==version||!result.panels} title="Requires the same saved drawing revision" onClick={()=>{
+            update(current.inputs);maps();switchView(false);
+          }}>View annual maps</button>
           <button onClick={()=>{update(current.inputs);rename(current.name.slice(0,110)+' copy');}}>Use saved inputs</button>
           <button onClick={()=>download('yield-'+current.id+'.json',JSON.stringify(current,null,2))}>Export JSON</button>
           <button onClick={()=>download('monthly-'+current.id+'.csv',['month,dc_kwh,ac_kwh,poa_kwh_m2,clipping_kwh,shade_dc_kwh',...result.monthly.map(m=>[m.month,m.dc,m.ac,m.poa,m.clipping,m.shadeLoss].join(','))].join('\n'))}>Monthly CSV</button>

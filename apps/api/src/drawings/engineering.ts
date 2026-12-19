@@ -1,3 +1,4 @@
+import {protectionKinds} from '../projects/equipment-types';
 import {acFeeder,trackerMargins} from './power-flow';
 import {feedId,outputId,newEngineering,type Engineering} from './topology';
 import {sizing,type Finding,type Sizing} from './sizing';
@@ -7,7 +8,7 @@ type Row=Sizing['rows'][number];
 type Route=Engineering['routes'][number];
 type Conductor=Engineering['conductors'][number];
 type Feed={id:string;label:string;rows:Row[]};
-export const scopeNote='Screening only. DC drop uses STC operating current and equal return length. AC assumes balanced loads. Battery, optimizer and protection coordination require specialist review. No jurisdiction or construction approval.';
+export const scopeNote='Preliminary engineering screening only. DC drop uses STC operating current and equal return length. AC assumes balanced loads. Battery, optimizer and protection coordination require specialist review. No jurisdiction or construction approval.';
 export function circuitFeeds(d:Doc,rows:Row[]){
   const feeds:Feed[]=[],outputs=new Map<string,Feed>();
   for(const row of rows){
@@ -108,6 +109,15 @@ export function electricalReport(d:Doc,base=sizing(d)){
   const kva=e.pf?acKw/e.pf:undefined;
   const acA=kva&&e.acV&&e.phases?kva*1000/(e.acV*(e.phases===3?Math.sqrt(3):1)):undefined;
   if(acA===undefined)flag('Missing','AC output current unknown. Enter line voltage, phase count and power factor.');
+  const boards=(e.boards??[]).map(b=>{
+    const current=acA==null||!d.inverters.length?undefined:acA*b.inlets.length/d.inverters.length;
+    if(!b.inlets.length)flag('Review',b.name+' · No connected inverter outputs.');
+    if(!b.source||!b.volts||!b.amps||current==null)flag('Missing',b.name+' · Check AC basis, voltage, current rating and source.');
+    if(e.acV&&b.volts&&above(e.acV,b.volts))flag('Limit',b.name+' · AC voltage exceeds board rating.');
+    if(current!=null&&b.amps&&above(current,b.amps))flag('Limit',b.name+' · Connected AC current exceeds board rating.');
+    add('AC distribution board · '+b.name,1,b.source);
+    return {...b,current,used:b.inlets.length,kw:b.inlets.length*base.r.acKw};
+  });
   const feeder=acFeeder(e,acA);
   if(e.feeder){
     const c=e.conductors.find(c=>c.id===e.feeder!.conductor);
@@ -137,6 +147,10 @@ export function electricalReport(d:Doc,base=sizing(d)){
       continue;
     }
     if(a.kind==='Battery'&&!a.capacity)flag('Missing',a.name+' · Enter the nominal energy per battery.');
+    if(protectionKinds.some(k=>k===a.kind)){
+      flag('Review',a.name+' · '+a.kind+' scheduled. Verify circuit assignment and protective coordination separately.');
+      continue;
+    }
     if(a.kind==='Battery'||a.kind==='Optimizer'){
       flag('Review',a.name+' · '+a.kind+' inventory only. Manufacturer compatibility unverified.');
       continue;
@@ -151,7 +165,7 @@ export function electricalReport(d:Doc,base=sizing(d)){
   return {method:'SC-E1',assumptions:d.engineering,climate:d.climate,equipment:d.equipment,ratings:base.r,
     variants:[...new Map(d.panels.filter(p=>p.variant).map(p=>[p.variant!.id+'/'+p.variant!.version,p.variant!])).values()],
     strings:base.rows,trackers:base.inverters.map(v=>({...v,inputs:v.inputs.map(({group,...t})=>({...t,strings:group.map(r=>r.s.id)}))})),
-    margins:trackerMargins(base),feeder,routes,combiners,summary,ac:{acKw,kva,acA},bom,findings,scope:scopeNote,
+    margins:trackerMargins(base),feeder,routes,combiners,boards,summary,ac:{acKw,kva,acA},bom,findings,scope:scopeNote,
     approval:{status:'Blocked',reasons:[...findings.map(f=>f.text),'Independent engineering review and jurisdiction checks required.']}};
 }
 export type ElectricalReport=ReturnType<typeof electricalReport>;

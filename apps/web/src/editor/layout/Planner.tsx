@@ -1,6 +1,7 @@
 import {panelLimit} from '../../../../api/src/drawings/spatial';
 import {useEffect,useRef,useState} from 'react';
 import {scopedFetch} from '../../session';
+import {minMountHeight,maxMountHeight,mountHeight} from '../../../../api/src/drawings/mounting';
 import {mounts,orientations,type Options,type Proposal} from '../../../../api/src/drawings/layout-types';
 import {ModelReference} from '../../projects/EquipmentMedia';
 import type {Model} from '../../../../api/src/catalog';
@@ -98,6 +99,9 @@ export function Planner({headers,weather,d,id,version,dirty,save,saving,message,
   }
   async function generate(){
     cancel();
+    if(choices.some(c=>c.clearanceCm!==undefined&&!(c.clearanceCm>=minMountHeight&&c.clearanceCm<=maxMountHeight))){
+      fail('Use a low-edge height between '+minMountHeight+' and '+maxMountHeight+' cm in both options.');return;
+    }
     const url='/api/v1/drawings/'+id+'/layout/'+uid();
     job.current=url;run(true);
     try{
@@ -138,6 +142,9 @@ export function Planner({headers,weather,d,id,version,dirty,save,saving,message,
         <div className="opt-pair">{field('gapX','Panel gap (cm)')}{field('gapY','Row gap (cm)')}</div>
         {field('edge','Extra edge setback (cm)')}
         <div className="opt-pair">{field('tilt','Tilt (°)',89)}{o.mount!=='East-west'&&field('azimuth','Azimuth (°)',360)}</div>
+        <label>Low-edge height (cm)<input type="number" step="any" min={minMountHeight} max={maxMountHeight}
+          placeholder={String(mountHeight(o.mount))} value={o.clearanceCm??''}
+          onChange={e=>patch({clearanceCm:e.target.value===''?undefined:e.target.valueAsNumber})}/></label>
         {o.mount==='Pitched roof'&&<small>Named surfaces supply their own slope and bearing.</small>}
         <b>{d.equipment?.module?.label??'Drawing module'} · {kw(1,d)*1000} W</b>
         <label>Additional PV module<select value={o.secondary?o.secondary.id+'/'+o.secondary.version:''} onChange={e=>{

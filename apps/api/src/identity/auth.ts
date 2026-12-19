@@ -5,6 +5,8 @@ import type {Request,Response} from 'express';
 import {z} from 'zod';
 import * as argon from 'argon2';
 import {cookies,Current,session,SessionGuard} from './access';
+import {checkInvitation} from './invitation';
+import {Delivery,issue} from './delivery';
 import {IdentityStore,createOrganization,digest,token,seal,totp,grants,type Principal,type Client} from './store';
 
 export const name=z.string().trim().min(1).max(80);
@@ -17,17 +19,21 @@ export function read<T>(schema:z.ZodType<T>,value:unknown):T{
   return parsed.data;
 }
 async function hash(value:string){return argon.hash(value,{type:argon.argon2id,memoryCost:32768,timeCost:3,parallelism:1});}
-const neutral={message:'Check your email for the next step.'};
+const inbox=Number(process.env.LOCAL_INBOX_PORT);
+const neutral={message:'Check your email for the next step.',
+  ...(Number.isInteger(inbox)&&inbox>0&&inbox<=65535&&/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(process.env.WEB_ORIGIN??'')?
+    {localInbox:'http://localhost:'+inbox+'/'}:{})};
 export async function reauth(tx:Client,id:string,value:string){
   const user=(await tx.query('SELECT * FROM accounts WHERE id=$1 FOR UPDATE',[id])).rows[0];
   if(!user||!await argon.verify(user.password,value))throw new ForbiddenException('Confirm your password');
   return user;
 }
-async function ticket(tx:Client,id:string,purpose:string){
-  const raw=token();
-  await tx.query(`INSERT INTO account_tickets(account,purpose,digest,expires) VALUES($1,$2,$3,now()+interval '30 minutes')
-    ON CONFLICT(account,purpose) DO UPDATE SET digest=excluded.digest,expires=excluded.expires`,[id,purpose,digest(raw)]);
-  return raw;
+async function ticket(tx:Client,id:string,purpose:'verify'|'reset'){
+  const {seed,hash}=issue(purpose);
+  await tx.query(`INSERT INTO account_tickets(account,purpose,digest,expires,mail_seed,mail_due)
+    VALUES($1,$2,$3,now()+interval '30 minutes',$4,now())
+    ON CONFLICT(account,purpose) DO UPDATE SET digest=excluded.digest,expires=excluded.expires,
+      mail_seed=excluded.mail_seed,mail_due=now(),mail_attempts=0,mail_accepted=NULL`,[id,purpose,hash,seed]);
 }
 async function redeem(tx:Client,purpose:string,raw:string){
   const row=await tx.query('DELETE FROM account_tickets WHERE digest=$1 AND purpose=$2 AND expires>now() RETURNING account',[digest(raw),purpose]);
@@ -37,31 +43,37 @@ async function redeem(tx:Client,purpose:string,raw:string){
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly store:IdentityStore){}
+  constructor(private readonly store:IdentityStore,private readonly delivery:Delivery){}
+  @Get('enrollment')
+  enrollment(){return {inviteOnly:process.env.SOLARCAD_INVITE_ONLY==='1'};}
   @Post('register')
   @Throttle({default:{limit:30,ttl:60000}})
   async register(@Body() body:unknown){
-    const data=read(z.object({email,password,name,organization:name,kind:z.enum(['Individual','Company'])}),body);
+    const data=read(z.object({email,password,name,organization:name,kind:z.enum(['Individual','Company']),invite:z.string().max(100).optional()}),body);
+    const restricted=this.enrollment().inviteOnly;
+    if(restricted&&!data.invite)throw new ForbiddenException('Open your invitation to join the private beta.');
     const pass=await hash(data.password);
-    const raw=await this.store.tx(async tx=>{
+    await this.store.tx(async tx=>{
+      // Keep the invitation for the separate, verified membership acceptance.
+      if(restricted)await checkInvitation(tx,data.email,data.invite!);
       const result=await tx.query('INSERT INTO accounts(email,name,password) VALUES($1,$2,$3) ON CONFLICT(email) DO NOTHING RETURNING id',[data.email,data.name,pass]);
       if(!result.rowCount)return;
       const id=result.rows[0].id;
       await createOrganization(tx,id,data.organization,data.kind);
       return ticket(tx,id,'verify');
     });
-    if(raw)await this.store.mail(data.email,'verify',raw);
+    this.delivery.wake();
     return neutral;
   }
   @Post('request-link')
   @Throttle({default:{limit:10,ttl:60000}})
   async request(@Body() body:unknown){
     const data=read(z.object({email,purpose:z.enum(['verify','reset'])}),body);
-    const raw=await this.store.tx(async tx=>{
-      const result=await tx.query('SELECT id FROM accounts WHERE email=$1 AND verified=$2',[data.email,data.purpose==='reset']);
+    await this.store.tx(async tx=>{
+      const result=await tx.query('SELECT id FROM accounts WHERE email=$1 AND verified=$2 AND NOT disabled',[data.email,data.purpose==='reset']);
       if(result.rowCount)return ticket(tx,result.rows[0].id,data.purpose);
     });
-    if(raw)await this.store.mail(data.email,data.purpose,raw);
+    this.delivery.wake();
     return neutral;
   }
   @Post('verify')

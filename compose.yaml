@@ -1,7 +1,7 @@
 name: solarcad
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
     environment:
       POSTGRES_DB: solarcad
       POSTGRES_USER: solarcad
@@ -14,7 +14,7 @@ services:
       timeout: 3s
       retries: 15
   mail:
-    image: axllent/mailpit:v1.27.9
+    image: axllent/mailpit:v1.27.9@sha256:b004cc0672d0692f097ba8ab9e5956ae08eeafee3d0a6bf2ab239750101ac538
     ports: ["127.0.0.1:${MAIL_PORT:-4182}:8025"]
   migrate:
     build: { context: ., dockerfile: infrastructure/Dockerfile, target: api }
@@ -44,6 +44,8 @@ services:
       BILLING_WEBHOOK_SECRET: ${BILLING_WEBHOOK_SECRET:?Run npm run setup}
       AUTH_SECRET: ${AUTH_SECRET:?Run npm run setup}
       SMTP_HOST: mail
+      SOLARCAD_INVITE_ONLY: ${SOLARCAD_INVITE_ONLY:-0}
+      LOCAL_INBOX_PORT: ${MAIL_PORT:-4182}
       WEB_ORIGIN: ${SOLARCAD_WEB_ORIGIN:-http://localhost:${WEB_PORT:-4180}}
       TRUSTED_PROXY: ${SOLARCAD_TRUSTED_PROXY:-}
     depends_on:
@@ -82,7 +84,7 @@ services:
       timeout: 3s
       retries: 15
   redis:
-    image: redis:7.4-alpine
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

@@ -1,0 +1,14 @@
+.sc-page .settings details.team-access{margin:0 0 18px;min-width:0;padding:16px 20px}
+.team-access summary{font-weight:650;cursor:pointer}
+.team-access p,.member-permissions{color:#425f64;font-size:13px}
+.team-roles{overflow:auto;max-width:100%}
+.team-roles table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+.team-roles th,.team-roles td{text-align:left;padding:10px;border-bottom:1px solid #d7e4e4}
+.team-roles thead{background:#edf6f4}
+.team-diff{padding:0;list-style:none}
+.team-diff li{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #dfebeb}
+.team-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.settings .team-tools input{margin:0;flex:1 1 160px;min-width:0}
+.settings .team-row{flex-wrap:wrap;overflow-wrap:anywhere}
+.settings .team-row select{max-width:100%}
+.settings .team-row>span{flex:1 1 140px;min-width:0}

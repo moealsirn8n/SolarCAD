@@ -1,15 +1,25 @@
+import {director} from './director';
+import type {StudioState} from './Studio';
+import {cutSurface,modelsFor,profilePieces} from './sceneDetail';
+import {cabinets} from '../../../../api/src/drawings/plan-geometry';
+import {deckPoint} from './deckPoint';
 import {useEffect,useRef,useState} from 'react';
 import * as T from 'three';
 import type {Drawing} from '../model';
+import {SiteDimensions,type DimensionDisplay} from './SiteDimensions';
+import type {FramePreview} from '../layout/frameDrag';
 import {sockets,poles} from '../electrical/wiring';
 import {siteWiring,socketPosition} from './siteWiring';
+import type {HeightPreview} from './FrameHeight';
+import {mountBays,mountGeometry,memberColor,maxMembers,type MountView} from './mountGeometry';
 import {panelSelection} from './panelSelection';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {expand,mergeSelection} from '../cad/cad';
 import {dragSite,type DragProps} from './dragSite';
 import {buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{boxSelect:boolean;select:(ids:string[])=>void;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+import {roofViews} from './roofViews';
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
 function cellTexture(){
@@ -29,7 +39,7 @@ function cellTexture(){
   const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
   return texture;
 }
-function build(host:HTMLDivElement,props:()=>Props){
+function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<DimensionDisplay>){
   const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
   const canvas=renderer.domElement;
   host.appendChild(canvas);
@@ -43,13 +53,56 @@ function build(host:HTMLDivElement,props:()=>Props){
   sky.position.set(0,0,1);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00018;
   scene.add(sky,sun,sun.target);
+  // A scaled sky dome shares the light direction, but is excluded from
+  // camera fitting, picking, shadows and irradiance.
+  const dome=new T.Group();
+  const arc=new T.Line(new T.BufferGeometry(),new T.LineDashedMaterial({color:0xffcc65,dashSize:.032,gapSize:.014,
+    transparent:true,opacity:.84,depthWrite:false,depthTest:false}));
+  const orb=new T.Mesh(new T.SphereGeometry(.033,24,16),new T.MeshBasicMaterial({color:0xffdf76,depthTest:false,depthWrite:false}));
+  const halo=new T.Mesh(new T.SphereGeometry(.062,24,16),new T.MeshBasicMaterial({color:0xffb222,transparent:true,opacity:.28,depthTest:false,depthWrite:false}));
+  let sampled:V[]|undefined;
+  dome.add(arc,orb,halo);scene.add(dome);dome.visible=false;
   const group=new T.Group();scene.add(group);
   const texture=cellTexture();
   let camera:T.PerspectiveCamera|T.OrthographicCamera,controls:OrbitControls;
-  let center=new T.Vector3(),radius=8,model:Scene,parts:T.InstancedMesh<T.BoxGeometry,T.MeshStandardMaterial>;
+  let center=new T.Vector3(),radius=8,model:Scene,parts:T.InstancedMesh<T.BoxGeometry,T.MeshStandardMaterial|T.MeshBasicMaterial>;
+  let surface:T.MeshStandardMaterial;
+  const flatMap=new T.MeshBasicMaterial({side:T.DoubleSide});
+  let supports:typeof parts,owners:Uint32Array,viewRadius=radius;
+  let highlightSupports:(ids:Set<string>)=>void;
+  let outlineMap:(ids:Set<string>|undefined)=>void;
   let frame=0;
+  function dimensions(d:Drawing,preview?:FramePreview){
+    overlay.current?.show({d,camera,bounds:canvas.getBoundingClientRect(),preview});
+  }
+  // Project the selection bounds after camera updates. Keep controls out of WebGL exports.
+  const selectedBox=new T.Box3();
+  const scratch=new T.Vector3();
+  function placeTools(){
+    const bar=host.querySelector<HTMLElement>('.cad-quick');
+    if(!bar)return;
+    if(selectedBox.isEmpty()){bar.hidden=true;return;}
+    const {min,max}=selectedBox;
+    const w=host.clientWidth,h=host.clientHeight;
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z]){
+      const point=scratch.set(x,y,z).project(camera);
+      if(point.z>1||point.z< -1)continue;
+      const px=(1+point.x)*w/2,py=(1-point.y)*h/2;
+      left=Math.min(left,px);top=Math.min(top,py);right=Math.max(right,px);bottom=Math.max(bottom,py);
+    }
+    bar.hidden=left>w||top>h||right<0||bottom<0;
+    if(bar.hidden)return;
+    const bw=bar.offsetWidth,bh=bar.offsetHeight;
+    bar.style.left=Math.max(6,Math.min(w-bw-6,(left+right-bw)/2))+'px';
+    bar.style.top=Math.max(55,Math.min(h-bh-42,bottom+bh+65<h?bottom+18:top-bh-18))+'px';
+  }
+  const lens=director({host,renderer,scene,sun,sky,dome,draw:()=>draw(),resize,
+    current:()=>({camera,model,center,radius,title:props().drawing.name}),
+    status:s=>props().studio.report(s),exit:()=>props().studio.enter(false)});
+  props().studio.engine.current=lens;
   const draw=()=>{
-    if(!frame)frame=requestAnimationFrame(()=>{frame=0;renderer.render(scene,camera);drag.highlight();});
+    if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(lens.busy())return;renderer.render(scene,lens.camera());placeTools();drag.highlight();dimensions(props().drawing);});
   };
   function disposeGeometry(){
     group.traverse(o=>{
@@ -59,17 +112,29 @@ function build(host:HTMLDivElement,props:()=>Props){
         if(o instanceof T.InstancedMesh)o.dispose();
       }
     });
+    if(surface&&parts.material!==surface)surface.dispose();
     group.clear();
   }
-  let cables:ReturnType<typeof siteWiring>,position:(current:Scene)=>void,translate:((next:Drawing)=>void)|undefined;
+  let cables:ReturnType<typeof siteWiring>,position:(current:Scene,next?:Drawing)=>void,translate:((next:Drawing)=>void)|undefined;
   function load(m:Scene,d:Drawing,circuit:string){
-    model=m;disposeGeometry();
+    lens.cancel();drag.hide();
+    model=m;disposeGeometry();lastClip='';section=undefined;
     const box=new T.Box3().setFromPoints([...m.solids,...m.panels].flatMap(p=>p.top.map(vec)));
     for(const v of m.inverters)box.expandByPoint(vec(v.center).add(new T.Vector3(0,0,1.25)));
+    for(const b of cabinets(d)){
+      box.expandByPoint(deckPoint(b,m.solids));
+      box.expandByPoint(deckPoint({x:b.x+b.w,y:b.y+b.h},m.solids).add(new T.Vector3(0,0,1.25)));
+    }
+    const grade=m.solids[0].base;
+    if(d.roof.buildingHeightM!=null||d.roof.regions?.some(f=>f.detached)||d.inverters.length)box.min.z=grade;
     center=box.getCenter(new T.Vector3());
     radius=Math.max(1,box.getSize(new T.Vector3()).length()/2);
     const grid=new T.GridHelper(Math.ceil(radius*8),Math.min(160,Math.ceil(radius*8)),0x526f84,0x314355);
-    grid.rotation.x=Math.PI/2;grid.position.set(center.x,center.y,-.46);group.add(grid);
+    grid.rotation.x=Math.PI/2;grid.position.set(center.x,center.y,grade-.01);group.add(grid);
+    if(d.roof.buildingHeightM!=null){
+      const floor=new T.Mesh(new T.PlaneGeometry(radius*8,radius*8),new T.ShadowMaterial({opacity:.35}));
+      floor.position.set(center.x,center.y,grade-.005);floor.receiveShadow=true;group.add(floor);
+    }
     const material=(color:string)=>new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:.84});
     for(const s of m.solids){
       const flat=['Walkway','Mounting area'].includes(s.kind);
@@ -84,13 +149,26 @@ function build(host:HTMLDivElement,props:()=>Props){
       group.add(new T.LineSegments(new T.EdgesGeometry(g),new T.LineBasicMaterial({color:'#536a7b'})));
     }
     // Cabinet symbols are visual equipment, separate from the beam-shade geometry.
+    const custom=modelsFor(d,group);
+    const up=new T.Vector3(0,0,1);
     for(const cabinet of m.inverters){
       function block(x:number,y:number,z:number,w:number,depth:number,h:number,color:string){
         const mesh=new T.Mesh(new T.BoxGeometry(w,depth,h),material(color));
-        mesh.position.copy(vec(cabinet.center)).add(new T.Vector3(x,y,z));
+        mesh.rotation.z=cabinet.angle;
+        mesh.position.copy(vec(cabinet.center)).add(new T.Vector3(x,y,z).applyAxisAngle(up,cabinet.angle));
         mesh.userData={id:cabinet.id,color};mesh.receiveShadow=true;group.add(mesh);
       }
-      for(const x of [-.28,.28])block(x,0,.32,.06,.14,.72,'#516473');
+      if(cabinet.mount){
+        for(const z of [.54,1.04])block(0,.203,z,.74,.09,.075,'#53687d');
+      }else{
+        for(const x of [-.28,.28]){
+          const foot=deckPoint({x:(cabinet.center.x+x)*100,y:-cabinet.center.y*100},m.solids);
+          const bottom=Math.min(foot.z-cabinet.center.z,0);
+          block(x,0,bottom+.022,.16,.23,.044,'#657a8c');
+          block(x,0,(bottom+.49)/2,.065,.14,.49-bottom,'#516473');
+        }
+      }
+      if(!custom(cabinet.id,vec(cabinet.center),.38,cabinet.angle)){
       block(0,0,.79,.86,.38,.82,'#31465a');
       block(0,-.04,.83,.8,.37,.72,'#d9e5ef');
       block(0,-.234,.93,.38,.025,.16,'#162e43');
@@ -98,47 +176,105 @@ function build(host:HTMLDivElement,props:()=>Props){
       for(let i=0;i<4;i++){
         block(0,-.236,.57+i*.045,.53,.016,.014,'#587489');
       }
+      }
+      if(d.cableFit?.inverter===cabinet.id){
+        block(.37,-.215,.37,.085,.095,.12,'#00b45b');
+        block(.37,-.215,.37,.088,.098,.042,'#ffea14');
+      }
       const count=sockets(d,cabinet.id).length;
       for(let i=0;i<count;i++)for(const pole of poles){
         const {x,y}=socketPosition(count,i,pole);
         block(x,y,.37,Math.min(.05,.26/count),.065,.11,pole==='positive'?'#cf5245':'#1b293d');
       }
     }
-    const panelMat=material('#ffffff');panelMat.map=texture;
+    for(const b of cabinets(d)){
+      const origin=deckPoint({x:b.x+b.w/2,y:b.y+b.h/2},m.solids);
+      const part=(x:number,y:number,z:number,w:number,depth:number,h:number,color:string)=>{
+        const mesh=new T.Mesh(new T.BoxGeometry(w,depth,h),material(color));
+        mesh.position.copy(origin).add(new T.Vector3(x,y,z));mesh.receiveShadow=true;group.add(mesh);
+      };
+      const width=b.ac?.95:.78;
+      part(0,0,.18,width-.14,.3,.36,'#42596a');
+      if(custom(b.id,origin,.36))continue;
+      part(0,0,.76,width,.42,.92,'#53687d');
+      part(0,-.215,.76,width-.055,.035,.86,'#d3e1eb');
+      part(0,-.24,1.05,width-.14,.02,.105,b.ac?'#784fba':'#108974');
+      for(let i=0;i<Math.min(8,b.ways);i++)part((i-(Math.min(8,b.ways)-1)/2)*.072,-.24,.84,.052,.035,.105,'#344759');
+      for(let i=0;i<4;i++)part(0,-.24,.46+i*.04,width-.25,.018,.014,'#526479');
+    }
+    const panelMat=material('#ffffff');panelMat.map=texture;surface=panelMat;
     parts=new T.InstancedMesh(new T.BoxGeometry(1,1,1),panelMat,m.panels.length);
     parts.castShadow=true;parts.receiveShadow=true;
-    const supports=new T.InstancedMesh(new T.BoxGeometry(1,1,1),material('#91a3b4'),m.panels.length*10);
+    const steel=material('#ffffff');
+    steel.roughness=.54;steel.metalness=.22;
+    supports=new T.InstancedMesh(new T.BoxGeometry(1,1,1),steel,m.panels.length*maxMembers*3);
+    supports.receiveShadow=true;supports.castShadow=true;
     const starts=new Uint32Array(m.panels.length+1);
-    position=(current)=>{
-      let count=0;
-      function rail(a:T.Vector3,b:T.Vector3,width:number){
-        const delta=b.clone().sub(a);
-        if(delta.length()<1e-5)return;
-        const rotation=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),delta.clone().normalize());
-        supports.setMatrixAt(count++,new T.Matrix4().compose(a.clone().lerp(b,.5),rotation,new T.Vector3(width,width,delta.length())));
+    owners=new Uint32Array(m.panels.length*maxMembers*3);
+    const kinds=new Map(d.structures?.map(s=>[s.id,s.kind]));
+    const surfaces=new Map(m.solids.map(s=>[s.id,s]));
+    const delta=new T.Vector3(),unit=new T.Vector3(0,0,1),middle=new T.Vector3(),scale=new T.Vector3();
+    const rotation=new T.Quaternion(),transform=new T.Matrix4();
+    const colors=Object.fromEntries(Object.entries(memberColor).map(([k,c])=>[k,new T.Color(c)]));
+    const flange=new T.Vector3(),piece=new T.Vector3();
+    const metals:T.Color[]=[];
+    const gold=new T.Color('#ffbb46');
+    // Outline picked cells without changing the energy value encoded by their fill.
+    const outlines=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffffff}));
+    group.add(outlines);
+    let lastOutline:Set<string>|undefined;
+    outlineMap=ids=>{
+      outlines.visible=!!ids?.size;
+      if(!ids||!ids.size||lastOutline?.size===ids.size&&[...ids].every(id=>lastOutline!.has(id)))return;
+      lastOutline=ids;
+      const vertices:T.Vector3[]=[];
+      for(const panel of m.panels)if(ids.has(panel.id)){
+        const points=panel.top.map(v=>vec(v).addScaledVector(vec(panel.normal),.006));
+        points.forEach((v,i)=>vertices.push(v,points[(i+1)%points.length]));
       }
+      outlines.geometry.dispose();
+      outlines.geometry=new T.BufferGeometry().setFromPoints(vertices);
+    };
+    let highlighted=new Set<string>();
+    highlightSupports=ids=>{
+      if(ids.size===highlighted.size&&[...ids].every(id=>highlighted.has(id)))return;
+      highlighted=ids;
+      for(let i=0;i<supports.count;i++){
+        supports.setColorAt(i,ids.has(m.panels[owners[i]].id)?gold:metals[i]);
+      }
+      if(supports.instanceColor)supports.instanceColor.needsUpdate=true;
+    };
+    position=(current,next)=>{
+      const frames=next?new Map(next.structures?.map(s=>[s.id,s.kind])):kinds;
+      const bays=mountBays(current,frames);
+      let count=0;
       current.panels.forEach((p,i)=>{
         starts[i]=count;
+        if(props().hiddenPanels.has(p.id)){parts.setMatrixAt(i,new T.Matrix4().makeScale(0,0,0));return}
         const [a,b,,c]=p.top.map(vec);
         const n=vec(p.normal),x=b.sub(a),y=a.clone().sub(c);
         const basis=x.length()>y.length()?new T.Matrix4().makeBasis(y.negate(),x,n.clone().multiplyScalar(.045)):
           new T.Matrix4().makeBasis(x,y,n.clone().multiplyScalar(.045));
         parts.setMatrixAt(i,basis.setPosition(vec(p.center).addScaledVector(n,-.0225)));
-        for(const [i,j] of [[0,1],[3,2]]){
-          const k=i===0?3:0,l=j===1?2:1;
-          const edge=(s:number)=>vec(p.top[i]).lerp(vec(p.top[k]),.21).lerp(vec(p.top[j]).lerp(vec(p.top[l]),.21),s).addScaledVector(n,-.065);
-          rail(edge(.02),edge(.98),.044);
-          // Schematic end clamps share the rail transforms during a drag.
-          for(const side of [.014,.986]){
-            const start=edge(side);
-            rail(start,start.clone().addScaledVector(n,.079),.046);
-          }
-          for(const s of [.1,.9]){
-            const q=edge(s),foot=vec(p.feet[i]).lerp(vec(p.feet[k]),.21).lerp(vec(p.feet[j]).lerp(vec(p.feet[l]),.21),s);
-            rail(q,foot,.042);
+        for(const member of mountGeometry(p,frames.get(p.mount??''),surfaces.get(p.surface??''),bays.get(p.id))){
+          const {a,b,width,kind}=member;
+          delta.set(b.x-a.x,b.y-a.y,b.z-a.z);
+          const length=delta.length();
+          if(length<1e-5)continue;
+          rotation.setFromUnitVectors(unit,delta.normalize());
+          middle.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);
+          flange.set(0,1,0).applyQuaternion(rotation);
+          for(const [wide,thick,offset] of profilePieces(kind)){
+            scale.set(width*wide,width*thick,length);
+            piece.copy(middle).addScaledVector(flange,width*offset);
+            owners[count]=i;
+            metals[count]=colors[kind];
+            supports.setColorAt(count,highlighted.has(p.id)?gold:metals[count]);
+            supports.setMatrixAt(count++,transform.compose(piece,rotation,scale));
           }
         }
       });
+      if(supports.instanceColor)supports.instanceColor.needsUpdate=true;
       starts[current.panels.length]=count;
       supports.count=count;
       for(const mesh of [parts,supports]){mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null;}
@@ -148,10 +284,19 @@ function build(host:HTMLDivElement,props:()=>Props){
     // frame to avoid rebuilding thousands of rails and accumulating rounding errors during drag.
     translate=undefined;
     if(!m.solids.some(s=>s.kind==='Roof face')){
-      const panelBase=parts.instanceMatrix.array.slice(),railBase=supports.instanceMatrix.array.slice();
+      let base=d,panelBase=parts.instanceMatrix.array.slice(),railBase=supports.instanceMatrix.array.slice();
+      const shared=m.panels.some(p=>p.table)||[...kinds.values()].some(k=>k==='Ground mount'||k==='Carport');
       translate=next=>{
+        // Rebuild shared bays once when a gesture splits a frame, and on cancellation.
+        if(shared&&base.structures?.length!==next.structures?.length){
+          position(next===d?m:buildScene(next),next);
+          base=next;
+          panelBase=parts.instanceMatrix.array.slice();
+          railBase=supports.instanceMatrix.array.slice();
+          return;
+        }
         next.panels.forEach((p,i)=>{
-          const dx=(p.x-d.panels[i].x)/100,dy=(d.panels[i].y-p.y)/100;
+          const dx=(p.x-base.panels[i].x)/100,dy=(base.panels[i].y-p.y)/100;
           const j=i*16+12;
           parts.instanceMatrix.array[j]=panelBase[j]+dx;
           parts.instanceMatrix.array[j+1]=panelBase[j+1]+dy;
@@ -175,48 +320,92 @@ function build(host:HTMLDivElement,props:()=>Props){
     sun.target.position.copy(center);
   }
   function resize(){
+    if(lens.busy())return;
+    drag.hide();
     const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),aspect=w/h;
     renderer.setSize(w,h,false);
     if(!camera)return;
     if(camera instanceof T.OrthographicCamera){
-      const r=radius*1.04/Math.min(1,aspect);
+      const r=viewRadius*1.04/Math.min(1,aspect);
       camera.left=-r*aspect;camera.right=r*aspect;camera.top=r;camera.bottom=-r;
     }else camera.aspect=aspect;
     camera.updateProjectionMatrix();draw();
   }
-  function view(perspective:boolean,pose:string){
+  function view(perspective:boolean,pose:string,focus=false){
     controls?.dispose();
+    viewRadius=radius;
+    const target=center.clone();
+    if(focus){
+      const ids=new Set(props().selected);
+      const pts=model.panels.filter(p=>ids.has(p.id)).flatMap(p=>[...p.top,...p.feet].map(vec));
+      if(pts.length){
+        const bounds=new T.Box3().setFromPoints(pts);
+        bounds.getCenter(target);
+        viewRadius=Math.max(.25,bounds.getSize(new T.Vector3()).length()/2);
+      }
+    }
     camera=perspective?new T.PerspectiveCamera(38,1,.01,radius*100):new T.OrthographicCamera(-1,1,1,-1,.01,radius*100);
     camera.up.set(0,0,1);
-    const direction=pose==='Top'?[0,-.0001,1]:pose==='South'?[0,-1,.045]:pose==='East'?[1,0,.045]:[.68,-1,1.12];
-    const distance=3.22*radius/Math.min(1,host.clientWidth/Math.max(1,host.clientHeight));
-    camera.position.copy(center).addScaledVector(new T.Vector3(...direction).normalize(),distance);
+    const elevation=pose.endsWith(' elevation');
+    const bearing=(model.north+90*['North','East','South','West'].indexOf(pose.split(' ')[0]))*rad;
+    const direction=elevation?[Math.sin(bearing),Math.cos(bearing),0]:pose==='Top'?[0,-.0001,1]:pose==='South'?[0,-1,.045]:pose==='East'?[1,0,.045]:[.68,-1,1.12];
+    const distance=3.22*viewRadius/Math.min(1,host.clientWidth/Math.max(1,host.clientHeight));
+    camera.position.copy(target).addScaledVector(new T.Vector3(...direction).normalize(),distance);
     controls=new OrbitControls(camera,canvas);
     controls.mouseButtons.MIDDLE=T.MOUSE.PAN;
     controls.screenSpacePanning=true;
     controls.zoomToCursor=true;
-    controls.target.copy(center);controls.minDistance=.08*radius;controls.maxDistance=40*radius;
-    controls.maxPolarAngle=Math.PI/2-.012;controls.minZoom=.12;controls.maxZoom=65;
+    controls.target.copy(target);controls.minDistance=.08*viewRadius;controls.maxDistance=40*radius;
+    controls.maxPolarAngle=elevation?Math.PI/2:Math.PI/2-.012;controls.minZoom=.12;controls.maxZoom=65;
     controls.addEventListener('change',draw);controls.update();resize();
   }
+  roofViews.set(canvas,{
+    pick(x,y){
+      const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();
+      ray.setFromCamera(new T.Vector2(2*(x-b.left)/b.width-1,1-2*(y-b.top)/b.height),camera);
+      const decks=new Set(model.solids.filter(s=>s.kind==='Deck'||s.kind==='Roof face').map(s=>s.id));
+      const p=ray.intersectObjects(group.children.filter(o=>decks.has(o.userData.id)),false)[0]?.point;
+      return p&&{x:p.x*100,y:-p.y*100};
+    },
+    project(point){
+      const b=canvas.getBoundingClientRect(),p=deckPoint(point,model.solids);p.z+=.055;p.project(camera);
+      return {x:(1+p.x)*b.width/2,y:(1-p.y)*b.height/2};
+    }
+  });
   const obs=new ResizeObserver(resize);obs.observe(host);
   let start={x:0,y:0};
   canvas.tabIndex=-1;
   canvas.addEventListener('pointerdown',e=>{start={x:e.clientX,y:e.clientY};},true);
-  const drag=dragSite(canvas,host,props,()=>camera,()=>cables.runs,hit,(next,movingPanels)=>{
+  let spacePan=false;
+  function panKey(e:KeyboardEvent){
+    if(e.code!=='Space')return;
+    if(e.type==='keyup'){releasePan();return}
+    if(!controls||props().studio.walk||document.querySelector('dialog[open]')||
+       (e.target as Element)?.closest?.('button,input,textarea,select,[contenteditable]'))return;
+    e.preventDefault();spacePan=true;
+    controls.mouseButtons.LEFT=T.MOUSE.PAN;
+  }
+  function releasePan(){
+    if(spacePan&&controls)controls.mouseButtons.LEFT=T.MOUSE.ROTATE;
+    spacePan=false;
+  }
+  window.addEventListener('keydown',panKey);
+  window.addEventListener('keyup',panKey);
+  window.addEventListener('blur',releasePan);
+  const drag=dragSite(canvas,host,()=>spacePan?{...props(),readOnly:true}:props(),()=>camera,()=>cables.runs,hit,(next,movingPanels)=>{
     const p=props();
     const wires=p.wiring&&!!next.strings.length;
     const geometry=movingPanels&&next!==p.drawing&&(!translate||wires)?buildScene(next):model;
     if(movingPanels){
       if(translate)translate(next);
-      else position(geometry);
+      else position(geometry,next);
     }
     if(wires)cables.update(next,geometry);
     // The pointer controller already runs on the animation frame.
     cancelAnimationFrame(frame);frame=0;
     renderer.render(scene,camera);
-  },()=>{start={x:Infinity,y:Infinity};});
-  const destroyBox=panelSelection(canvas,host,()=>props().boxSelect,()=>camera,()=>model,(ids,add)=>{
+  },()=>{start={x:Infinity,y:Infinity};},dimensions);
+  const destroyBox=panelSelection(canvas,host,()=>!spacePan&&props().mountView!=='Wiring only'&&props().boxSelect,()=>camera,()=>model,(ids,add)=>{
     start={x:Infinity,y:Infinity};
     const {select,selected}=props();
     const next=new Set(add?selected:[]);
@@ -230,48 +419,135 @@ function build(host:HTMLDivElement,props:()=>Props){
   function hit(e:MouseEvent){
     const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),camera);
-    const hit=ray.intersectObjects(group.children.filter(x=>x===parts||x instanceof T.Mesh&&x.userData.id),false)[0];
-    const id=hit?.instanceId!==undefined?model.panels[hit.instanceId]?.id:hit?.object.userData.id;
+    const pickMesh=parts.visible?parts:supports;
+    const hit=ray.intersectObjects(group.children.filter(x=>x===pickMesh&&x.visible||x instanceof T.Mesh&&x.userData.id),false).find(hit=>renderer.clippingPlanes.every(plane=>plane.distanceToPoint(hit.point)>=0));
+    const index=hit?.instanceId;
+    const id=index!==undefined?model.panels[pickMesh===parts?index:owners[index]]?.id:hit?.object.userData.id;
     return {id,point:hit?.point};
   }
+  canvas.addEventListener('contextmenu',e=>{
+    e.preventDefault();
+    if(Math.hypot(start.x-e.clientX,start.y-e.clientY)>5)return;
+    const p=props();
+    if(!p.editCables){
+      const {id}=hit(e);
+      if(!id||id==='deck')p.select([]);
+      else if(!p.selected.includes(id))p.select(expand(p.drawing,[id]));
+    }
+    p.context(e.clientX,e.clientY);
+  });
   canvas.onclick=e=>{
     if(Math.hypot(start.x-e.clientX,start.y-e.clientY)>5||props().editCables)return;
     const {id}=hit(e);
     const {select,selected,drawing}=props(),multi=e.shiftKey||e.ctrlKey||e.metaKey;
     if(!id||id==='deck'){if(!multi)select([]);return;}
-    select(mergeSelection(selected,expand(drawing,[id]),false,multi));
+    select(mergeSelection(selected,props().studio.annual.kind?[id]:expand(drawing,[id]),false,multi));
   };
-  return {load,view,paint(p:Props){
-    drag.hide();
+  let previewing=false;
+  function height(draft?:Drawing){
+    if(!draft&&!previewing)return;
+    previewing=!!draft;
+    const current=draft??props().drawing;
+    const next=draft?buildScene(draft):model;
+    position(next,current);
+    if(props().wiring)cables.update(current,next);
+    draw();
+  }
+  let lastClip='',section:ReturnType<typeof cutSurface>|undefined;
+  return {load,view,height,grab:drag.begin,previewPassage(d:Drawing){
+    cables.update(d,model);
+    renderer.render(scene,camera);
+  },paint(p:Props){
+    if(lens.busy())return;
+    const {walk,eye,cut,annual}=p.studio;
+    const tint=annual.tint;
+    const key=JSON.stringify(cut);
+    if(key!==lastClip){
+      const n=cut.axis==='X'?new T.Vector3(-1,0,0):cut.axis==='Y'?new T.Vector3(0,1,0):new T.Vector3(0,0,-1);
+      const plane=new T.Plane(n,cut.at);
+      renderer.clippingPlanes=cut.axis==='None'?[]:[cut.flip?plane.negate():plane];
+      if(section){group.remove(section);section.geometry.dispose();section.material.dispose();}
+      section=cut.axis==='None'?undefined:cutSurface(model,cut);
+      if(section)group.add(section);
+      lastClip=key;
+    }
+    lens.setWalk(walk,eye);
+    // A sidebar rerender can arrive after pointermove but before the hover frame.
+    if(!p.editCables||!p.wiring||p.readOnly)drag.hide();
     cables.object.visible=p.wiring;
+    parts.material=tint?flatMap:surface;
+    const ghost=!tint&&p.mountView==='Transparent';
+    supports.visible=p.mountView!=='Wiring only'&&p.mountView!=='Panels only';
+    parts.visible=p.mountView!=='Wiring only'&&(!!tint||p.mountView!=='Supports only');
+    parts.castShadow=!ghost;
+    if(parts.material.transparent!==ghost){
+      parts.material.transparent=ghost;
+      parts.material.opacity=ghost?.24:1;
+      parts.material.depthWrite=!ghost;
+      parts.material.needsUpdate=true;
+    }
     const ids=new Set(p.selected);
+    highlightSupports(ids);
+    outlineMap(tint?ids:undefined);
+    selectedBox.makeEmpty();
+    if(p.quick){
+      for(const obj of model.solids)if(ids.has(obj.id))for(const v of obj.top)selectedBox.expandByPoint(vec(v));
+      for(const inv of model.inverters)if(ids.has(inv.id))selectedBox.expandByPoint(vec(inv.center));
+    }
+    renderer.shadowMap.enabled=p.shadows;
+    sun.castShadow=p.shadows;
     const dir=vec(p.sun);
+    dome.visible=!!p.path?.length;
+    if(p.path&&sampled!==p.path){
+      sampled=p.path;arc.geometry.dispose();
+      arc.geometry=new T.BufferGeometry().setFromPoints(p.path.map(vec));arc.computeLineDistances();
+    }
+    dome.position.copy(center);dome.position.z=Math.max(0,center.z);dome.scale.setScalar(radius*.89);
+    orb.visible=halo.visible=dir.z>0;
+    orb.position.copy(dir);halo.position.copy(dir);
     sun.position.copy(center).addScaledVector(dir,radius*3);sun.visible=dir.z>0;
     sky.intensity=dir.z>0?1.62:.64;
     for(const o of group.children)if(o instanceof T.Mesh&&o.userData.id)o.material.color.set(ids.has(o.userData.id)?'#ffd063':o.userData.color);
-    if(parts.material.map!==(p.heat?null:texture)){parts.material.map=p.heat?null:texture;parts.material.needsUpdate=true;}
+    const map=p.heat||tint?null:texture;
+    if(parts.material.map!==map){parts.material.map=map;parts.material.needsUpdate=true;}
+    const production=tint?.kind==='Panel production';
+    const low=new T.Color(production?0x37468e:0x24cdb9),high=new T.Color(production?0xffda54:0xf86c42);
     model.panels.forEach((panel,i)=>{
-      const color=ids.has(panel.id)?new T.Color(0xffbb39).multiplyScalar(p.heat?1:9):
+      if(p.quick&&ids.has(panel.id))for(const v of panel.top)selectedBox.expandByPoint(vec(v));
+      const color=tint?low.clone().lerp(high,(tint.values[i]-tint.min)/(tint.max-tint.min||1)):
+        ids.has(panel.id)?new T.Color(0xffbb39).multiplyScalar(p.heat?1:9):
         p.heat?new T.Color(0x28c5b4).lerp(new T.Color(0xe26442),p.fractions[i]):new T.Color(0xffffff);
       parts.setColorAt(i,color);
     });
     if(parts.instanceColor)parts.instanceColor.needsUpdate=true;
     draw();
   },dispose(){
+    window.removeEventListener('keydown',panKey);
+    window.removeEventListener('keyup',panKey);
+    window.removeEventListener('blur',releasePan);
+    roofViews.delete(canvas);lens.dispose();props().studio.engine.current=undefined;
     cancelAnimationFrame(frame);drag.dispose();destroyBox();obs.disconnect();controls?.dispose();disposeGeometry();texture.dispose();sun.shadow.dispose();
-    renderer.dispose();canvas.remove();
+    for(const mesh of [arc,orb,halo]){mesh.geometry.dispose();mesh.material.dispose();}
+    flatMap.dispose();renderer.dispose();canvas.remove();
   }};
 }
 export default function ThreeSite(props:Props){
   const ref=useRef<HTMLDivElement>(null);
+  const overlay=useRef<DimensionDisplay>(null);
   const engine=useRef<ReturnType<typeof build>>(),current=useRef(props);current.current=props;
   const [failed,fail]=useState(false);
   useEffect(()=>{
-    try{engine.current=build(ref.current!,()=>current.current);}catch{fail(true);}
-    return ()=>engine.current?.dispose();
+    const refPreview=props.heightPreview;
+    try{engine.current=build(ref.current!,()=>current.current,overlay);refPreview.current=engine.current.height;}catch{fail(true);}
+    return ()=>{refPreview.current=undefined;engine.current?.dispose();};
   },[]);
-  useEffect(()=>{engine.current?.load(props.model,props.drawing,props.circuit);},[props.model,props.drawing,props.circuit]);
-  useEffect(()=>{engine.current?.view(props.perspective,props.pose);},[props.perspective,props.pose,props.reset]);
+  useEffect(()=>{engine.current?.load(props.model,props.drawing,props.circuit);},[props.model,props.drawing,props.circuit,props.hiddenPanels]);
+  useEffect(()=>{engine.current?.view(props.perspective,props.pose,props.focus>0);},[props.perspective,props.pose,props.reset,props.focus,props.drawing.roof.buildingHeightM,props.model.north]);
   useEffect(()=>engine.current?.paint(props),[props]);
-  return <div ref={ref} className={'sun-stage'+(props.boxSelect||props.editCables?' selecting':'')}>{failed&&<p role="alert">WebGL 2 unavailable. Enable hardware acceleration to view 3D. Analysis remains available.</p>}</div>;
+  return <div ref={ref} className={'sun-stage'+(props.boxSelect||props.editCables?' selecting':'')}>
+    {props.quick&&<div className="cad-quick" hidden role="group" aria-label="3D selection properties">{props.quick}</div>}
+    <SiteDimensions passage={props.editCables&&props.wiring&&!props.readOnly?props.passage:''}
+      previewPassage={d=>engine.current?.previewPassage(d)} ref={overlay} selected={props.selected} model={props.model} readOnly={props.readOnly}
+      hidden={props.editCables||props.boxSelect||props.studio.walk||props.studio.busy||!!props.studio.annual.kind||props.studio.cut.axis!=='None'} change={props.change} start={(e,grip)=>engine.current?.grab(e,grip)}/>
+    {failed&&<p role="alert">WebGL 2 unavailable. Enable hardware acceleration to view 3D. Analysis remains available.</p>}</div>;
 }

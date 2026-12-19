@@ -40,12 +40,20 @@ export function differences(a:Drawing,b:Drawing){
   fields('Module dimensions',a.footprint??{},b.footprint??{});
   fields('Temperatures',a.climate??{},b.climate??{});
   fields('Roof',{...a.roof,regions:undefined},{...b.roof,regions:undefined});
+  if(!a.roofPlan!==!b.roofPlan||a.roofPlan?.png!==b.roofPlan?.png){
+    const plan=(b.roofPlan??a.roofPlan)!;
+    changes.push({name:'Roof plan',action:!a.roofPlan?'Added':!b.roofPlan?'Removed':'Changed',
+      detail:plan.source==='image'?'Image':plan.source?.toUpperCase()??'PDF page '+plan.page});
+  }else if(a.roofPlan&&b.roofPlan){
+    fields('Roof plan',{...a.roofPlan,png:undefined},{...b.roofPlan,png:undefined});
+  }
   objects('Region',a.roof.regions,b.roof.regions);
   objects('Structure',a.structures,b.structures);
   objects('Panel',a.panels,b.panels);
   objects('INV-',a.inverters,b.inverters);
   objects('String',a.strings,b.strings);
   objects('Layer',a.layers,b.layers);
+  objects('Linework',a.linework,b.linework);
   objects('Dimension',a.dimensions,b.dimensions);
   fields('Groups',a.groupNames??{},b.groupNames??{});
   fields('Electrical',a.engineering??{},b.engineering??{});

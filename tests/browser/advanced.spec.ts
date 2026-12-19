@@ -2,6 +2,50 @@ import {test,expect} from './authenticated';
 
 test.use({ribbon:'full'});
 
+test('Enter places the released grid once and respects input focus and blocked panels',async({page})=>{
+  await page.setViewportSize({width:1510,height:910});
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await page.goto('/designer?blank');
+  const plan=page.getByLabel('Interactive roof plan');
+  const modules=plan.locator('[data-object][aria-label^="Module "]');
+  await page.getByLabel('Grid rows').fill('6');
+  await page.getByLabel('Grid columns').fill('2');
+  await button('Landscape').click();
+  await button('Generate grid').click();
+  await expect(plan).toBeFocused();
+  await expect(button('Place panels')).toBeEnabled();
+  await page.getByLabel('Grid rows').press('Enter');
+  await expect(button('Place panels')).toBeVisible();
+  const [from,to]=await plan.evaluate(el=>[[100,100],[200,120]].map(([x,y])=>{
+    const p=new DOMPoint(x,y).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+    return [p.x,p.y] as const;
+  }));
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(...to,{steps:4});
+  await page.keyboard.press('Enter');
+  await expect(modules).toHaveCount(0);
+  await page.mouse.up();
+  await page.keyboard.press('Shift+Enter');
+  await expect(button('Place panels')).toBeEnabled();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(button('Place panels')).toHaveCount(0);
+  await expect(modules).toHaveCount(12);
+  await expect(modules.first()).toHaveAttribute('transform','translate(150 70)');
+  await expect(page.getByText('12 panels selected',{exact:true})).toBeVisible();
+  await button('Generate grid').click();
+  await expect(button('Place panels')).toBeDisabled();
+  await page.keyboard.press('Enter');
+  await expect(button('Place panels')).toBeDisabled();
+  await expect(modules).toHaveCount(12);
+  await button('Cancel placement').press('Enter');
+  await expect(button('Place panels')).toHaveCount(0);
+  await button('Undo').click();
+  await expect(modules).toHaveCount(0);
+});
+
 test('grid placement, structure edges, polarity, save and recover',async({page})=>{
   const btn=(name:string)=>page.getByRole('button',{name,exact:true});
   await page.goto('/designer?blank');

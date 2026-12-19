@@ -23,7 +23,7 @@ export function EquipmentCard({model,scope,children}:{model:Pick<Model,'data'|'i
   return <article className="eq-card" aria-label={data.manufacturer+' '+data.model}>
     <div className="eq-photo"><Thumbnail kind={data.kind} file={media?.thumbnail}/></div>
     <div className="eq-caption">
-      <div className="eq-kind"><span>{typeLabel(data.kind)}</span>{value!=='—'&&<strong>{value}</strong>}</div>
+      <div className="eq-kind"><span>{typeLabel(data.kind,data.kind==='inverter'&&data.hybrid)}</span>{value!=='—'&&<strong>{value}</strong>}</div>
       <a className="record-link" href={'/catalog/'+id+'?revision='+version}>
         <small>{data.manufacturer}</small><b>{data.model}</b>
       </a>

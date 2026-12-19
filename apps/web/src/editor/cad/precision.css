@@ -1,0 +1,14 @@
+.editor.workbench details.panel-offset{margin:8px 0;border:1px solid #405571;border-radius:5px;padding:0;background:#182536;color:#dfebfb}
+.editor.workbench .panel-offset summary{padding:9px 10px;color:#b6dcff;cursor:pointer;font:600 12px "Segoe UI",sans-serif}
+.editor.workbench .panel-offset form{display:grid;gap:8px;padding:0 9px 10px}
+.editor.workbench .panel-offset small{font:12px/1.4 "Segoe UI",sans-serif;color:#c0d2e0}
+.panel-offset small strong{display:block;color:#ffc47f}
+.panel-offset .precision-pair,.precision-map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.precision-map{grid-template-columns:minmax(0,1fr) 79px;align-items:center}
+.precision-map svg{width:100%;height:80px;background:#101b27;border-radius:3px}
+.precision-map svg *{vector-effect:non-scaling-stroke}
+.precision-anchor{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.editor.workbench .panel-offset :is(button,label,input){min-width:0;width:100%;margin:0}
+.editor.workbench .panel-offset .precision-anchor button{padding:0;min-height:25px;height:25px;display:grid;place-content:center;font-size:18px}
+.editor.workbench .panel-offset button[aria-pressed=true]{background:#22527a;border-color:#6abaff;color:white}
+.editor.workbench .panel-offset .precision-apply{background:#127589;border-color:#32b2b8;color:white}
