@@ -16,11 +16,16 @@ async function setup(page:Page){
     await page.mouse.click(p.x,p.y);
   }
   async function save(name='Save drawing'){
-    const request=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().includes('/api/v1/drawings/'));
+    const request=page.waitForResponse(r=>r.request().method()==='PUT'&&/^\/api\/v1\/drawings\/[^/]+$/.test(new URL(r.url()).pathname));
     await button(name).click();
     const response=await request;
     expect(response.status(),await response.text()).toBe(200);
-    return (await (await page.request.get(response.url())).json()).drawing;
+    const readback=await page.request.get(response.url());
+    expect(readback.status(),await readback.text()).toBe(200);
+    const saved=await readback.json();
+    expect(saved.version).toBe((await response.json()).version);
+    expect(saved.drawing).toBeDefined();
+    return saved.drawing;
   }
   return {button,cabinet,action,plan,pick,save};
 }
