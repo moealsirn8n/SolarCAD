@@ -5,10 +5,11 @@ import {FrameDimensions} from '../layout/FrameSpacing';
 import type {FramePreview,Grip} from '../layout/frameDrag';
 import type {Drawing,Point} from '../model';
 import {projectPoint} from './cableDrag';
+import PassageHandles from './PassageHandles';
 import {deckPoint} from './deckPoint';
 
 type Snapshot={d:Drawing;camera:Camera;bounds:DOMRect;preview?:FramePreview};
-type Props={selected:string[];model:Scene;readOnly:boolean;hidden:boolean;change:(d:Drawing)=>boolean;
+type Props={passage:string;previewPassage:(d:Drawing)=>void;selected:string[];model:Scene;readOnly:boolean;hidden:boolean;change:(d:Drawing)=>boolean;
   start:(event:PointerEvent,grip:Grip)=>void};
 export type DimensionDisplay={show:(view:Snapshot)=>void};
 
@@ -17,9 +18,12 @@ export type DimensionDisplay={show:(view:Snapshot)=>void};
 export const SiteDimensions=forwardRef<DimensionDisplay,Props>(function SiteDimensions(props,ref){
   const [view,show]=useState<Snapshot>();
   useImperativeHandle(ref,()=>({show}),[]);
+  if(view&&props.passage)return <svg className="site-dimensions" aria-label="3D wall openings">
+    <PassageHandles d={view.d} view={view} active={props.passage} change={props.change} preview={props.previewPassage}/>
+  </svg>;
   if(!view||props.hidden||!view.d.structures?.length)return null;
   const {d,camera,bounds,preview}=view;
-  const faces=props.model.solids.filter(s=>s.kind==='Roof face');
+  const faces=props.model.solids;
   const project=(p:Point)=>{
     const screen=projectPoint(deckPoint(p,faces),camera,bounds);
     if(Math.abs(screen.z)<=1)return screen;

@@ -29,7 +29,7 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
     choose(fill?'Fill area':'Place grid');mark(fill?full:{...full,w:0,h:0});focus();
   }
   const fill=!!area&&(area.w!==0||area.h!==0);
-  const canGrow=!d.roofPlan&&!fill&&!zone&&roofBox(d.roof).rectangle;
+  const canGrow=!d.roof.regions?.some(f=>f.detached)&&!d.roofPlan&&!fill&&!zone&&roofBox(d.roof).rectangle;
   const {slots,fits,roof,issue}=useMemo(()=>area?previewGrid(d,o,area,fill,zone?.id??'',autoGrow):
     {slots:[],fits:0,roof:d.roof,issue:''},[d,o,area,fill,zone,autoGrow]);
   const expanded=roof!==d.roof;
@@ -70,7 +70,13 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
     <label><input type="checkbox" checked={o.alternate} onChange={()=>set({...o,alternate:!o.alternate})}/> Alternate row polarity</label>
     {containing.length===1?<small>Locks to {containing[0].name}</small>:
       <label><input type="checkbox" checked={o.mount} onChange={()=>set({...o,mount:!o.mount})}/> Create structure</label>}
-    <select aria-label="Placement surface" value={zone?.id??''} onChange={e=>{target(e.target.value);choose('Select');}}><option value="">Whole roof</option>
+    <select aria-label="Placement surface" value={zone?.id??''} onChange={e=>{const face=d.roof.regions?.find(f=>f.id===e.target.value);
+      target(e.target.value);
+      if(!compact||!area){choose('Select');return;}
+      const pts=face?.points??d.roof.boundary??[{x:0,y:0},{x:d.roof.width,y:d.roof.height}];
+      const xx=pts.map(p=>p.x),yy=pts.map(p=>p.y),gap=face?.margin??d.roof.setback;
+      mark({x:Math.min(...xx)+gap,y:Math.min(...yy)+gap,w:fill?Math.max(...xx)-Math.min(...xx)-2*gap:0,h:fill?Math.max(...yy)-Math.min(...yy)-2*gap:0});
+      focus();}}><option value="">Whole roof</option>
     {d.roof.regions?.filter(f=>['Roof face','Mounting area'].includes(f.kind)).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>
     {canGrow&&<label><input type="checkbox" checked={autoGrow} onChange={e=>setAutoGrow(e.target.checked)}/> Auto-expand roof</label>}
     {preview&&expanded&&<small className="array-fit" role="status">{fitInfo}</small>}

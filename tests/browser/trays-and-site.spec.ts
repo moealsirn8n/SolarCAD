@@ -97,6 +97,166 @@ test('a single wall follows the dragged axis and can be converted to an obstacle
   expect(saved.roof.regions[0].kind).toBe('Obstacle');
 });
 
+test('individual cable sizes and colours persist across views and exports',async({page},info)=>{
+  const {button,field,save,drawing}=await studio(page);
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  const earth=page.getByText('Cable sizes & earth',{exact:true});
+  await earth.click();await page.locator('select[name=inverter]').selectOption({index:1});
+  await button('Apply cable settings').click();await earth.click();
+  const properties=page.getByText('Individual cable settings',{exact:true});
+  await properties.click();
+  const cable=field('Individual cable'),size=field('Cable size (mm²)'),color=field('Cable colour');
+  const positive=drawing.strings[0].id+'/positive',negative=drawing.strings[0].id+'/negative';
+  await cable.selectOption(positive);
+  await size.fill('4');await color.selectOption('Blue');await button('Apply to cable').click();
+  await expect(page.locator('polyline[aria-label="String 1 positive cable"]')).toHaveAttribute('stroke','#388bff');
+  await cable.selectOption(negative);
+  await expect(size).toHaveValue('');
+  await size.fill('10');await field('Cable outside diameter (mm)').fill('8.5');await color.selectOption('Brown');
+  await button('Apply to cable').click();
+  const earthKey='feed/earth/'+drawing.structures[0].id+'/'+drawing.structures[1].id;
+  await cable.selectOption(earthKey);
+  await size.fill('4');await color.selectOption('Green / yellow');await button('Apply to cable').click();
+  expect((await save()).cableSpecs).toHaveLength(3);
+  await page.reload();await button('3D').click();await button('Edit cables').click();await properties.click();
+  await cable.selectOption(positive);await expect(size).toHaveValue('4');await expect(color).toHaveValue('Blue');
+  await cable.selectOption(negative);await expect(field('Cable outside diameter (mm)')).toHaveValue('8.5');
+  await properties.click();await page.getByText('Lengths & installation slack',{exact:true}).click();
+  for(const [label,ext] of [['Export Excel','xlsx'],['Export PDF','pdf']]){
+    const download=page.waitForEvent('download');
+    await page.locator('.slack-report').getByRole('button',{name:label}).click();
+    await (await download).saveAs(info.outputPath('Cable schedule.'+ext));
+  }
+  await properties.click();await cable.selectOption(negative);await button('Reset cable settings').click();
+  await expect(size).toHaveValue('');
+  expect((await save(3)).cableSpecs).toHaveLength(2);
+});
+
+test('independent DC and earth slack preview and saved lengths in both views',async({page},info)=>{
+  const {button,field,save}=await studio(page);
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  const earth=page.getByText('Cable sizes & earth',{exact:true});
+  await earth.click();await page.locator('select[name=inverter]').selectOption({index:1});
+  await button('Apply cable settings').click();
+  await earth.click();
+  const open=page.getByText('Lengths & installation slack',{exact:true});
+  await open.click();
+  const rows=field('Individual cable lengths').locator('tr:has(td)');
+  const totals=field('Cable length totals').locator('tr:has(td)');
+  await expect(rows).toHaveCount(8);
+  const actual=await rows.locator('td:first-of-type').allTextContents();
+  expect(await rows.locator('td:last-child').allTextContents()).toEqual(actual);
+  await field('DC slack (%)').fill('-1');
+  await expect(button('Apply slack')).toBeDisabled();
+  await field('DC slack (%)').fill('12.5');await field('Earth slack (%)').fill('5');
+  const required=await rows.locator('td:last-child').allTextContents();
+  required.forEach((v,i)=>expect(+v).toBeCloseTo(+actual[i]*(i===4||i===5?1.05:1.125),2));
+  const grand=await totals.last().locator('td:last-child').innerText();
+  expect(+grand).toBeCloseTo(required.reduce((n,v)=>n+Number(v),0),2);
+  await button('Apply slack').click();
+  await expect(rows).toHaveCount(8);
+  expect(await rows.locator('td:first-of-type').allTextContents()).toEqual(actual);
+  await button('Apply slack').scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('slack.png')});
+  for(const [label,ext] of [['Export Excel','xlsx'],['Export PDF','pdf']]){
+    const download=page.waitForEvent('download');
+    await page.locator('.slack-report').getByRole('button',{name:label}).click();
+    const file=await download;
+    expect(file.suggestedFilename()).toBe('Tray route - Cable schedule.'+ext);
+    await file.saveAs(info.outputPath('Cable schedule.'+ext));
+  }
+  expect((await save()).installationSlack).toEqual({dc:12.5,earth:5});
+  await page.reload();await button('3D').click();await button('Edit cables').click();
+  await open.click();
+  await expect(field('DC slack (%)')).toHaveValue('12.5');
+  await expect(field('Earth slack (%)')).toHaveValue('5');
+  expect(await rows.locator('td:last-child').allTextContents()).toEqual(required);
+});
+
+test('earth points update adjacent lengths in plan and 3D and stay on the structure',async({page},info)=>{
+  const {button,field,save,drawing}=await studio(page);
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  await page.getByText('Cable sizes & earth',{exact:true}).click();
+  await page.locator('select[name=inverter]').selectOption({index:1});
+  await button('Apply cable settings').click();
+  await button('Edit earth points').click();
+  const total=field('Total earth cable length'),legs=field('Earth section lengths').locator('b');
+  const drag=async(dx:number,dy:number,cancel=false)=>{
+    const b=(await button('Drag earth point Frame 2').boundingBox())!;
+    const x=b.x+b.width/2,y=b.y+b.height/2;
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y+dy,{steps:6});
+    if(cancel)await page.keyboard.press('Escape');
+    await page.mouse.up();
+  };
+  const initial=await legs.allTextContents();
+  expect(initial.length).toBe(2);
+  await drag(70,72);
+  const lengths=await legs.allTextContents();
+  expect(lengths[0]).not.toBe(initial[0]);expect(lengths[1]).not.toBe(initial[1]);
+  const value=await total.innerText();
+  await total.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('earth-plan.png')});
+  expect(parseFloat(value.split('·')[1])).toBeCloseTo(lengths.reduce((a,v)=>a+parseFloat(v),0),2);
+  const a=await save();
+  expect(a.cableFit.anchors[0].structure).toBe(drawing.structures[1].id);
+  await button('3D').click();await button('Top').click();await button('Edit cables').click();
+  await button('Edit earth points').click();
+  await expect(total).toHaveText(value);
+  await drag(-45,-40,true);
+  await expect(total).toHaveText(value);
+  await drag(-45,-40);
+  await expect(legs.first()).not.toHaveText(lengths[0]);
+  await expect(legs.last()).not.toHaveText(lengths[1]);
+  const next=await total.innerText();
+  await total.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('earth-3d.png')});
+  const b=await save(3);
+  expect(b.cableFit.anchors[0]).not.toEqual(a.cableFit.anchors[0]);
+  await page.reload();await button('Edit cables').click();
+  await expect(total).toHaveText(next);
+  await button('Edit earth points').click();
+  await button('Reset earth point Frame 2').click();
+  expect(await legs.allTextContents()).toEqual(initial);
+});
+
+test('earth order, fill, 2D and 3D drag, shared DC tray and reload',async({page})=>{
+  const {button,field,save,drawing}=await studio(page);
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  await page.getByText('Cable sizes & earth',{exact:true}).click();
+  await page.locator('select[name=inverter]').selectOption({index:1});
+  await field('Target fill (%)').fill('35');
+  await button('Apply cable settings').click();
+  await page.getByText('Structure order',{exact:true}).click();
+  await button('Move Frame 2 up').click();
+  const section=page.getByRole('combobox',{name:'Earth section'}),share=page.getByRole('combobox',{name:'Share DC tray'});
+  await section.selectOption({label:'Frame 2 → Frame 1'});
+  const drag=async(name:string,dx:number,dy:number)=>{
+    const b=(await button(name).boundingBox())!;
+    await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
+    await page.mouse.down();await page.mouse.move(b.x+b.width/2+dx,b.y+b.height/2+dy,{steps:6});await page.mouse.up();
+  };
+  await drag('Drag earth midpoint 1',0,65);
+  await expect(button('Drag earth bend 1')).toBeVisible();
+  const a=await save();
+  expect(a.cableFit.order[0]).toBe(drawing.structures[1].id);
+  expect(a.cableFit.fill).toBe(35);
+  await button('3D').click();await button('Top').click();await button('Edit cables').click();
+  await section.selectOption({index:1});
+  await expect(button('Drag earth bend 1')).toBeVisible();
+  await drag('Drag earth bend 1',28,45);
+  const b=await save(3);
+  expect(b.cableFit.routes[0].points).not.toEqual(a.cableFit.routes[0].points);
+  await button('Done editing earth').click();
+  await field('DC cable').selectOption({label:'String 1 · Positive +'});
+  await field('Cable section').selectOption('1');
+  await button('Share cable tray').click();await button('Create tray').click();
+  await section.selectOption({index:2});
+  await share.selectOption({index:1});
+  const c=await save(4);
+  expect(c.cableFit.routes[1].trayId).toBe(c.cableTrays[0].id);
+  await page.reload();await button('Edit cables').click();
+  await section.selectOption({index:2});
+  await expect(share).toHaveValue(c.cableTrays[0].id);
+});
+
 test('one shared tray carries two leads through drag, undo, save, reload, plan drag and removal',async({page})=>{
   const {button,field,xy,save,drawing}=await studio(page);
   await button('3D').click();const canvas=field('Interactive 3D site');await expect(canvas).toBeVisible();

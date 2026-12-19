@@ -26,6 +26,7 @@ import './study.css';
 const Analysis=lazy(()=>import('./Analysis').then(m=>({default:m.Analysis})));
 const SiteCableInspector=lazy(()=>import('./SiteCableInspector'));
 const ThreeSite=lazy(()=>import('./ThreeSite'));
+import {WallMountEditor} from './WallMount';
 export type StudyProps={
   d:Drawing;id:string;version:number;dirty:boolean;readOnly:boolean;saving:boolean;save:()=>void;
   input:Inputs;update:(i:Inputs)=>void;zone:ReturnType<typeof useStudy>['zone'];
@@ -63,11 +64,14 @@ export function SolarStudy(props:Props&{origin:string}){
   const [menu,setMenu]=useState<{x:number;y:number}>();
   const [focus,focusPanels]=useState(0);
   const inspector=useRef<HTMLElement>(null);
+  const [passage,editPassage]=useState('');
   const [choice,pick]=useState<CableChoice>();
   const [filter,setFilter]=useState('');
   const circuit=d.strings.some(s=>s.id===filter)?filter:'';
   const [mode,setMode]=useState<'orbit'|'box'|'cable'>('orbit');
-  const boxSelect=mode==='box',editCables=mode==='cable'&&!readOnly&&!!d.strings.length;
+  useEffect(()=>editPassage(''),[mode,circuit,choice?.id,choice?.pole,choice?.from]);
+  const hasWiring=!!d.strings.length||!!d.engineering?.boards?.some(b=>b.inlets.length);
+  const boxSelect=mode==='box',editCables=mode==='cable'&&!readOnly&&hasWiring;
   useEffect(()=>{
     if(inspector.current)inspector.current.scrollTop=0;
   },[mode,choice,props.analysis,props.featureEdits.active?.id,studio.tab]);
@@ -80,7 +84,7 @@ export function SolarStudy(props:Props&{origin:string}){
   const [date,day]=useState(()=>new Date().toLocaleDateString('sv-SE'));
   const model=useMemo(()=>{
     const m=buildScene(d);
-    if(!input.obstacles)m.solids=m.solids.filter(s=>s.kind!=='Obstacle'&&s.kind!=='Parapet');
+    if(!input.obstacles)m.solids=m.solids.filter(s=>s.kind!=='Obstacle'&&(s.kind!=='Parapet'||d.inverters.some(inv=>inv.wallMount?.wallId===s.id)||d.wallPassages?.some(p=>p.wallId===s.id)));
     return m;
   },[d,input.obstacles]);
   const bays=useMemo(()=>mountBays(model,new Map(d.structures?.map(f=>[f.id,f.kind]))),[model,d.structures]);
@@ -170,7 +174,7 @@ export function SolarStudy(props:Props&{origin:string}){
       actions.push([locked?'Unlock position':'Lock position',()=>change(withFrameLock(d,heightFrames,!locked))]);
     }
   }
-  if(!readOnly&&d.strings.length&&!editCables)actions.push(['Edit cables',()=>{fold(false);setMode('cable');showWiring(true);select([]);}]);
+  if(!readOnly&&hasWiring&&!editCables)actions.push(['Edit cables',()=>{fold(false);setMode('cable');showWiring(true);select([]);}]);
   actions.push(['Orbit',()=>setMode('orbit')],['Box select',()=>setMode('box')],
     ['Fit site',()=>{focusPanels(0);fit(n=>n+1);}],
     [wiring?'Hide DC wiring':'Show DC wiring',()=>{if(editCables)setMode('orbit');showWiring(!wiring);}],
@@ -193,7 +197,7 @@ export function SolarStudy(props:Props&{origin:string}){
       <button aria-pressed={!boxSelect&&!editCables} onClick={()=>{studio.enter(false);setMode('orbit');}}>Orbit</button>
       <button aria-pressed={boxSelect} onClick={()=>setMode('box')}>Box select</button>
       <button disabled={!d.panels.length} onClick={()=>{studio.close();editTilt();}}>Tilt</button>
-      {!!d.strings.length&&<button aria-pressed={editCables} disabled={readOnly} title="Drag a wire section to align with nearby cables. Hold Alt to bypass alignment."
+      {hasWiring&&<button aria-pressed={editCables} disabled={readOnly} title="Drag a wire section to align with nearby cables. Hold Alt to bypass alignment."
         onClick={()=>{fold(false);setMode(editCables?'orbit':'cable');showWiring(true);if(!editCables)select([]);}}>Edit cables</button>}
       {['Iso','Top','South','East'].map(p=><button key={p} aria-pressed={pose===p} onClick={()=>{orient(p);fit(x=>x+1);}}>{p}</button>)}
       <button onClick={()=>project(!perspective)}>{perspective?'Perspective':'Orthographic'}</button>
@@ -211,7 +215,7 @@ export function SolarStudy(props:Props&{origin:string}){
       <button className="sun-primary" onClick={()=>props.switchView(true)}>Energy analysis →</button>
     </div>
     <div className="sun-board">
-      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite studio={studio} quick={quick} context={(x,y)=>setMenu({x,y})} heightPreview={heightPreview} mountView={mountView} focus={focus} choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={d} wiring={wiring} model={model} selected={annual.kind?selected:grouped} select={choose}
+      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite passage={passage} studio={studio} quick={quick} context={(x,y)=>setMenu({x,y})} heightPreview={heightPreview} mountView={mountView} focus={focus} choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={d} wiring={wiring} model={model} selected={annual.kind?selected:grouped} select={choose}
         readOnly={readOnly||props.saving||walk||busy||cut.axis!=='None'||!!annual.kind} change={change} message={props.message} step={props.step} heat={heat} fractions={fractions}
         path={pathVisible||playing?directions:undefined} sun={sun?.direction??{x:0,y:0,z:-1}} perspective={perspective} pose={pose} reset={reset}/></Suspense>
       {annual.tint&&!busy&&<div className="map-key" data-production={annual.kind==='Panel production'}>
@@ -238,8 +242,9 @@ export function SolarStudy(props:Props&{origin:string}){
       {studio.tab?<Studio {...props} studio={studio} model={model} directions={directions}
         prepare={()=>{play(false);select([]);}} analysis={()=>props.switchView(true)}
         orient={v=>{project(false);orient(v);focusPanels(0);fit(x=>x+1);}}/>:<>
-      {editCables&&<Suspense fallback={null}><SiteCableInspector choice={choice} pick={pick} spacing={props.spacing} circuit={circuit}
+      {editCables&&<Suspense fallback={null}><SiteCableInspector passage={passage} editPassage={editPassage} choice={choice} pick={pick} spacing={props.spacing} circuit={circuit}
         drawing={d} model={model} change={change} message={props.message}/></Suspense>}
+      {!editCables&&cabinet&&<WallMountEditor d={d} id={cabinet.id} change={change} disabled={readOnly||props.saving||!!d.inverters.find(i=>i.id===cabinet.id)?.locked}/>}
       {!editCables&&<FeatureControls edits={props.featureEdits} d={d} selected={selected} select={choose} change={change} disabled={readOnly||props.saving}/>}
       {!editCables&&<AssemblyControls spatial drawing={d} selected={panel?grouped:mount?[mount.id]:[]} select={choose}
         change={change} disabled={readOnly||props.saving}/>}

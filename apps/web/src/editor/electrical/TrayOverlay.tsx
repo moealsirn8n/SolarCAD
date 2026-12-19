@@ -1,3 +1,6 @@
+import {cableInk,cableSpec} from './cableSpecs';
+import {offsetPath} from '../../../../api/src/drawings/trayGeometry';
+import {earthSlots} from '../../../../api/src/drawings/passages';
 import {useEffect,useRef,useState,type MouseEvent,type PointerEvent} from 'react';
 import {useFrame} from '../cad/useFrame';
 import type {CableTray,Drawing,Point} from '../model';
@@ -76,19 +79,26 @@ export function TrayOverlay({drawing:d,wire:w,pixel,preview}:{drawing:Drawing;wi
   return <g data-shared-trays="">{d.cableTrays?.map(original=>{
     const moving=draft?.tray.id===original.id;
     const t=moving?draft.tray:original,path=trayPoints(t),width=t.widthMm/10;
+    const count=t.members.length+earthSlots(d,t.id).length;
     const slot=slotOf(t),m=t.members[slot],choice=w.section;
     const selected=moving?draft.section:choice?.id===m.stringId&&choice.pole===m.pole&&choice.from===m.from?
       sectionOf(t,slot,choice.index-memberStart(d,t,slot)):-1;
-    return <g key={t.id} aria-label={t.name+' · '+t.members.length+' cables'} pointerEvents="none"
+    return <g key={t.id} aria-label={t.name+' · '+count+' cables'} pointerEvents="none"
       onPointerMove={e=>update(e)} onPointerUp={e=>update(e,true)} onPointerCancel={clear} onLostPointerCapture={clear}>
-      <title>{t.name} · {t.widthMm} × {t.heightMm} mm · {t.members.length} cables</title>
+      <title>{t.name} · {t.widthMm} × {t.heightMm} mm · {count} cables</title>
       <polyline points={coords(path)} stroke="#9eb3c5" strokeWidth={width} fill="none"/>
       <polyline points={coords(path)} stroke="#23374b" strokeWidth={width*.89} fill="none"/>
       {t.members.map((member,i)=><polyline key={i} points={coords(lane(t,i))} fill="none"
-        stroke={colors.get(member.stringId)} strokeWidth={2.1}/>)}
+        stroke={cableInk(d,member.stringId+'/'+(member.from?member.from+'/'+member.to:member.pole),colors.get(member.stringId)??'#eee')} strokeWidth={2.1}/>)}
+      {moving&&earthSlots(d,t.id).map((r,i)=>{
+        const offset=((t.members.length+1)/2+Math.floor(i/2))*3*(i%2?-1:1);
+        const points=coords(offsetPath(path,offset));
+        return <g key={r.feed} fill="none"><polyline points={points} stroke={cableInk(d,'feed/'+r.feed,'#009b52')} strokeWidth={3*pixel}/>
+          <polyline points={points} stroke={(cableSpec(d,'feed/'+r.feed)?.color??'Green / yellow')==='Green / yellow'?'#ffea12':'none'} strokeDasharray={7*pixel+' '+7*pixel} strokeWidth={2*pixel}/></g>;
+      })}
       {editing&&<>
         <text x={(path[0].x+path[1].x)/2} y={(path[0].y+path[1].y)/2-width/2-7*pixel} textAnchor="middle" fontSize={12*pixel}
-          fill="#d4f6ff" stroke="#122237" strokeWidth={4*pixel} paintOrder="stroke">{t.name} · {t.members.length} cables · {(trayLength(path)/100).toFixed(2)} m</text>
+          fill="#d4f6ff" stroke="#122237" strokeWidth={4*pixel} paintOrder="stroke">{t.name} · {count} cables · {(trayLength(path)/100).toFixed(2)} m</text>
         {path.slice(1,-1).map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={4*pixel} stroke="white" fill="#15769f" strokeWidth={pixel}/>)}
         {path.slice(1).map((b,i)=>{
           const a=path[i];

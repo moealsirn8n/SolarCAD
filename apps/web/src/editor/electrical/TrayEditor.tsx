@@ -1,3 +1,4 @@
+import {earthSlots} from '../../../../api/src/drawings/passages';
 import {useMemo,useState} from 'react';
 import type {Drawing,Point} from '../model';
 import {candidates,minimumWidth,newTray,setTray,trayFor,trayKey,trayPoints,type RunId} from './trays';
@@ -19,7 +20,8 @@ function TrayForm({d,run,path,sourcePath,index,change,options,pick}:Props&{optio
   const [checked,check]=useState(()=>new Set(current?.members.map(trayKey)??[trayKey(run)]));
   const [error,fail]=useState('');
   const [seed]=useState(()=>current??newTray(d,path,index));
-  const min=minimumWidth(checked.size);
+  const earth=earthSlots(d,seed.id).length;
+  const min=minimumWidth(checked.size+2*Math.ceil(earth/2));
   const [width,setWidth]=useState(String(seed.widthMm));
   const available=options.filter(o=>{const owner=trayFor(d,o);return !owner||owner.id===current?.id;});
   const points=trayPoints(seed);
@@ -50,7 +52,8 @@ function TrayForm({d,run,path,sourcePath,index,change,options,pick}:Props&{optio
       if(change(next)){fail('');if(tray)choose(tray,active,next);}
     }catch(e){fail((e as Error).message);}
   }}>
-    <b>{current?'Shared tray':'New shared tray'} · {checked.size} cables</b>
+    <b>{current?'Shared tray':'New shared tray'} · {checked.size+earth} cables</b>
+    {!!earth&&<small>Includes {earth} earth section(s). Manage them under Earth section.</small>}
     {current&&<>
       <label>Tray section
         <select aria-label="Tray section" value={active} onChange={e=>choose(current,+e.target.value)}>

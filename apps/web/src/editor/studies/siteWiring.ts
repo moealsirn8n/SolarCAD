@@ -1,3 +1,7 @@
+import {cableInk,cableSpec} from '../electrical/cableSpecs';
+import {offsetPath} from '../../../../api/src/drawings/trayGeometry';
+import {earthPoints} from './earthPoints';
+import {earthFrames,earthSlots,earthLinks} from '../../../../api/src/drawings/passages';
 import {outputId} from '../../../../api/src/drawings/topology';
 import {cabinetPaths,cabinets} from '../../../../api/src/drawings/plan-geometry';
 import * as T from 'three';
@@ -9,12 +13,15 @@ import {dimensions,type CableTray,type Drawing,type Point,type Panel} from '../m
 import {cardLead} from '../electrical/inverterCard';
 import {routeFor} from '../electrical/cablePaths';
 import {poles,sockets,type Pole} from '../electrical/wiring';
+import {followWalls,followsDifferentDecks,compactPoints} from './wallRoutes';
+import {sleeveMesh} from './sleeveMesh';
+import {routePassages,type Crossing} from './passages';
 import {deckPoint} from './deckPoint';
 import {wireColor} from '../electrical/wireColors';
 
 const vec=(p:{x:number;y:number;z:number})=>new T.Vector3(p.x,p.y,p.z);
-type Shared={tray:CableTray;index:number;slot:number;center:T.Vector3[]};
-export type Run={shared?:Shared;syntheticEntry?:boolean;tray:boolean;plan:Point[];sections:T.Vector3[];points:T.Vector3[];color:string;id:string;pole:Pole;path:Point[];link?:{from:string;to:string}};
+type Shared={tray:CableTray;index:number;slot:number;center:T.Vector3[];legs:T.Vector3[][];stepped:boolean};
+export type Run={stripeColor?:string;openings?:Set<string>;sleeved?:Map<T.Vector3,number>;feed?:string;feedName?:string;legs?:T.Vector3[][];bundled?:Set<T.Vector3>;shared?:Shared;syntheticEntry?:boolean;tray:boolean;plan:Point[];sections:T.Vector3[];points:T.Vector3[];color:string;id:string;pole:Pole;path:Point[];link?:{from:string;to:string}};
 
 // Map the drawn terminal and nearby bends to the actual underside, including reversed rows.
 function underside(p:Panel,m:Module3D,q:Point){
@@ -42,7 +49,7 @@ export function routeLength(points:T.Vector3[]){
 
 // The editable sections correspond one-to-one to the plan. The physical
 // centreline also includes risers, tilt offsets and the cabinet termination.
-function trayRun(m:Scene,path:Point[],from:T.Vector3,to:T.Vector3,entry?:{tray:CableTray;slot:number}){
+function trayRun(m:Scene,path:Point[],from:T.Vector3,to:T.Vector3,entry?:{tray:CableTray;slot:number;earthIndex?:number}){
   const sections=path.map(p=>{
     const foot=deckPoint(p,m.solids);
     foot.z+=.055;
@@ -52,31 +59,60 @@ function trayRun(m:Scene,path:Point[],from:T.Vector3,to:T.Vector3,entry?:{tray:C
     return [end,new T.Vector3(end.x,end.y,foot.z),new T.Vector3(foot.x,end.y,foot.z)];
   }
   let shared:Shared|undefined;
-  const physical=[...sections];
+  const feet=[...sections];
   if(entry){
     const {tray,slot}=entry;
-    const index=laneStart(tray,slot,path);
+    const index=entry.earthIndex??laneStart(tray,slot,path);
     if(index>=0){
       const center=trayPoints(tray).map(p=>{
         const q=deckPoint(p,m.solids);
         q.z+=tray.baseCm/100+.023;
         return q;
       });
-      shared={tray,index,slot,center};
-      const reverse=tray.members[slot].reverse;
+      const legs=center.slice(1).map((q,k)=>followWalls(m.solids,center[k],q,tray.baseCm/100+.023));
+      shared={tray,index,slot,center,legs,stepped:legs.some(v=>v.length>2)};
       const elevated=center.map((_,k)=>{
         const q=sections[index+k].clone();
-        q.z=center[reverse?center.length-1-k:k].z;
+        q.z+=tray.baseCm/100+.023-.055;
         return q;
       });
       sections.splice(index,center.length,...elevated);
-      // A single riser at each end, never a drop at intermediate turns.
-      physical.splice(index+1,center.length-2,...elevated);
     }
   }
-  const points=[...riser(from,sections[0]),...physical,...riser(to,sections.at(-1)!).reverse()]
-    .filter((p,i,list)=>!i||p.distanceToSquared(list[i-1])>1e-14);
-  return {tray:true,sections,points,shared};
+  const physical:T.Vector3[]=[],legs:T.Vector3[][]=[];
+  const bundled=new Set<T.Vector3>();
+  for(let i=0;i<sections.length-1;i++){
+    const inside=shared&&i>=shared.index&&i<shared.index+shared.center.length-1;
+    const [a,b]=inside?[sections[i],sections[i+1]]:[feet[i],feet[i+1]];
+    const line=followWalls(m.solids,a,b,inside&&shared?shared.tray.baseCm/100+.023:.055);
+    if(inside)line.slice(1).forEach(v=>bundled.add(v));
+    legs.push(line);physical.push(...line);
+  }
+  const points=compactPoints([...riser(from,feet[0]),...physical,...riser(to,feet.at(-1)!).reverse()]);
+  return {tray:true,sections,points,shared,legs,bundled};
+}
+
+const cabinetPoint=(inv:Scene['inverters'][number],delta:T.Vector3)=>
+  vec(inv.center).add(delta.applyAxisAngle(new T.Vector3(0,0,1),inv.angle));
+
+// Project the terminal onto its own facade. The cable follows the roof to
+// the wall, runs vertically to the gland level and enters the underside.
+function facade(inv:Scene['inverters'][number],end:T.Vector3,source:Point){
+  const n=vec(inv.mount!.normal);
+  const at=end.clone().addScaledVector(n,-end.clone().sub(vec(inv.mount!.anchor)).dot(n));
+  const exterior=(source.x/100-at.x)*n.x+(-source.y/100-at.y)*n.y>0;
+  const inside=at.clone().addScaledVector(n,exterior ? .055 : -.015);
+  const edge=at.clone().addScaledVector(n,.055);
+  return {landing:{x:inside.x*100,y:-inside.y*100},edge};
+}
+function wallEnd(m:Scene,path:Point[],start:T.Vector3,end:T.Vector3,inv:Scene['inverters'][number],entry?:{tray:CableTray;slot:number;earthIndex?:number}){
+  const {landing,edge}=facade(inv,end,path.at(-1)!);
+  const foot=deckPoint(landing,m.solids);
+  foot.z+=.055;
+  const geometry=trayRun(m,[...path,landing],start,foot,entry);
+  const top=edge.clone();top.z=foot.z;
+  geometry.points=compactPoints([...geometry.points,top,edge,end]);
+  return geometry;
 }
 
 // An unmounted panel keeps its original direct lead and cabinet approach.
@@ -95,23 +131,63 @@ function cabinetTerminals(d:Drawing,m:Scene){
   }));
 }
 
+export function earthRuns(d:Drawing,m:Scene,scan?:Crossing[]){
+  const inv=m.inverters.find(v=>v.id===d.cableFit?.inverter);
+  if(!inv||!d.structures?.length)return [];
+  const frames=earthFrames(d);
+  const contacts=earthPoints(d,m,frames);
+  const anchors=contacts.map(q=>({x:q.x*100,y:-q.y*100}));
+  const terminal=cabinetPoint(inv,new T.Vector3(.37,-.215,.315));
+  const runs:Run[]=earthLinks(d).map(({feed,index:i})=>{
+    const a=anchors[i],b=anchors[i+1];
+    const end=contacts[i+1]??terminal;
+    const dest=b??{x:end.x*100,y:-end.y*100};
+    const route=d.cableFit?.routes?.find(r=>r.feed===feed);
+    const tray=d.cableTrays?.find(t=>t.id===route?.trayId);
+    const slot=tray?earthSlots(d,tray.id).findIndex(r=>r.feed===feed):0;
+    const offset=tray?((tray.members.length+1)/2+Math.floor(slot/2))*3*(slot%2?-1:1):0;
+    const lane=tray?offsetPath(trayPoints(tray),offset):[];
+    if(route?.reverse)lane.reverse();
+    const entry=tray?{tray,slot:tray.members.length+slot,earthIndex:1}:undefined;
+    const via=tray?lane:route?.points??((!b&&inv.mount)||dest.x===a.x||dest.y===a.y?[]:[{x:dest.x,y:a.y}]);
+    const path=[a,...via,dest];
+    const geometry=!b&&inv.mount?wallEnd(m,[a,...(tray||route?.points?via:[])],contacts[i],end,inv,entry):trayRun(m,path,contacts[i],end,entry);
+    return {...geometry,feed,feedName:'Earth · '+frames[i].name+' → '+(frames[i+1]?.name??'INV-'+(m.inverters.indexOf(inv)+1)),
+      id:feed,path,plan:path,pole:'positive',color:cableInk(d,'feed/'+feed,'#00bc62'),
+      stripeColor:(cableSpec(d,'feed/'+feed)?.color??'Green / yellow')==='Green / yellow'?'#ffea14':undefined};
+  });
+  return routePassages(d,m,runs,scan);
+}
+
 // Keep trunk runs out of the string bend picker. Each combined output is drawn once.
-function trunks(d:Drawing,m:Scene,only:string):Run[]{
+export function trunks(d:Drawing,m:Scene,only:string,scan?:Crossing[]):Run[]{
   const boxes=cabinetTerminals(d,m);
   const selected=d.strings.find(s=>s.id===only);
-  return cabinetPaths(d).flatMap(r=>{
+  const runs=cabinetPaths(d).flatMap(r=>{
     if(only&&(!selected||r.ac||outputId(selected,d.engineering)!==r.feed))return [];
     const inv=m.inverters.find(v=>v.id===r.inverter);
     const box=boxes.get(r.cabinet);
     if(!inv||!box)return [];
-    const end=vec(inv.center).add(new T.Vector3(r.ac?.34:-.34,0,.35));
+    const end=cabinetPoint(inv,new T.Vector3(r.ac?.34:-.34,0,.35));
     const path=r.points;
-    const geometry=trayRun(m,path,r.ac?end:box,r.ac?box:end);
-    return [{...geometry,id:r.feed,path,plan:path,pole:'positive' as const,color:r.ac?'#bd99ff':'#44dbc7'}];
+    const geometry=inv.mount?wallEnd(m,(r.ac?[...path].reverse():path).slice(0,-1),box,end,inv):trayRun(m,path,r.ac?end:box,r.ac?box:end);
+    if(inv.mount&&r.ac)geometry.points.reverse();
+    const key='feed/'+r.feed;
+    const split=!r.ac&&(cableSpec(d,key+'/positive')?.color||cableSpec(d,key+'/negative')?.color);
+    return [{...geometry,stripeColor:split?cableInk(d,key+'/negative','#101113'):undefined,feed:r.feed,feedName:r.label,id:r.feed,path,plan:path,pole:'positive' as const,color:r.ac?'#bd99ff':split?cableInk(d,key+'/positive','#ef4444'):'#44dbc7'}];
   });
+  return routePassages(d,m,runs,scan);
 }
 
-export function siteRuns(d:Drawing,m:Scene,only=''){
+export function discoverPassages(d:Drawing,m:Scene){
+  const choices:Crossing[]=[];
+  siteRuns(d,m,'',choices);
+  trunks(d,m,'',choices);
+  earthRuns(d,m,choices);
+  return [...new Map(choices.map(c=>[c.key,c])).values()];
+}
+
+export function siteRuns(d:Drawing,m:Scene,only='',scan?:Crossing[]){
   const boxes=cabinetTerminals(d,m);
   const panels=new Map(d.panels.map(p=>[p.id,p]));
   const faces=new Map(m.panels.map(p=>[p.id,p]));
@@ -129,9 +205,8 @@ export function siteRuns(d:Drawing,m:Scene,only=''){
       const from=on(a,route[0]),to=on(b,route.at(-1)!);
       const points=route.map((q,k)=>k===0?from:k===route.length-1?to:
         near(a,q)?on(a,q):near(b,q)?on(b,q):new T.Vector3(q.x/100,-q.y/100,(from.z+to.z)/2));
-      // Only crossings between two mounted frames use a tray. Preserve the
-      // existing underside path for every same-frame and free-panel jumper.
-      const crossing=a.structureId&&b.structureId&&a.structureId!==b.structureId;
+      // Preserve jumpers within a frame on one roof. Route level changes via the wall.
+      const crossing=(a.structureId&&b.structureId&&a.structureId!==b.structureId)||followsDifferentDecks(m.solids,route);
       const geometry=crossing?trayRun(m,route,from,to,shared.get(s.id+'/'+a.id)):{tray:false,sections:points,points};
       runs.push({...geometry,color,id:s.id,pole:'positive',plan:route,path:route,link:{from:a.id,to:b.id}});
     }
@@ -144,7 +219,7 @@ export function siteRuns(d:Drawing,m:Scene,only=''){
       const p=panels.get(s.panels[pole==='positive'?s.panels.length-1:0]);
       const route=cardLead(d,s,pole);
       if(!p||!route.length)continue;
-      const to=vec(inv.center).add(socketPosition(inputs.length,row,pole));
+      const to=cabinetPoint(inv,socketPosition(inputs.length,row,pole));
       const from=on(p,route[0]);
       const box=s.combiner&&boxes.get(s.combiner.id);
       if(box){
@@ -179,14 +254,30 @@ export function siteRuns(d:Drawing,m:Scene,only=''){
         path.push({x:path.at(-1)!.x,y},{x,y});
       }
       const end=entry??{x:path.at(-1)!.x,y:port.y};
-      const geometry=p.structureId?
+      if(inv.mount){
+        // Schematic port offsets belong to the 2D symbol. Keep all user bends.
+        const bends=custom?.length?[route[0],...custom]:[route[0]];
+        const {landing}=facade(inv,to,bends.at(-1)!);
+        const last=bends.at(-1)!;
+        const corner=Math.abs(inv.mount.normal.x)>.5?{x:last.x,y:landing.y}:{x:landing.x,y:last.y};
+        if(Math.hypot(corner.x-last.x,corner.y-last.y)>.01)bends.push(corner);
+        const geometry=wallEnd(m,bends,from,to,inv,shared.get(s.id+'/'+pole));
+        runs.push({...geometry,color,plan:route,path:[...bends,landing,port],id:s.id,pole,syntheticEntry:true});
+        continue;
+      }
+      const geometry=p.structureId||followsDifferentDecks(m.solids,[...path,{x:to.x*100,y:-to.y*100}])?
         trayRun(m,[...path,{x:end.x,y:-approach*100},{x:to.x*100,y:-approach*100},{x:to.x*100,y:-to.y*100}],from,to,shared.get(s.id+'/'+pole)):
         directLead(path,from,to,approach,inv.center.z+(pole==='positive'?.155:.095),p,faces.get(p.id)!);
       path.push(end,port);
       runs.push({...geometry,color,plan:route,path,id:s.id,pole,syntheticEntry:!!custom?.length&&!entry});
     }
   });
-  return runs;
+  for(const r of runs){
+    const key=r.id+'/'+(r.link?r.link.from+'/'+r.link.to:r.pole);
+    r.color=cableInk(d,key,r.color);
+    if(cableSpec(d,key)?.color==='Green / yellow')r.stripeColor='#ffea14';
+  }
+  return routePassages(d,m,runs,scan);
 }
 
 // Open steel channels. The base sits under the cable, with a raised lip on
@@ -210,9 +301,10 @@ function trayMesh(size:number){
   mesh.name='DC cable trays';
   mesh.frustumCulled=false;
   const matrix=new T.Matrix4(),across=new T.Vector3(),up=new T.Vector3();
-  function place(index:number,mid:T.Vector3,dir:T.Vector3,length:number,shared?:CableTray){
-    if(Math.abs(dir.z)>.999)across.set(1,0,0);
-    else across.set(-dir.y,dir.x,0).normalize();
+  function place(index:number,mid:T.Vector3,dir:T.Vector3,length:number,shared?:CableTray,wallAxis?:T.Vector3){
+    const bearing=wallAxis??dir;
+    across.set(-bearing.y,bearing.x,0).normalize();
+    if(!across.lengthSq())across.set(1,0,0);
     up.crossVectors(dir,across).normalize();
     const w=shared?shared.widthMm/88:1,h=shared?shared.heightMm/42:1;
     const origin=shared?mid.clone().addScaledVector(up,.023*(h-1)):mid;
@@ -222,8 +314,22 @@ function trayMesh(size:number){
   return {mesh,place};
 }
 
+// At a vertical leg, face the open channel out from the facade. Use the
+// adjoining roof run so the tray width continues around the corner.
+function wallBearing(leg:T.Vector3[],i:number,dir:T.Vector3){
+  if(Math.abs(dir.z)<.999)return;
+  const k=dir.z<0?i-1:i+1;
+  if(k>0&&k<leg.length)return leg[k].clone().sub(leg[k-1]);
+}
+
 // Share transform and colour buffers with the hidden-line pass. Tray wiring
 // behind a cabinet or module is dimmed more than the usual panel jumpers.
+function earthStripes(){
+  const geo=new T.CylinderGeometry(1,1,1,8,1,true);
+  const index=Array.from(geo.index!.array);
+  geo.setIndex(index.filter((_,i)=>Math.floor(i/6)%4<2));
+  return geo;
+}
 function wireLayer(group:T.Group,size:number,tray:boolean){
   function pair(geometry:T.BufferGeometry){
     const mesh=new T.InstancedMesh(geometry,new T.MeshBasicMaterial(),size);
@@ -241,6 +347,7 @@ function wireLayer(group:T.Group,size:number,tray:boolean){
     }};
   }
   const tubes=pair(new T.CylinderGeometry(1,1,1,8));
+  let stripe:ReturnType<typeof pair>|undefined;
   const joints=pair(new T.SphereGeometry(1,8,6));
   const channel=tray?trayMesh(size):undefined;
   let turns:ReturnType<typeof trayChannel>|undefined;
@@ -248,12 +355,17 @@ function wireLayer(group:T.Group,size:number,tray:boolean){
   const axis=new T.Vector3(0,1,0),rotation=new T.Quaternion(),matrix=new T.Matrix4();
   const radius=tray?.013:.019;
   return (runs:Run[])=>{
-    let lines=0,dots=0,channels=0;
+    let lines=0,dots=0,channels=0,bands=0;
     const built=new Set<string>();
-    for(const {points,color,shared,sections} of runs){
+    for(const {points,color,shared,bundled,sleeved,stripeColor} of runs){
       if(shared&&channel&&!built.has(shared.tray.id)){
         built.add(shared.tray.id);
-        if(shared.center.length>2){
+        if(shared.stepped){
+          for(const leg of shared.legs)for(let i=1;i<leg.length;i++){
+            const a=leg[i-1],b=leg[i],direction=b.clone().sub(a),length=direction.length();
+            if(length>1e-6)channel.place(channels++,a.clone().lerp(b,.5),direction.normalize(),length,shared.tray,wallBearing(leg,i,direction));
+          }
+        }else if(shared.center.length>2){
           // At most 100 trays with 61 sections each. Allocate on first use only.
           turns??=trayChannel(group,Math.min(size,6100));
           turns.sweep(shared.tray,shared.center);
@@ -263,11 +375,10 @@ function wireLayer(group:T.Group,size:number,tray:boolean){
           channel.place(channels++,a.clone().lerp(b,.5),direction.normalize(),length,shared.tray);
         }
       }
-      let bundledIndex=shared?.index??-1;
       const ink=new T.Color(color);
       for(const [i,b] of points.entries()){
         const end=!i||i===points.length-1;
-        const r=end?(tray?.025:.036):radius;
+        const r=sleeved?.get(b)??(end?(tray?.025:.036):radius);
         joints.mesh.setMatrixAt(dots,matrix.makeScale(r,r,r).setPosition(b));
         joints.mesh.setColorAt(dots++,ink);
         if(!i)continue;
@@ -275,17 +386,22 @@ function wireLayer(group:T.Group,size:number,tray:boolean){
         if(length<1e-5)continue;
         rotation.setFromUnitVectors(axis,delta.normalize());
         const mid=a.clone().lerp(b,.5);
-        const bundled=shared&&bundledIndex<shared.index+shared.center.length-1&&
-          a.distanceToSquared(sections[bundledIndex])<1e-12&&b.distanceToSquared(sections[bundledIndex+1])<1e-12;
-        if(bundled)bundledIndex++;
-        if(channel&&!bundled)channel.place(channels++,mid,delta,length);
-        tubes.mesh.setMatrixAt(lines,matrix.compose(mid,rotation,new T.Vector3(radius,length,radius)));
+        const size=sleeved?.get(b)??sleeved?.get(a)??radius;
+        if(channel&&!bundled?.has(b)&&!sleeved?.has(a)&&!sleeved?.has(b))channel.place(channels++,mid,delta,length,undefined,wallBearing(points,i,delta));
+        tubes.mesh.setMatrixAt(lines,matrix.compose(mid,rotation,new T.Vector3(size,length,size)));
         tubes.mesh.setColorAt(lines++,ink);
+        if(stripeColor){
+          stripe??=pair(earthStripes());
+          // Opposite stripes stay visible from either side.
+          const wide=size*1.06;
+          stripe.mesh.setMatrixAt(bands,matrix.compose(mid,rotation,new T.Vector3(wide,length,wide)));
+          stripe.mesh.setColorAt(bands++,new T.Color(stripeColor));
+        }
       }
     }
     if(channel){channel.mesh.count=channels;channel.mesh.instanceMatrix.needsUpdate=true;}
     turns?.finish();
-    tubes.update(lines);joints.update(dots);
+    stripe?.update(bands);tubes.update(lines);joints.update(dots);
   };
 }
 
@@ -299,7 +415,7 @@ export function siteWiring(d:Drawing,m:Scene,only=''){
     group.add(root);
     return (all:Run[])=>{
       const list=all.filter(r=>r.tray===tray);
-      const count=list.reduce((n,r)=>n+r.points.length,0);
+      const count=list.reduce((n,r)=>n+r.points.length+(r.shared?.stepped?r.shared.legs.reduce((s,leg)=>s+leg.length,0):0),0);
       // A live drag can add elbows or turn a link into a crossing.
       if(count>capacity){
         for(const mesh of root.children as T.Mesh<T.BufferGeometry,T.Material>[]){
@@ -314,9 +430,15 @@ export function siteWiring(d:Drawing,m:Scene,only=''){
     };
   }
   const links=layer(false),trays=layer(true);
-  links(runs);trays([...runs,...trunks(d,m,only)]);
+  const count=d.wallPassages?.filter(p=>p.sleeve).length??0;
+  const sleeves=count?sleeveMesh(group,count):undefined;
+  function render(next:Drawing,scene:Scene,list:Run[]){
+    const all=[...list,...trunks(next,scene,only),...earthRuns(next,scene)];
+    links(list);trays(all);sleeves?.(next,scene,all);
+  }
+  render(d,m,runs);
   return {runs,object:group,update(next:Drawing,scene:Scene){
     const preview=siteRuns(next,scene,only);
-    links(preview);trays([...preview,...trunks(next,scene,only)]);
+    render(next,scene,preview);
   }};
 }

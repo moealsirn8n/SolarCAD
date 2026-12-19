@@ -1,0 +1,20 @@
+.workbench .wall-pass{display:grid;gap:6px;margin:7px 0;padding:7px;background:#142539;border:1px solid #385373;border-radius:5px;color:#d9e9f7;min-width:0}
+.workbench .wall-pass form,.workbench .wall-pass label{display:grid;gap:4px;min-width:0;margin:0}
+.workbench .wall-pass button,.workbench .wall-pass select,.workbench .wall-pass input{box-sizing:border-box;min-width:0;width:100%;margin:0}
+.workbench .wall-pass fieldset{display:grid;grid-template-columns:1fr 1fr;min-width:0;gap:5px;padding:5px;border:1px solid #40617e;border-radius:4px;margin:0}
+.workbench .wall-pass small{font-size:11px;line-height:1.4;grid-column:1/-1;color:#b8d0e5}
+.workbench .wall-pass .pass-entry legend{color:#68e6cd}
+.workbench .wall-pass .pass-exit legend{color:#ffbf6a}
+.workbench .wall-pass [role=alert]{color:#ffa991}
+.workbench .wall-pass label.sleeve-check{display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;padding:5px 0}
+.workbench .wall-pass .sleeve-check input{width:15px;height:15px;flex:none;accent-color:#18b7a5}
+.workbench .wall-pass .sleeve-members,.workbench .wall-pass .sleeve-size strong{grid-column:1/-1}
+.sleeve-members{max-height:140px;overflow:auto}
+.workbench .wall-pass .sleeve-size{border-color:#39988f}
+.workbench .wall-pass form:not(:has(input[name=shared]:checked)) .sleeve-size{display:none}
+.wall-handles{touch-action:none;user-select:none;font:600 11px "Segoe UI",sans-serif}
+.wall-handles [role=button]{touch-action:none;pointer-events:all;cursor:grab}
+.wall-handles [role=button]:active{cursor:grabbing}
+.wall-handles [data-rise]{cursor:ns-resize}
+.wall-handles [role=button]:hover rect,.wall-handles [role=button]:focus rect{stroke:white;stroke-width:2}
+.wall-handles text{fill:#f6fbff;pointer-events:none}

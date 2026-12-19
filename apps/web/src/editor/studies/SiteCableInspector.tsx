@@ -3,14 +3,15 @@ import {longestSection} from '../electrical/cablePaths';
 import {TrayEditor} from '../electrical/TrayEditor';
 import {CableSection} from '../electrical/CableSection';
 import {CableSpacing} from '../electrical/CableSpacing';
+import PassageControls from './PassageControls';
 import {RouteLengths} from './RouteLengths';
 import {siteRuns} from './siteWiring';
 import {matches,span,editPath,routeDrawing} from './cableDrag';
 import type {DragProps} from './dragSite';
 
-type Props=Pick<DragProps,'drawing'|'model'|'circuit'|'choice'|'pick'|'change'|'spacing'|'message'>;
+type Props=Pick<DragProps,'drawing'|'model'|'circuit'|'choice'|'pick'|'change'|'spacing'|'message'>&{passage:string;editPassage:(key:string)=>void};
 
-export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,change,spacing,message}:Props){
+export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,change,spacing,message,passage,editPassage}:Props){
   const all=useMemo(()=>siteRuns(d,model),[d,model]);
   const runs=circuit?all.filter(r=>r.id===circuit):all;
   const names=new Map(d.strings.map(s=>[s.id,s.name]));
@@ -38,11 +39,12 @@ export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,
       <option value={-1}>Pick any cable on site</option>
       {runs.map((r,i)=><option key={i} value={i}>{labels.get(r)}</option>)}
     </select></label>
+    <PassageControls spatial d={d} active={passage} select={editPassage} current={choice} only={circuit} change={change}/>
     {run&&choice&&<>
       <label className="sun-check"><input type="checkbox" checked={!!choice.pinned} onChange={e=>pick({...choice,pinned:e.target.checked})}/>Only pick this cable</label>
       {connection&&<small>{connection.inverter?'INV-'+(1+d.inverters.findIndex(v=>v.id===connection.inverter))+' · MPPT '+connection.mppt+' · Port '+(connection.port??1):'Unassigned string'}</small>}
       <small>{run.link?(run.tray?'Cable tray · Between structures':'Panel link · Under modules'):run.tray?'Cable tray · To inverter':'Direct inverter lead'}</small>
-      <RouteLengths run={run} runs={all} index={index}/>
+      <RouteLengths slack={d.installationSlack?.dc} run={run} runs={all} index={index}/>
       {run.tray&&<TrayEditor d={d} run={{stringId:run.id,pole:run.pole,...run.link}} path={span(run)} sourcePath={editPath(run,index)} index={index} change={change}
         pick={i=>select(slot,i)}/>}
       {!run.shared&&<CableSection plan={run.plan} limit={run.link?32:64} key={slot} path={editPath(run,index)} visible={span(run)} count={count} spacing={spacing.cm}

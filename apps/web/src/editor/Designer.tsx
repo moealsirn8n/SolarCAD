@@ -13,6 +13,11 @@ import {Exports} from './exports/Exports';
 import {Reviews} from './revisions/Reviews';
 import {useEditing} from './cad/useEditing';
 import {useStudy} from './studies/useStudy';
+import {specKeys,earthLinks,earthIssue,passageIssue,passageOwners} from '../../../api/src/drawings/passages';
+import {siteSolids} from '../../../api/src/drawings/solar';
+import {cabinetPaths as passageFeeds} from '../../../api/src/drawings/plan-geometry';
+import {buildingIssue} from '../../../api/src/drawings/geometry';
+import {WallMountEditor,anchoredDrawing} from './studies/WallMount';
 import {SolarStudy} from './studies/SolarStudy';
 import { SingleLine } from './sld/SingleLine';
 import { reconcile } from '../../../api/src/drawings/sheet';
@@ -264,6 +269,11 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   }
   function change(next:Drawing,restoring=false) {
     if(readOnly||next===drawing)return false;
+    if(!restoring&&(next.roof!==drawing.roof||next.inverters!==drawing.inverters)){
+      const issue=buildingIssue(next.roof);
+      if(issue){setMessage(issue);return false;}
+      try{next=anchoredDrawing(drawing,next);}catch(e){setMessage((e as Error).message);return false;}
+    }
     if(!restoring&&movesFixedFrame(drawing,next)){setMessage('Unlock the structure position before moving it.');return false;}
     if(editing.other&&!dirty&&!restoring){setMessage(editing.other+' is editing. Save as a copy to work independently.');return false;}
     if(recovery.pending&&!restoring)return false;
@@ -280,6 +290,30 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       if(next.engineering&&next.engineering.revision===drawing.engineering?.revision&&
          (drawing.ratings!==next.ratings||drawing.climate!==next.climate||next.engineering.routes.length!==drawing.engineering.routes.length||next.engineering.trackers.length!==drawing.engineering.trackers.length))
         next={...next,engineering:{...next.engineering,revision:next.engineering.revision+1}};
+    }
+    if(!restoring&&next.cableFit?.anchors?.length){
+      const frames=new Set(next.structures?.map(s=>s.id));
+      const anchors=next.cableFit.anchors.filter(a=>frames.has(a.structure));
+      if(anchors.length!==next.cableFit.anchors.length)next={...next,cableFit:{...next.cableFit,anchors}};
+    }
+    if(!restoring&&next.cableFit?.routes?.length){
+      const feeds=new Set(earthLinks(next).map(l=>l.feed));
+      const routes=next.cableFit.routes.filter(r=>feeds.has(r.feed)&&(!r.trayId||next.cableTrays?.some(t=>t.id===r.trayId)));
+      if(routes.length!==next.cableFit.routes.length)next={...next,cableFit:{...next.cableFit,routes}};
+      const issue=earthIssue(next);
+      if(issue){setMessage(issue);return false;}
+    }
+    if(!restoring&&next.cableSpecs?.length){
+      const valid=specKeys(next,passageFeeds(next).map(c=>c.feed));
+      const specs=next.cableSpecs.filter(s=>valid.has(s.key));
+      if(specs.length!==next.cableSpecs.length)next={...next,cableSpecs:specs.length?specs:undefined};
+    }
+    if(!restoring&&next.wallPassages?.length){
+      const owners=passageOwners(next,passageFeeds(next).map(c=>c.feed)),solids=siteSolids(next.roof);
+      const passes=next.wallPassages.filter(p=>owners.has(p.owner)&&solids.some(s=>s.id===p.wallId));
+      const problem=passageIssue(passes,solids,owners);
+      if(problem){setMessage(problem);return false;}
+      if(passes.length!==next.wallPassages.length)next={...next,wallPassages:passes.length?passes:undefined};
     }
     if(!restoring)next=recordEdit(drawing,capturePanels(drawing,next));
     if(!restoring&&next.dimensions?.some(m=>m.lockedCm!=null)){
@@ -877,6 +911,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     </>}
     <label>Drawing name<input key={drawing.name} defaultValue={drawing.name} maxLength={80} onBlur={e=>{const name=e.target.value.trim();if(name&&name!==drawing.name)change({...drawing,name});else e.target.value=drawing.name;}}/></label>
     <Inspector d={drawing} ids={selected}/>
+    {inverter&&<WallMountEditor id={inverter.id} d={drawing} change={change} disabled={readOnly||!!inverter.locked}/>}
     <InverterInspector d={drawing} ids={selected} report={report} select={ids=>{select(ids);setActive('');setDisplay('physical');}} focus={inspectString} configure={openEngineering}/>
     <h3>Selection</h3><p>{selected.length?selected.length+' selected':'Select equipment on the plan or in the explorer.'}</p>
     {panels[0]?.variant&&<p>{panels[0].variant.label} · {panels[0].variant.watts} W · R{panels[0].variant.version}</p>}

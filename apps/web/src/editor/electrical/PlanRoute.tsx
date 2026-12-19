@@ -9,6 +9,7 @@ import {longestSection,routeFor} from './cablePaths';
 import {lead,poles,type Pole} from './wiring';
 import type {Wiring} from './useWiring';
 
+const PassageControls=lazy(()=>import('../studies/PassageControls'));
 const PlanLengths=lazy(()=>import('../studies/RouteLengths'));
 
 type Route={key:string;name:string;pole:Pole;path:ReturnType<typeof lead>;from?:string;to?:string};
@@ -36,7 +37,8 @@ export function PlanRoute({drawing:d,wire:w,compact=false}:{drawing:Drawing;wire
   const s=w.current;
   const part=w.cablePart;
   const all=useMemo(()=>s?routes(d,compact,s.id,!!w.link):[],[d,compact,s,w.link]);
-  if(!s)return null;
+  if(!s)return <Suspense fallback={null}><PassageControls d={d} active={w.passage} select={w.editPassage}
+    change={w.commit}/></Suspense>;
   const options=all.filter(r=>r.key.startsWith(s.id+'/'));
   const pick=w.section?.id===s.id?w.section:undefined;
   const pole=part==='positive'||part==='negative'?part:part==='all'&&!pick?.from?pick?.pole:undefined;
@@ -58,6 +60,8 @@ export function PlanRoute({drawing:d,wire:w,compact=false}:{drawing:Drawing;wire
         {options.map(r=><option key={r.key} value={r.key}>{r.name}</option>)}
       </select>
     </label>}
+    <Suspense fallback={null}><PassageControls d={d} active={w.passage} select={w.editPassage}
+      change={w.commit} current={{id:s.id,pole:route?.pole,from:route?.from}}/></Suspense>
     {route&&<Suspense fallback={null}><PlanLengths d={d} id={s.id} pole={route.pole} from={route.from}/></Suspense>}
     {route&&<TrayEditor d={d} run={{stringId:s.id,pole:route.pole,from:route.from,to:route.to}} path={route.path} index={index} change={w.commit}
       pick={i=>w.selectSection({id:s.id,pole:route.pole,from:route.from,index:i,pinned:true})}/>}

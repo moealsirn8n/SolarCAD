@@ -1355,6 +1355,67 @@ export interface components {
             };
         };
         Drawing: {
+            cableSpecs?: {
+                key: string;
+                area?: number;
+                od?: number;
+                color?: string;
+            }[];
+            installationSlack?: {
+                dc: number;
+                earth: number;
+            };
+            cableFit?: {
+                anchors?: {
+                    /** Format: uuid */
+                    structure: string;
+                    u: number;
+                    v: number;
+                }[];
+                order?: string[];
+                routes?: {
+                    feed: string;
+                    points?: {
+                        x: number;
+                        y: number;
+                    }[];
+                    /** Format: uuid */
+                    trayId?: string;
+                    reverse?: boolean;
+                }[];
+                area: 4 | 6;
+                earthArea: 4 | 6;
+                od4: number;
+                od6: number;
+                earthOD: number;
+                wall: number;
+                gap: number;
+                fill: number;
+                /** Format: uuid */
+                inverter?: string;
+            };
+            wallPassages?: {
+                owner: string;
+                wallId: string | "deck";
+                sleeve?: {
+                    /** Format: uuid */
+                    id: string;
+                    holeMm: number;
+                    sleeveMm: number;
+                    reverse: boolean;
+                };
+                occurrence: number;
+                entry: {
+                    edge: number;
+                    alongM: number;
+                    heightM: number;
+                };
+                exit: {
+                    edge: number;
+                    alongM: number;
+                    heightM: number;
+                };
+            }[];
             roofPlan?: {
                 /** Format: base64 */
                 png?: string;
@@ -1736,6 +1797,7 @@ export interface components {
             roof: {
                 buildingHeightM?: number;
                 regions?: {
+                    detached?: boolean;
                     /** Format: uuid */
                     id: string;
                     name: string;
@@ -1839,6 +1901,12 @@ export interface components {
                 x: number;
                 y: number;
                 locked?: boolean;
+                wallMount?: {
+                    wallId: string | "deck";
+                    edge: number;
+                    alongM: number;
+                    heightM: number;
+                };
             }[];
             strings: {
                 /** Format: uuid */

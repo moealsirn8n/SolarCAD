@@ -18,7 +18,7 @@ import {expand,mergeSelection} from '../cad/cad';
 import {dragSite,type DragProps} from './dragSite';
 import {buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
 function cellTexture(){
@@ -125,7 +125,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
       box.expandByPoint(deckPoint({x:b.x+b.w,y:b.y+b.h},m.solids).add(new T.Vector3(0,0,1.25)));
     }
     const grade=m.solids[0].base;
-    if(d.roof.buildingHeightM!=null)box.min.z=grade;
+    if(d.roof.buildingHeightM!=null||d.roof.regions?.some(f=>f.detached)||d.inverters.length)box.min.z=grade;
     center=box.getCenter(new T.Vector3());
     radius=Math.max(1,box.getSize(new T.Vector3()).length()/2);
     const grid=new T.GridHelper(Math.ceil(radius*8),Math.min(160,Math.ceil(radius*8)),0x526f84,0x314355);
@@ -149,14 +149,25 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     }
     // Cabinet symbols are visual equipment, separate from the beam-shade geometry.
     const custom=modelsFor(d,group);
+    const up=new T.Vector3(0,0,1);
     for(const cabinet of m.inverters){
       function block(x:number,y:number,z:number,w:number,depth:number,h:number,color:string){
         const mesh=new T.Mesh(new T.BoxGeometry(w,depth,h),material(color));
-        mesh.position.copy(vec(cabinet.center)).add(new T.Vector3(x,y,z));
+        mesh.rotation.z=cabinet.angle;
+        mesh.position.copy(vec(cabinet.center)).add(new T.Vector3(x,y,z).applyAxisAngle(up,cabinet.angle));
         mesh.userData={id:cabinet.id,color};mesh.receiveShadow=true;group.add(mesh);
       }
-      for(const x of [-.28,.28])block(x,0,.32,.06,.14,.72,'#516473');
-      if(!custom(cabinet.id,vec(cabinet.center),.38)){
+      if(cabinet.mount){
+        for(const z of [.54,1.04])block(0,.203,z,.74,.09,.075,'#53687d');
+      }else{
+        for(const x of [-.28,.28]){
+          const foot=deckPoint({x:(cabinet.center.x+x)*100,y:-cabinet.center.y*100},m.solids);
+          const bottom=Math.min(foot.z-cabinet.center.z,0);
+          block(x,0,bottom+.022,.16,.23,.044,'#657a8c');
+          block(x,0,(bottom+.49)/2,.065,.14,.49-bottom,'#516473');
+        }
+      }
+      if(!custom(cabinet.id,vec(cabinet.center),.38,cabinet.angle)){
       block(0,0,.79,.86,.38,.82,'#31465a');
       block(0,-.04,.83,.8,.37,.72,'#d9e5ef');
       block(0,-.234,.93,.38,.025,.16,'#162e43');
@@ -164,6 +175,10 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
       for(let i=0;i<4;i++){
         block(0,-.236,.57+i*.045,.53,.016,.014,'#587489');
       }
+      }
+      if(d.cableFit?.inverter===cabinet.id){
+        block(.37,-.215,.37,.085,.095,.12,'#00b45b');
+        block(.37,-.215,.37,.088,.098,.042,'#ffea14');
       }
       const count=sockets(d,cabinet.id).length;
       for(let i=0;i<count;i++)for(const pole of poles){
@@ -408,7 +423,10 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     draw();
   }
   let lastClip='',section:ReturnType<typeof cutSurface>|undefined;
-  return {load,view,height,grab:drag.begin,paint(p:Props){
+  return {load,view,height,grab:drag.begin,previewPassage(d:Drawing){
+    cables.update(d,model);
+    renderer.render(scene,camera);
+  },paint(p:Props){
     if(lens.busy())return;
     const {walk,eye,cut,annual}=p.studio;
     const tint=annual.tint;
@@ -492,7 +510,8 @@ export default function ThreeSite(props:Props){
   useEffect(()=>engine.current?.paint(props),[props]);
   return <div ref={ref} className={'sun-stage'+(props.boxSelect||props.editCables?' selecting':'')}>
     {props.quick&&<div className="cad-quick" hidden role="group" aria-label="3D selection properties">{props.quick}</div>}
-    <SiteDimensions ref={overlay} selected={props.selected} model={props.model} readOnly={props.readOnly}
+    <SiteDimensions passage={props.editCables&&props.wiring&&!props.readOnly?props.passage:''}
+      previewPassage={d=>engine.current?.previewPassage(d)} ref={overlay} selected={props.selected} model={props.model} readOnly={props.readOnly}
       hidden={props.editCables||props.boxSelect||props.studio.walk||props.studio.busy||!!props.studio.annual.kind||props.studio.cut.axis!=='None'} change={props.change} start={(e,grip)=>engine.current?.grab(e,grip)}/>
     {failed&&<p role="alert">WebGL 2 unavailable. Enable hardware acceleration to view 3D. Analysis remains available.</p>}</div>;
 }

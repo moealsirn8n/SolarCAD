@@ -24,7 +24,7 @@ export function grid(d:Drawing,o:Options,area:Box,fill:boolean,region?:string){
     if(r*cols+c>=maxChecks)return slots;
     const x=area.x+c*dx,y=area.y+r*dy;
     const rect={x,y,w,h};
-    const invalid=!!placementIssue(d.roof,rect)||!!(face&&placementIssue({...d.roof,boundary:face.points,setback:face.margin},rect))||
+    const invalid=!!placementIssue(d.roof,rect)||!!(face&&placementIssue({...d.roof,boundary:face.points,setback:face.margin},rect,true))||
       occupied.some(rect,p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
     if(!fill||!invalid)slots.push({...rect,invalid,landscape:o.landscape,flipped:o.flipped!==(o.alternate&&r%2===1)});
     if(slots.length>panelLimit) return slots;
@@ -54,7 +54,7 @@ export function previewGrid(d:Drawing,o:Options,area:Box,fill:boolean,region:str
   const current=grid(d,o,area,fill,region);
   const fits=current.filter(p=>!p.invalid).length;
   const original={slots:current,fits,roof:d.roof,issue:''};
-  if(d.roofPlan||!expand||fill||region||fits===current.length||current.length>panelLimit||!roofBox(d.roof).rectangle)return original;
+  if(d.roofPlan||d.roof.regions?.some(f=>f.detached)||!expand||fill||region||fits===current.length||current.length>panelLimit||!roofBox(d.roof).rectangle)return original;
   const last=current.at(-1);
   if(!last)return original;
   try{

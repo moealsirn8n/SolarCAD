@@ -1,3 +1,4 @@
+import {cableInk,cableSpec} from './cableSpecs';
 import {useEffect,useRef,type PointerEvent} from 'react';
 import {cabinets,cabinetPort,type CabinetRun} from '../../../../api/src/drawings/plan-geometry';
 import type {Drawing,Point} from '../model';
@@ -40,13 +41,16 @@ export function CabinetLayer({c,scene,preview,pixel,step,enabled,wiring}:Props){
     else preview(next);
   }
   function draw(r:CabinetRun){
-    const color=r.ac?'#bd99ff':'#44dbc7';
+    const key='feed/'+r.feed;
+    const split=!r.ac&&(cableSpec(scene,key+'/positive')?.color||cableSpec(scene,key+'/negative')?.color);
+    const color=r.ac?'#bd99ff':split?cableInk(scene,key+'/positive','#ef4444'):'#44dbc7';
     const active=r.cabinet===c.id;
     const path=r.points.map(p=>p.x+','+p.y).join(' ');
     return <g key={r.feed} aria-label={r.label} data-cabinet-run={r.feed}>
       <title>{r.label} · {r.metres.toFixed(2)} m in plan</title>
       <polyline points={path} fill="none" stroke="#111e2a" strokeWidth={6*pixel} strokeLinejoin="round"/>
       <polyline points={path} fill="none" stroke={color} strokeWidth={(active?3:2)*pixel} strokeLinejoin="round"/>
+      {split&&<polyline points={path} fill="none" stroke={cableInk(scene,key+'/negative','#101113')} strokeDasharray="7 7" strokeWidth={(active?3:2)*pixel}/>}
       {r.points.slice(1).map((b,i)=>{
         const a=r.points[i];
         return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={12*pixel}

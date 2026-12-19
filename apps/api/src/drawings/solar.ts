@@ -1,3 +1,4 @@
+import {mainOutline,type Roof,type WallMount} from './geometry';
 import {mountHeight} from './mounting';
 import {moduleAngles} from './inclination';
 import {SpatialIndex} from './spatial';
@@ -58,32 +59,75 @@ export function inside(p:V,poly:V[]){
 export type Solid={id:string;name:string;kind:string;top:V[];base:number;normal:V;tilt:number;azimuth:number};
 export type Module3D=Solid&{table?:{x:number;y:number;w:number;h:number;clearance:number};watts:number;mount?:string;surface?:string;feet:V[];center:V;inverter:string|null};
 type Input=Pick<Doc,'roof'|'structures'|'panels'|'strings'|'inverters'|'ratings'>;
-export function buildScene(d:Input){
-  const {roof}=d,north=roof.north??0;
-  const outline=(roof.boundary??[{x:0,y:0},{x:roof.width,y:0},{x:roof.width,y:roof.height},{x:0,y:roof.height}]).map(planar);
-  const deck:Solid={id:'deck',name:'Roof deck',kind:'Deck',base:-(roof.buildingHeightM??.45),top:outline,normal:v(0,0,1),tilt:0,azimuth:180};
-  const solids=[deck];
-  const faces=(roof.regions??[]).filter(a=>a.kind==='Roof face').map(r=>{
-    const axis=heading(r.azimuth+north),points=r.points.map(planar),low=Math.max(...points.map(p=>dot(axis,p)));
-    const slope=tan(r.tilt*rad);
-    const at=(p:V)=>r.height/100+(low-dot(axis,p))*slope;
-    const face={id:r.id,kind:r.kind,name:r.name,tilt:r.tilt,azimuth:r.azimuth,base:0,normal:normal(r.tilt,r.azimuth+north),
-      top:points.map(p=>({...p,z:at(p)}))};
-    solids.push(face);
-    return {...face,at};
+// Scene Z is relative to the main roof. Grade is shared by every building.
+export function planeHeight(s:Solid,p:Pick<V,'x'|'y'>){
+  const a=s.top[0],n=s.normal;
+  return a.z-((p.x-a.x)*n.x+(p.y-a.y)*n.y)/n.z;
+}
+export function onSurface(p:V,poly:V[]){
+  return inside(p,poly)||poly.some((a,i)=>{
+    const b=poly[(i+1)%poly.length],x=p.x-a.x,y=p.y-a.y;
+    return Math.abs(x*(b.y-a.y)-y*(b.x-a.x))<1e-8&&x*(p.x-b.x)+y*(p.y-b.y)<=1e-9;
   });
-  function surface(p:V){
-    let z=0,face:typeof faces[number]|undefined;
-    for(const f of faces)if(inside(p,f.top)&&f.at(p)>=z){face=f;z=f.at(p);}
-    return {z,face};
+}
+export function roofAt(solids:Solid[],p:V){
+  let z=solids[0].base,face:Solid|undefined;
+  for(const s of solids){
+    if(s.kind!=='Deck'&&s.kind!=='Roof face'||!onSurface(p,s.top))continue;
+    const h=planeHeight(s,p);
+    if(h>=z){face=s;z=h;}
+  }
+  return {z,face};
+}
+export function siteSolids(roof:Roof){
+  const north=roof.north??0,grade=-(roof.buildingHeightM??.45);
+  const solids:Solid[]=[{id:'deck',name:'Main building',kind:'Deck',base:grade,top:mainOutline(roof).map(planar),normal:v(0,0,1),tilt:0,azimuth:180}];
+  for(const r of roof.regions??[]){
+    if(r.kind!=='Roof face')continue;
+    const axis=heading(r.azimuth+north),points=r.points.map(planar),low=Math.max(...points.map(p=>dot(axis,p)));
+    const base=r.detached?grade:0;
+    solids.push({id:r.id,kind:r.kind,name:r.name,tilt:r.tilt,azimuth:r.azimuth,base,normal:normal(r.tilt,r.azimuth+north),
+      top:points.map(p=>({...p,z:base+r.height/100+(low-dot(axis,p))*tan(r.tilt*rad)}))});
   }
   for(const r of roof.regions??[]){
     if(r.kind==='Roof face')continue;
-    const points=r.points.map(planar),base=Math.max(...points.map(p=>surface(p).z));
+    const points=r.points.map(planar),base=Math.max(...points.map(p=>roofAt(solids,p).z));
     const physical=r.kind==='Obstacle'||r.kind==='Parapet';
     solids.push({id:r.id,name:r.name,kind:r.kind,normal:v(0,0,1),base,tilt:0,azimuth:0,
-      top:points.map(p=>({...p,z:physical?base+r.height/100:surface(p).z+.012}))});
+      top:points.map(p=>({...p,z:physical?base+r.height/100:roofAt(solids,p).z+.012}))});
   }
+  return solids;
+}
+
+export function wallEdges(s:Solid){
+  const points=s.top;
+  const sign=points.reduce((sum,a,i)=>{const b=points[(i+1)%points.length];return sum+a.x*b.y-a.y*b.x;},0)>0?1:-1;
+  return points.map((a,edge)=>{
+    const b=points[(edge+1)%points.length],dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+    const normal=v(sign*dy/length,-sign*dx/length,0);
+    const direction=Math.abs(normal.x)>Math.abs(normal.y)?normal.x>0?'Right':'Left':normal.y>0?'Top':'Bottom';
+    return {a,b,edge,length,normal,direction};
+  });
+}
+// Anchor a cabinet by its bottom edge, relative to the exposed base of its wall.
+// Keep the complete case within both ends of the wall and below a sloping eave.
+export function locateMount(solids:Solid[],mount:WallMount){
+  const wall=solids.find(s=>s.id===mount.wallId&&['Deck','Roof face','Parapet'].includes(s.kind));
+  if(!wall)return;
+  const edge=wallEdges(wall)[mount.edge];
+  if(!edge||mount.alongM<.45||mount.alongM>edge.length-.45+1e-7)return;
+  const {a,b,length,normal}=edge;
+  const at=(offset:number)=>add(a,mul(sub(b,a),(mount.alongM+offset)/length));
+  const anchor=at(0),point=add(anchor,mul(normal,.235));
+  const base=Math.max(wall.base,...[-.43,0,.43].map(t=>roofAt(solids,add(at(t),mul(normal,.235))).z));
+  const maxHeight=Math.min(at(-.43).z,at(.43).z)-base-.82;
+  const center={...point,z:base+mount.heightM-.38};
+  return {center,base,maxHeight,normal,angle:Math.atan2(normal.x,-normal.y),anchor,
+    x:Math.round((center.x-.5)*1e6)/1e4,y:Math.round((-center.y-.48)*1e6)/1e4};
+}
+export function buildScene(d:Input){
+  const {roof}=d,north=roof.north??0,solids=siteSolids(roof);
+  const surface=(p:V)=>roofAt(solids,p);
   const wired=new Map(d.strings.flatMap(s=>s.panels.map(id=>[id,s.inverter] as const)));
   const frames=new Map(d.structures?.map(s=>[s.id,s]));
   const tables=new Map<string,{origin:V;lift:number}>();
@@ -93,7 +137,7 @@ export function buildScene(d:Input){
     const center=add(planar(p),v(a,-b,0));
     const frame=frames.get(p.structureId??'');
     const original=surface(center);
-    const {tilt,azimuth}=moduleAngles(p,frame??original.face);
+    const {tilt,azimuth}=moduleAngles(p,frame??(original.face?.kind==='Roof face'?original.face:undefined));
     const axis=heading(azimuth+north);
     const clearance=mountHeight(frame?.kind,frame?.clearanceCm)/100;
     // Rotate all distances, including gaps, around one frame axis. Keep the
@@ -113,14 +157,14 @@ export function buildScene(d:Input){
       const q=dot(c,axis);
       return add(center,add(c,add(mul(axis,q*(cos(tilt*rad)-1)),v(0,0,-q*sin(tilt*rad)))));
     });
-    const feet=corners.map(c=>({...c,z:shared?surface(c).z:Math.max(0,face?.at(c)??0)}));
+    const feet=corners.map(c=>({...c,z:shared?surface(c).z:face?planeHeight(face,c):solids[0].base}));
     const lift=Math.max(...corners.map((p,i)=>feet[i].z-p.z))+clearance;
     if(shared)shared.lift=Math.max(shared.lift,lift);
     else center.z=lift;
     const top=shared?corners:corners.map(c=>({...c,z:c.z+center.z}));
     return {id:p.id,kind:'Module',name:'Module '+(i+1),tilt,azimuth,normal:normal(tilt,azimuth+north),top,feet,base:0,center,
       ...(shared&&{table:{x:p.x/100,y:p.y/100,w:2*a,h:2*b,clearance}}),
-      watts:p.variant?.watts??d.ratings?.watts??500,mount:frame?.id,surface:face?.id,inverter:wired.get(p.id)??null};
+      watts:p.variant?.watts??d.ratings?.watts??500,mount:frame?.id,surface:face?.kind==='Roof face'?face.id:undefined,inverter:wired.get(p.id)??null};
   });
   // One vertical translation puts the lowest corner above the supporting roof
   // while retaining a common plane across every row, even on a sloping deck.
@@ -131,7 +175,9 @@ export function buildScene(d:Input){
   }
   const inverters=d.inverters.map((inv,i)=>{
     const p=add(planar(inv),v(.5,-.48,0));
-    return {id:inv.id,name:'INV-'+(i+1),center:{...p,z:surface(p).z},connected:d.strings.some(s=>s.inverter===inv.id)};
+    const mount=inv.wallMount&&locateMount(solids,inv.wallMount);
+    const angle=mount?.angle??0;
+    return {id:inv.id,name:'INV-'+(i+1),mount,angle,center:mount?.center??{...p,z:surface(p).z},connected:d.strings.some(s=>s.inverter===inv.id)};
   });
   return {north,solids,panels,inverters};
 }
@@ -155,7 +201,7 @@ export function shade(scene:Scene,sun:V,obstacles=true,samples=3){
     casters.push({id,poly,n,k,d:dot(n,points[0]),l:Math.min(...x),r:Math.max(...x),t:Math.min(...y),b:Math.max(...y)});
   }
   for(const o of scene.solids){
-    if(o.kind!=='Roof face'&&!(obstacles&&['Obstacle','Parapet'].includes(o.kind)))continue;
+    if(o.kind!=='Roof face'&&!(o.kind==='Deck'&&scene.solids.some(f=>f.kind==='Roof face'&&f.base<0))&&!(obstacles&&['Obstacle','Parapet'].includes(o.kind)))continue;
     cast(o.id,o.top,o.normal);
     for(const s of sides(o))cast(o.id,s.points,s.n);
   }

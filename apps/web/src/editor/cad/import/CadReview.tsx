@@ -5,7 +5,7 @@ import {distance,metres,traceRoof} from '../planCalibration';
 import {LayerSettings,Linework} from './PlanLayers';
 import {bounds,units,type Path,type Sheet,type Role} from './cadModel';
 import {categories} from './recognition';
-import type {PlanLayer,Region} from '../../../../../api/src/drawings/geometry';
+import {footprintsOverlap,mainOutline,type PlanLayer,type Region} from '../../../../../api/src/drawings/geometry';
 
 type Props={file?:File;drawing:Drawing;close:()=>void;apply:(drawing:Drawing)=>boolean};
 function Coordinate({value,update}:{value:number;update:(n:number)=>void}){
@@ -109,6 +109,7 @@ function Editor({drawing:d,file,initial,apply,close}:Props&{initial:Sheet}){
         width:site.width,height:site.height,reference:site.width,expected:site.height,measured:site.height};
       const regions:Region[]=background?[]:features.map((p,i)=>({
         id:uid(),name:(p.role+' '+(i+1)+' · '+p.layer).slice(0,60),height:p.height,tilt:0,azimuth:180,margin:0,
+        detached:p.role==='Roof'&&!footprintsOverlap(mainOutline(site),p.points.map(norm))||undefined,
         kind:p.role==='Wall'?'Parapet':p.role==='Roof'?'Roof face':'Obstacle',points:p.points.map(norm)
       }));
       if(!apply(setFeatures({...d,roof:site,roofPlan},regions)))fail('Check the edit lock and try again.');
@@ -156,7 +157,7 @@ function Editor({drawing:d,file,initial,apply,close}:Props&{initial:Sheet}){
           {choices.filter((_,i)=>paths[i].closed&&paths[i].role==='Roof')}
         </select></label>}
         {background?<small>Only the linework will change. Use the offsets to align it with your current roof.</small>:valid?<div className="rp-result"><b>{metres(shape.width)} × {metres(shape.height)}</b>
-          {features.length+' site features · additional roofs become roof faces'}</div>:
+          {features.length+' site features · separate roofs use heights above ground'}</div>:
           <small className="rp-warning">Check units and assign Roof to a closed outline with 3–60 corners, up to 100 m.</small>}
         {background&&<div className="rp-pair">{(['x','y'] as const).map(k=><label key={k}>Offset {k} (cm)<Coordinate value={offset[k]} update={n=>{shift({...offset,[k]:n});changed();}}/></label>)}</div>}
       </>}

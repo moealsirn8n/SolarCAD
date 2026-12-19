@@ -9,6 +9,7 @@ import { freeEnd,join,newCircuit,owner,wireTools,type Contact,type Pole } from '
 
 export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit:(d:Drawing)=>boolean,
   focus:(id:string)=>void,message:(s:string)=>void) {
+  const [passage,editPassage]=useState('');
   const [section,selectSection]=useState<CableChoice>();
   const spacing=useCableSpacing(d,commit,message);
   const [cablePart,selectPart]=useState<'all'|'positive'|'negative'|'jumpers'>('all');
@@ -20,6 +21,7 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
   const seed=useRef<string[]>([]);
   const [trace,setTrace]=useState<string[]>([]);
   const [start,setStart]=useState<Contact>();
+  useEffect(()=>editPassage(''),[tool,current?.id,cablePart,section?.pole,section?.from]);
   const enabled=wireTools.some(t=>t===tool);
   const assigned=useMemo(()=>new Set(d.strings.flatMap(s=>s.panels)),[d.strings]);
   const paint=useFrame();
@@ -122,6 +124,6 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
   const choice=section?.id===current?.id?section:undefined;
   const pole=cablePart==='positive'||cablePart==='negative'?cablePart:choice?.pole;
   const tray=current&&(link||pole)?trayFor(d,{stringId:current.id,pole:pole??'positive',from:link}):undefined;
-  return {tray,commit,enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:tool==='Quick connect'&&review&&trace.length>0,preview,start,confirm,backtrack,beginTrace,tracing,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
+  return {passage,editPassage,tray,commit,enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:tool==='Quick connect'&&review&&trace.length>0,preview,start,confirm,backtrack,beginTrace,tracing,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
 }
 export type Wiring=ReturnType<typeof useWiring>;

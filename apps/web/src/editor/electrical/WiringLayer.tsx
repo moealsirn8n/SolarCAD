@@ -1,3 +1,4 @@
+import {cableInk} from './cableSpecs';
 import {trayFor} from './trays';
 import {cardBounds,cardLead,cardPort} from './inverterCard';
 import {alignCable,axes,type Alignment,type Target} from './cableSnap';
@@ -248,7 +249,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
     {w.enabled&&<rect x="-100000" y="-100000" width="200000" height="200000" fill="transparent" cursor="crosshair"/>}
     {adjust&&active&&(filter==='positive'||filter==='negative')&&<g pointerEvents="none" opacity=".3" aria-hidden="true">
       {d.strings.flatMap((s,i)=>poles.map(pole=>s===active&&pole===filter?null:
-        <polyline key={s.id+pole} points={coords(pathFor(d,s,pole))} fill="none" stroke={compact?wireColor(i):ink[pole]}
+        <polyline key={s.id+pole} points={coords(pathFor(d,s,pole))} fill="none" stroke={cableInk(d,s.id+'/'+pole,compact?wireColor(i):ink[pole])}
           strokeWidth={weight} strokeDasharray={pole==='negative'?'10 5':undefined}/>))}
     </g>}
     {d.strings.map((s,i)=>({s,i})).sort((a,b)=>Number(a.s===active)-Number(b.s===active)).map(({s,i})=>filter!=='all'&&active&&active.id!==s.id?null:<g key={s.id} data-circuit={s.id} pointerEvents="none" opacity={active&&active.id!==s.id ? (editing ? .14 : .42) : 1}>
@@ -263,7 +264,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
             const canDrag=adjust&&!trayFor(d,{stringId:s.id,pole:'positive',from:id});
             return <g>
               {chosen&&<polyline points={coords(path)} fill="none" stroke="#112531" strokeWidth={weight+7} strokeLinejoin="round"/>}
-              <polyline points={coords(path)} fill="none" stroke={chosen?'#7af6ff':compact?wireColor(i):'#ffdf8b'} strokeWidth={chosen?weight+2:weight} strokeLinejoin="round"/>
+              <polyline points={coords(path)} fill="none" stroke={chosen?'#7af6ff':cableInk(d,s.id+'/'+id+'/'+next.id,compact?wireColor(i):'#ffdf8b')} strokeWidth={chosen?weight+2:weight} strokeLinejoin="round"/>
               {direct&&(!pinned||chosen)&&<polyline className={editing?'cable-pick':''} vectorEffect={editing?'non-scaling-stroke':undefined} aria-label={s.name+' jumper '+(j+1)} points={coords(path)} fill="none" stroke="transparent"
                 strokeWidth={editing?17:Math.max(12,weight+5)} cursor="move" pointerEvents="stroke" onPointerDown={e=>bend(e,s,path,'positive',{from:id,to:next.id})}/>}
               {canDrag&&chosen&&!drag&&path.slice(1).map((b,k)=>{
@@ -292,7 +293,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
         const points=moving?[path[0],...drag.points,path[path.length-1]]:path;
         return <g key={pole}>
           <polyline points={coords(points)} fill="none" stroke={compact?'#0b1723':'white'} strokeWidth={weight+3} strokeLinejoin="round"/>
-          <polyline aria-label={s.name+' '+pole+' cable'} points={coords(points)} fill="none" stroke={compact?wireColor(i):ink[pole]} strokeDasharray={compact&&pole==='negative'?'10 5':undefined} strokeWidth={weight} strokeLinejoin="round" pointerEvents={interactive&&!compact?'stroke':'none'} cursor="move" onPointerDown={e=>bend(e,s,path,pole)}/>
+          <polyline aria-label={s.name+' '+pole+' cable'} points={coords(points)} fill="none" stroke={cableInk(d,s.id+'/'+pole,compact?wireColor(i):ink[pole])} strokeDasharray={compact&&pole==='negative'?'10 5':undefined} strokeWidth={weight} strokeLinejoin="round" pointerEvents={interactive&&!compact?'stroke':'none'} cursor="move" onPointerDown={e=>bend(e,s,path,pole)}/>
           {compact&&interactive&&<polyline data-cable-hit={pole} className="cable-pick" points={coords(points)} fill="none" stroke="transparent"
             vectorEffect="non-scaling-stroke" strokeWidth={editing?18:12} strokeLinejoin="round" cursor="move" pointerEvents="stroke"
             onPointerDown={e=>bend(e,s,path,pole)}><title>{s.name} · {pole}</title></polyline>}

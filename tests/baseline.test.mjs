@@ -4,6 +4,8 @@ import './unit/import-review.mjs';
 import './unit/precision.mjs';
 import './unit/cabinets.mjs';
 import './unit/studio7.mjs';
+import './unit/multibuilding.mjs';
+import './unit/passages.mjs';
 import './unit/smart-equipment.mjs';
 import './unit/revision-workflows-cases.mjs';
 import './unit/designer-cases.mjs';

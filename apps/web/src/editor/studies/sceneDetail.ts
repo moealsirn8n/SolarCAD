@@ -17,13 +17,13 @@ export function modelsFor(d:Drawing,group:T.Group){
     geometry.translate(0,0,-geometry.boundingBox!.min.z);
     for(const id of target.ids)entries.set(id,{geometry,turn:m.turn});
   }
-  return (id:string,origin:T.Vector3,z:number)=>{
+  return (id:string,origin:T.Vector3,z:number,yaw=0)=>{
     const item=entries.get(id);
     if(!item)return false;
     const color='#d7e3e9';
     const mesh=new T.Mesh(item.geometry,new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:.55,metalness:.16}));
     mesh.userData={id,color};mesh.position.copy(origin);mesh.position.z+=z;
-    mesh.rotation.z=item.turn*Math.PI/2;
+    mesh.rotation.z=yaw+item.turn*Math.PI/2;
     mesh.receiveShadow=true;group.add(mesh);
     return true;
   };

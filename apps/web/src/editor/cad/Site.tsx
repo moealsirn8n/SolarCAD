@@ -35,11 +35,11 @@ export function Regions({d}:{d:Drawing}){
   return <g pointerEvents="none">
     {d.roof.regions?.map(r=>{
       if(hidden(d,r))return null;
-      const color=r.kind==='Roof face'?'#4862a3':r.kind==='Mounting area'?'#0c8664':r.kind==='Walkway'?'#be7007':r.kind==='Parapet'?'#b7cadd':'#e26751';
+      const color=r.detached?'#329cad':r.kind==='Roof face'?'#4862a3':r.kind==='Mounting area'?'#0c8664':r.kind==='Walkway'?'#be7007':r.kind==='Parapet'?'#b7cadd':'#e26751';
       const points=r.points.map(p=>p.x+','+p.y).join(' ');
       return <g key={r.id}><polygon points={points} fill={color} fillOpacity={r.kind==='Parapet'?.76:.18} stroke={color} strokeWidth={3}/>
         {r.margin>0&&<polygon points={points} fill="none" stroke={color} strokeWidth={2*r.margin} strokeOpacity=".12" strokeLinejoin="round"/>}
-        <text x={r.points[0].x} y={r.points[0].y-6} fontSize={18} fill={color}>{r.name}</text></g>
+        <text x={r.points[0].x} y={r.points[0].y-6} fontSize={18} fill={color}>{r.name}{r.detached?' · '+r.height/100+' m above ground':''}</text></g>
     })}
     <g className="print-north" transform={'translate('+d.roof.width+' -34) rotate('+(d.roof.north??0)+')'}><path d="M0 -23L10 8L0 3L-10 8Z" fill="#173b56"/><text y={25} fontSize={16} textAnchor="middle">N</text></g>
   </g>

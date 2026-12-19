@@ -1,5 +1,7 @@
+import {buildingIssue,mainOutline,placementIssue} from '../../../../api/src/drawings/geometry';
+import {WallMountEditor} from './WallMount';
 import {useState} from 'react';
-import {uid,type Drawing} from '../model';
+import {uid,dimensions,type Drawing} from '../model';
 import {equipmentTargets} from './assets3d';
 import {readMesh,type EquipmentModel} from '../../../../api/src/drawings/equipment-model';
 
@@ -53,7 +55,24 @@ export function Building(p:Props){
   const [error,fail]=useState('');
   const [selected,choose]=useState('');
   const face=faces.find(r=>r.id===selected);
-  const apply=(patch:Partial<typeof roof>)=>change({...d,roof:{...roof,...patch}});
+  const [device,setDevice]=useState('');
+  const inv=d.inverters.find(i=>i.id===device)??d.inverters[0];
+  const separate=selected==='new-building'||!!face?.detached;
+  const xs=face?.points.map(p=>p.x)??[],ys=face?.points.map(p=>p.y)??[];
+  const bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)];
+  const left=Math.max(...mainOutline(roof).map(v=>v.x),...faces.flatMap(f=>f.points.map(v=>v.x)))/100+2;
+  const apply=(patch:Partial<typeof roof>)=>{
+    const updated={...roof,...patch},issue=buildingIssue(updated);
+    if(face?.detached&&d.panels.some(p=>{
+      const rect={...p,...dimensions(p)};
+      return !placementIssue(roof,rect)&&placementIssue(updated,rect)==='boundary';
+    })){
+      fail('Move or remove the panels on this building first.');
+      return false;
+    }
+    fail(issue??'');
+    return !issue&&change({...d,roof:updated});
+  };
   return <>
     <h3>Building &amp; roof levels</h3>
     <fieldset disabled={disabled}>
@@ -63,35 +82,49 @@ export function Building(p:Props){
         <label>Building height (m)<input type="number" step=".001" name="height" defaultValue={base} required min="0" max="1000"/></label>
         <button>Set building height</button>
       </form>
-      <p>Ground to main roof · {base} m. Level offsets start at this deck. Panels and supports follow the highest containing face.</p>
-      <label>Roof level<select value={face?.id??''} onChange={e=>{choose(e.target.value);fail('');}}>
+      <p>Ground to main roof · {base} m. Levels rise from this roof. Separate buildings start at ground.</p>
+      <div className="sun-pair"><button type="button" onClick={()=>{choose('new-building');fail('');}}>New building</button>
+        <button type="button" onClick={()=>{choose('');fail('');}}>New roof level</button></div>
+      <label>Roof level<select value={face?.id??(separate?'new-building':'')} onChange={e=>{choose(e.target.value);fail('');}}>
         <option value="">+ New rectangular level</option>
-        {faces.map(f=><option key={f.id} value={f.id}>{f.name} · {+(base+f.height/100).toFixed(3)} m</option>)}
+        <option value="new-building">+ New separate building</option>
+        {faces.map(f=><option key={f.id} value={f.id}>{f.name} · {+((f.detached?0:base)+f.height/100).toFixed(3)} m{f.detached?' · Building':''}</option>)}
       </select></label>
-      <form key={face?.id+JSON.stringify(face)} onSubmit={e=>{
+      <form key={selected+JSON.stringify(face)}  onSubmit={e=>{
         e.preventDefault();
         const data=new FormData(e.currentTarget),value=(k:string)=>Number(data.get(k));
         const x=value('x')*100,y=value('y')*100,w=value('width')*100,h=value('depth')*100;
         const name=String(data.get('name')).trim();
         if(!name)return fail('Enter a roof level name.');
-        if(!face&&(regions.length>=60||x+w>10000||y+h>10000))return fail('Check the level extent and the limit of 60 regions.');
-        const next={...face,id:face?.id??uid(),name,kind:'Roof face' as const,height:value('offset')*100,margin:face?.margin??0,
-          tilt:value('pitch'),azimuth:value('bearing'),points:face?.points??[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}]};
+        if((!face&&regions.length>=60)||x+w>10000||y+h>10000)return fail('Check the level extent and the limit of 60 regions.');
+        const detached=separate;
+        const edited=face?.detached&&[x,y,w,h].some((n,i)=>Math.abs(n-bounds[i])>.00001);
+        const polygon=edited?face.points.map(p=>({x:x+(p.x-bounds[0])*w/bounds[2],y:y+(p.y-bounds[1])*h/bounds[3]})):face?.points;
+        const next={...face,detached:detached||undefined,id:face?.id??uid(),name,kind:'Roof face' as const,height:value('offset')*100,margin:face?.margin??(detached?roof.setback:0),
+          tilt:value('pitch'),azimuth:value('bearing'),points:polygon??[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}]};
         if(apply({regions:face?regions.map(r=>r===face?next:r):[...regions,next]})){choose(next.id);fail('');}
       }}>
-        <label>Level name<input name="name" maxLength={60} required defaultValue={face?.name??'Roof '+(faces.length+1)}/></label>
-        {!face&&<div className="sun-pair">{(['x','y','width','depth'] as const).map((key,j)=><label key={key}>{['X','Y','Width','Depth'][j]} (m)
-          <input name={key} type="number" step=".001" min={j<2?-100:.01} max="100" required defaultValue={[0,0,roof.width/200,roof.height/200][j]}/></label>)}</div>}
-        <label>Low edge above deck (m)<input name="offset" type="number" step=".001" min="0" max="100" required defaultValue={face?face.height/100:1}/></label>
+        {face&&!separate&&<button type="button" onClick={()=>{
+          apply({regions:regions.map(r=>r===face?{...r,detached:true}:r)});
+        }}>Convert to separate building</button>}
+        {separate&&<small>Independent height above ground. Position the footprint outside other buildings. X grows right and Y grows down.</small>}
+        <label>{separate?'Building name':'Level name'}<input name="name" maxLength={60} required defaultValue={face?.name??(separate?'Building '+(faces.filter(f=>f.detached).length+2):'Roof '+(faces.length+1))}/></label>
+        {(!face||separate)&&<div className="sun-pair">{(['x','y','width','depth'] as const).map((key,j)=><label key={key}>{['X','Y','Width','Depth'][j]} (m)
+          <input name={key} type="number" step=".001" min={j<2?-100:.01} max="100" required defaultValue={face?+(bounds[j]/100).toFixed(3):(separate?[+left.toFixed(3),0,roof.width/100,roof.height/100]:[0,0,roof.width/200,roof.height/200])[j]}/></label>)}</div>}
+        <label>{separate?'Height above ground (m)':'Low edge above deck (m)'}<input name="offset" type="number" step=".001" min="0" max="100" required defaultValue={face?face.height/100:separate?6:1}/></label>
         <div className="sun-pair"><label>Pitch (°)<input name="pitch" type="number" min="0" step="any" max="89" required defaultValue={face?.tilt??0}/></label>
         <label>Azimuth (°)<input name="bearing" type="number" min="0" step="any" max="360" required defaultValue={face?.azimuth??180}/></label></div>
-        <div className="sun-actions"><button className="sun-primary">{face?'Update level':'Add level'}</button>
-        {face&&<button type="button" onClick={()=>{if(confirm('Remove this roof face and lower its equipment onto the surface below?')&&
-          apply({regions:regions.filter(r=>r!==face)}))choose('');}}>Delete level</button>}</div>
+        <div className="sun-actions"><button className="sun-primary">{separate?(face?'Update building':'Add building'):(face?'Update level':'Add level')}</button>
+        {face&&<button type="button" onClick={()=>{
+          if(confirm(face.detached?'Delete this building?':'Remove this roof face and lower its equipment onto the surface below?')&&
+          apply({regions:regions.filter(r=>r!==face)}))choose('');}}>{separate?'Delete building':'Delete level'}</button>}</div>
       </form>
-      <small>For a custom footprint, draw a roof face in 2D and select it here.</small>
+      <small>For a custom building, draw a roof face outside the main roof in 2D, select it here and convert it to a separate building.</small>
       {error&&<p role="alert">{error}</p>}
     </fieldset>
+    {inv&&<><label>Inverter to mount<select value={inv.id} onChange={e=>setDevice(e.target.value)}>
+      {d.inverters.map((v,i)=><option value={v.id} key={v.id}>INV-{i+1}</option>)}</select></label>
+      <WallMountEditor id={inv.id} d={d} change={change} disabled={disabled||!!inv.locked}/></>}
     <Models {...p}/>
   </>;
 }

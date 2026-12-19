@@ -50,19 +50,20 @@ function slice({points,margin:r}:Surface,y:number,inside:boolean){
   for(let i=1;i<xs.length;i+=2)spans.push([xs[i-1],xs[i]]);
   return inside?subtract(spans,union(bands)):union([...spans,...bands]);
 }
-export function usable(roof:Surface,areas:Surface[],cuts:Surface[]){
-  const shapes=[roof,...areas,...cuts];
+export function usable(roof:Surface,areas:Surface[],cuts:Surface[],extra:Surface[]=[]){
+  const roofs=[roof,...extra];
+  const shapes=[...roofs,...areas,...cuts];
   const approximate=shapes.some(s=>s.points.some((p,i)=>{
     const q=s.points[(i+1)%s.points.length];
     return (q.x!==p.x&&q.y!==p.y)||(s.margin>0&&(s.points.length!==4||cuts.includes(s)));
   }));
-  const ys=roof.points.map(p=>p.y),top=Math.min(...ys),bottom=Math.max(...ys);
+  const ys=roofs.flatMap(r=>r.points.map(p=>p.y)),top=Math.min(...ys),bottom=Math.max(...ys);
   const stops=approximate?Array.from({length:257},(_,i)=>top+i*(bottom-top)/256):
     [...new Set(shapes.flatMap(s=>s.points.flatMap(p=>[p.y,p.y-s.margin,p.y+s.margin])))].sort((a,b)=>a-b);
   let total=0;
   for(let i=1;i<stops.length;i++){
     const y=(stops[i-1]+stops[i])/2;
-    const base=slice(roof,y,true);
+    const base=union(roofs.flatMap(r=>slice(r,y,true)));
     if(!base.length)continue;
     const allowed=union(areas.flatMap(a=>slice(a,y,true)));
     const free=subtract(allowed,union(cuts.flatMap(c=>slice(c,y,false))));

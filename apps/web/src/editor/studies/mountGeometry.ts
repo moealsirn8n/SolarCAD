@@ -1,4 +1,4 @@
-import {add,mul,sub,v,type Module3D,type Scene,type Solid,type V} from '../../../../api/src/drawings/solar';
+import {add,mul,sub,v,planeHeight,type Module3D,type Scene,type Solid,type V} from '../../../../api/src/drawings/solar';
 
 export type MountView='Solid'|'Transparent'|'Supports only'|'Panels only';
 export const memberColor={
@@ -76,9 +76,8 @@ export function mountGeometry(p:Module3D,kind?:string,face?:Solid,bay?:Bay){
     members.push({kind,a,b,width});
   }
   const carport=kind==='Carport',raised=carport||kind==='Ground mount';
-  const up=face?.normal??v(0,0,1),origin=face?.top[0]??v(0,0,0);
-  const contact=(q:V)=>v(q.x,q.y,Math.max(0,origin.z-
-    (up.x*(q.x-origin.x)+up.y*(q.y-origin.y))/Math.max(1e-6,up.z)));
+  const up=face?.normal??v(0,0,1);
+  const contact=(q:V)=>v(q.x,q.y,face?planeHeight(face,q):p.feet[0].z);
   // A very low frame has less space beneath the 45 mm panel body.
   const room=Math.max(.005,(p.table?.clearance??Math.min(...p.top.map((q,i)=>q.z-p.feet[i].z)))-.045);
   const railWidth=Math.min(.044,room*.65),depth=.045+railWidth/2;

@@ -87,6 +87,7 @@ export function StudioInspector({drawing:d,wire:w,tool,free,readOnly,quick,place
   return <section className="studio-tool-info">
     {cable?title('cable','Edit cable','C'):title('connect','Inverter','I')}
     <p>{cable?(w.tray?'Drag a tray section with its cables. Double-click to add a bend.':w.insertBend?'Drag a cable to add a bend. Double-click a square to remove it.':'Drag beside another cable to snap parallel. Hold Alt while moving for free placement.'):tool==='Inverter'?'Click on the plan to place an inverter.':'Choose a string, then select an available MPPT input.'}</p>
+    {cable&&!current&&!readOnly&&<PlanRoute drawing={d} wire={w} compact/>}
     {cable&&!w.tray&&!readOnly&&<CableSpacing spacing={w.spacing} only={current?.id}/>}
     {!!d.strings.length&&<label>Selected string<select value={current?.id??''} onChange={e=>w.focus(e.target.value)}>
       <option value="" disabled>Choose string</option>{d.strings.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}

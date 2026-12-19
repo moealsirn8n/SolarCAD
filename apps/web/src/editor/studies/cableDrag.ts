@@ -1,3 +1,4 @@
+import {earthSlots} from '../../../../api/src/drawings/passages';
 import * as T from 'three';
 import type {Drawing,Point} from '../model';
 import {memberStart,sectionOf,slideTray,splitTray} from '../electrical/traySections';
@@ -25,6 +26,11 @@ export function sectionEnds(run:Run,index:number){
   return tray?[tray.a,tray.b]:[run.sections[index],run.sections[index+1]];
 }
 
+export function sectionPath(run:Run,index:number){
+  const tray=traySection(run,index);
+  return (tray?run.shared?.legs[tray.section]:run.legs?.[index])??sectionEnds(run,index);
+}
+
 // Pick the nearest visible line in screen space, even for the translucent behind-panel pass.
 // Leave the final cabinet approach fixed. It has a different shape on the plan.
 export function pickCable(runs:Run[],view:T.Camera,b:DOMRect,e:MouseEvent,choice?:CableChoice){
@@ -37,20 +43,26 @@ export function pickCable(runs:Run[],view:T.Camera,b:DOMRect,e:MouseEvent,choice
     for(let i=0;i<path.length-(link?1:2);i++){
       const leg=traySection(run,i);
       if(run.shared&&!leg)continue;
-      const [start,end]=leg?[leg.a,leg.b]:[run.sections[i],run.sections[i+1]];
-      const a=projectPoint(start,view,b),c=projectPoint(end,view,b);
-      const dx=c.x-a.x,dy=c.y-a.y,length=dx*dx+dy*dy;
-      if(length>9&&Math.abs(a.z)<=1&&Math.abs(c.z)<=1){
-        const t=T.MathUtils.clamp(((x-a.x)*dx+(y-a.y)*dy)/length,0,1);
-        const across=leg&&new T.Vector3(start.x===end.x?leg.tray.widthMm/2000:0,start.y===end.y?leg.tray.widthMm/2000:0,0);
-        const reach=across?projectPoint(start.clone().add(across),view,b).distanceTo(a):0;
-        const gap=Math.hypot(x-a.x-t*dx,y-a.y-t*dy)-(chosen&&choice.index===i?2:0)-Math.max(0,reach-9);
-        if(gap<best){
-          best=gap;
-          // Recover the world-space fraction under perspective projection.
-          const clip=(p:T.Vector3)=>new T.Vector4(p.x,p.y,p.z,1).applyMatrix4(view.matrixWorldInverse).applyMatrix4(view.projectionMatrix).w;
-          const u=t*clip(start)/(t*clip(start)+(1-t)*clip(end));
-          hit={run,index:i,t:u,point:start.clone().lerp(end,u)};
+      const line=sectionPath(run,i),first=line[0],last=line.at(-1)!;
+      for(let j=1;j<line.length;j++){
+        const start=line[j-1],end=line[j];
+        const a=projectPoint(start,view,b),c=projectPoint(end,view,b);
+        const dx=c.x-a.x,dy=c.y-a.y,length=dx*dx+dy*dy;
+        if(length>9&&Math.abs(a.z)<=1&&Math.abs(c.z)<=1){
+          const t=T.MathUtils.clamp(((x-a.x)*dx+(y-a.y)*dy)/length,0,1);
+          const across=leg&&new T.Vector3(start.x===end.x?leg.tray.widthMm/2000:0,start.y===end.y?leg.tray.widthMm/2000:0,0);
+          const reach=across?projectPoint(start.clone().add(across),view,b).distanceTo(a):0;
+          const gap=Math.hypot(x-a.x-t*dx,y-a.y-t*dy)-(chosen&&choice.index===i?2:0)-Math.max(0,reach-9);
+          if(gap<best){
+            best=gap;
+            // Recover the world-space fraction under perspective projection.
+            const clip=(p:T.Vector3)=>new T.Vector4(p.x,p.y,p.z,1).applyMatrix4(view.matrixWorldInverse).applyMatrix4(view.projectionMatrix).w;
+            const u=t*clip(start)/(t*clip(start)+(1-t)*clip(end));
+            const point=start.clone().lerp(end,u);
+            const vx=last.x-first.x,vy=last.y-first.y,total=vx*vx+vy*vy;
+            const fraction=total?((point.x-first.x)*vx+(point.y-first.y)*vy)/total:u;
+            hit={run,index:i,t:T.MathUtils.clamp(fraction,0,1),point};
+          }
         }
       }
     }
@@ -105,7 +117,7 @@ export function prepareCableMove(d:Drawing,runs:Run[],run:Run,index:number,whole
   const visible=span(run);
   const targets=axes(runs.filter(r=>(link||!r.link)&&(r.id!==id||r.pole!==pole||r.link?.from!==link?.from)).map(span));
   const leg=traySection(run,index),tray=leg?.tray;
-  const name=tray?tray.name+' · '+tray.members.length+' cables':d.strings.find(s=>s.id===id)!.name+' '+(link?'jumper':pole==='positive'?'+':'−');
+  const name=tray?tray.name+' · '+(tray.members.length+earthSlots(d,tray.id).length)+' cables':d.strings.find(s=>s.id===id)!.name+' '+(link?'jumper':pole==='positive'?'+':'−');
   function at(delta:Point,tolerance:number,spacing:number){
     if(leg&&run.shared){
       const result=slideTray(d,leg.tray,leg.section,delta,whole);

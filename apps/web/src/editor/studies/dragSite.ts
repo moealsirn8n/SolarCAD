@@ -9,7 +9,7 @@ import type {Spacing} from '../electrical/CableSpacing';
 import type {Alignment} from '../electrical/cableSnap';
 import {siteRuns,type Run} from './siteWiring';
 import type {CableChoice} from '../electrical/CableSection';
-import {breakAt,breakTrayAt,sectionEnds,matches,pickCable,prepareCableMove,projectPoint} from './cableDrag';
+import {breakAt,breakTrayAt,sectionPath,matches,pickCable,prepareCableMove,projectPoint} from './cableDrag';
 
 export type DragProps={
   choice?:CableChoice;pick:(choice?:CableChoice)=>void;
@@ -52,13 +52,25 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
   hud.className='sun-drag';line.className='sun-snap';
   hud.hidden=line.hidden=true;host.append(line,hud);
   const focus=document.createElement('div');
-  focus.className='sun-wire-hover';focus.hidden=true;host.append(focus);
+  focus.hidden=true;host.append(focus);
   function segment(el:HTMLElement,a:T.Vector3,b:T.Vector3){
     const dx=b.x-a.x,dy=b.y-a.y;
     Object.assign(el.style,{left:a.x+'px',top:a.y+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'});
   }
   const selected=document.createElement('div');
-  selected.className='sun-picked';selected.hidden=true;host.append(selected);
+  function wire(el:HTMLElement,run:Run,index:number,camera:T.Camera,b:DOMRect){
+    const path=sectionPath(run,index).map(p=>projectPoint(p,camera,b));
+    while(el.childElementCount>path.length-1)el.lastElementChild!.remove();
+    for(let j=1;j<path.length;j++){
+      const part=(el.children[j-1]??el.appendChild(document.createElement('div'))) as HTMLElement;
+      part.className=el===focus?'sun-wire-hover':'sun-picked';
+      part.hidden=Math.abs(path[j-1].z)>1||Math.abs(path[j].z)>1;
+      if(el===focus)part.style.backgroundColor=run.color;
+      segment(part,path[j-1],path[j]);
+    }
+    el.hidden=false;
+  }
+  selected.hidden=true;host.append(selected);
   const knots=document.createElement('div');
   knots.className='sun-tray-knots';host.append(knots);
   function highlight(){
@@ -70,9 +82,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
     const i=Math.min(choice.index,run.path.length-(run.link?2:3));
     if(i<0)return;
     const camera=view(),b=canvas.getBoundingClientRect();
-    const [a,end]=sectionEnds(run,i).map(v=>projectPoint(v,camera,b));
-    if(Math.abs(a.z)>1||Math.abs(end.z)>1)return;
-    segment(selected,a,end);selected.hidden=false;
+    wire(selected,run,i,camera,b);
     if(run.shared&&run.shared.center.length>2){
       const path=run.shared.center;
       while(knots.childElementCount<path.length-2)knots.append(document.createElement('span'));
@@ -99,10 +109,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
       const pick=pickCable(routes(),camera,b,e,p.choice);
       if(!pick)return hide();
       const {run,index}=pick;
-      const [a,end]=sectionEnds(run,index).map(v=>projectPoint(v,camera,b));
-      segment(focus,a,end);
-      focus.style.backgroundColor=run.color;
-      focus.hidden=false;
+      wire(focus,run,index,camera,b);
     });
   }
   canvas.addEventListener('dblclick',e=>{

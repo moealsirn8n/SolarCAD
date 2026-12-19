@@ -6095,6 +6095,346 @@
       "Drawing": {
         "type": "object",
         "properties": {
+          "cableSpecs": {
+            "maxItems": 10000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "area": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "maximum": 2500
+                },
+                "od": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 200
+                },
+                "color": {
+                  "type": "string",
+                  "maxLength": 24
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          },
+          "installationSlack": {
+            "type": "object",
+            "properties": {
+              "dc": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "earth": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "dc",
+              "earth"
+            ]
+          },
+          "cableFit": {
+            "type": "object",
+            "properties": {
+              "anchors": {
+                "maxItems": 500,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "structure": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "u": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "v": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "structure",
+                    "u",
+                    "v"
+                  ]
+                }
+              },
+              "order": {
+                "maxItems": 500,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              },
+              "routes": {
+                "maxItems": 500,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "feed": {
+                      "type": "string",
+                      "maxLength": 90
+                    },
+                    "points": {
+                      "maxItems": 64,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": -10000,
+                            "maximum": 10000
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": -10000,
+                            "maximum": 10000
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ]
+                      }
+                    },
+                    "trayId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "reverse": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "feed"
+                  ]
+                }
+              },
+              "area": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "enum": [
+                      4
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      6
+                    ]
+                  }
+                ]
+              },
+              "earthArea": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "enum": [
+                      4
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      6
+                    ]
+                  }
+                ]
+              },
+              "od4": {
+                "type": "number",
+                "minimum": 2.26,
+                "maximum": 200
+              },
+              "od6": {
+                "type": "number",
+                "minimum": 2.77,
+                "maximum": 200
+              },
+              "earthOD": {
+                "type": "number",
+                "minimum": 2.26,
+                "maximum": 200
+              },
+              "wall": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 100
+              },
+              "gap": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "fill": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "inverter": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "required": [
+              "area",
+              "earthArea",
+              "od4",
+              "od6",
+              "earthOD",
+              "wall",
+              "gap",
+              "fill"
+            ]
+          },
+          "wallPassages": {
+            "maxItems": 400,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "owner": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "wallId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "deck"
+                      ]
+                    }
+                  ]
+                },
+                "sleeve": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "holeMm": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 2000
+                    },
+                    "sleeveMm": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 2000
+                    },
+                    "reverse": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "holeMm",
+                    "sleeveMm",
+                    "reverse"
+                  ]
+                },
+                "occurrence": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4095
+                },
+                "entry": {
+                  "type": "object",
+                  "properties": {
+                    "edge": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 499
+                    },
+                    "alongM": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 300
+                    },
+                    "heightM": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 20000
+                    }
+                  },
+                  "required": [
+                    "edge",
+                    "alongM",
+                    "heightM"
+                  ]
+                },
+                "exit": {
+                  "type": "object",
+                  "properties": {
+                    "edge": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 499
+                    },
+                    "alongM": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 300
+                    },
+                    "heightM": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 20000
+                    }
+                  },
+                  "required": [
+                    "edge",
+                    "alongM",
+                    "heightM"
+                  ]
+                }
+              },
+              "required": [
+                "owner",
+                "wallId",
+                "occurrence",
+                "entry",
+                "exit"
+              ]
+            }
+          },
           "roofPlan": {
             "type": "object",
             "properties": {
@@ -7960,6 +8300,9 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "detached": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid",
@@ -8459,6 +8802,47 @@
                 },
                 "locked": {
                   "type": "boolean"
+                },
+                "wallMount": {
+                  "type": "object",
+                  "properties": {
+                    "wallId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "deck"
+                          ]
+                        }
+                      ]
+                    },
+                    "edge": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 59
+                    },
+                    "alongM": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 300
+                    },
+                    "heightM": {
+                      "type": "number",
+                      "minimum": 0.1,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "wallId",
+                    "edge",
+                    "alongM",
+                    "heightM"
+                  ]
                 }
               },
               "required": [

@@ -30,7 +30,7 @@ import type { Wiring } from '../electrical/useWiring';
 import type { WireTool } from '../electrical/wiring';
 import { frame, mount } from '../layout/structures';
 import {size, bounds, boxed, equipment, expand, mergeSelection, units } from './cad';
-import { useEffect, useMemo, useImperativeHandle, useRef, type Ref, useState, type PointerEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useImperativeHandle, useRef, type Ref, useState, type PointerEvent } from 'react';
 import { placementIssue } from '../../../../api/src/drawings/geometry';
 import { colors, dimensions, prepareObjectMove, uid, type Drawing, type Point } from '../model';
 
@@ -38,6 +38,8 @@ import {FeatureOverlay} from './FeatureOverlay';
 import {isFeature,type WallSettings} from './features';
 export type Tool = 'Wall'|'Box obstacle'|WireTool | typeof kinds[number] | typeof measures[number] | 'Place grid' | 'Fill area' | 'Brush select' | 'Ruler' | 'Draw structure' | 'Box select' | 'Select' | 'Pan' | 'Module' | 'Inverter' | 'Draw roof' | 'Exclusion zone';
 type Camera = { x: number; y: number; width: number; height: number };
+const PassageHandles=lazy(()=>import('../studies/PassageHandles'));
+
 function fit(d: Drawing,studio=false): Camera {
   const points = [...(d.linework??[]).flatMap(l=>l.points),...(d.roof.regions??[]).flatMap(r=>r.points),...(d.structures??[]).flatMap(s=>[s,{x:s.x+s.w,y:s.y+s.h}]),...(d.roof.boundary??[{x:0,y:0},{x:d.roof.width,y:d.roof.height}]),...(d.roof.exclusions??[]).flat()];
   if(studio)for(const v of d.inverters){
@@ -556,6 +558,8 @@ export function Plan({cabinet,precision,quick,wallSettings,resizeRoof,message,co
         {(Math.hypot(measure[1].x-measure[0].x,measure[1].y-measure[0].y)/100).toFixed(2)} m</text></g>}
     <CabinetLayer c={cabinet} scene={scene} preview={previewCabinet} pixel={unitsPerPixel} step={snap?step:1}
       enabled={!cabinet.pending&&(tool==='Select'||tool==='Drag cables')} wiring={electrical&&display==='wiring'&&visible('DC wiring')}/>
+    {electrical&&display==='wiring'&&visible('DC wiring')&&(drawing.cableFit?.inverter||drawing.wallPassages?.length||tool==='Drag cables'&&wire.passage)?
+      <Suspense fallback={null}><PassageHandles d={drawing} active={tool==='Drag cables'?wire.passage:''} change={wire.commit} pixel={unitsPerPixel}/></Suspense>:null}
     {track&&<PrecisionOverlay ref={overlay} pixel={unitsPerPixel} cad={precision} origin={base}/>}
     {drag.current?.motion&&(!!offset.x||!!offset.y)&&<TravelDimensions pixel={unitsPerPixel} a={drag.current.start}
       b={{x:drag.current.start.x+offset.x,y:drag.current.start.y+offset.y}}/>}
