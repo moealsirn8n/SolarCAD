@@ -6592,6 +6592,57 @@
             "items": {
               "type": "object",
               "properties": {
+                "sleeveBends": {
+                  "maxItems": 60,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number",
+                        "minimum": -10000,
+                        "maximum": 10000
+                      },
+                      "y": {
+                        "type": "number",
+                        "minimum": -10000,
+                        "maximum": 10000
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ]
+                  }
+                },
+                "sleeveWall": {
+                  "maxItems": 60,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "offsetCm": {
+                        "type": "number",
+                        "minimum": -10000,
+                        "maximum": 10000
+                      },
+                      "fraction": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "offsetCm",
+                      "fraction"
+                    ]
+                  }
+                },
+                "sleeveRadiusMm": {
+                  "type": "number",
+                  "minimum": 5,
+                  "maximum": 200
+                },
                 "id": {
                   "type": "string",
                   "format": "uuid",

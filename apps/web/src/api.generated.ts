@@ -1446,6 +1446,15 @@ export interface components {
                 measured: number;
             };
             cableTrays?: {
+                sleeveBends?: {
+                    x: number;
+                    y: number;
+                }[];
+                sleeveWall?: {
+                    offsetCm: number;
+                    fraction: number;
+                }[];
+                sleeveRadiusMm?: number;
                 /** Format: uuid */
                 id: string;
                 name: string;
