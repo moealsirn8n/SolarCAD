@@ -31,7 +31,7 @@ export type StudyProps={
   d:Drawing;id:string;version:number;dirty:boolean;readOnly:boolean;saving:boolean;save:()=>void;
   input:Inputs;update:(i:Inputs)=>void;zone:ReturnType<typeof useStudy>['zone'];
 };
-type Props=StudyProps&{featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
+type Props=StudyProps&{sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
 export function Geo({input:i,update,zone}:Pick<StudyProps,'input'|'update'|'zone'>){
   const valid=validZone(i.timezone);
   return <div className="sun-pair">
@@ -112,10 +112,32 @@ export function SolarStudy(props:Props&{origin:string}){
       return ()=>clearInterval(timer);
     }
   },[playing,props.analysis,path,canPlay]);
-  if(props.analysis)return <Suspense fallback={<p>Opening analysis…</p>}><Analysis {...props} maps={()=>{fold(false);setMode('orbit');studio.open('Energy');annual.show('Panel production');}}/></Suspense>;
+
   const mounts=new Set(selected);
   const mounted=d.panels.filter(p=>p.structureId&&mounts.has(p.structureId)).map(p=>p.id);
   const grouped=expand(d,mounted.length?[...selected.filter(id=>!d.structures?.some(s=>s.id===id)),...mounted]:selected);
+  const [hidden,setHidden]=useState(new Set<string>()),[shadows,toggleShadows]=useState(true);
+  useEffect(()=>{
+    props.sceneKeys.current=action=>{
+      if(props.analysis||busy||annual.kind)return;
+      if(action==='Walkthrough'){studio.enter(!walk);return}
+      if(walk)return;
+      if(menu)return;
+      if(action==='Flip polarity'){flipPolarity();return}
+      if(action==='Focus selection'){focusPanels(x=>x+1);return}
+      if(action==='Shadows'){toggleShadows(v=>!v);props.message(shadows?'Shadows off':'Shadows on');return}
+      if(action==='Show hidden'){setHidden(new Set());return}
+      if(action==='Hide selection'){
+        const panels=model.panels.filter(p=>grouped.includes(p.id));
+        if(!panels.length)return props.message('Select panels or structures to hide.');
+        setHidden(new Set([...hidden,...panels.map(p=>p.id)]));select([]);return
+      }
+      if(action==='Top view'||action==='Isometric')orient(action==='Top view'?'Top':'Iso');
+      focusPanels(0);fit(x=>x+1);
+    };
+    return ()=>{props.sceneKeys.current=undefined};
+  });
+  if(props.analysis)return <Suspense fallback={<p>Opening analysis…</p>}><Analysis {...props} maps={()=>{fold(false);setMode('orbit');studio.open('Energy');annual.show('Panel production');}}/></Suspense>;
   const selectedIds=new Set(grouped);
   const choose=(ids:string[])=>{
     if(editCables)setMode('orbit');
@@ -166,9 +188,19 @@ export function SolarStudy(props:Props&{origin:string}){
     if(!rowMembers.length)choose([d.panels[0].id]);
     focusTilt();
   }
+  function flipPolarity(){
+    if(immutable||!panel||editCables)return;
+    const items=d.panels.filter(p=>selectedIds.has(p.id));
+    if(items.some(p=>p.locked))return props.message('Unlock the selected panels first.');
+    if(change({...d,panels:d.panels.map(p=>selectedIds.has(p.id)?{...p,flipped:!p.flipped}:p)})){
+      showWiring(true);
+      props.message('Flipped polarity on '+items.length+' panel(s).');
+    }
+  }
   const actions:[string,()=>void][]=[];
   if(panel&&!editCables){
     actions.push(['Fit selection',()=>focusPanels(n=>n+1)],['Adjust tilt',editTilt]);
+    if(!immutable)actions.push(['Flip polarity',flipPolarity]);
     if(!immutable&&heightFrames.length){
       const locked=heightFrames.every(s=>s.positionLocked);
       actions.push([locked?'Unlock position':'Lock position',()=>change(withFrameLock(d,heightFrames,!locked))]);
@@ -181,6 +213,7 @@ export function SolarStudy(props:Props&{origin:string}){
     [heat?'Hide shade map':'Show shade map',()=>map(!heat)]);
   const quick=!walk&&!busy&&!annual.kind&&cut.axis==='None'&&grouped.length>0&&!boxSelect&&!editCables&&<>
     <strong>{panel?visiblePanels.length+(visiblePanels.length===1?' panel':' panels'):cabinet?'Inverter':'Site object'}</strong>
+    {panel&&!immutable&&<button aria-label="Flip polarity" onClick={flipPolarity}>Flip ±</button>}
     {panel&&<button aria-label="Adjust selection tilt" onClick={editTilt}><Icon name="tilt"/>Tilt</button>}
     <button aria-haspopup="menu" aria-label="3D selection menu" onClick={e=>{
       const b=e.currentTarget.getBoundingClientRect();setMenu({x:b.left,y:b.bottom+5});
@@ -203,8 +236,9 @@ export function SolarStudy(props:Props&{origin:string}){
       <button onClick={()=>project(!perspective)}>{perspective?'Perspective':'Orthographic'}</button>
       <button onClick={()=>{focusPanels(0);fit(x=>x+1);}}>Fit site</button>
       {!!panel&&<button onClick={()=>focusPanels(n=>n+1)}>Fit selection</button>}
-      <select aria-label="Mounting view" title="Inspect panels and mounting hardware" className="mount-view" value={mountView} onChange={e=>showMount(e.target.value as MountView)}>
-        {['Solid','Transparent','Supports only','Panels only'].map(view=><option key={view}>{view}</option>)}
+      <button aria-pressed={mountView==='Wiring only'} onClick={()=>{if(mountView==='Wiring only')showMount('Solid');else{showMount('Wiring only');showWiring(true);setFilter('');pick(undefined);select([]);}}}>Wiring only</button>
+      <select aria-label="Mounting view" title="Inspect panels and mounting hardware" className="mount-view" value={mountView} onChange={e=>{showMount(e.target.value as MountView);if(e.target.value==='Wiring only')showWiring(true)}}>
+        {['Solid','Transparent','Supports only','Panels only','Wiring only'].map(view=><option key={view}>{view}</option>)}
       </select>
       <button aria-pressed={wiring} onClick={()=>{if(editCables)setMode('orbit');showWiring(!wiring);}} title="Show DC cables through panels and structures">DC wiring</button>
       {!!d.strings.length&&<select disabled={!wiring} className="sun-circuit" aria-label="3D cable visibility" value={circuit} onChange={e=>{pick(undefined);setFilter(e.target.value);}}>
@@ -215,7 +249,7 @@ export function SolarStudy(props:Props&{origin:string}){
       <button className="sun-primary" onClick={()=>props.switchView(true)}>Energy analysis →</button>
     </div>
     <div className="sun-board">
-      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite passage={passage} studio={studio} quick={quick} context={(x,y)=>setMenu({x,y})} heightPreview={heightPreview} mountView={mountView} focus={focus} choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={d} wiring={wiring} model={model} selected={annual.kind?selected:grouped} select={choose}
+      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite shadows={shadows} hiddenPanels={hidden} passage={passage} studio={studio} quick={quick} context={(x,y)=>setMenu({x,y})} heightPreview={heightPreview} mountView={mountView} focus={focus} choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={d} wiring={wiring} model={model} selected={annual.kind?selected:grouped} select={choose}
         readOnly={readOnly||props.saving||walk||busy||cut.axis!=='None'||!!annual.kind} change={change} message={props.message} step={props.step} heat={heat} fractions={fractions}
         path={pathVisible||playing?directions:undefined} sun={sun?.direction??{x:0,y:0,z:-1}} perspective={perspective} pose={pose} reset={reset}/></Suspense>
       {annual.tint&&!busy&&<div className="map-key" data-production={annual.kind==='Panel production'}>

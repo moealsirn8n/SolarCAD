@@ -120,7 +120,8 @@ function Browser({kind,models,selected,choose,current}:{
   </>;
 }
 
-export function EquipmentPicker({drawing,initial,disabled,change,close,spacing}:{
+export function EquipmentPicker({drawing,initial,disabled,change,close,spacing,editMessage}:{
+  editMessage?:string;
   spacing:Spacing;
   drawing:Drawing;initial:PrimaryKind;disabled:boolean;change:(d:Drawing)=>boolean;close:()=>void;
 }){
@@ -137,6 +138,8 @@ export function EquipmentPicker({drawing,initial,disabled,change,close,spacing}:
   const changed=panelChanged||inverterChanged;
   const unavailable=!!models&&((panelChanged&&!module)||(inverterChanged&&!inverter));
   const {fit,preview}=useModulePreview(drawing,panelChanged?module:undefined,spacing);
+  const [rejected,reject]=useState(false);
+  useEffect(()=>{report('');reject(false)},[fit?.arrange,choice]);
   const ready=!!models&&changed&&!unavailable&&!disabled&&!fit?.problem;
   const ratings=drawing.ratings??reference;
   useEffect(()=>{
@@ -165,7 +168,7 @@ export function EquipmentPicker({drawing,initial,disabled,change,close,spacing}:
     try{
       const {next,problem}=result;
       if(!next)return report(problem);
-      if(!change(next))return report('Resolve pending drawing edits before changing equipment.');
+      if(!change(next))return reject(true);
       close();
     }catch(e){report((e as Error).message);}
   }
@@ -201,6 +204,7 @@ export function EquipmentPicker({drawing,initial,disabled,change,close,spacing}:
     </details>}
     <footer>
       <div aria-live="polite">{disabled?<span role="alert">Editing is paused. Close the picker and check the drawing status.</span>:
+        rejected?<span role="alert">{editMessage||'Check the drawing lock and draft recovery before applying.'}</span>:
         error?<span role="alert">{error}</span>:unavailable?<span role="alert">Selection unavailable. Choose another model or keep the current one.</span>:
         !changed?'Choose a panel, an inverter or both.':<>
           {panelChanged&&module?.data.kind==='module'&&<span>{module.data.watts} W · {total?total+' standard '+(total===1?'module':'modules'):'New panels'}</span>}

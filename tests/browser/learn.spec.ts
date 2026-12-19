@@ -23,7 +23,12 @@ test('help search, categories, screenshot zoom, saved steps and mobile links',as
   }
   await search.fill('zzzzzzz');
   await page.getByRole('button',{name:'Show all guides'}).click();
-  await expect(page.locator('.lr-card')).toHaveCount(55);
+  await expect(page.locator('.lr-card')).toHaveCount(64);
+  for(const phrase of ['sleeve bends','earth cable order','keep current arrangement','contextual shortcuts','flip polarity','tray bypass']){
+    await search.fill(phrase);
+    await expect(page.locator('.lr-card').first()).toBeVisible();
+  }
+  await search.fill('');
   const images=await page.locator('.lr-card img').evaluateAll(nodes=>nodes.map(n=>(n as HTMLImageElement).src));
   for(const url of new Set(images)){
     const res=await page.request.get(url);

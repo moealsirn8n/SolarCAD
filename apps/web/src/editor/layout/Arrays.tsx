@@ -53,7 +53,10 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
     if(edit(next)){select(items.map(p=>p.id));choose('Select');}
   }
   function number(k:'rows'|'columns'|'gapX'|'gapY',label:string,min:number){
-    return <label>{label}<input type="number" min={min} max={min?100:1000} key={k+o[k]} defaultValue={o[k]} onBlur={e=>{
+    return <label>{label}<input data-gap={k} onKeyDown={e=>{
+      if(e.key==='Escape'){focus();return}
+      if(e.key==='Tab'&&area&&k.startsWith('gap')){e.preventDefault();e.currentTarget.closest('.array-card')?.querySelector<HTMLInputElement>('[data-gap="'+(k==='gapX'?'gapY':'gapX')+'"]')?.select()}
+    }} type="number" min={min} max={min?100:1000} key={k+o[k]} defaultValue={o[k]} onBlur={e=>{
       const v=e.target.valueAsNumber;
       if(e.target.validity.valid&&Number.isFinite(v))set({...o,[k]:v});else e.target.value=String(o[k]);
     }}/></label>;
@@ -90,7 +93,7 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
   const review=area&&<div className="array-review"><strong>{count} panels · {kw(count,d).toFixed(2)} kWp</strong>
     <span>{problem||(fitInfo||(fill?'Drag a rectangle to change area':'Click or drag to move grid'))}</span>
     <button disabled={!!problem} aria-keyshortcuts="Enter" onClick={commit}>Place panels</button><button onClick={()=>choose('Select')}>Cancel placement</button></div>;
-  return {o,start,commit,controls,review,slots,area,mark,previewRoof:expanded?roof:undefined,rotate:()=>set(o=>({...o,landscape:!o.landscape})),flip:()=>set(o=>({...o,flipped:!o.flipped})),clear:()=>mark(undefined),drop:(at:Point)=>{start(false,true);mark({...at,w:0,h:0});}};
+  return {adjust:(k:'rows'|'columns',by:number)=>{if(!fill)set(prev=>({...prev,[k]:Math.max(1,Math.min(100,prev[k]+by))}))},focusGap:()=>document.querySelector<HTMLInputElement>('.array-card [data-gap="gapX"]')?.select(),o,start,commit,controls,review,slots,area,mark,previewRoof:expanded?roof:undefined,rotate:()=>set(o=>({...o,landscape:!o.landscape})),flip:()=>set(o=>({...o,flipped:!o.flipped})),clear:()=>mark(undefined),drop:(at:Point)=>{start(false,true);mark({...at,w:0,h:0});}};
 }
 
 export function reorient(d:Drawing,items:Panel[],landscape:boolean){

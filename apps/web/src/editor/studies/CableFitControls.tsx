@@ -1,3 +1,6 @@
+import {incomingEarth} from './InverterSleeve';
+import {CableSection} from '../electrical/CableSection';
+import {candidates} from '../electrical/trays';
 import {requiredLength} from './cableSchedule';
 import {buildScene} from '../../../../api/src/drawings/solar';
 import {earthRuns,routeLength} from './siteWiring';
@@ -14,21 +17,31 @@ export function setEarth(d:Drawing,r:EarthRoute):Drawing{
   return {...d,cableFit:{...d.cableFit!,routes}};
 }
 
-export function CableSettings({d,change,active,select}:{d:Drawing;change:(d:Drawing)=>boolean;active:string;select:(id:string)=>void}){
+export function CableSettings({d,change,active,select,spacing}:{spacing:number;d:Drawing;change:(d:Drawing)=>boolean;active:string;select:(id:string)=>void}){
   const f=d.cableFit??defaults;
   const [error,fail]=useState('');
   const frames=earthFrames(d),links=earthLinks(d);
-  const lengths=useMemo(()=>d.cableFit?.inverter&&d.structures?.length?
-    earthRuns(d,buildScene(d)).map(r=>routeLength(r.points)):[],[d]);
+  const runs=useMemo(()=>d.cableFit?.inverter&&d.structures?.length?earthRuns(d,buildScene(d)):[],[d]);
+  const lengths=runs.map(r=>routeLength(r.points));
+  const [part,choosePart]=useState(0);
+  const path=runs.find(r=>r.feed===active)?.path??[];
+  const index=Math.max(0,Math.min(part,path.length-2));
   const slack=d.installationSlack?.earth??0;
   const total=lengths.reduce((a,b)=>a+b,0);
   const editing=active==='earth/points';
   const leg=links.find(l=>l.feed===active);
   const route=f.routes?.find(r=>r.feed===active);
+  const [sequence,setSequence]=useState<string[]>([]);
+  const [picking,pick]=useState(false);
+  function reorder(order:string[]){
+    if(order.length!==frames.length||new Set(order).size!==frames.length||frames.some(s=>!order.includes(s.id)))return fail('Select each structure once.');
+    if(change({...d,cableFit:{...f,order}})){select('');pick(false);setSequence([]);fail('')}
+    else fail('Unable to change structure order.');
+  }
   function move(i:number,step:number){
     const order=frames.map(s=>s.id);
     [order[i],order[i+step]]=[order[i+step],order[i]];
-    if(change({...d,cableFit:{...f,order}}))select('');
+    reorder(order);
   }
   function assign(r:EarthRoute){
     const next=setEarth(d,r);
@@ -81,8 +94,20 @@ export function CableSettings({d,change,active,select}:{d:Drawing;change:(d:Draw
       <small>{frames.map(s=>s.name).join(' → ')||'No structures'}</small>
       <button type="submit">Apply cable settings</button>
     </form>
-    {!!links.length&&<details>
+  </details>
+  {!!links.length&&<details className="earth-order">
       <summary>Structure order</summary>
+      <button type="button" onClick={()=>{setSequence([]);pick(!picking)}}>{picking?'Cancel new order':'Pick new order'}</button>
+      {picking&&<div>
+        <small>Choose structures in route order. The inverter is always last.</small>
+        <div style={{display:'flex',flexWrap:'wrap',gap:4}}>
+          {frames.map(s=><button style={{width:'auto'}} type="button" key={s.id} disabled={sequence.includes(s.id)}
+            onClick={()=>setSequence([...sequence,s.id])}>{s.name}</button>)}
+        </div>
+        <p>{sequence.map(id=>frames.find(s=>s.id===id)?.name).join(' → ')} → INV-{d.inverters.findIndex(v=>v.id===f.inverter)+1}</p>
+        <button type="button" disabled={!sequence.length} onClick={()=>setSequence(sequence.slice(0,-1))}>Undo last</button>
+        <button type="button" disabled={sequence.length!==frames.length} onClick={()=>reorder(sequence)}>Apply order</button>
+      </div>}
       <small>Changes apply immediately. Changed connections return to automatic routing.</small>
       <div style={{maxHeight:200,overflow:'auto'}}>
         {frames.map((s,i)=><div key={s.id} style={{display:'grid',gridTemplateColumns:'1fr 32px 32px',gap:3,alignItems:'center'}}>
@@ -92,7 +117,6 @@ export function CableSettings({d,change,active,select}:{d:Drawing;change:(d:Draw
         </div>)}
       </div>
     </details>}
-  </details>
   {!!links.length&&<>
     <button type="button" aria-pressed={editing} onClick={()=>select(editing?'':'earth/points')}>
       {editing?'Done editing earth points':'Edit earth points'}</button>
@@ -109,7 +133,7 @@ export function CableSettings({d,change,active,select}:{d:Drawing;change:(d:Draw
         {editing&&f.anchors?.some(a=>a.structure===frames[i].id)&&<button type="button" style={{width:'auto'}} aria-label={'Reset earth point '+frames[i].name} onClick={()=>change(setEarthPoint(d,frames[i]))}>Reset</button>}
       </div>)}
     </div>
-    <label>Earth section<select aria-label="Earth section" value={leg?.feed??''} onChange={e=>{fail('');select(e.target.value);}}>
+    <label>Earth section<select aria-label="Earth section" value={leg?.feed??''} onChange={e=>{fail('');choosePart(0);select(e.target.value);}}>
       <option value="">Edit earth route…</option>
       {links.map(({feed,index:i})=><option key={feed} value={feed}>{frames[i].name} → {frames[i+1]?.name??'INV-'+(d.inverters.findIndex(v=>v.id===f.inverter)+1)}</option>)}
     </select></label>
@@ -118,14 +142,20 @@ export function CableSettings({d,change,active,select}:{d:Drawing;change:(d:Draw
         const t=d.cableTrays?.find(v=>v.id===e.target.value);
         const a=frames[leg.index];
         const dist=(p:{x:number;y:number})=>Math.hypot(p.x-a.x,p.y-a.y);
-        assign({feed:active,trayId:t?.id,reverse:t&&dist(t.b)<dist(t.a)});
+        const reverse=!!t&&!t.sleeveRadiusMm&&dist(t.b)<dist(t.a);
+        assign({feed:active,trayId:t?.id,reverse,points:t?incomingEarth(d,active,reverse?t.b:t.a):undefined});
       }}>
         <option value="">Independent route</option>
         {d.cableTrays?.map(t=><option key={t.id} value={t.id}>{t.name} · {t.widthMm} mm</option>)}
       </select></label>
       {route?.trayId?<><small>Drag the DC tray to move all its cables.</small>
-        <button type="button" onClick={()=>assign({...route,reverse:!route.reverse})}>Reverse tray direction</button></>:
-        <small>Drag a yellow point to move a bend or a green midpoint to add one. Double-click a bend to remove it.</small>}
+        {!d.cableTrays?.find(t=>t.id===route.trayId)?.sleeveRadiusMm&&<button type="button" onClick={()=>assign({...route,reverse:!route.reverse})}>Reverse tray direction</button>}</>:
+        <>
+          <CableSection earth key={active} limit={64} path={path} index={index} select={choosePart} spacing={spacing}
+            neighbors={candidates(d).filter(r=>!r.from).map(r=>({key:r.stringId+'/'+r.pole,name:r.name,path:r.path}))}
+            apply={points=>{if(points.length>64)return fail('Use at most 64 earth bends.');assign({feed:active,points})}}/>
+          <small>Drag a yellow point to move a bend or a green midpoint to add one. Double-click a bend to remove it.</small>
+        </>}
       <button type="button" disabled={!route} onClick={()=>assign({feed:active})}>Reset earth section</button>
       <button type="button" onClick={()=>select('')}>Done editing earth</button>
     </>}

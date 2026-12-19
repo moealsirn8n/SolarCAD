@@ -5,7 +5,7 @@ import {earthFrames,earthSlots,earthLinks} from '../../../../api/src/drawings/pa
 import {outputId} from '../../../../api/src/drawings/topology';
 import {cabinetPaths,cabinets} from '../../../../api/src/drawings/plan-geometry';
 import * as T from 'three';
-import type {Scene,Module3D} from '../../../../api/src/drawings/solar';
+import {wallEdges,type Scene,type Module3D} from '../../../../api/src/drawings/solar';
 import {trayPoints,trayKey} from '../electrical/trays';
 import {laneStart} from '../electrical/traySections';
 import {trayChannel} from './trayChannel';
@@ -21,7 +21,9 @@ import {wireColor} from '../electrical/wireColors';
 
 const vec=(p:{x:number;y:number;z:number})=>new T.Vector3(p.x,p.y,p.z);
 type Shared={tray:CableTray;index:number;slot:number;center:T.Vector3[];legs:T.Vector3[][];stepped:boolean};
-export type Run={stripeColor?:string;openings?:Set<string>;sleeved?:Map<T.Vector3,number>;feed?:string;feedName?:string;legs?:T.Vector3[][];bundled?:Set<T.Vector3>;shared?:Shared;syntheticEntry?:boolean;tray:boolean;plan:Point[];sections:T.Vector3[];points:T.Vector3[];color:string;id:string;pole:Pole;path:Point[];link?:{from:string;to:string}};
+type Drop={id:string;top:T.Vector3;bottom:T.Vector3;normal:T.Vector3;widthMm:number;heightMm:number;lane:T.Vector3};
+export type Conduit={roof:Point[];wall:T.Vector3[];tangent:T.Vector3;minOffset:number;maxOffset:number;id:string;radius:number;start:T.Vector3;stop:T.Vector3};
+export type Run={conduit?:Conduit;drop?:Drop;stripeColor?:string;openings?:Set<string>;sleeved?:Map<T.Vector3,number>;feed?:string;feedName?:string;legs?:T.Vector3[][];bundled?:Set<T.Vector3>;shared?:Shared;syntheticEntry?:boolean;tray:boolean;plan:Point[];sections:T.Vector3[];points:T.Vector3[];color:string;id:string;pole:Pole;path:Point[];link?:{from:string;to:string}};
 
 // Map the drawn terminal and nearby bends to the actual underside, including reversed rows.
 function underside(p:Panel,m:Module3D,q:Point){
@@ -95,24 +97,85 @@ function trayRun(m:Scene,path:Point[],from:T.Vector3,to:T.Vector3,entry?:{tray:C
 const cabinetPoint=(inv:Scene['inverters'][number],delta:T.Vector3)=>
   vec(inv.center).add(delta.applyAxisAngle(new T.Vector3(0,0,1),inv.angle));
 
-// Project the terminal onto its own facade. The cable follows the roof to
-// the wall, runs vertically to the gland level and enters the underside.
-function facade(inv:Scene['inverters'][number],end:T.Vector3,source:Point){
+// Work in the wall's local coordinates so all facades use the same underside approach.
+function facade(d:Drawing,m:Scene,inv:Scene['inverters'][number],end:T.Vector3,source:Point,round?:CableTray){
   const n=vec(inv.mount!.normal);
   const at=end.clone().addScaledVector(n,-end.clone().sub(vec(inv.mount!.anchor)).dot(n));
+  const tangent=new T.Vector3(-n.y,n.x,0);
+  const local=end.clone().sub(vec(inv.center)).dot(tangent);
+  const equipment=d.inverters.find(v=>v.id===inv.id)!;
+  const wall=equipment.wallMount!;
+  const solid=m.solids.find(v=>v.id===wall.wallId)!;
+  const face=wallEdges(solid)[wall.edge];
+  const limits=[face.a,face.b].map(p=>vec(p).sub(at).dot(tangent)+local);
+  const left=-Math.min(...limits),right=Math.max(...limits);
+  const leads=d.strings.filter(s=>s.inverter===inv.id&&!s.combiner);
+  const ids=new Set(leads.map(s=>s.id));
+  // Every conductor to this cabinet shares a single drop. Choose the largest
+  // incoming group so a filter or a later earth edit cannot switch sides.
+  const groups=(d.cableTrays??[]).map(tray=>({tray,members:tray.members.filter(r=>!r.from&&ids.has(r.stringId))}))
+    .filter(g=>g.members.length).sort((a,b)=>b.members.length-a.members.length);
+  const group=groups[0],tray=group?.tray;
+  const tail=tray&&(group.members[0].reverse?tray.a:tray.b);
+  const preferred=tail?new T.Vector3(tail.x/100,-tail.y/100,0).sub(vec(inv.center)).dot(tangent):0;
+  const count=2*leads.length+Number(d.cableFit?.inverter===inv.id);
+  const width=Math.min(Math.max(.06,Math.max(right,left)-.47),Math.max(.12,.03*count+.02,(tray?.widthMm??0)/1000));
+  const min=.46+width/2;
+  const want=preferred?Math.sign(preferred):right>=left?1:-1;
+  const side=(want>0?right:left)>=min+width/2?want:-want;
+  const room=side>0?right:left;
+  const center=side*Math.max(0,Math.min(room-width/2-.005,Math.max(min,Math.abs(preferred))));
+  const lane=round?0:T.MathUtils.clamp(local/.8,-.5,.5)*(width-.032);
+  at.addScaledVector(tangent,center+lane-local);
   const exterior=(source.x/100-at.x)*n.x+(-source.y/100-at.y)*n.y>0;
   const inside=at.clone().addScaledVector(n,exterior ? .055 : -.015);
-  const edge=at.clone().addScaledVector(n,.055);
-  return {landing:{x:inside.x*100,y:-inside.y*100},edge};
+  const edge=at.clone().addScaledVector(n,round?round.sleeveRadiusMm!/1000+.005:.055);
+  const low=Math.max(inv.mount!.base+.02,round?inv.center.z+.065:end.z-.25+side*local*.12);
+  edge.z=low;
+  const under=end.clone();under.z=low;
+  // Stay against the facade until directly beneath this gland.
+  const turn=edge.clone().addScaledVector(tangent,local-center-lane);
+  const bottom=edge.clone().addScaledVector(tangent,-lane);
+  bottom.z=Math.max(inv.mount!.base+.02,inv.center.z+.315-.20);
+  const drop:Drop={id:inv.id,bottom,top:bottom.clone(),normal:n,widthMm:width*1000,heightMm:tray?.heightMm??60,lane:edge};
+  const margin=(round?.sleeveRadiusMm??0)/1000;
+  const minOffset=Math.min(0,-left-center+margin),maxOffset=Math.max(0,right-center-margin);
+  return {tangent,minOffset,maxOffset,landing:{x:inside.x*100,y:-inside.y*100},edge,turn,under,drop};
 }
-function wallEnd(m:Scene,path:Point[],start:T.Vector3,end:T.Vector3,inv:Scene['inverters'][number],entry?:{tray:CableTray;slot:number;earthIndex?:number}){
-  const {landing,edge}=facade(inv,end,path.at(-1)!);
+function wallEnd(d:Drawing,m:Scene,path:Point[],start:T.Vector3,end:T.Vector3,inv:Scene['inverters'][number],entry?:{tray:CableTray;slot:number;earthIndex?:number}){
+  const t=entry?.tray;
+  const round=t?.sleeveRadiusMm?t:undefined;
+  let join:T.Vector3|undefined;
+  if(round&&entry){
+    const at=entry.earthIndex??laneStart(round,entry.slot,path);
+    if(at>=0){
+      const last=at+trayPoints(round).length-1;
+      const reverse=entry.earthIndex!=null?!!earthSlots(d,round.id)[entry.slot-round.members.length]?.reverse:round.members[entry.slot].reverse;
+      const exit=reverse?round.a:round.b;
+      path=[...path.slice(0,last+1),exit];
+      join=deckPoint(exit,m.solids);join.z+=.055;
+    }
+  }
+  const {landing,edge,turn,under,drop,tangent,minOffset,maxOffset}=facade(d,m,inv,end,path.at(-1)!,join?round:undefined);
+  const last=path.at(-1)!;
+  const exitIndex=path.length-1;
+  if(join&&round?.sleeveBends)path=[...path,...round.sleeveBends];
+  else if(Math.abs(last.x-landing.x)>.01&&Math.abs(last.y-landing.y)>.01){
+    path=[...path,Math.abs(inv.mount!.normal.x)>.5?{x:last.x,y:landing.y}:{x:landing.x,y:last.y}];
+  }
   const foot=deckPoint(landing,m.solids);
   foot.z+=.055;
   const geometry=trayRun(m,[...path,landing],start,foot,entry);
   const top=edge.clone();top.z=foot.z;
-  geometry.points=compactPoints([...geometry.points,top,edge,end]);
-  return geometry;
+  const wall=[top,...(round?.sleeveWall??[]).map(b=>top.clone().lerp(edge,b.fraction)
+    .addScaledVector(tangent,T.MathUtils.clamp(b.offsetCm/100,minOffset,maxOffset))),edge];
+  geometry.points=compactPoints([...geometry.points,...wall,turn,under,end]);
+  drop.top.z=foot.z;
+  if(join&&round){
+    const start=geometry.points.find((p,i)=>i>0&&p.distanceToSquared(join!)<1e-10);
+    if(start)return {...geometry,roofPath:[...path,landing],conduit:{roof:[...path.slice(exitIndex),landing],wall,tangent,minOffset,maxOffset,id:round.id,radius:round.sleeveRadiusMm!/1000,start,stop:edge}};
+  }
+  return {...geometry,drop};
 }
 
 // An unmounted panel keeps its original direct lead and cabinet approach.
@@ -148,10 +211,15 @@ export function earthRuns(d:Drawing,m:Scene,scan?:Crossing[]){
     const offset=tray?((tray.members.length+1)/2+Math.floor(slot/2))*3*(slot%2?-1:1):0;
     const lane=tray?offsetPath(trayPoints(tray),offset):[];
     if(route?.reverse)lane.reverse();
-    const entry=tray?{tray,slot:tray.members.length+slot,earthIndex:1}:undefined;
-    const via=tray?lane:route?.points??((!b&&inv.mount)||dest.x===a.x||dest.y===a.y?[]:[{x:dest.x,y:a.y}]);
+    const prefix=tray?[...route?.points??[]]:[];
+    if(tray&&lane.length){
+      const q=lane[0],p=prefix.at(-1)??a;
+      if(p.x!==q.x&&p.y!==q.y)prefix.push(lane[1].x===q.x?{x:q.x,y:p.y}:{x:p.x,y:q.y});
+    }
+    const entry=tray?{tray,slot:tray.members.length+slot,earthIndex:prefix.length+1}:undefined;
+    const via=tray?[...prefix,...lane]:route?.points??((!b&&inv.mount)||dest.x===a.x||dest.y===a.y?[]:[{x:dest.x,y:a.y}]);
     const path=[a,...via,dest];
-    const geometry=!b&&inv.mount?wallEnd(m,[a,...(tray||route?.points?via:[])],contacts[i],end,inv,entry):trayRun(m,path,contacts[i],end,entry);
+    const geometry=!b&&inv.mount?wallEnd(d,m,[a,...(tray||route?.points?via:[])],contacts[i],end,inv,entry):trayRun(m,path,contacts[i],end,entry);
     return {...geometry,feed,feedName:'Earth · '+frames[i].name+' → '+(frames[i+1]?.name??'INV-'+(m.inverters.indexOf(inv)+1)),
       id:feed,path,plan:path,pole:'positive',color:cableInk(d,'feed/'+feed,'#00bc62'),
       stripeColor:(cableSpec(d,'feed/'+feed)?.color??'Green / yellow')==='Green / yellow'?'#ffea14':undefined};
@@ -170,7 +238,7 @@ export function trunks(d:Drawing,m:Scene,only:string,scan?:Crossing[]):Run[]{
     if(!inv||!box)return [];
     const end=cabinetPoint(inv,new T.Vector3(r.ac?.34:-.34,0,.35));
     const path=r.points;
-    const geometry=inv.mount?wallEnd(m,(r.ac?[...path].reverse():path).slice(0,-1),box,end,inv):trayRun(m,path,r.ac?end:box,r.ac?box:end);
+    const geometry=inv.mount?wallEnd(d,m,(r.ac?[...path].reverse():path).slice(0,-1),box,end,inv):trayRun(m,path,r.ac?end:box,r.ac?box:end);
     if(inv.mount&&r.ac)geometry.points.reverse();
     const key='feed/'+r.feed;
     const split=!r.ac&&(cableSpec(d,key+'/positive')?.color||cableSpec(d,key+'/negative')?.color);
@@ -257,12 +325,16 @@ export function siteRuns(d:Drawing,m:Scene,only='',scan?:Crossing[]){
       if(inv.mount){
         // Schematic port offsets belong to the 2D symbol. Keep all user bends.
         const bends=custom?.length?[route[0],...custom]:[route[0]];
-        const {landing}=facade(inv,to,bends.at(-1)!);
+        const bundle=shared.get(s.id+'/'+pole);
+        const member=bundle?.tray.members[bundle.slot];
+        // Remove only the 2D symbol's generated exit elbow at the end of a tray.
+        if(bundle&&member&&custom?.length===member.at+trayPoints(bundle.tray).length+1)bends.pop();
+        const {landing}=facade(d,m,inv,to,bends.at(-1)!);
         const last=bends.at(-1)!;
         const corner=Math.abs(inv.mount.normal.x)>.5?{x:last.x,y:landing.y}:{x:landing.x,y:last.y};
         if(Math.hypot(corner.x-last.x,corner.y-last.y)>.01)bends.push(corner);
-        const geometry=wallEnd(m,bends,from,to,inv,shared.get(s.id+'/'+pole));
-        runs.push({...geometry,color,plan:route,path:[...bends,landing,port],id:s.id,pole,syntheticEntry:true});
+        const geometry=wallEnd(d,m,bends,from,to,inv,bundle);
+        runs.push({...geometry,color,plan:route,path:'roofPath' in geometry?[...geometry.roofPath,port]:[...bends,landing,port],id:s.id,pole,syntheticEntry:true});
         continue;
       }
       const geometry=p.structureId||followsDifferentDecks(m.solids,[...path,{x:to.x*100,y:-to.y*100}])?
@@ -301,7 +373,7 @@ function trayMesh(size:number){
   mesh.name='DC cable trays';
   mesh.frustumCulled=false;
   const matrix=new T.Matrix4(),across=new T.Vector3(),up=new T.Vector3();
-  function place(index:number,mid:T.Vector3,dir:T.Vector3,length:number,shared?:CableTray,wallAxis?:T.Vector3){
+  function place(index:number,mid:T.Vector3,dir:T.Vector3,length:number,shared?:Pick<CableTray,'widthMm'|'heightMm'>,wallAxis?:T.Vector3){
     const bearing=wallAxis??dir;
     across.set(-bearing.y,bearing.x,0).normalize();
     if(!across.lengthSq())across.set(1,0,0);
@@ -357,7 +429,21 @@ function wireLayer(group:T.Group,size:number,tray:boolean){
   return (runs:Run[])=>{
     let lines=0,dots=0,channels=0,bands=0;
     const built=new Set<string>();
-    for(const {points,color,shared,bundled,sleeved,stripeColor} of runs){
+    const drops=new Set<string>();
+    const pipes=new Set<string>();
+    for(const {points,color,shared,bundled,sleeved,stripeColor,drop,conduit} of runs){
+      const first=conduit?points.indexOf(conduit.start):-1;
+      const last=conduit?points.indexOf(conduit.stop):-1;
+      const duplicate=conduit&&pipes.has(conduit.id);
+      if(conduit)pipes.add(conduit.id);
+      if(channel&&drop&&!drops.has(drop.id)){
+        const delta=drop.bottom.clone().sub(drop.top),length=delta.length();
+        if(length>.001){
+          drops.add(drop.id);
+          channel.place(channels++,drop.top.clone().lerp(drop.bottom,.5),delta.normalize(),length,drop,
+            drop.normal.clone().multiplyScalar(-Math.sign(delta.z)));
+        }
+      }
       if(shared&&channel&&!built.has(shared.tray.id)){
         built.add(shared.tray.id);
         if(shared.stepped){
@@ -378,19 +464,24 @@ function wireLayer(group:T.Group,size:number,tray:boolean){
       const ink=new T.Color(color);
       for(const [i,b] of points.entries()){
         const end=!i||i===points.length-1;
-        const r=sleeved?.get(b)??(end?(tray?.025:.036):radius);
+        const pipe=conduit&&first>=0&&i>=first&&i<=last?conduit:undefined;
+        if(pipe&&duplicate&&i>first)continue;
+        const jacket=pipe?new T.Color('#a7bac8'):ink;
+        const r=pipe?.radius??sleeved?.get(b)??(end?(tray?.025:.036):radius);
         joints.mesh.setMatrixAt(dots,matrix.makeScale(r,r,r).setPosition(b));
-        joints.mesh.setColorAt(dots++,ink);
+        joints.mesh.setColorAt(dots++,jacket);
         if(!i)continue;
         const a=points[i-1],delta=b.clone().sub(a),length=delta.length();
         if(length<1e-5)continue;
         rotation.setFromUnitVectors(axis,delta.normalize());
         const mid=a.clone().lerp(b,.5);
-        const size=sleeved?.get(b)??sleeved?.get(a)??radius;
-        if(channel&&!bundled?.has(b)&&!sleeved?.has(a)&&!sleeved?.has(b))channel.place(channels++,mid,delta,length,undefined,wallBearing(points,i,delta));
+        const inside=pipe&&i>first;
+        const size=inside?pipe.radius:sleeved?.get(b)??sleeved?.get(a)??radius;
+        const inDrop=drop&&Math.abs(delta.z)>.99999&&(b===drop.lane||a===drop.lane);
+        if(channel&&!pipe&&!inDrop&&!bundled?.has(b)&&!sleeved?.has(a)&&!sleeved?.has(b))channel.place(channels++,mid,delta,length,undefined,wallBearing(points,i,delta));
         tubes.mesh.setMatrixAt(lines,matrix.compose(mid,rotation,new T.Vector3(size,length,size)));
-        tubes.mesh.setColorAt(lines++,ink);
-        if(stripeColor){
+        tubes.mesh.setColorAt(lines++,inside?jacket:ink);
+        if(stripeColor&&!inside){
           stripe??=pair(earthStripes());
           // Opposite stripes stay visible from either side.
           const wide=size*1.06;

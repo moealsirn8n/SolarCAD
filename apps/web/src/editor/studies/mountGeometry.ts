@@ -1,6 +1,6 @@
 import {add,mul,sub,v,planeHeight,type Module3D,type Scene,type Solid,type V} from '../../../../api/src/drawings/solar';
 
-export type MountView='Solid'|'Transparent'|'Supports only'|'Panels only';
+export type MountView='Solid'|'Transparent'|'Supports only'|'Panels only'|'Wiring only';
 export const memberColor={
   rail:'#d1dee9',clamp:'#eef3f6',post:'#93aabd',plate:'#637e93',beam:'#a2bccc',brace:'#80a6b8'
 };

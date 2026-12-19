@@ -68,6 +68,9 @@ const accepted=z.object({id,version:z.int().nonnegative(),option:z.int().min(0).
   approximate:z.boolean(),limit:z.int(),checks:z.int(),tries:z.int(),limited:z.boolean()});
 const trayPoint=z.object({x:position,y:position});
 const cableTray=z.object({
+  sleeveBends:z.array(trayPoint).max(60).optional(),
+  sleeveWall:z.array(z.object({offsetCm:position,fraction:z.number().min(0).max(1)})).max(60).optional(),
+  sleeveRadiusMm:z.number().min(5).max(200).optional(),
   id,name:title,a:trayPoint,b:trayPoint,bends:z.array(trayPoint).max(60).optional(),widthMm:z.number().min(60).max(2000),heightMm:z.number().min(40).max(1000),
   baseCm:z.number().min(0).max(1000),
   members:z.array(z.object({stringId:id,pole:z.enum(['positive','negative']),from:id.optional(),to:id.optional(),

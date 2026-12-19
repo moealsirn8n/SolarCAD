@@ -131,10 +131,11 @@ export function CadTools({precision,features,drawing,selected,select,change,edit
       <button className="keys" aria-expanded={help} onClick={()=>setHelp(!help)}>Shortcuts</button>
     </div>
     {help && <div className="cad-help">
-      <span>V / M Select · B Box · H Pan · F Fit · Z Locate · + / − Zoom</span>
+      <button type="button" onClick={()=>window.dispatchEvent(new Event('sc-shortcuts'))}>View and customize contextual shortcuts (?)</button>
+      <span>Space + drag to pan · + / − Zoom</span>
       <span>Ctrl+A All modules · Shift Add · Ctrl Toggle · Arrows Move 1 cm · Shift+Arrows 10 cm</span>
       <span>Ctrl+C Copy · Ctrl+V Paste · Ctrl+D Duplicate · Ctrl+G Group · Ctrl+Shift+G Ungroup</span>
-      <span>R Rotate · Shift+R Reverse · L Lock / unlock · Delete Remove · Esc Cancel</span>
+      <span>Esc Cancel</span>
       <span>Ctrl+Z Undo · Ctrl+Y / Ctrl+Shift+Z Redo · Ctrl+S Save</span>
     </div>}
   </>;

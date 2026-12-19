@@ -20,6 +20,7 @@ export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,
   const count=run?run.path.length-(run.link?1:2):0;
   const index=Math.min(choice?.index??0,count-1);
   function select(i:number,index?:number){
+    if(passage.startsWith('earth/'))editPassage('');
     const r=runs[i];
     pick(r?{id:r.id,pole:r.pole,from:r.link?.from,index:index??r.shared?.index??longestSection(r.path,r.path.length-(r.link?1:2)),pinned:true}:undefined);
   }
@@ -39,8 +40,8 @@ export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,
       <option value={-1}>Pick any cable on site</option>
       {runs.map((r,i)=><option key={i} value={i}>{labels.get(r)}</option>)}
     </select></label>
-    <PassageControls spatial d={d} active={passage} select={editPassage} current={choice} only={circuit} change={change}/>
-    {run&&choice&&<>
+    <PassageControls spacing={spacing.cm} spatial d={d} active={passage} select={editPassage} current={choice} only={circuit} change={change}/>
+    {run&&choice&&!passage.startsWith('earth/')&&<>
       <label className="sun-check"><input type="checkbox" checked={!!choice.pinned} onChange={e=>pick({...choice,pinned:e.target.checked})}/>Only pick this cable</label>
       {connection&&<small>{connection.inverter?'INV-'+(1+d.inverters.findIndex(v=>v.id===connection.inverter))+' · MPPT '+connection.mppt+' · Port '+(connection.port??1):'Unassigned string'}</small>}
       <small>{run.link?(run.tray?'Cable tray · Between structures':'Panel link · Under modules'):run.tray?'Cable tray · To inverter':'Direct inverter lead'}</small>

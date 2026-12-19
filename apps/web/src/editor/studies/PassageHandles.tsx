@@ -1,4 +1,6 @@
 import {useEffect,useMemo,useRef,useState,type PointerEvent,type KeyboardEvent} from 'react';
+import {slideSection,splitSection} from '../electrical/cablePaths';
+import {SleeveHandles} from './SleeveRoute';
 import {setEarth} from './CableFitControls';
 import {deckPoint} from './deckPoint';
 import {Raycaster,Vector2,Plane,Vector3,type Camera} from 'three';
@@ -7,7 +9,7 @@ import type {Drawing,Point} from '../model';
 import {projectPoint} from './cableDrag';
 import {earthFrames} from '../../../../api/src/drawings/passages';
 import {setEarthPoint} from './earthPoints';
-import {earthRuns,routeLength} from './siteWiring';
+import {siteRuns,earthRuns,routeLength} from './siteWiring';
 import {buildScene} from '../../../../api/src/drawings/solar';
 import {options} from './PassageControls';
 import {bounded,frame,pin,through,withPassage,type Crossing,type End} from './passages';
@@ -20,10 +22,30 @@ const ends=['entry','exit'] as const;
 const delta=(a:Point,b:Point)=>({x:a.x-b.x,y:a.y-b.y});
 const length=(v:Point)=>Math.hypot(v.x,v.y);
 
+function SleevePlan({d,pixel=1}:Props){
+  const runs=useMemo(()=>siteRuns(d,buildScene(d)),[d]);
+  const shown=new Set<string>();
+  return <g pointerEvents="none" fill="none" strokeLinejoin="round" strokeLinecap="round">
+    {runs.map(r=>{
+      const pipe=r.conduit;
+      if(!pipe||shown.has(pipe.id))return null;
+      shown.add(pipe.id);
+      const thickness=Math.max(3*pixel,pipe.radius*200);
+      const points=r.points.slice(r.points.indexOf(pipe.start)).map(p=>p.x*100+','+(-p.y*100)).join(' ');
+      return <g key={pipe.id} aria-label={'Round sleeve Ø '+pipe.radius*2000+' mm'}>
+        <polyline points={points} stroke="#122538" strokeWidth={thickness+2*pixel}/>
+        <polyline points={points} stroke="#b0c6d4" strokeWidth={thickness}/>
+        <circle cx={pipe.start.x*100} cy={-pipe.start.y*100} r={thickness*.8} fill="#183743" stroke="#72ebde" strokeWidth={pixel}/>
+      </g>
+    })}
+  </g>
+}
+
 export default function PassageHandles(props:Props){
   const all=props.active.startsWith('earth/')||(!props.active&&!props.d.wallPassages?.length)?[]:options(props.d),c=all.find(o=>o.key===props.active);
   return <>
     {props.d.cableFit?.inverter&&(!props.view||props.active.startsWith('earth/'))&&<EarthHandles key={props.active} {...props}/>}
+    {!props.view&&props.d.cableTrays?.some(t=>t.sleeveRadiusMm)&&<SleevePlan {...props}/>}
     {!props.view&&<g pointerEvents="none" aria-label="Custom wall openings">
       {all.filter(v=>v.saved&&v!==c&&(!c?.value.sleeve||v.value.sleeve?.id!==c.value.sleeve.id)).map(v=><g key={v.key}>
         <polyline points={through(v,v.value).map(q=>q.x*100+','+(-q.y*100)).join(' ')}
@@ -40,6 +62,7 @@ export default function PassageHandles(props:Props){
         })}
       </g>)}
     </g>}
+    {props.active.startsWith('pipe/')&&<SleeveHandles key={props.active} {...props}/>}
     {c&&<Handles key={c.key} {...props} c={c}/>}
   </>;
 }
@@ -52,7 +75,7 @@ function EarthHandles({d,view,change,active,pixel=1,preview}:Props){
   const editing=active==='earth/points';
   const frames=earthFrames(d);
   const chosen=runs.find(r=>r.id===active);
-  const drag=useRef<{id:number;index:number;path:Point[];z:number;origin:Point;client:Point;raf?:number}>();
+  const drag=useRef<{id:number;segment?:boolean;index:number;path:Point[];z:number;origin:Point;client:Point;raf?:number}>();
   const project=(p:Vector3)=>view?projectPoint(p,view.camera,view.bounds):{x:p.x*100/pixel,y:-p.y*100/pixel};
   const restore=useRef(preview);restore.current=preview;
   function cancel(){
@@ -79,7 +102,11 @@ function EarthHandles({d,view,change,active,pixel=1,preview}:Props){
     if(!start||!end||Math.hypot(s.client.x-e.clientX,s.client.y-e.clientY)<2){if(done)cancel();return;}
     const p={x:Math.round(s.origin.x+end.x-start.x),y:Math.round(s.origin.y+end.y-start.y)};
     if(Math.max(Math.abs(p.x),Math.abs(p.y))>10000){if(done)cancel();return;}
-    s.path[s.index]=p;
+    if(s.segment){
+      const points=slideSection(original!.path,s.index,{x:p.x-s.origin.x,y:p.y-s.origin.y});
+      if(points.length>64){if(done)cancel();return}
+      s.path=points;
+    }else s.path[s.index]=p;
     const next=editing?setEarthPoint(d,frames[s.index],p):setEarth(d,{feed:active,points:[...s.path]});
     cancelAnimationFrame(s.raf??0);
     if(done){
@@ -132,11 +159,31 @@ function EarthHandles({d,view,change,active,pixel=1,preview}:Props){
         </g>}
       </g>;
     })}
+    {chosen&&!chosen.shared&&path.slice(1).map((b,i)=>{
+      const a=path[i],p=deckPoint(a,scene.solids),q=deckPoint(b,scene.solids);
+      p.z+=.055;q.z+=.055;
+      const start=project(p),end=project(q);
+      return <line key={'leg'+i} x1={start.x} y1={start.y} x2={end.x} y2={end.y} pointerEvents="stroke"
+        stroke="transparent" strokeWidth={14} style={{cursor:'move'}} aria-label={'Slide earth segment '+(i+1)}
+        onDoubleClick={e=>{
+          e.stopPropagation();
+          if(path.length>=66)return;
+          const local=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM()!.inverse());
+          const dx=end.x-start.x,dy=end.y-start.y;
+          const t=((local.x-start.x)*dx+(local.y-start.y)*dy)/(dx*dx+dy*dy);
+          change(setEarth(d,{feed:active,points:splitSection(path,i,[t>0&&t<1?t:.5],path)}));
+        }}
+        onPointerDown={e=>{
+          if(e.button||drag.current)return;
+          e.stopPropagation();e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current={segment:true,path:[],origin:a,index:i,z:p.z,id:e.pointerId,client:{x:e.clientX,y:e.clientY}};
+        }}/>;
+    })}
     {chosen&&!chosen.shared&&grips.map(({p,i,insert})=>{
       const world=deckPoint(p,scene.solids);world.z+=.055;
       const q=project(world);
       const moved=drag.current;
-      if(moved&&moved.origin.x===p.x&&moved.origin.y===p.y){
+      if(moved&&!moved.segment&&moved.origin.x===p.x&&moved.origin.y===p.y){
         const v=deckPoint(moved.path[moved.index],scene.solids);v.z+=.055;
         Object.assign(q,project(v));
       }

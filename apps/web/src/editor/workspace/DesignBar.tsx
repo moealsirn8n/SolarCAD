@@ -59,7 +59,7 @@ export function DesignBar({compact,expand,editing,revisions,drawing,id,version,r
       <div className="design-identity"><small>{project?<a href={'/projects/'+project.id}>{project.data.name}</a>:compact?<a href="/drawings">Drawings</a>:'SolarCAD'}{compact?<StudioIcon name="chev" size={15}/>:' / Engineering workspace'}</small>
         <h1 title={drawing.name}>{drawing.name}</h1><small className={dirty?'modified':''}>{loading?'Loading…':archived?'Archived':dirty?'Unsaved changes':version?'Saved · v'+version:'Unsaved drawing'}</small></div>
       <div className="design-buttons">
-        <HelpButton designer/><ThemeButton/>
+        <button type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={()=>window.dispatchEvent(new Event('sc-shortcuts'))}>⌨</button><HelpButton designer/><ThemeButton/>
         {compact?<><button onClick={()=>showFiles(!files)} aria-controls="file-strip" aria-expanded={files}><Glyph name="folder"/>File</button>
           {(!narrow||files)&&<button onClick={commands} aria-label="Commands · Ctrl+K" title="Commands · Ctrl+K"><StudioIcon name="adjust"/></button>}
           <button className="studio-canvas" aria-label={only?'Show workspace':'Canvas only'} onClick={toggle}><StudioIcon name="focus"/>{only?'Show workspace':'Canvas only'}</button>

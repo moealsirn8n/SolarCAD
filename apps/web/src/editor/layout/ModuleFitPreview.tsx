@@ -14,7 +14,7 @@ export function useModulePreview(d:Drawing,model?:Model,spacing?:Spacing){
   const fit=useMemo(()=>{
     if(model?.data.kind!=='module')return;
     const {widthMm,heightMm}=model.data;
-    return moduleFit(d,{widthMm,heightMm},{spacing,arrange,expand});
+    return moduleFit(d,{widthMm,heightMm},{spacing,arrange:arrange??false,expand});
   },[d,model,spacing,arrange,expand]);
   return {fit,preview:fit&&<ModuleFitPreview d={d} fit={fit} expand={expand}
     arrange={on=>set({key,arrange:on,expand:false})} grow={on=>set({key,arrange,expand:on})}/>};
@@ -44,13 +44,17 @@ function ModuleFitPreview({d,fit,arrange,expand,grow}:{
   return <section className="module-fit" aria-label="Panel fit preview">
     <Sketch d={d} fit={fit}/>
     <div className="fit-details">
+      {!!count&&!fit.arrange&&<div className="fit-heading"><strong>Keep current arrangement</strong>
+        <span>{count} panels · {d.structures?.length??0} structures · Wiring unchanged</span></div>}
+      <details open={!count||fit.arrange}><summary>Grid capacity estimate · {capacity} panels</summary>
       <div className="fit-heading"><strong>{capacity} {capacity===1?'panel fits':'panels fit'} on {fit.area??'current roof'}</strong>
         <span>Portrait {portrait} · Landscape {landscape}</span></div>
-      <small>Grid estimate · {spacing.gapX} cm column gap · {spacing.gapY} cm row gap</small>
+      <small>Grid estimate · {spacing.gapX} cm column gap · {spacing.gapY} cm row gap</small></details>
       {!!count&&<div className="fit-options">
         <label><input type="checkbox" name="arrange" checked={fit.arrange} onChange={e=>arrange(e.target.checked)}/> Auto-arrange panels</label>
         {expanded&&<label><input type="checkbox" name="expand" checked={expand} onChange={e=>grow(e.target.checked)}/> Expand roof to {roofDimensions(expanded)}</label>}
       </div>}
+      {fit.warning&&<small role="alert">{fit.warning} Applying keeps the original positions and frame sizes. Review clearances in Validation.</small>}
       {problem?<small role="alert">{problem}</small>:!!count&&proposed&&<small className="fit-result">
         {fit.arrange?'Rearrange '+count+' · '+(proposed.panels.find(p=>!p.variant)?.landscape?'Landscape':'Portrait'):'Keep existing positions'}
         {proposed.roof===d.roof?' · Roof unchanged':' · All panels retained'}

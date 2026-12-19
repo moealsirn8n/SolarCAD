@@ -18,7 +18,8 @@ import {expand,mergeSelection} from '../cad/cad';
 import {dragSite,type DragProps} from './dragSite';
 import {buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+import {roofViews} from './roofViews';
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
 function cellTexture(){
@@ -249,6 +250,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
       let count=0;
       current.panels.forEach((p,i)=>{
         starts[i]=count;
+        if(props().hiddenPanels.has(p.id)){parts.setMatrixAt(i,new T.Matrix4().makeScale(0,0,0));return}
         const [a,b,,c]=p.top.map(vec);
         const n=vec(p.normal),x=b.sub(a),y=a.clone().sub(c);
         const basis=x.length()>y.length()?new T.Matrix4().makeBasis(y.negate(),x,n.clone().multiplyScalar(.045)):
@@ -357,11 +359,40 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     controls.maxPolarAngle=elevation?Math.PI/2:Math.PI/2-.012;controls.minZoom=.12;controls.maxZoom=65;
     controls.addEventListener('change',draw);controls.update();resize();
   }
+  roofViews.set(canvas,{
+    pick(x,y){
+      const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();
+      ray.setFromCamera(new T.Vector2(2*(x-b.left)/b.width-1,1-2*(y-b.top)/b.height),camera);
+      const decks=new Set(model.solids.filter(s=>s.kind==='Deck'||s.kind==='Roof face').map(s=>s.id));
+      const p=ray.intersectObjects(group.children.filter(o=>decks.has(o.userData.id)),false)[0]?.point;
+      return p&&{x:p.x*100,y:-p.y*100};
+    },
+    project(point){
+      const b=canvas.getBoundingClientRect(),p=deckPoint(point,model.solids);p.z+=.055;p.project(camera);
+      return {x:(1+p.x)*b.width/2,y:(1-p.y)*b.height/2};
+    }
+  });
   const obs=new ResizeObserver(resize);obs.observe(host);
   let start={x:0,y:0};
   canvas.tabIndex=-1;
   canvas.addEventListener('pointerdown',e=>{start={x:e.clientX,y:e.clientY};},true);
-  const drag=dragSite(canvas,host,props,()=>camera,()=>cables.runs,hit,(next,movingPanels)=>{
+  let spacePan=false;
+  function panKey(e:KeyboardEvent){
+    if(e.code!=='Space')return;
+    if(e.type==='keyup'){releasePan();return}
+    if(!controls||props().studio.walk||document.querySelector('dialog[open]')||
+       (e.target as Element)?.closest?.('button,input,textarea,select,[contenteditable]'))return;
+    e.preventDefault();spacePan=true;
+    controls.mouseButtons.LEFT=T.MOUSE.PAN;
+  }
+  function releasePan(){
+    if(spacePan&&controls)controls.mouseButtons.LEFT=T.MOUSE.ROTATE;
+    spacePan=false;
+  }
+  window.addEventListener('keydown',panKey);
+  window.addEventListener('keyup',panKey);
+  window.addEventListener('blur',releasePan);
+  const drag=dragSite(canvas,host,()=>spacePan?{...props(),readOnly:true}:props(),()=>camera,()=>cables.runs,hit,(next,movingPanels)=>{
     const p=props();
     const wires=p.wiring&&!!next.strings.length;
     const geometry=movingPanels&&next!==p.drawing&&(!translate||wires)?buildScene(next):model;
@@ -374,7 +405,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     cancelAnimationFrame(frame);frame=0;
     renderer.render(scene,camera);
   },()=>{start={x:Infinity,y:Infinity};},dimensions);
-  const destroyBox=panelSelection(canvas,host,()=>props().boxSelect,()=>camera,()=>model,(ids,add)=>{
+  const destroyBox=panelSelection(canvas,host,()=>!spacePan&&props().mountView!=='Wiring only'&&props().boxSelect,()=>camera,()=>model,(ids,add)=>{
     start={x:Infinity,y:Infinity};
     const {select,selected}=props();
     const next=new Set(add?selected:[]);
@@ -389,7 +420,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),camera);
     const pickMesh=parts.visible?parts:supports;
-    const hit=ray.intersectObjects(group.children.filter(x=>x===pickMesh||x instanceof T.Mesh&&x.userData.id),false).find(hit=>renderer.clippingPlanes.every(plane=>plane.distanceToPoint(hit.point)>=0));
+    const hit=ray.intersectObjects(group.children.filter(x=>x===pickMesh&&x.visible||x instanceof T.Mesh&&x.userData.id),false).find(hit=>renderer.clippingPlanes.every(plane=>plane.distanceToPoint(hit.point)>=0));
     const index=hit?.instanceId;
     const id=index!==undefined?model.panels[pickMesh===parts?index:owners[index]]?.id:hit?.object.userData.id;
     return {id,point:hit?.point};
@@ -446,8 +477,8 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     cables.object.visible=p.wiring;
     parts.material=tint?flatMap:surface;
     const ghost=!tint&&p.mountView==='Transparent';
-    supports.visible=p.mountView!=='Panels only';
-    parts.visible=!!tint||p.mountView!=='Supports only';
+    supports.visible=p.mountView!=='Wiring only'&&p.mountView!=='Panels only';
+    parts.visible=p.mountView!=='Wiring only'&&(!!tint||p.mountView!=='Supports only');
     parts.castShadow=!ghost;
     if(parts.material.transparent!==ghost){
       parts.material.transparent=ghost;
@@ -463,6 +494,8 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
       for(const obj of model.solids)if(ids.has(obj.id))for(const v of obj.top)selectedBox.expandByPoint(vec(v));
       for(const inv of model.inverters)if(ids.has(inv.id))selectedBox.expandByPoint(vec(inv.center));
     }
+    renderer.shadowMap.enabled=p.shadows;
+    sun.castShadow=p.shadows;
     const dir=vec(p.sun);
     dome.visible=!!p.path?.length;
     if(p.path&&sampled!==p.path){
@@ -489,7 +522,10 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     if(parts.instanceColor)parts.instanceColor.needsUpdate=true;
     draw();
   },dispose(){
-    lens.dispose();props().studio.engine.current=undefined;
+    window.removeEventListener('keydown',panKey);
+    window.removeEventListener('keyup',panKey);
+    window.removeEventListener('blur',releasePan);
+    roofViews.delete(canvas);lens.dispose();props().studio.engine.current=undefined;
     cancelAnimationFrame(frame);drag.dispose();destroyBox();obs.disconnect();controls?.dispose();disposeGeometry();texture.dispose();sun.shadow.dispose();
     for(const mesh of [arc,orb,halo]){mesh.geometry.dispose();mesh.material.dispose();}
     flatMap.dispose();renderer.dispose();canvas.remove();
@@ -505,7 +541,7 @@ export default function ThreeSite(props:Props){
     try{engine.current=build(ref.current!,()=>current.current,overlay);refPreview.current=engine.current.height;}catch{fail(true);}
     return ()=>{refPreview.current=undefined;engine.current?.dispose();};
   },[]);
-  useEffect(()=>{engine.current?.load(props.model,props.drawing,props.circuit);},[props.model,props.drawing,props.circuit]);
+  useEffect(()=>{engine.current?.load(props.model,props.drawing,props.circuit);},[props.model,props.drawing,props.circuit,props.hiddenPanels]);
   useEffect(()=>{engine.current?.view(props.perspective,props.pose,props.focus>0);},[props.perspective,props.pose,props.reset,props.focus,props.drawing.roof.buildingHeightM,props.model.north]);
   useEffect(()=>engine.current?.paint(props),[props]);
   return <div ref={ref} className={'sun-stage'+(props.boxSelect||props.editCables?' selecting':'')}>

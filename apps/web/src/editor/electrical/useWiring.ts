@@ -124,6 +124,16 @@ export function useWiring(d:Drawing,tool:string,current:Circuit|undefined,commit
   const choice=section?.id===current?.id?section:undefined;
   const pole=cablePart==='positive'||cablePart==='negative'?cablePart:choice?.pole;
   const tray=current&&(link||pole)?trayFor(d,{stringId:current.id,pole:pole??'positive',from:link}):undefined;
-  return {passage,editPassage,tray,commit,enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:tool==='Quick connect'&&review&&trace.length>0,preview,start,confirm,backtrack,beginTrace,tracing,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
+  const [free,setFree]=useState(false),[axis,setAxis]=useState<'x'|'y'>();
+  const origin=useRef<Point[]>();
+  useEffect(()=>{origin.current=pole?current?.[pole]:undefined;setFree(false);setAxis(undefined)},[tool,current?.id]);
+  function keyboard(action:string){
+    if(action==='Free routing'){setFree(!free);setAxis(undefined);message(free?'Cable snapping on':'Free routing');return}
+    if(action==='Horizontal route'||action==='Vertical route'){setFree(false);setAxis(action==='Horizontal route'?'x':'y');message(action);return}
+    if(!current||!pole)return;
+    if(action==='Cancel cable')patch(current,{[pole]:origin.current});
+    if(action==='Undo bend'&&current[pole]?.length)route(pole,current[pole]!.slice(0,-1));
+  }
+  return {free,axis,keyboard,passage,editPassage,tray,commit,enabled,tool,current,section,selectSection,spacing,cablePart,selectPart,insertBend,setInsertBend,link,pickLink,trace,review:tool==='Quick connect'&&review&&trace.length>0,preview,start,confirm,backtrack,beginTrace,tracing,visit,touch,assign,route,jumperRoute,reset,patch,focus,message};
 }
 export type Wiring=ReturnType<typeof useWiring>;

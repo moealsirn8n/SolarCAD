@@ -1,16 +1,16 @@
 import {randomUUID} from 'node:crypto';
 import {test,expect,type Page} from './authenticated';
 
-async function studio(page:Page){
+async function studio(page:Page,mounted=false){
   await page.setViewportSize({width:1600,height:960});
   const path='/api/v1/drawings/'+randomUUID();
   const structures=[80,600].map((x,i)=>({id:randomUUID(),name:'Frame '+(i+1),x,y:80,w:210,h:200,kind:'Roof mount',
     tilt:0,azimuth:180,clearanceCm:75,columns:2,edge:0,gapX:10,gapY:10,landscape:false,panelsLocked:true,positionLocked:true}));
   const panels=structures.flatMap(s=>[0,110].map(dx=>({id:randomUUID(),x:s.x+dx,y:s.y,landscape:false,structureId:s.id})));
-  const inv={id:randomUUID(),x:820,y:565};
+  const inv={id:randomUUID(),...mounted?{x:973.5,y:352,wallMount:{wallId:'deck',edge:1,alongM:4,heightM:1.4}}:{x:820,y:565}};
   const strings=structures.map((s,i)=>({id:randomUUID(),name:'String '+(i+1),panels:panels.filter(p=>p.structureId===s.id).map(p=>p.id),
     inverter:inv.id,mppt:i+1,positive:[{x:s.x+189,y:360+i*70},{x:770,y:360+i*70},{x:770,y:670}]}));
-  const drawing={name:'Tray route',roof:{width:1000,height:800,setback:10},panels,structures,strings,inverters:[inv]};
+  const drawing={name:'Tray route',roof:{width:1000,height:800,setback:10,...mounted?{buildingHeightM:6}:{}},panels,structures,strings,inverters:[inv]};
   expect((await page.request.put(path,{data:{version:0,drawing}})).status()).toBe(200);
   await page.goto('/designs/'+path.split('/').at(-1)+'/layout');
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
@@ -26,6 +26,117 @@ async function studio(page:Page){
   }
   return {field,button,xy,save,drawing};
 }
+
+test('module-only swap keeps locked frames, connections and panel positions on save',async({page})=>{
+  const {drawing,button,save}=await studio(page);
+  const data={kind:'module',manufacturer:'Swap',model:'650',source:'Test fixture',widthMm:1134,heightMm:2382,
+    watts:650,voc:50.28,vmp:41.58,imp:15.64,isc:16.44,systemV:1500,vocCoeff:-.25,iscCoeff:.045};
+  expect((await page.request.put('/api/v1/catalog/'+randomUUID(),{data:{version:0,data}})).status()).toBe(200);
+  await button('Change panel').click();
+  await button('Select Swap 650 R1').click();
+  await expect(page.getByLabel('Auto-arrange panels')).not.toBeChecked();
+  await expect(page.getByText(/exceeds its mounting frame/)).toBeVisible();
+  if(process.env.SC_HELP)await page.screenshot({path:'apps/web/public/learn/replace-module.png'});
+  await button('Apply equipment').click();
+  const after=await save();
+  expect(after.structures).toEqual(drawing.structures);
+  expect(after.strings).toEqual(drawing.strings);
+  expect(after.inverters).toEqual(drawing.inverters);
+  expect(after.panels).toEqual(drawing.panels.map(p=>({...p,footprint:{widthMm:1134,heightMm:2382}})));
+  expect(after.ratings.watts).toBe(650);
+});
+
+test('collect leads and earth at roof points and inspect wiring in 3D',async({page})=>{
+  const {button,field,save,xy}=await studio(page);
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  await page.getByText('Roof tray to inverter',{exact:true}).click();
+  await field('Include final earth cable').check();
+  await button('Draw roof points').click();
+  await expect(field('Tray point picker')).toBeVisible();
+  for(const [x,y] of [[550,400],[700,400],[700,650]])await page.mouse.click(...await xy(x,y));
+  await page.keyboard.press('Enter');
+  await button('Create inverter tray').click();
+  await expect(page.getByText(/created. Pick a member/)).toBeVisible();
+  const saved=await save();
+  expect(saved.cableTrays[0].members).toHaveLength(4);
+  expect(saved.cableFit.routes[0].trayId).toBe(saved.cableTrays[0].id);
+  await button('3D').click();await button('Wiring only').click();
+  await expect(field('Mounting view')).toHaveValue('Wiring only');
+  if(process.env.SC_HELP)await page.screenshot({path:'apps/web/public/learn/wire-view.png'});
+  await expect(field('Contextual shortcut bar')).toBeInViewport();
+});
+
+test('round sleeve carries DC and earth to one mounted inverter after reload',async({page})=>{
+  const {button,field,save,xy}=await studio(page,true);
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  await page.getByText('Roof tray to inverter',{exact:true}).click();
+  await field('Include final earth cable').check();
+  await field('Round sleeve to inverter').check();
+  await button('R 32 mm').click();
+  if(process.env.SC_HELP)await page.screenshot({path:'apps/web/public/learn/round-sleeve.png'});
+  await button('Draw roof points').click();
+  for(const x of [220,540])await page.mouse.click(...await xy(x,590));
+  await page.keyboard.press('Enter');
+  await button('Create inverter tray').click();
+  await expect(page.getByText(/created. Pick a member/)).toBeVisible();
+  const saved=await save();
+  expect(saved.cableTrays[0].sleeveRadiusMm).toBe(32);
+  await expect(field('Round sleeve Ø 64 mm')).toBeVisible();
+  async function dragGrip(name:string,dx:number,dy:number){
+    const box=await button(name).boundingBox();
+    expect(box).toBeTruthy();
+    const x=box!.x+box!.width/2,y=box!.y+box!.height/2;
+    await page.mouse.move(x,y);await page.mouse.down();
+    await page.mouse.move(x+dx,y+dy,{steps:5});await page.mouse.up();
+  }
+  await page.getByRole('combobox',{name:'Edit sleeve route'}).selectOption({index:1});
+  await dragGrip('Drag sleeve roof midpoint 1',-65,-40);
+  await expect(button('Drag sleeve roof bend 1')).toBeVisible();
+  await dragGrip('Drag sleeve roof midpoint 1',-45,35);
+  await button('Undo').click();
+  await button('Redo').click();
+  const plan=await save(3);
+  expect(plan.cableTrays[0].sleeveBends.length).toBeGreaterThanOrEqual(2);
+  await page.reload();await button('3D').click();await button('Edit cables').click();
+  await page.getByRole('combobox',{name:'Edit sleeve route'}).selectOption({index:1});
+  await dragGrip('Drag sleeve roof bend 1',10,-17);
+  await dragGrip('Drag sleeve wall midpoint 1',-20,5);
+  await expect(button('Drag sleeve wall bend 1')).toBeVisible();
+  if(process.env.SC_HELP)await page.screenshot({path:'apps/web/public/learn/sleeve-route.png'});
+  await button('Done editing sleeve').click();
+  await field('DC cable').selectOption({label:'String 1 · Positive +'});
+  await expect(field('Outside radius (mm)')).toHaveValue('32');
+  await field('Sleeve start X (cm)').fill('680');
+  await button('R 25 mm').click();
+  await button('Update tray').click();
+  const after=await save(4);
+  expect(after.cableTrays[0].sleeveWall).toHaveLength(1);
+  expect(after.cableTrays[0].sleeveBends).not.toEqual(plan.cableTrays[0].sleeveBends);
+  expect(after.cableTrays[0]).toMatchObject({sleeveRadiusMm:25,b:{x:680}});
+  expect(after.cableFit.routes[0].trayId).toBe(after.cableTrays[0].id);
+});
+
+test('draw a roof tray in the 3D view and break an independent earth section twice',async({page})=>{
+  const {button,field,save}=await studio(page);
+  await button('3D').click();await button('Top').click();await button('Edit cables').click();
+  await page.getByText('Roof tray to inverter',{exact:true}).click();
+  await field('Include final earth cable').check();
+  await button('Draw roof points').click();
+  const picker=field('Tray point picker');
+  const box=(await picker.boundingBox())!;
+  for(const [x,y] of [[0,0],[60,0],[60,70]])await page.mouse.click(box.x+box.width/2+x,box.y+box.height/2+y);
+  await expect(picker.locator('circle')).toHaveCount(3);
+  await page.keyboard.press('Enter');
+  await button('Create inverter tray').click();
+  await expect(page.getByText(/created. Pick a member/)).toBeVisible();
+  await page.getByText('Cable sizes & earth',{exact:true}).click();
+  await field('Earth section').selectOption({index:1});
+  await button('Break earth section').click();
+  await button('Break earth section').click();
+  if(process.env.SC_HELP)await page.screenshot({path:'apps/web/public/learn/earth-edit.png'});
+  const saved=await save();
+  expect(saved.cableFit.routes.find((r:{points?:unknown[]})=>r.points).points.length).toBeGreaterThanOrEqual(2);
+});
 
 test('draw and resize an obstacle, set gaps against fixed frames, copy, rotate and add perimeter walls',async({page})=>{
   const {field,button,xy,save,drawing}=await studio(page);

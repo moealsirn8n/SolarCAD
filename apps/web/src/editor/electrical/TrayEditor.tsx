@@ -1,3 +1,4 @@
+import {InverterSleeve,roofLeads} from '../studies/InverterSleeve';
 import {earthSlots} from '../../../../api/src/drawings/passages';
 import {useMemo,useState} from 'react';
 import type {Drawing,Point} from '../model';
@@ -22,9 +23,15 @@ function TrayForm({d,run,path,sourcePath,index,change,options,pick}:Props&{optio
   const [seed]=useState(()=>current??newTray(d,path,index));
   const earth=earthSlots(d,seed.id).length;
   const min=minimumWidth(checked.size+2*Math.ceil(earth/2));
+  const [radius,setRadius]=useState(seed.sleeveRadiusMm??0);
+  const selected=options.filter(o=>checked.has(trayKey(o)));
+  const target=d.strings.find(s=>s.id===run.stringId)?.inverter;
+  const wall=target&&d.inverters.find(i=>i.id===target)?.wallMount&&selected.every(o=>!o.from&&d.strings.some(s=>s.id===o.stringId&&!s.combiner&&s.inverter===target));
   const [width,setWidth]=useState(String(seed.widthMm));
   const available=options.filter(o=>{const owner=trayFor(d,o);return !owner||owner.id===current?.id;});
   const points=trayPoints(seed);
+  const previous=points.at(-2)!;
+  const axis=previous.x===seed.b.x?'y':'x';
   const slot=seed.members.findIndex(m=>trayKey(m)===trayKey(run));
   const start=current?laneStart(current,slot,path):-1;
   const active=current&&start>=0&&index>=start&&index<start+sectionCount(current)?sectionOf(current,slot,index-start):0;
@@ -44,10 +51,14 @@ function TrayForm({d,run,path,sourcePath,index,change,options,pick}:Props&{optio
   return <form className="tray-editor" aria-label="Shared cable tray" onSubmit={e=>{
     e.preventDefault();
     const data=new FormData(e.currentTarget);
-    const t={...seed,name:String(data.get('name')).trim()||seed.name,widthMm:+width,
+    const t={...seed,sleeveRadiusMm:wall?radius||undefined:undefined,name:String(data.get('name')).trim()||seed.name,widthMm:+width,
       heightMm:Number(data.get('height')),baseCm:Number(data.get('base'))};
     try{
-      const next=setTray(d,t,available.filter(o=>checked.has(trayKey(o))),{key:trayKey(run),index,path:sourcePath??path});
+      if(wall&&radius){
+        t.b={...seed.b,[axis]:Number(data.get('exit'))};
+        if((seed.b[axis]-previous[axis])*(t.b[axis]-previous[axis])<=0)throw Error('Keep the exit on the last tray section.');
+      }
+      const next=setTray(d,t,wall?roofLeads(d,selected):selected,wall?undefined:{key:trayKey(run),index,path:sourcePath??path},!!wall);
       const tray=trayFor(next,run);
       if(change(next)){fail('');if(tray)choose(tray,active,next);}
     }catch(e){fail((e as Error).message);}
@@ -63,10 +74,10 @@ function TrayForm({d,run,path,sourcePath,index,change,options,pick}:Props&{optio
         </select>
       </label>
       <div className="tray-actions">
-        <button type="button" onClick={()=>edit(splitTray)}>Add bend</button>
+        <button type="button" data-key-action="break" onClick={()=>edit(splitTray)}>Add bend</button>
         <button type="button" onClick={()=>edit(bypassTray)}>Add bypass</button>
       </div>
-      <button type="button" disabled={!seed.bends?.length} onClick={()=>edit(removeTrayBend)}>Remove bend</button>
+      <button type="button" disabled={!seed.bends?.length} data-key-action="remove" onClick={()=>edit(removeTrayBend)}>Remove bend</button>
       <small>Double-click a section to split it, then drag either part. Shift-drag moves the whole tray. Esc cancels.</small>
     </>}
     <input aria-label="Tray name" name="name" defaultValue={seed.name} required maxLength={60}/>
@@ -85,6 +96,10 @@ function TrayForm({d,run,path,sourcePath,index,change,options,pick}:Props&{optio
         }}/>{o.name}</label>;
       })}
     </fieldset>
+    {wall&&<InverterSleeve d={d} leads={selected} earth={!!earth} radius={radius} set={setRadius}/>}
+    {wall&&!!radius&&<label>Sleeve start {axis.toUpperCase()} (cm)
+      <input type="number" name="exit" min={-10000} max={10000} step="any" required defaultValue={seed.b[axis]}/>
+    </label>}
     {error&&<small role="alert">{error}</small>}
     <button type="submit" disabled={!checked.size||checked.size>32}>{current?'Update tray':'Create tray'}</button>
     {current?<><small>Uncheck a cable and update the tray to edit that cable separately.</small>

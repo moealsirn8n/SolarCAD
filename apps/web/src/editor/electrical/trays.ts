@@ -68,8 +68,20 @@ function attach(t:CableTray,r:Candidate,selected?:number){
   return {member,before,after};
 }
 
-export function setTray(d:Drawing,t:CableTray,selection?:Candidate[],anchor?:{key:string;index:number;path:Point[]}):Drawing{
+// Keep the upstream bends up to the section nearest the picked collection point.
+export function nearestRun(path:Point[],point:Point){
+  let distance=Infinity,index=0;
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],dx=path[i].x-a.x,dy=path[i].y-a.y;
+    const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/(dx*dx+dy*dy||1)));
+    const gap=Math.hypot(point.x-a.x-t*dx,point.y-a.y-t*dy);
+    if(gap<distance){distance=gap;index=i-1}
+  }
+  return {distance,index};
+}
+export function setTray(d:Drawing,t:CableTray,selection?:Candidate[],anchor?:{key:string;index:number;path:Point[]},toInverter=false):Drawing{
   const current=d.cableTrays?.find(v=>v.id===t.id);
+  if(t.sleeveRadiusMm!=null&&!(t.sleeveRadiusMm>=5&&t.sleeveRadiusMm<=200))throw Error('Choose a sleeve radius from 5 to 200 mm.');
   if(!(t.heightMm>=40&&t.heightMm<=1000&&t.baseCm>=0&&t.baseCm<=1000))
     throw Error('Use a tray height of 40–1000 mm and a base height of 0–1000 cm.');
   if(!current&&(d.cableTrays?.length??0)>=100)throw Error('Use up to 100 shared trays.');
@@ -79,12 +91,19 @@ export function setTray(d:Drawing,t:CableTray,selection?:Candidate[],anchor?:{ke
   const additions=new Map<string,ReturnType<typeof attach>>();
   if(selection){
     const keys=new Set(selection.map(trayKey));
-    const members=t.members.filter(m=>keys.has(trayKey(m)));
+    const members=t.members.filter(m=>keys.has(trayKey(m))).map(m=>t.sleeveRadiusMm?{...m,reverse:false}:m);
     for(const r of selection){
       const key=trayKey(r),owner=trayFor(d,r);
       if(owner&&owner.id!==t.id)throw Error(r.name+' already belongs to '+owner.name+'.');
       if(owner)continue;
       const link=key===anchor?.key?attach(t,{...r,path:anchor.path},anchor.index):attach(t,r);
+      if(toInverter){
+        const {index}=nearestRun(r.path,t.a);
+        link.before=r.path.slice(1,index+1);
+        link.after=[];
+        link.member.at=link.before.length+1;
+        link.member.reverse=false;
+      }
       members.push(link.member);additions.set(key,link);
     }
     t={...t,members};
@@ -97,11 +116,17 @@ export function setTray(d:Drawing,t:CableTray,selection?:Candidate[],anchor?:{ke
   for(const [i,m] of t.members.entries()){
     const s=strings.get(m.stringId)!;
     const add=additions.get(trayKey(m)),old=interior(s,m)??[];
-    const before=add?.before??old.slice(0,m.at-1),after=add?.after??old.slice(m.at+3+(current?.bends?.length??0));
+    const before=add?.before??old.slice(0,m.at-1),after=t.sleeveRadiusMm?[]:add?.after??old.slice(m.at+3+(current?.bends?.length??0));
     const ends=m.from?[terminal(panels.get(m.from)!,'positive'),terminal(panels.get(m.to!)!,'negative')]:cardLead(d,s,m.pole);
     if(!ends.length)throw Error('Check the inverter connection first.');
     const route=lane(t,i);
-    const elbow=(q:Point,neighbor:Point,p:Point)=>q.y===neighbor.y?{x:q.x,y:p.y}:{x:p.x,y:q.y};
+    const elbow=(q:Point,neighbor:Point,p:Point)=>{
+      const parallel=q.y===neighbor.y;
+      // Preserve incoming lanes up to the join instead of turning at the source.
+      if(!m.from&&d.inverters.find(v=>v.id===s.inverter)?.wallMount)
+        return parallel?{x:p.x,y:q.y}:{x:q.x,y:p.y};
+      return parallel?{x:q.x,y:p.y}:{x:p.x,y:q.y};
+    };
     const points=[...before,elbow(route[0],route[1],before.at(-1)??ends[0]),...route,
       elbow(route.at(-1)!,route.at(-2)!,after[0]??ends.at(-1)!),...after];
     strings.set(m.stringId,write(s,m,points));

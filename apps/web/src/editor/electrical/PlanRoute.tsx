@@ -37,7 +37,7 @@ export function PlanRoute({drawing:d,wire:w,compact=false}:{drawing:Drawing;wire
   const s=w.current;
   const part=w.cablePart;
   const all=useMemo(()=>s?routes(d,compact,s.id,!!w.link):[],[d,compact,s,w.link]);
-  if(!s)return <Suspense fallback={null}><PassageControls d={d} active={w.passage} select={w.editPassage}
+  if(!s)return <Suspense fallback={null}><PassageControls spacing={w.spacing.cm} d={d} active={w.passage} select={w.editPassage}
     change={w.commit}/></Suspense>;
   const options=all.filter(r=>r.key.startsWith(s.id+'/'));
   const pick=w.section?.id===s.id?w.section:undefined;
@@ -60,12 +60,12 @@ export function PlanRoute({drawing:d,wire:w,compact=false}:{drawing:Drawing;wire
         {options.map(r=><option key={r.key} value={r.key}>{r.name}</option>)}
       </select>
     </label>}
-    <Suspense fallback={null}><PassageControls d={d} active={w.passage} select={w.editPassage}
+    <Suspense fallback={null}><PassageControls spacing={w.spacing.cm} d={d} active={w.passage} select={w.editPassage}
       change={w.commit} current={{id:s.id,pole:route?.pole,from:route?.from}}/></Suspense>
     {route&&<Suspense fallback={null}><PlanLengths d={d} id={s.id} pole={route.pole} from={route.from}/></Suspense>}
-    {route&&<TrayEditor d={d} run={{stringId:s.id,pole:route.pole,from:route.from,to:route.to}} path={route.path} index={index} change={w.commit}
+    {route&&!w.passage.startsWith('earth/')&&<TrayEditor d={d} run={{stringId:s.id,pole:route.pole,from:route.from,to:route.to}} path={route.path} index={index} change={w.commit}
       pick={i=>w.selectSection({id:s.id,pole:route.pole,from:route.from,index:i,pinned:true})}/>}
-    {route&&!trayFor(d,{stringId:s.id,pole:route.pole,from:route.from})&&<CableSection limit={route.from?32:64} key={route.key} path={route.path} index={index} spacing={w.spacing.cm}
+    {route&&!w.passage.startsWith('earth/')&&!trayFor(d,{stringId:s.id,pole:route.pole,from:route.from})&&<CableSection limit={route.from?32:64} key={route.key} path={route.path} index={index} spacing={w.spacing.cm}
       neighbors={all.filter(r=>r!==route&&(!!route.from||!r.from))}
       select={index=>w.selectSection({id:s.id,pole:route.pole,from:route.from,index,pinned:pick?.pinned})}
       apply={points=>route.from&&route.to?w.jumperRoute(s,route.from,route.to,points):w.route(route.pole,points,s)}/>}

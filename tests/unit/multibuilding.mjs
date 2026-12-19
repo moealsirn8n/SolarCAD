@@ -4,8 +4,11 @@ import {buildScene,locateMount,roofAt,siteSolids} from '../../apps/api/src/drawi
 import {placementIssue} from '../../apps/api/src/drawings/geometry.ts';
 import {validateSave} from '../../apps/api/src/drawings/validation.ts';
 import {initialDrawing,uid} from '../../apps/web/src/editor/model.ts';
+import {candidates,newTray,setTray} from '../../apps/web/src/editor/electrical/trays.ts';
 import {followWalls} from '../../apps/web/src/editor/studies/wallRoutes.ts';
-import {siteRuns} from '../../apps/web/src/editor/studies/siteWiring.ts';
+import {cableSchedule} from '../../apps/web/src/editor/studies/cableSchedule.ts';
+import {defaults} from '../../apps/web/src/editor/studies/cableFit.ts';
+import {earthRuns,routeLength,siteRuns} from '../../apps/web/src/editor/studies/siteWiring.ts';
 import {mountGeometry} from '../../apps/web/src/editor/studies/mountGeometry.ts';
 import {sectionPath,pickCable,projectPoint} from '../../apps/web/src/editor/studies/cableDrag.ts';
 
@@ -52,6 +55,67 @@ test('cable drops at each facade and follows the ground across a gap in either d
   expect(path.slice(1).reduce((sum,p,i)=>sum+p.distanceTo(path[i]),0)).toBeCloseTo(26);
   expect(drops(followWalls(solids,new Vector3(11,-3,-5.945),new Vector3(22,-3,-5.945)))).toEqual([3,-3]);
 });
+test('five-stop earth order and bottom entry are measured in the schedule on every wall',()=>{
+  const d=site();
+  d.structures=Array.from({length:5},(_,i)=>({id:uid(),name:'Structure '+(i+1),x:50+i*160,y:100,w:110,h:200,
+    kind:'Roof mount',tilt:0,azimuth:180,columns:1,gapX:0,gapY:0,edge:0,landscape:false,panelsLocked:false}));
+  const order=[4,1,5,2,3];
+  d.cableFit={...defaults,inverter:d.inverters[0].id,order:order.map(i=>d.structures[i-1].id)};
+  for(const edge of [0,1,2,3]){
+    const wallMount={wallId:d.roof.regions[1].id,edge,alongM:4,heightM:1.4};
+    const {x,y}=locateMount(siteSolids(d.roof),wallMount);
+    Object.assign(d.inverters[0],{x,y,wallMount});
+    const scene=buildScene(d),runs=earthRuns(d,scene);
+    const drop=runs.at(-1).drop;
+    const incoming=siteRuns(d,scene).filter(r=>!r.link);
+    expect(incoming).toHaveLength(4);
+    for(const r of incoming){
+      expect(r.drop.bottom.distanceTo(drop.bottom)).toBeLessThan(1e-6);
+      expect(r.drop.lane.distanceTo(r.points.at(-3))).toBeGreaterThan(.05);
+      const turn=r.points.at(-3);
+      expect(turn.clone().sub(drop.bottom).dot(drop.normal)).toBeCloseTo(0);
+    }
+    const rows=cableSchedule(d).earth;
+    expect(rows.map(r=>r.from)).toEqual(order.map(i=>'Structure '+i));
+    for(const [i,row] of rows.entries())expect(row.actual).toBeCloseTo(routeLength(runs[i].points),6);
+    const pts=runs.at(-1).points;
+    expect(pts.at(-1).z-pts.at(-2).z).toBeGreaterThan(.199);
+    expect(pts.at(-1).x).toBeCloseTo(pts.at(-2).x);
+    expect(pts.at(-1).y).toBeCloseTo(pts.at(-2).y);
+  }
+});
+
+test('roof bundle preserves upstream corners and shares one round descent with earth',()=>{
+  const d=site();
+  const wallMount={wallId:'deck',edge:1,alongM:4,heightM:1.4};
+  const {x,y}=locateMount(siteSolids(d.roof),wallMount);
+  Object.assign(d.inverters[0],{x,y,wallMount});
+  const id=uid();
+  d.structures=[{id,name:'A',kind:'Roof mount',x:0,y:0,w:950,h:750,tilt:0,azimuth:180,columns:8,gapX:10,gapY:10,edge:0,landscape:false,panelsLocked:false}];
+  for(const p of d.panels)p.structureId=id;
+  for(const s of d.strings)for(const key of ['positive','negative'])s[key]=[{x:120,y:280},{x:120,y:600},{x:930,y:600}];
+  const t={...newTray(d,[{x:500,y:600},{x:800,y:600}],0),sleeveRadiusMm:25,widthMm:240,sleeveBends:[{x:840,y:550},{x:940,y:550}],sleeveWall:[{offsetCm:25,fraction:.35},{offsetCm:25,fraction:.65}]};
+  const next=setTray(d,t,candidates(d),undefined,true);
+  next.cableFit={...defaults,inverter:d.inverters[0].id,routes:[{feed:'earth/'+id+'/'+d.inverters[0].id,trayId:t.id}]};
+  const saved=save(next),m=buildScene(saved);
+  const runs=[...siteRuns(saved,m).filter(r=>!r.link),...earthRuns(saved,m)];
+  expect(runs).toHaveLength(5);
+  for(const r of runs){
+    if(!r.feed)expect(r.path.slice(1,3)).toEqual([{x:120,y:280},{x:120,y:600}]);
+    expect(r.conduit?.radius).toBe(.025);
+    expect(r.conduit.roof.slice(1,-1)).toEqual(t.sleeveBends);
+    expect(r.conduit.wall).toHaveLength(4);
+    for(const q of r.conduit.wall){
+      expect(r.points.some(p=>p.distanceTo(q)<1e-7)).toBe(true);
+      expect(runs[0].points.some(p=>p.distanceTo(q)<1e-7)).toBe(true);
+    }
+    expect(r.conduit.start.toArray()).toEqual([8,-6,.055]);
+    expect(r.conduit.stop.distanceTo(runs[0].conduit.stop)).toBeLessThan(1e-8);
+    expect(r.points.indexOf(r.conduit.stop)).toBeGreaterThan(r.points.indexOf(r.conduit.start));
+    expect(r.points.at(-1).z-r.points.at(-2).z).toBeCloseTo(.25,1);
+  }
+});
+
 test('wall mounting uses exposed base, stays fixed above grade and rejects invalid mounts',()=>{
   const d=site(),wallId=d.roof.regions[1].id;
   const wallMount={wallId,edge:1,alongM:4,heightM:1.4};
@@ -68,6 +132,11 @@ test('wall mounting uses exposed base, stays fixed above grade and rejects inval
       expect(lead.tray).toBe(true);
       expect(drops(lead.points).length).toBeGreaterThan(2);
       expect(lead.points.at(-1).z+h).toBeCloseTo(1.335);
+      const gland=lead.points.at(-1),under=lead.points.at(-2);
+      expect(under.x).toBeCloseTo(gland.x);
+      expect(under.y).toBeCloseTo(gland.y);
+      expect(gland.z-under.z).toBeGreaterThanOrEqual(.199);
+      expect(gland.z-under.z).toBeLessThanOrEqual(.301);
     }
   }
   wallMount.heightM=2.8;

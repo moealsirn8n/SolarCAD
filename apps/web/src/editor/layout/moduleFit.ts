@@ -3,7 +3,7 @@ import {panelLimit,SpatialIndex} from '../../../../api/src/drawings/spatial';
 import {terminal} from '../../../../api/src/drawings/plan-geometry';
 import {bounds,checkEdit,size} from '../cad/cad';
 import {roofBox} from '../cad/roofGeometry';
-import {dimensions,type Drawing,type Panel,type Point} from '../model';
+import {dimensions,movesFixedFrame,type Drawing,type Panel,type Point} from '../model';
 import {defaults,grid,growRoof,type Slot} from './gridFit';
 
 type Footprint=NonNullable<Drawing['footprint']>;
@@ -102,6 +102,9 @@ export function moduleFit(d:Drawing,footprint:Footprint,options:FitOptions={}){
     placementIssue({...d.roof,boundary:face.points,setback:face.margin},{...p,...dimensions(p)}));
   const conflict=outsideFace?'The new panels exceed the mounting area.':resized?fixedProblem(d,fixed):'';
   const arrange=options.arrange??!!conflict;
+  // An explicit in-place swap only changes module footprints. Physical clashes
+  // remain visible in Validation without rewriting user-authored geometry.
+  const warning=options.arrange===false?conflict:'';
   const info={portrait:portrait.length,landscape:landscape.length,spacing,arrange,count,area:face?.name,
     canGrow:!d.roofPlan&&box.rectangle&&!area&&areas.size<=1,capacity:Math.max(portrait.length,landscape.length),
     slots:portrait.length>=landscape.length?portrait:landscape};
@@ -116,7 +119,7 @@ export function moduleFit(d:Drawing,footprint:Footprint,options:FitOptions={}){
   }
   if(resized&&items.some(p=>p.locked))problem='Unlock the affected panels before changing dimensions.';
   else if(!arrange||!count){
-    if(conflict)problem=conflict+' Enable automatic rearrangement to try another layout.';
+    if(conflict&&options.arrange!==false)problem=conflict+' Enable automatic rearrangement to try another layout.';
     else proposed={...d,panels:fixed};
   }else if(areas.size>1||variants.some(p=>p.structureId&&frameIds.has(p.structureId))){
     problem='This array spans different mounting areas or shares a frame with individually assigned panels. Adjust the frames separately.';
@@ -162,9 +165,12 @@ export function moduleFit(d:Drawing,footprint:Footprint,options:FitOptions={}){
   }
   if(proposed){
     proposed.footprint=footprint;
-    try{checkEdit(d,proposed);}catch(error){proposed=undefined;problem=(error as Error).message;}
+    try{
+      if(arrange&&movesFixedFrame(d,proposed))throw Error('Unlock structure positions to rearrange, or turn off Auto-arrange to keep them in place.');
+      if(!warning)checkEdit(d,proposed);
+    }catch(error){proposed=undefined;problem=(error as Error).message;}
   }
-  return {...info,proposed,problem,expanded};
+  return {...info,proposed,problem,expanded,warning};
 }
 
 export type ModuleFit=ReturnType<typeof moduleFit>;

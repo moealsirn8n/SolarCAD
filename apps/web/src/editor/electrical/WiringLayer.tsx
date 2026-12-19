@@ -134,7 +134,10 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
     if(quick){e.currentTarget.ownerSVGElement?.focus({preventScroll:true});w.beginTrace(pt);}
     if(w.tool==='Route +'||w.tool==='Route −'){
       const pole=w.tool==='Route +'?'positive':'negative';
-      w.route(pole,[...active?.[pole]??[],pt]);
+      const prev=active?.[pole]?.at(-1)??(active&&pathFor(d,active,pole)[0]);
+      const axis=w.axis??(prev&&e.shiftKey?(Math.abs(pt.x-prev.x)>Math.abs(pt.y-prev.y)?'x':'y'):undefined);
+      const next=prev&&axis&&!w.free&&!e.altKey?(axis==='x'?{...pt,y:prev.y}:{...pt,x:prev.x}):pt;
+      w.route(pole,[...active?.[pole]??[],next]);
     }
     // A corner stays mounted while it moves. Capture it directly so two taps still target that corner.
     if(adjust&&e.target instanceof SVGRectElement&&e.target.hasAttribute('data-grip'))e.target.setPointerCapture(e.pointerId);
@@ -165,7 +168,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
         return;
       }
       const vertex=drag.offset?{x:pt.x+drag.offset.x,y:pt.y+drag.offset.y}:pt;
-      const guides:Alignment[]=[],tolerance=e.altKey?-1:Math.min(25,8*pixel);
+      const guides:Alignment[]=[],tolerance=w.free||e.altKey?-1:Math.min(25,8*pixel);
       // Test the pointer before grid rounding so a cable between grid lines still snaps at high zoom.
       const raw=drag.at?{x:(e.clientX-drag.at.x)*pixel,y:(e.clientY-drag.at.y)*pixel}:undefined;
       let points=drag.points.map((p,i)=>i===drag.index?vertex:p);
@@ -240,6 +243,12 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
   const pole=filter==='positive'||filter==='negative'?filter:filter==='all'&&choice?.id===active?.id?choice?.pole:undefined;
   const linkIndex=w.link&&active?active.panels.indexOf(w.link):-1;
   const first=active&&panels.get(active.panels[linkIndex]),second=active&&panels.get(active.panels[linkIndex+1]);
+  function visibleLead(s:Circuit,pole:Pole,path:Point[]){
+    const t=trayFor(d,{stringId:s.id,pole});
+    if(!t?.sleeveRadiusMm||!d.inverters.some(i=>i.id===s.inverter&&i.wallMount))return path;
+    const m=t.members.find(v=>v.stringId===s.id&&v.pole===pole&&!v.from)!;
+    return [...path.slice(0,m.at+3+(t.bends?.length??0)),m.reverse?t.a:t.b];
+  }
   const selectedPath=active&&first&&second&&showLinks?routeFor(active,first,second,linkIndex):
     active&&pole&&!w.link?pathFor(d,active,pole):[];
   const selectedIndex=choice&&choice.id===active?.id&&choice.from===w.link&&(w.link||choice.pole===pole)?
@@ -249,7 +258,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
     {w.enabled&&<rect x="-100000" y="-100000" width="200000" height="200000" fill="transparent" cursor="crosshair"/>}
     {adjust&&active&&(filter==='positive'||filter==='negative')&&<g pointerEvents="none" opacity=".3" aria-hidden="true">
       {d.strings.flatMap((s,i)=>poles.map(pole=>s===active&&pole===filter?null:
-        <polyline key={s.id+pole} points={coords(pathFor(d,s,pole))} fill="none" stroke={cableInk(d,s.id+'/'+pole,compact?wireColor(i):ink[pole])}
+        <polyline key={s.id+pole} points={coords(visibleLead(s,pole,pathFor(d,s,pole)))} fill="none" stroke={cableInk(d,s.id+'/'+pole,compact?wireColor(i):ink[pole])}
           strokeWidth={weight} strokeDasharray={pole==='negative'?'10 5':undefined}/>))}
     </g>}
     {d.strings.map((s,i)=>({s,i})).sort((a,b)=>Number(a.s===active)-Number(b.s===active)).map(({s,i})=>filter!=='all'&&active&&active.id!==s.id?null:<g key={s.id} data-circuit={s.id} pointerEvents="none" opacity={active&&active.id!==s.id ? (editing ? .14 : .42) : 1}>
@@ -290,7 +299,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
         if(!path.length)return null;
         const interactive=direct;
         const moving=drag?.string.id===s.id&&!drag.link&&drag.pole===pole;
-        const points=moving?[path[0],...drag.points,path[path.length-1]]:path;
+        const points=moving?[path[0],...drag.points,path[path.length-1]]:visibleLead(s,pole,path);
         return <g key={pole}>
           <polyline points={coords(points)} fill="none" stroke={compact?'#0b1723':'white'} strokeWidth={weight+3} strokeLinejoin="round"/>
           <polyline aria-label={s.name+' '+pole+' cable'} points={coords(points)} fill="none" stroke={cableInk(d,s.id+'/'+pole,compact?wireColor(i):ink[pole])} strokeDasharray={compact&&pole==='negative'?'10 5':undefined} strokeWidth={weight} strokeLinejoin="round" pointerEvents={interactive&&!compact?'stroke':'none'} cursor="move" onPointerDown={e=>bend(e,s,path,pole)}/>

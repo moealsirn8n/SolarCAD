@@ -82,6 +82,48 @@ test('drag independent wall points and heights in plan and 3D, cancel, undo, rel
   expect(errors).toEqual([]);
 });
 
+test('cable context splits and removes bends without changing string membership',async({page})=>{
+  const {button,field,save}=await fixture(page);
+  await button('Electrical Design').click();
+  await button('String 1').click();
+  await button('Edit cable').click();
+  const cable=field('DC cable');
+  await cable.selectOption({index:1});
+  await cable.blur();
+  const sections=field('Cable section').locator('option');
+  const n=await sections.count();
+  expect(n).toBeGreaterThan(0);
+  await page.keyboard.press('b');
+  await expect(sections).toHaveCount(n+1);
+  await page.keyboard.press('Shift+b');
+  await expect(sections).toHaveCount(n);
+  const result=await save();
+  expect(result.strings[0].panels).toEqual([result.panels[0].id]);
+});
+
+test('earth order is picked as one edit, 3D polarity flips keep the route',async({page})=>{
+  const {button,save}=await fixture(page,true);
+  await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();
+  await page.getByText('Cable sizes & earth',{exact:true}).click();
+  await page.locator('select[name=inverter]').selectOption({index:1});
+  await button('Apply cable settings').click();
+  await page.getByText('Structure order',{exact:true}).click();
+  await button('Pick new order').click();
+  const order=page.locator('.earth-order');
+  for(const name of ['Frame 1','Frame 0'])await order.getByRole('button',{name,exact:true}).click();
+  await button('Apply order').click();
+  await expect(page.getByLabel('Earth section lengths')).toContainText('Frame 1 → Frame 0');
+  await button('2D Layout').click();
+  await page.locator('svg.plan [aria-label="Module 1"]').first().click();
+  await button('3D').click();
+  await expect(page.getByLabel('Interactive 3D site')).toBeVisible();
+  await page.keyboard.press('f');
+  await button('2D Layout').click();
+  const saved=await save();
+  expect(saved.panels[0].flipped).toBe(true);
+  expect(saved.cableFit.order).toEqual([saved.structures[1].id,saved.structures[0].id]);
+});
+
 test('size one sleeve for both leads and the structure earth',async({page})=>{
   const {button,field,save}=await fixture(page,true);
   await button('Electrical Design').click();await button('String 1').click();await button('Edit cable').click();

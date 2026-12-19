@@ -5,7 +5,8 @@ import type {Tool} from '../cad/Plan';
 import {StudioIcon,type StudioSymbol} from './StudioIcon';
 
 type Command={icon:StudioSymbol;label:string;run:()=>void;name?:string;key?:string;active?:boolean;disabled?:boolean};
-type Props={precision:()=>void;precisionOpen:boolean;panels:React.ReactNode;
+import type {Action} from '../shortcuts/keys';
+type Props={shortcut:(a:Action)=>string|undefined;precision:()=>void;precisionOpen:boolean;panels:React.ReactNode;
   electrical:boolean; placing:boolean; selection:number;
   tool:Tool; choose:(t:Tool)=>void; grid:(fill:boolean)=>void; tilt?:()=>void;rotate:()=>void; flip:()=>void;
   fast:()=>void; inverter:()=>void; editCable:()=>void; fit:()=>void; undo?:()=>void; redo?:()=>void;
@@ -35,6 +36,15 @@ export function StudioToolbar(p:Props){
   const more=useRef<HTMLDialogElement>(null);
   const current:StudioSymbol[]=p.placing?['rotate','flip']:p.electrical?['string','connect','cable']:
     p.selection?['rotate','tilt','flip']:['array','area'];
+  const actionsByIcon:Partial<Record<StudioSymbol,Action>>={
+    select:'Select',brush:'Brush select',pan:'Pan',array:'Panel array',string:'Fast string',
+    connect:'Inverter',cable:'Edit cable',flip:p.placing?'Flip array':'Flip polarity',
+    rotate:p.placing?'Rotate array':'Orientation',tilt:'Tilt'
+  };
+  for(const item of groups.flat()){
+    const action=actionsByIcon[item.icon];
+    if(action)item.key=p.shortcut(action);
+  }
   const priority:StudioSymbol[]=['select','pan',...current,'dimension','undo','fit','brush','array','area','string','connect','cable','tilt','redo','rotate','flip','wall','obstacle'];
   const order=[...new Set(priority)];
   // Keep both directions of a pending history edit within reach.
@@ -66,7 +76,7 @@ export function StudioToolbar(p:Props){
       return <div key={i} role="group" aria-label={labels[i]} data-group={i}>
         {extra&&<strong>{labels[i]}</strong>}
         {items.map(c=><button key={c.icon} type="button"
-          title={(c.name??c.label)+(c.key?' · '+c.key:'')} aria-label={c.name} aria-pressed={c.active}
+          title={(c.name??c.label)+(c.key?' · '+c.key:'')} aria-label={c.name??c.label} aria-pressed={c.active}
           data-action={c.icon} disabled={c.disabled||(p.pending&&c.icon!=='fit')} onClick={()=>{
             if(extra)more.current?.close();
             c.run();

@@ -30,6 +30,7 @@ export function insideFrame(s:Structure,p:Panel){
 // Only new placements, changed footprints and newly drawn/locked frames capture
 // free panels. Never infer membership on load, undo, detach or overlapping frames.
 export function capturePanels(before:Drawing,next:Drawing){
+  if(before.equipment?.module!==next.equipment?.module&&before.structures===next.structures&&before.footprint!==next.footprint)return next;
   if(!next.structures?.length||before.panels===next.panels&&before.structures===next.structures)return next;
   const frames=next.structures.filter(f=>f.panelsLocked);
   if(!frames.length)return next;

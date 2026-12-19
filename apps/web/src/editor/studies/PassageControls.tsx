@@ -1,3 +1,5 @@
+import {SleeveControls} from './SleeveRoute';
+import {RoofTray} from './RoofTray';
 import {useState} from 'react';
 import {uid,type Drawing} from '../model';
 import {buildScene} from '../../../../api/src/drawings/solar';
@@ -21,9 +23,9 @@ export function options(d:Drawing){
 }
 
 type Props={d:Drawing;active:string;select:(key:string)=>void;change:(d:Drawing)=>boolean;
-  spatial?:boolean;only?:string;current?:{id:string;pole?:string;from?:string}};
+  spacing:number;spatial?:boolean;only?:string;current?:{id:string;pole?:string;from?:string}};
 
-export default function PassageControls({d,active,select,change,spatial,only,current}:Props){
+export default function PassageControls({spacing,d,active,select,change,spatial,only,current}:Props){
   const [error,fail]=useState('');
   const [empty,show]=useState(false);
   function choices(){
@@ -59,7 +61,9 @@ export default function PassageControls({d,active,select,change,spatial,only,cur
     <CableProperties d={d} change={change} focus={active.startsWith('earth/')&&active!=='earth/points'?'feed/'+active:
       current?.id?current.id+'/'+(current.from?current.from+'/'+following:current.pole??'positive'):''}/>
     <InstallationSlack d={d} change={change}/>
-    <CableSettings d={d} change={change} active={active} select={select}/>
+    <SleeveControls d={d} active={active} select={select} change={change} spatial={spatial}/>
+    <RoofTray d={d} spatial={!!spatial} change={change} inverter={circuit?.inverter??''} select={select}/>
+    <CableSettings spacing={spacing} d={d} change={change} active={active} select={select}/>
     {!c&&empty&&<small>Route a cable across a roof edge or through a drawn wall to create a crossing.</small>}
     {!!orphaned.length&&<button type="button" onClick={()=>change({...d,wallPassages:d.wallPassages?.filter(p=>!orphaned.includes(p))})}>
       Clear {orphaned.length} unused crossings</button>}

@@ -56,9 +56,10 @@ function fit(d: Drawing,studio=false): Camera {
   const mx=studio?105:75,my=studio?125:75;
   return {x:left-mx,y:top-my,width:right-left+2*mx,height:bottom-top+2*my};
 }
-export type PlanControls = { isDragging:()=>boolean; fit:()=>void; locate:()=>void; cancel:()=>void; zoom:(factor:number)=>void };
-type Props = { cabinet:Cabinets;precision:Precision;quick?:React.ReactNode;wallSettings:WallSettings;resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
-export function Plan({cabinet,precision,quick,wallSettings,resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
+import {captureBlock,insertBlock} from './precision/blocks';
+export type PlanControls = { moving:()=>boolean;constrain:(axis:'x'|'y')=>void;finishMove:()=>void; isDragging:()=>boolean; fit:()=>void; locate:()=>void; cancel:()=>void; zoom:(factor:number)=>void };
+type Props = { shortcutPreview?:Drawing;cabinet:Cabinets;precision:Precision;quick?:React.ReactNode;wallSettings:WallSettings;resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
+export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
   const framePaint=useFrame(),pointer=useRef<number>();
   const visible=(name:string)=>!layers.includes(name);
   const modules=visible('PV modules');
@@ -162,6 +163,19 @@ export function Plan({cabinet,precision,quick,wallSettings,resizeRoof,message,co
       return {x:a.x+(c.x-a.x)*ratio,y:a.y+(c.y-a.y)*ratio,width,height:c.height*ratio};
     });
   }
+  const copySelection=useRef<string[]>();
+  const axisLock=useRef<'x'|'y'>(),lastMove=useRef<PointerEvent<SVGSVGElement>>(),space=useRef(false);
+  useEffect(()=>{
+    function key(e:KeyboardEvent){
+      if(e.code!=='Space')return;
+      if(e.type==='keyup'){space.current=false;return}
+      if(document.querySelector('dialog[open]')||(e.target as HTMLElement)?.closest?.('input,textarea,button,select,[contenteditable]'))return;
+      e.preventDefault();space.current=true;
+    }
+    const reset=()=>{space.current=false};
+    window.addEventListener('keydown',key);window.addEventListener('keyup',key);window.addEventListener('blur',reset);
+    return ()=>{window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',reset)}
+  },[]);
   function cancel() {
     if(drag.current?.pan&&ref.current)ref.current.setAttribute('viewBox',[camera.x,camera.y,camera.width,camera.height].join(' '));
     framePaint.clear();pointer.current=undefined;
@@ -185,6 +199,9 @@ export function Plan({cabinet,precision,quick,wallSettings,resizeRoof,message,co
     return ()=>{window.removeEventListener('keydown',escape,true);window.removeEventListener('blur',cancel);};
   },[]);
   useImperativeHandle(controls,()=>({
+    moving:()=>!!drag.current?.motion&&!drag.current.grip,
+    constrain:axis=>{axisLock.current=axis;if(lastMove.current)update(lastMove.current,false)},
+    finishMove:()=>{if(lastMove.current)move(lastMove.current,true);else cancel()},
     isDragging:()=>pointer.current!==undefined,
     fit:()=>{setCamera(extent);if(wire.trace.length)ref.current?.focus({preventScroll:true});}, cancel, zoom,
     locate:()=>{
@@ -229,7 +246,8 @@ export function Plan({cabinet,precision,quick,wallSettings,resizeRoof,message,co
     e.currentTarget.focus({preventScroll:true});
     const matrix=ref.current!.getScreenCTM()!.inverse(), start=point(e.clientX,e.clientY,matrix);
     const id=(e.target as Element).closest('[data-object]')?.getAttribute('data-object');
-    const pan=tool==='Pan'||e.button===1;
+    axisLock.current=undefined;lastMove.current=undefined;
+    const pan=space.current||tool==='Pan'||e.button===1;
     if(!pan&&tool==='Place grid'&&arrays.area){
       const origin=arrays.area;
       const inside=arrays.slots.some(p=>start.x>=p.x&&start.x<=p.x+p.w&&start.y>=p.y&&start.y<=p.y+p.h);
@@ -268,13 +286,19 @@ export function Plan({cabinet,precision,quick,wallSettings,resizeRoof,message,co
     const toggle=e.ctrlKey||e.metaKey;
     const hits=id?expand(drawing,[id]):[];
     const parent=id&&drawing.panels.find(p=>p.id===id)?.structureId;
-    const keep=!toggle && !e.shiftKey && id && (selected.includes(id)||!!parent&&selected.includes(parent));
+    const alreadySelected=id&&(selected.includes(id)||!!parent&&selected.includes(parent));
+    const copying=e.ctrlKey&&!e.shiftKey&&!pan&&!box&&alreadySelected;
+    copySelection.current=copying?mergeSelection(selected,hits,false,true):undefined;
+    const keep=(!toggle||copying) && !e.shiftKey && alreadySelected;
     const frameHit=drawing.structures?.some(s=>s.id===id);
     const ids=frameHit&&!keep&&!toggle&&!e.shiftKey?[id!]:keep?selected:mergeSelection(selected,hits,e.shiftKey,toggle);
     if (!pan && !box) select(ids);
-    if (!pan && !box && (toggle || e.shiftKey || equipment(drawing).some(p=>p.locked && ids.includes(p.id)))) return;
+    if (!pan && !box && (toggle&&!copying || e.shiftKey || equipment(drawing).some(p=>p.locked && ids.includes(p.id)))) {
+      if(copySelection.current)select(copySelection.current);
+      return;
+    }
     const motion=pan||box?undefined:prepareObjectMove(drawing,ids);
-    if(motion?.fixed)return;
+    if(motion?.fixed){if(copySelection.current)select(copySelection.current);return;}
     const frames=motion&&!electrical&&resizeRoof?frameDrag(drawing,motion.moving):undefined;
     drag.current={start,camera,ids,pan,box,add:e.shiftKey,toggle,matrix,motion,frames};
     pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);
@@ -297,6 +321,7 @@ export function Plan({cabinet,precision,quick,wallSettings,resizeRoof,message,co
       return;
     }
     const d=drag.current;if(!d)return;
+    lastMove.current=e;
     if(!finish){framePaint.paint(()=>update(e,false));return;}
     update(e,true);
   }
@@ -343,15 +368,28 @@ export function Plan({cabinet,precision,quick,wallSettings,resizeRoof,message,co
     }
     if(!d.pan&&!e.altKey&&(delta.x||delta.y)){
       if(d.motion&&!d.grip)snapEdge(delta,d.motion.moving);
-      if((ortho||polar)&&!d.grip){
-        const a=Math.atan2(delta.y,delta.x),step=ortho?Math.PI/2:Math.PI/4;
+      if((ortho||polar||e.shiftKey)&&!axisLock.current&&!d.grip){
+        const a=Math.atan2(delta.y,delta.x),step=ortho||e.shiftKey?Math.PI/2:Math.PI/4;
         const dir=Math.round(a/step)*step;
         const n=delta.x*Math.cos(dir)+delta.y*Math.sin(dir);
         delta.x=align(n*Math.cos(dir));delta.y=align(n*Math.sin(dir));
       }
     }
+    if(d.motion&&!d.grip){
+      if(axisLock.current)delta[axisLock.current==='x'?'y':'x']=0;
+      if(finish&&copySelection.current&&Math.hypot(at.x-d.start.x,at.y-d.start.y)<3*unitsPerPixel){
+        select(copySelection.current);cancel();return
+      }
+      if(finish&&(e.ctrlKey||copySelection.current)&&(delta.x||delta.y)){
+        try{
+          const copy=insertBlock(drawing,captureBlock(drawing,d.ids,{x:0,y:0},'Copy'),delta);
+          if(change(copy.drawing))select(copy.selected);
+        }catch(err){message((err as Error).message)}
+        cancel();return
+      }
+    }
     if(d.frames&&d.motion){
-      const axis=ortho&&!d.grip?(delta.x?'x':'y'):undefined;
+      const axis=d.grip?undefined:axisLock.current??(ortho||e.shiftKey?(delta.x?'x':'y'):undefined);
       const guides=d.frames.align(delta,e.altKey||!delta.x&&!delta.y?0:Math.min(20,8*unitsPerPixel),axis);
       const next=d.motion.at(delta);
       const live=d.frames.preview(next,guides);
@@ -375,7 +413,7 @@ export function Plan({cabinet,precision,quick,wallSettings,resizeRoof,message,co
   const [trayPreview,previewTray]=useState<Drawing>();
   const [cabinetPreview,previewCabinet]=useState<Drawing>();
   useEffect(()=>{previewCabinet(undefined);},[drawing,electrical,tool]);
-  const scene = cabinetPreview??trayPreview??drag.current?.motion?.at(offset)??drawing;
+  const scene = shortcutPreview??cabinetPreview??trayPreview??drag.current?.motion?.at(offset)??drawing;
   const selection=useMemo(()=>new Set(selected),[selected]);
   const selectedFrames=useMemo(()=>new Set(scene.panels.filter(p=>selection.has(p.id)).map(p=>p.structureId)),[scene.panels,selection]);
   // Include the extra area visible around the viewBox on wide or tall screens.
@@ -558,7 +596,7 @@ export function Plan({cabinet,precision,quick,wallSettings,resizeRoof,message,co
         {(Math.hypot(measure[1].x-measure[0].x,measure[1].y-measure[0].y)/100).toFixed(2)} m</text></g>}
     <CabinetLayer c={cabinet} scene={scene} preview={previewCabinet} pixel={unitsPerPixel} step={snap?step:1}
       enabled={!cabinet.pending&&(tool==='Select'||tool==='Drag cables')} wiring={electrical&&display==='wiring'&&visible('DC wiring')}/>
-    {electrical&&display==='wiring'&&visible('DC wiring')&&(drawing.cableFit?.inverter||drawing.wallPassages?.length||tool==='Drag cables'&&wire.passage)?
+    {electrical&&display==='wiring'&&visible('DC wiring')&&(drawing.cableFit?.inverter||drawing.cableTrays?.some(t=>t.sleeveRadiusMm)||drawing.wallPassages?.length||tool==='Drag cables'&&wire.passage)?
       <Suspense fallback={null}><PassageHandles d={drawing} active={tool==='Drag cables'?wire.passage:''} change={wire.commit} pixel={unitsPerPixel}/></Suspense>:null}
     {track&&<PrecisionOverlay ref={overlay} pixel={unitsPerPixel} cad={precision} origin={base}/>}
     {drag.current?.motion&&(!!offset.x||!!offset.y)&&<TravelDimensions pixel={unitsPerPixel} a={drag.current.start}

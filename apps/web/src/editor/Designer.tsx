@@ -2,7 +2,14 @@ import {Icon,Loading} from '../workspace/Appearance';
 import {PanelSize,PanelToggles,usePanels} from './workspace/PanelControls';
 import {QuickProperties} from './workspace/QuickProperties';
 import {chosenFrames} from './layout/spacing';
-import {withFrameLock,reverseMounts} from './layout/assembly';
+import {useKeys} from './shortcuts/useKeys';
+import {Exact,type Prompt} from './shortcuts/Exact';
+import {transform,flipMount,type Result} from './shortcuts/transforms';
+import type {Scope,Action as KeyAction} from './shortcuts/keys';
+import {alignFrames} from './layout/spacing';
+import {featureBox,setFeatures} from './cad/features';
+import {groupPanels} from './cad/panelGroups';
+import {assemble,onePlanePerFrame,withFrameLock,reverseMounts} from './layout/assembly';
 import {SeriesTools} from './electrical/SeriesTools';
 import {PanelLabels} from './cad/PanelLabels';
 import {ModelReference,useModelMedia} from '../projects/EquipmentMedia';
@@ -269,6 +276,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   }
   function change(next:Drawing,restoring=false) {
     if(readOnly||next===drawing)return false;
+    if(!restoring&&featureLocks.some(id=>{const r=drawing.roof.regions?.find(x=>x.id===id);return r&&JSON.stringify(r)!==JSON.stringify(next.roof.regions?.find(x=>x.id===id))})){setMessage('Unlock the feature first.');return false;}
     if(!restoring&&(next.roof!==drawing.roof||next.inverters!==drawing.inverters)){
       const issue=buildingIssue(next.roof);
       if(issue){setMessage(issue);return false;}
@@ -419,7 +427,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       }
       if(canvasMode && e.key==='Delete' && selected.length){e.preventDefault();erase();}
 
-      if(e.key==='Escape'){select([]);setActive('');setMessage('');chooseTool('Select');}
+      if(e.key==='Escape'){roofKeys(false);select([]);setActive('');setMessage('');chooseTool('Select');}
     };window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
   });
   function assign(target:string) {
@@ -521,6 +529,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     focusTilt();
   }
   function roofSettings(){
+    chooseTool('Select');roofKeys(true);select([]);setActive('');
     showRight(true);
     requestAnimationFrame(()=>{
       const el=document.querySelector<HTMLDetailsElement>('.props .roof-settings');
@@ -674,6 +683,155 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     if(canModify&&featureEdits.clipboard&&tool==='Select')actions.push(['Paste',()=>featureEdits.insert()]);
   }
   actions.push(['Select',()=>chooseTool('Select')],['Fit drawing',()=>controls.current?.fit()],['Pan',()=>chooseTool('Pan')],['Commands…',()=>setCommands(true)]);
+  const [prompt,ask]=useState<Prompt>();
+  const [ghost,paint]=useState<Result>();
+  const [roofMode,roofKeys]=useState(false);
+  const [featureLocks,setFeatureLocks]=useState<string[]>([]);
+  useEffect(()=>{if(selected.length||tool!=='Select'||mode!=='2D Layout')roofKeys(false)},[selected,tool,mode]);
+  const sceneKeys=useRef<((a:KeyAction)=>void)>();
+  const routing=tool==='Route +'||tool==='Route −';
+  const contexts:Scope[]=arrays.area?['Panel array']:routing?['Drawing cable']:[];
+  if(!contexts.length){
+    if(canvasMode){
+      if(tool==='Drag cables'&&current)contexts.push('Cable');
+      else if(circuit)contexts.push('String');
+      else if(pickedFeature)contexts.push('Wall or obstacle');
+      else if(frames.length&&frames.every(f=>selected.includes(f.id))&&frames.length===selected.length)contexts.push('Structures');
+      else if(panels.length===selected.length&&panels.length)contexts.push('Panels');
+      else if(inverter&&selected.length===1)contexts.push('Inverter');
+      else if(!selected.length&&roofMode&&mode==='2D Layout')contexts.push('Roof');
+      contexts.push(mode==='2D Layout'?'2D Layout':'Electrical Design');
+    }else if(mode==='3D'){
+      if(selectedModules.length)contexts.push('3D selection');
+      contexts.push('3D');
+    }
+    contexts.push('Global');
+  }
+  const bindings=useKeys(user.id,contexts,precision,shortcut,!!(prompt||commands||engineering||planning||importing||equipmentKind||menu||loading||blocked||editingLayers||sketching||wire.trace.length||wire.tracing()||cabinet.pending||reviewRows),()=>!!controls.current?.moving());
+  palette.push(['Keyboard shortcuts',bindings.launch]);
+  function exact(action:KeyAction){
+    ask({action,...transform(drawing,selected,action),commit(result){
+      if(!edit(result.drawing))return false;
+      if(result.ids)select(result.ids);
+      return true;
+    }});
+  }
+  function revealCable(action:KeyAction){
+    showRight(true);setOnly(false);
+    if(tool!=='Drag cables')editCable();
+    if(!wire.link&&!wire.section&&wire.cablePart==='all'&&current?.inverter)wire.selectSection({id:current.id,pole:'positive',index:0});
+    const find=(tries:number)=>{
+      const host=inspector.current;
+      const selector=action==='Cable tray'?'.share-tray,.tray-editor':action==='Cable lengths'?'.route-lengths':
+        action==='Wall crossing'?'.wall-pass button[aria-expanded]':action==='Align cables'?'[data-key-action="align"]':
+        action==='Insert bend'?'[data-key-action="break"]':action==='Remove bend'?'[data-key-action="remove"]':'';
+      const target=selector?host?.querySelector<HTMLElement>(selector):Array.from(host?.querySelectorAll('summary,button')??[]).find(el=>
+        el.textContent?.includes(action==='Earth points'?'Edit earth points':'Individual cable settings')) as HTMLElement|undefined;
+      if(!target){if(tries>0)setTimeout(()=>find(tries-1),50);else setMessage('Select a compatible cable section in Edit cable first.');return}
+      for(let p=target.parentElement;p;p=p.parentElement)if(p instanceof HTMLDetailsElement)p.open=true;
+      target.scrollIntoView({block:'nearest'});
+      if(target instanceof HTMLButtonElement){
+        if(target.disabled)setMessage('This command is unavailable for this section.');
+        else if(target.getAttribute('aria-expanded')!=='true')target.click();
+      }
+    };
+    requestAnimationFrame(()=>find(10));
+  }
+  function shortcut(action:KeyAction){
+    try{
+      const view=modes.find(v=>v===action);
+      if(view){switchMode(view);return}
+      if(mode==='3D'){sceneKeys.current?.(action);return}
+      if(action==='Fit drawing')return controls.current?.fit();
+      if(action==='Locate selection')return controls.current?.locate();
+      if(action==='Select'||action==='Pan'||action==='Box select'||action==='Brush select')return chooseTool(action);
+      if(action==='Cancel placement'||action==='Finish cable'){chooseTool('Select');return}
+      if(action==='Cancel move')return controls.current?.cancel();
+      if(equipmentDisabled){setMessage('Finish the current edit or obtain edit access first.');return}
+      if(action==='Constrain X'||action==='Constrain Y')return controls.current?.constrain(action==='Constrain X'?'x':'y');
+      if(action==='Finish move')return controls.current?.finishMove();
+      if(action==='Exact move'){controls.current?.cancel();return exact('Move')}
+      if(action==='Move'&&!selected.length){chooseTool('Select');setMessage('Select objects to move, then press Move.');return}
+      if(action==='Panel array')return startArray(false);
+      if(action==='Inverter')return openInverter();
+      if(action==='Edit cable')return editCable();
+      if(action==='Fast string')return fastString();
+      if(action==='Make string')return reviewSelection();
+      if(action==='Place panels'){if(!controls.current?.isDragging())arrays.commit();return}
+      if(action==='Flip array')return arrays.flip();
+      if(action==='Rotate array')return arrays.rotate();
+      if(action==='Next gap')return arrays.focusGap();
+      if(['Add row','Remove row','Add column','Remove column'].includes(action))return arrays.adjust(action.endsWith('row')?'rows':'columns',action.startsWith('Add')?1:-1);
+      if(action==='Lock selection'){
+        const update=<T extends {id:string;locked?:boolean},>(p:T)=>selected.includes(p.id)?{...p,locked:!locked}:p;
+        change({...drawing,panels:drawing.panels.map(update),inverters:drawing.inverters.map(update)});return
+      }
+      if(action==='Lock position')return lockFrames();
+      if(action==='Lock feature'&&pickedFeature){
+        const on=!featureLocks.includes(pickedFeature.id);
+        setFeatureLocks(on?[...featureLocks,pickedFeature.id]:featureLocks.filter(id=>id!==pickedFeature.id));
+        setMessage(pickedFeature.name+(on?' locked for this editing session.':' unlocked.'));return
+      }
+      if(locked&&action!=='Duplicate'&&action!=='Copy from base')throw Error('Unlock selected objects first.');
+      if(action==='Delete selection')return erase();
+      if(action==='Rotate 90°'||action==='Rotate −90°'){
+        const result=transform(drawing,selected,'Rotate').preview([action==='Rotate 90°'?90:-90]);
+        edit(result.drawing);return
+      }
+      if(action==='Flip polarity')return flip();
+      if(action==='Orientation')return orient(!panels[0].landscape);
+      if(action==='Group'||action==='Ungroup'){change(groupPanels(drawing,panels,action==='Group'));return}
+      if(action==='Copy from base'||action==='Save block'||action==='Offset'){
+        if(mode!=='2D Layout')switchMode('2D Layout');
+        precision.command(action==='Save block'?'Create block':action);return
+      }
+      if(action==='Reverse facing'){edit(reverseMounts(drawing,frames));return}
+      if(action==='One plane each'){edit(onePlanePerFrame(drawing,frames));return}
+      if(action==='Separate rows'||action==='Merge structures'||action==='Create structure'){
+        if(action==='Merge structures'&&frames.length<2)throw Error('Select at least two structures.');
+        const ids=selectedModules.map(p=>p.id);
+        const next=assemble(drawing,ids,action==='Separate rows'?'rows':'plane',frames[0]?.tilt??0,frames[0]?.plane==='back');
+        if(edit(next))select([...new Set(next.panels.filter(p=>ids.includes(p.id)).map(p=>p.structureId!))]);
+        return
+      }
+      if(action==='Align structures'||action==='Align row'||action==='Align column'){
+        if(frames.length<2)throw Error('Select at least two structures.');
+        if(action==='Align structures'){properties();setMessage('X aligns a row · Y aligns a column · S sets spacing');return}
+        edit(alignFrames(drawing,frames[0],frames,action==='Align row'?'row':'column',0));return
+      }
+      if(action==='Flip mounting side'&&inverter){edit(flipMount(drawing,inverter.id));return}
+      if(action==='Flip outline'&&pickedFeature){
+        const {x,w}=featureBox(pickedFeature);
+        edit(setFeatures(drawing,[{...pickedFeature,points:pickedFeature.points.map(p=>({...p,x:2*x+w-p.x})).reverse()}]));return
+      }
+      if(action==='Copy feature')return featureEdits.copy();
+      if(action==='Edit corners'&&pickedFeature){
+        const f=pickedFeature;
+        ask({action,input:{labels:f.points.flatMap((_,i)=>['X'+(i+1)+' cm','Y'+(i+1)+' cm']),values:f.points.flatMap(p=>[p.x,p.y])},preview:v=>{
+          if(!v.every(Number.isFinite))throw Error('Enter coordinates for each corner.');
+          return {drawing:setFeatures(drawing,[{...f,points:f.points.map((_,i)=>({x:v[2*i],y:v[2*i+1]}))}])}
+        },commit:r=>edit(r.drawing)});return
+      }
+      if(action==='Roof dimensions'||action==='Roof corners'){roofSettings();setMessage('Drag the roof handles or enter exact dimensions.');return}
+      if(action==='Perimeter walls'){chooseTool('Wall');showRight(true);return}
+      if(action==='Reverse string'&&current){
+        if((current.positive?.length||current.negative?.length||current.jumpers?.length)&&!confirm('Reverse this string and reset its custom cable bends?'))return;
+        wire.patch(current,{panels:[...current.panels].reverse(),positive:undefined,negative:undefined,jumpers:undefined});return
+      }
+      if(action==='Connect to MPPT'){openInverter();return}
+      if(action==='Cable spacing'){
+        ask({action,input:{labels:['Spacing mm'],values:[wire.spacing.cm*10]},preview:([n])=>{
+          if(!(n>=50&&n<=1000))throw Error('Enter 50–1000 mm.');
+          return {drawing};
+        },commit:(_,values)=>{wire.spacing.update(values[0]/10);return true}});return
+      }
+      if(action==='Free routing'||action==='Horizontal route'||action==='Vertical route'||action==='Undo bend'||action==='Cancel cable'){
+        wire.keyboard(action);if(action==='Cancel cable')chooseTool('Select');return
+      }
+      if(['Cable tray','Align cables','Earth points','Cable lengths','Wall crossing','Cable properties','Insert bend','Remove bend'].includes(action))return revealCable(action);
+      exact(action);
+    }catch(e){setMessage((e as Error).message)}
+  }
   const title=frameActions?frameName:pickedFeature?.name??circuit?.name??(inverter?'INV-'+(drawing.inverters.indexOf(inverter)+1):
     panels.length===1?'Module '+(drawing.panels.indexOf(panels[0])+1):selected.length+(panels.length===selected.length?' modules':' objects'));
   const quick=canAct&&!only&&!cabinet.selected&&!cabinet.pending&&!precision.active&&tool==='Select'&&!!selected.length&&reviewRows!==drawing&&
@@ -687,6 +845,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     </QuickProperties>;
   const assigned=drawing.strings.reduce((n,s)=>n+s.panels.length,0);
   return <div className={'editor studio workbench'+(compact?' studio-compact':'')+(only?' canvas-only':'')+(canvasMode||solar||mode==='Revisions'||mode==='Exports'?' in-plan':'')} style={{'--left':localStorage.getItem('sc.panel.left')??(compact?'clamp(204px,16vw,265px)':'222px'),'--right':localStorage.getItem('sc.panel.right')??(compact?'clamp(270px,19.5vw,352px)':'262px')} as React.CSSProperties}>
+    {bindings.dialog}{prompt&&<Exact prompt={prompt} paint={paint} close={()=>{ask(undefined);paint(undefined);focusCanvas()}}/>}
     <DesignBar compact={compact} expand={toggleRibbon} editing={editing} revisions={()=>switchMode('Revisions')} drawing={drawing} id={documentId} version={version} readOnly={!membership(user).write} archived={archived}
       dirty={dirty} loading={loading} disableSave={disabled} onSave={copy=>void save(copy)}
       undo={undo} redo={redo}
@@ -701,7 +860,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
         return true;
       }}/>
     </Suspense>}
-    {equipmentKind&&<EquipmentPicker drawing={drawing} initial={equipmentKind} disabled={equipmentDisabled} spacing={arrays.o}
+    {equipmentKind&&<EquipmentPicker drawing={drawing} editMessage={message} initial={equipmentKind} disabled={equipmentDisabled} spacing={arrays.o}
       change={next=>{
         if(!change(next))return false;
         if(next.roof!==drawing.roof)requestAnimationFrame(()=>controls.current?.fit());
@@ -739,7 +898,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       restore={(next,v)=>{
         setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);
         past.current=[];future.current=[];recovery.discard();setMessage('Restored as draft v'+v+'. Earlier revisions are preserved.');
-      }}/>:solar?<SolarStudy {...study} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
+      }}/>:solar?<SolarStudy {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
       id={documentId} version={version} dirty={dirty} d={drawing} selected={selected} select={select}
       readOnly={readOnly||!!recovery.pending||conflict} change={change} save={()=>void save()} saving={saving}/>:
     mode==='Single-line Diagram'?<>
@@ -748,7 +907,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     <SingleLine readOnly={readOnly} onSnapshot={setSnapshot} drawing={drawing} doc={documentId} version={version} dirty={dirty} saving={saving} change={change}
       save={()=>void save(false,true)} message={setMessage} inspect={inspectString} validate={()=>setMode('Validation')}/>
     </>:<>
-    {compact&&!only&&<StudioToolbar precision={openPrecision} precisionOpen={!!precision.page&&right&&mode==='2D Layout'} panels={<PanelToggles {...sides}/>} electrical={mode===modes[1]} placing={!!arrays.area} selection={panels.length} tool={tool} connecting={inputs} choose={next=>{if(next!=='Pan')setActive('');chooseTool(next)}} grid={startArray}
+    {compact&&!only&&<StudioToolbar shortcut={bindings.label} precision={openPrecision} precisionOpen={!!precision.page&&right&&mode==='2D Layout'} panels={<PanelToggles {...sides}/>} electrical={mode===modes[1]} placing={!!arrays.area} selection={panels.length} tool={tool} connecting={inputs} choose={next=>{if(next!=='Pan')setActive('');chooseTool(next)}} grid={startArray}
       tilt={drawing.panels.length&&!sketching?openTilt:undefined}
       rotate={()=>{if(arrays.area)arrays.rotate();else if(panels.length)orient(!panels[0].landscape);else{startArray(false);arrays.rotate()}}}
       flip={()=>{if(arrays.area)arrays.flip();else if(panels.length)flip();else{startArray(false);arrays.flip()}}}
@@ -856,7 +1015,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
           if(change({...drawing,strings}))inspectString(strings[drawing.strings.length].id);
         }}>Confirm row strings</button><button onClick={()=>review(undefined)}>Cancel rows</button>
       </div>}
-    {(mode===modes[0]||mode===modes[1])?<Plan cabinet={cabinet} precision={precision} wallSettings={wallSettings} resizeRoof={!disabled&&!conflict&&!recovery.pending} message={setMessage} compact={compact} directional={directional} tracking={tracking} grid={grid} layers={layers} ortho={ortho} polar={polar} coords={coords} context={context} quick={quick} inspect={inspectString} arrays={arrays} weight={weight} labels={labels} ends={ends} map={map} step={step} display={display} edges={edges} sequence={sequence} wire={wire} controls={controls} vertices={vertices} addPoint={point=>{
+    {(mode===modes[0]||mode===modes[1])?<Plan shortcutPreview={ghost?.drawing} cabinet={cabinet} precision={precision} wallSettings={wallSettings} resizeRoof={!disabled&&!conflict&&!recovery.pending} message={setMessage} compact={compact} directional={directional} tracking={tracking} grid={grid} layers={layers} ortho={ortho} polar={polar} coords={coords} context={context} quick={quick} inspect={inspectString} arrays={arrays} weight={weight} labels={labels} ends={ends} map={map} step={step} display={display} edges={edges} sequence={sequence} wire={wire} controls={controls} vertices={vertices} addPoint={point=>{
       if(vertices.length>=(measuring&&tool!=='Area'?required:60) || Math.abs(point.x)>10000 || Math.abs(point.y)>10000){
         setMessage('Use up to 60 corners within 100 m of the origin.');return;
       }
@@ -934,7 +1093,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     <PanelSize/>
     <RoofControls editLayers={()=>{if(!equipmentDisabled){setEditingLayers(true);showImport(true);}}} importRoof={mode===modes[0]&&!readOnly?importRoof:undefined} drawing={drawing} change={change} message={setMessage} fit={()=>controls.current?.fit()}/>
     <h3>Equipment library</h3>{drawing.equipment?.module&&<ModelReference kind="module" pin={drawing.equipment.module} media={moduleMedia??{}}/>}{drawing.equipment?.inverter&&<ModelReference kind="inverter" pin={drawing.equipment.inverter} media={inverterMedia??{}}/>}<p>{drawing.ratings?'Module':'P500'} · {report.r.watts} W · {(drawing.footprint?.widthMm??1000)/1000} × {(drawing.footprint?.heightMm??2000)/1000} m<br/>{drawing.ratings?'Inverter':'I10'} · {report.r.acKw} kW · {drawing.equipment?.trackers??2} MPPT</p></>}</aside>}
-    </div></>}<footer className="ed-status">
+    </div></>}{bindings.hints}<footer className="ed-status">
       {canvasMode&&<><output ref={coords}>0.00, 0.00, 0.00</output>
       {compact&&<nav aria-label="Designer workspace" className="studio-pages">{modes.slice(2).map((m,i)=>
         <button key={m} aria-label={m} title={names[i+2]} onClick={()=>switchMode(m)}>{m===modes[2]?'SLD':m}</button>)}</nav>}

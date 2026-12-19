@@ -1015,6 +1015,26 @@
     "intro": "A shared tray carries several conductors through a common run. The connections at either end remain separate.",
     "steps": [
       [
+        "See the wiring",
+        "In **3D**, turn on **Wiring only** to hide panels and supports. Toggle again for Solid. For selected panels use **Shift+H** and restore with **Alt+H**. The contextual shortcut bar shows current bindings."
+      ],
+      [
+        "Collect cables at a roof point",
+        "Open **Edit cables** → **Roof tray to inverter**. Choose the inverter and **Draw roof points**. Click the collection point, any corners, then the roof near the desired wall drop. Press Enter. Use **Select near first point** with the pick radius or **All leads to inverter**."
+      ],
+      [
+        "Share the drop",
+        "Check **Include final earth cable**, review the width and choose **Create inverter tray**. The last roof point guides the side of the wall drop. Drag shared sections to move the cables together."
+      ],
+      [
+        "Add a round sleeve to the inverter",
+        "For a wall-mounted inverter, end the tray under the last panel. In **Roof tray to inverter**, select **Include final earth cable** and **Round sleeve to inverter**. Pick **R 25 mm** (50 mm outside diameter), **R 32 mm** (64 mm) or enter an outside radius. Check fill and the estimated minimum diameter, then **Create inverter tray**. The sleeve replaces bends after the tray exit and follows the wall down to the inverter."
+      ],
+      [
+        "Adjust an existing sleeve",
+        "Pick a DC cable in the tray, adjust the outside radius and **Sleeve start X** or **Sleeve start Y** in centimetres, then choose **Update tray**. Drag the final tray section to move the exit. Use **Wiring only** to inspect the drop. Wall openings have separate hole settings."
+      ],
+      [
         "Create a tray",
         "Pick a straight DC section. Use **Share cable tray**, add a second lead, set width **240 mm** and height **80 mm**, then **Create tray**."
       ],
@@ -1024,7 +1044,7 @@
       ],
       [
         "Edit the path",
-        "Move the tray section in 3D and check in plan. For a free earth run, drag a green midpoint to add a bend or a yellow handle to move it."
+        "Move the tray section in 3D and check in plan. For a free earth run, choose a segment and **Break earth section**, use **Break twice** to make a bypass, set the X or Y position or drag a green midpoint to add a bend or a yellow handle to move it."
       ]
     ],
     "note": "**Check** All assigned runs move together. Double-click a free bend to remove it. Esc cancels a drag.",
@@ -1733,5 +1753,263 @@
     "caption": "2D Layout / Panel layout · Sample workspace",
     "boxes": [],
     "tags": "roof dimensions resize rows columns panels layout"
+  },
+  {
+    "id": "sleeve-route",
+    "category": "Cable routing",
+    "title": "Bend a sleeve in 2D and 3D",
+    "img": "sleeve-route",
+    "path": "Edit cables / Edit sleeve route",
+    "intro": "Route one bundle around a roof obstacle and down a wall. The tray exit and inverter stay connected.",
+    "steps": [
+      [
+        "Choose the sleeve",
+        "In **Electrical Design**, select a string and choose **Edit cable**. In **3D**, choose **Edit cables**. Open **Edit sleeve route** and choose the tray by name and diameter. Check its DC and earth counts."
+      ],
+      [
+        "Add roof bends",
+        "Drag a teal **+** to one side of the obstacle and release. Drag another **+** on the next section to bring the bundle back. Gold points mark the bends."
+      ],
+      [
+        "Edit the descent",
+        "In **3D**, orbit until the wall faces you. Choose the sleeve again if you left cable editing. Drag a wall midpoint sideways or vertically. The bend stays on the wall."
+      ],
+      [
+        "Correct and verify",
+        "Drag a gold point to move it or double-click it to remove it. Press **Esc** during a drag to cancel. **Reset sleeve route** restores automatic routing. Choose **Done editing sleeve**, save and reopen to verify the route and cable lengths."
+      ]
+    ],
+    "note": "If the list is missing, first create a round sleeve for a wall-mounted inverter. Use **Wiring only** for a clearer view.",
+    "caption": "The gold points mark bends in the roof route and the wall descent.",
+    "boxes": [],
+    "tags": "multiple bends pipe conduit rounded sleeve move drag release turn corner wall drop roof reroute earth DC"
+  },
+  {
+    "id": "round-sleeve",
+    "category": "Cable routing",
+    "title": "Collect DC and earth in a round sleeve",
+    "img": "round-sleeve",
+    "path": "Edit cables / Roof tray to inverter",
+    "intro": "Use an open tray beneath the panels and a narrower sleeve from its endpoint to the inverter.",
+    "steps": [
+      [
+        "Choose the run",
+        "Mount the inverter on a wall. Open **Roof tray to inverter** and select the inverter. Choose **Draw roof points**, click the collection point and corners, then finish under the last panel. Press **Enter**."
+      ],
+      [
+        "Include the right cables",
+        "Use **All leads to inverter** or adjust **Pick radius** and choose **Select near first point**. Check the list, then enable **Include final earth cable**. A cable already assigned to another tray needs to be released first."
+      ],
+      [
+        "Check radius and fill",
+        "Enable **Round sleeve to inverter**. R 25 mm means 50 mm outside diameter. R 32 mm means 64 mm. Check estimated fill and minimum diameter against the cable sizes, outside diameters and sleeve wall thickness."
+      ],
+      [
+        "Create or adjust",
+        "Choose **Create inverter tray**. To change an existing tray, pick a member cable, adjust **Outside radius** or **Sleeve start X** or **Y**, and choose **Update tray**. Use **Edit sleeve route** to add bends."
+      ]
+    ],
+    "note": "The shared run replaces downstream bends. Wall hole and entry settings are separate.",
+    "caption": "The radius controls show a 32 mm outside radius and the estimated fill.",
+    "boxes": [],
+    "tags": "conduit pipe radius diameter fit fill wall down inverter compact cable tray 25 32"
+  },
+  {
+    "id": "earth-edit",
+    "category": "Cable routing",
+    "title": "Reorder and bend the earth cable",
+    "img": "earth-edit",
+    "path": "Edit cables / Structure order / Earth section",
+    "intro": "Try a five-frame route ending at one inverter.",
+    "steps": [
+      [
+        "Set the destination",
+        "Open **Cable sizes & earth**, choose the inverter, check the earth cable size and apply cable settings."
+      ],
+      [
+        "Pick the sequence",
+        "Open **Structure order → Pick new order**. Click each name once, for example **4 → 1 → 5 → 2 → 3**. Check the inverter at the end and choose **Apply order**. Changed connections return to automatic routing."
+      ],
+      [
+        "Bend an independent run",
+        "Choose an **Earth section** and an **Earth segment**. Use **Break earth section** or **Break twice**. Drag a midpoint or a bend, or enter a position in centimetres. Use **Route beside** when a parallel segment is available."
+      ],
+      [
+        "Move a shared run",
+        "Choose **Share DC tray** for a common path. Move the tray or edit its sleeve to carry all members together. Choose **Independent route** to edit the earth section separately."
+      ]
+    ],
+    "note": "Check each section length and the total after reordering. **Edit earth points** changes the attachment on the steel.",
+    "caption": "Break controls for the selected earth section.",
+    "boxes": [],
+    "tags": "earth cable order sequence grounding break twice align parallel spacing earth wire"
+  },
+  {
+    "id": "shortcuts",
+    "category": "Drawings & CAD",
+    "title": "Customize contextual keyboard shortcuts",
+    "img": "shortcuts",
+    "path": "Designer / ? / Shortcut context",
+    "intro": "The shortcut bar follows the active tool and selection. The same key can perform different actions.",
+    "steps": [
+      [
+        "Check the active context",
+        "Click the canvas and press **?** or click the context button on the shortcut bar. **Available now** lists the current commands. Search by action or key."
+      ],
+      [
+        "Try F",
+        "With no selection in 2D, **F** fits the drawing. With panels selected it flips polarity. On a structure it reverses facing. The active tool takes priority."
+      ],
+      [
+        "Remap a command",
+        "Choose **Panels** in **Shortcut context**, click the key beside **Flip polarity** and press a free letter or number, optionally with Shift. Use **+** for another binding and **×** to remove one."
+      ],
+      [
+        "Verify or restore",
+        "Close the manager, select panels and try the new key. Undo the test. **Reset this context** restores the selected group. **Reset all** asks for confirmation."
+      ]
+    ],
+    "note": "Bindings are saved for this account in this browser. Press Esc to cancel key recording.",
+    "caption": "The Panels context lists the keys for flip, rotate and other selection actions.",
+    "boxes": [],
+    "tags": "hotkeys remap keyboard shortcut bar context keybindings customize F flip polarity"
+  },
+  {
+    "id": "replace-module",
+    "category": "Drawings & CAD",
+    "title": "Change a module without rearranging panels",
+    "img": "replace-module",
+    "path": "Project Equipment / Change panel",
+    "intro": "Replace the standard module in an existing drawing while keeping the layout and structure membership.",
+    "steps": [
+      [
+        "Select a model",
+        "Open **Project Equipment → Change** beside the PV module. Search by manufacturer or rating and check the dimensions and revision. Leave the inverter unchanged."
+      ],
+      [
+        "Keep the layout",
+        "Leave **Auto-arrange panels** off. Check **Keep current arrangement**. Grid capacity estimates describe an alternative grid, not the number of panels being replaced."
+      ],
+      [
+        "Check the result",
+        "Open **Engineering impact**, then **Apply equipment**. For example, 56 standard modules at 650 W give 36.4 kWp. Individually assigned variants keep their own ratings."
+      ],
+      [
+        "Review dimensions",
+        "Open **Validation**. A wider module can overlap another panel or extend beyond its frame. Check the physical fit and string limits before using the design."
+      ]
+    ],
+    "note": "Use Undo to reverse the swap. Auto-arrange can move panels and requires affected structure positions to be unlocked.",
+    "caption": "The larger module keeps its original panel positions and shows a frame warning.",
+    "boxes": [],
+    "tags": "swap replace change module panel keep current arrangement locked structure overhang inverter layout Jinko"
+  },
+  {
+    "id": "wire-view",
+    "category": "3D & simulation",
+    "title": "Hide panels and flip polarity in 3D",
+    "img": "wire-view",
+    "path": "3D / Wiring only",
+    "intro": "Inspect wiring beneath the modules without deleting panels or supports.",
+    "steps": [
+      [
+        "Isolate the wiring",
+        "Choose **Wiring only** to hide panel surfaces and supports. Use **All strings** to inspect the entire system. Toggle the button again to restore Solid."
+      ],
+      [
+        "Inspect one string",
+        "Choose a string and **Edit cables**. Select a DC lead to inspect its length, bends and tray. Use **Earth section** for the grounding route."
+      ],
+      [
+        "Flip polarity",
+        "Restore **Solid** and select panels using **Box select**. Press **F** or choose **Flip polarity** from the selection menu. Check the leads at the module terminals. Undo to reverse the change."
+      ]
+    ],
+    "note": "For a partial view, select panels and press **Shift+H**. Use **Alt+H** to restore hidden panels. These are default bindings.",
+    "caption": "Wiring only hides the panels and supports while keeping the site visible.",
+    "boxes": [],
+    "tags": "wires only hide panels supports show hidden polarity flip reverse positive negative 3D"
+  },
+  {
+    "id": "tray-bends",
+    "category": "Cable routing",
+    "title": "Split, move and resize a shared tray",
+    "img": "tray",
+    "path": "Edit cables / Shared cable tray",
+    "intro": "Change the tray around an obstacle and keep its member cables together.",
+    "steps": [
+      [
+        "Select the common section",
+        "Pick an inverter lead or a jumper between structures. Choose **Share cable tray**, tick the other cables, review minimum width, height and base above roof, then choose **Create tray**."
+      ],
+      [
+        "Add a detour",
+        "Select a member cable and a **Tray section**. Choose **Add bend** to split it or **Add bypass** for a detour. You can also double-click a tray section to split it."
+      ],
+      [
+        "Move the route",
+        "Drag a section in plan or 3D. **Shift-drag** moves the whole tray. To change a section again, choose it in the section list. Use **Remove bend** to join sections."
+      ],
+      [
+        "Release a cable",
+        "Uncheck its name and choose **Update tray** to edit it separately. **Remove tray · keep cables** removes the shared tray."
+      ]
+    ],
+    "note": "For a round sleeve after the tray, use **Edit sleeve route**. The sleeve and tray have separate bend controls.",
+    "caption": "Example of a shared run in the cable editor.",
+    "boxes": [],
+    "tags": "tray bypass multiple bends drag move width height base split release"
+  },
+  {
+    "id": "cable-adjust",
+    "category": "Cable routing",
+    "title": "Break and align DC cable sections",
+    "img": "tray",
+    "path": "Electrical Design / Edit cable",
+    "intro": "Move a cable away from a crowded parallel run without changing the string.",
+    "steps": [
+      [
+        "Select a cable",
+        "Select the string, choose **Edit cable**, then select the positive lead, negative lead or jumper in **DC cable**. In 3D use **Edit cables** and **Only pick this cable**."
+      ],
+      [
+        "Create a bypass",
+        "Select a section and choose **Break twice**. Drag the middle section around the obstacle. **Break section** adds a single bend. Use **Remove bend** to remove one."
+      ],
+      [
+        "Set the gap",
+        "Set cable spacing, choose a parallel run under **Route beside**, then select a side. For exact positioning enter the X or Y coordinate in centimetres and choose **Set position**."
+      ]
+    ],
+    "note": "A member of a shared tray moves with the tray. Release it from the tray first for independent routing.",
+    "caption": "Cable inspector and routing example.",
+    "boxes": [],
+    "tags": "positive negative DC align spacing overlap snap horizontal vertical bypass break point jumper"
+  },
+  {
+    "id": "array-keys",
+    "category": "Drawings & CAD",
+    "title": "Place panel arrays and confirm strings with Enter",
+    "img": "arrays",
+    "path": "Designer / Panel array / Fast string",
+    "intro": "Complete a placement or a string without leaving the canvas.",
+    "steps": [
+      [
+        "Preview the array",
+        "Choose **Panel array** and click the drawing. The arrow keys change the row and column counts. Use **R** to rotate, **F** to flip, and **Tab** to switch gaps."
+      ],
+      [
+        "Confirm placement",
+        "Review blocked panels and proposed roof changes. Press **Enter** to commit a valid preview or **Esc** to cancel."
+      ],
+      [
+        "Create the string",
+        "Choose **Fast string**, drag across the panels in order and release. Check the sequence and press **Enter** to confirm or **Esc** to discard it."
+      ]
+    ],
+    "note": "Shortcuts apply on the canvas. Finish typing in a numeric field before using a tool shortcut.",
+    "caption": "The preview shows the proposed array before placement.",
+    "boxes": [],
+    "tags": "enter escape cancel place panels fast string keyboard drag release grid"
   }
 ]

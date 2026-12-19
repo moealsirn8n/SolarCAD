@@ -90,6 +90,7 @@ test('the reference layout explains why 24 Jinko panels do not fit, and an inver
   await button('Change panel').click();
   await choose('Select Jinko 66HL4M-BDV R1').click();
   await expect(picker.getByRole('region',{name:'Panel fit preview'})).toContainText('15 panels fit on current roof');
+  await picker.getByLabel('Auto-arrange panels').check();
   await expect(picker.getByRole('alert')).toContainText('Expand the roof to keep all 24 panels');
   await expect(choose('Apply equipment')).toBeDisabled();
   await expect(sidebar).toContainText('500 W');
@@ -239,10 +240,10 @@ test('equipment selection respects panel overlap, catalog refresh, pending layou
   await choose('Refresh').click();
   await choose('Select Studio Wide R1').click();
   const arrange=picker.getByLabel('Auto-arrange panels');
-  await expect(arrange).toBeChecked();
-  await arrange.uncheck();
+  await expect(arrange).not.toBeChecked();
+  await expect(picker.getByText('Keep current arrangement')).toBeVisible();
   await expect(picker.getByRole('alert')).toContainText(/frame|overlap|roof/);
-  await expect(choose('Apply equipment')).toBeDisabled();
+  await expect(choose('Apply equipment')).toBeEnabled();
   await arrange.check();
   await expect(picker.getByText(/Rearrange 8/)).toBeVisible();
   await choose('Apply equipment').click();
@@ -360,6 +361,7 @@ test('preview and expand for a model change without dropping wired modules',asyn
   await button('Change panel').click();
   await choose('Select Jinko 66HL4M-BDV R1').click();
   const fit=picker.getByRole('region',{name:'Panel fit preview'});
+  await fit.getByLabel('Auto-arrange panels').check();
   await expect(fit).toContainText('Portrait 14 · Landscape 15');
   await expect(choose('Apply equipment')).toBeDisabled();
   if(process.env.SC_CAPTURE)await page.screenshot({path:'.local/fit-tests/fit-model.png'});
