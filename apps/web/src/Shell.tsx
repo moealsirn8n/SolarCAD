@@ -1,3 +1,4 @@
+import {HelpButton} from './learn/HelpButton';
 import {ProductNav,ThemeButton} from './workspace/Appearance';
 import {Notices} from './account/Billing';
 import {useEffect,useState,type ReactNode} from 'react';
@@ -87,7 +88,7 @@ export function Shell({user,children}:{user:Account;children:ReactNode}){
           {user.workspaces.map((m,i)=><option value={i} key={i}>{m.organization} / {m.name} · {m.role}</option>)}
         </select>
         {chrome.density}
-        <ThemeButton/>
+        <HelpButton/><ThemeButton/>
         <a className="sc-person" aria-label={'Profile for '+user.name} href="/account" title={user.email}><b>{user.name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()}</b><span>{user.name}</span></a>
         <button aria-label="Sign out" onClick={logout}><Glyph name="exit"/><span>Sign out</span></button>
       </header>

@@ -1,0 +1,1737 @@
+[
+  {
+    "id": "two-roofs",
+    "category": "Roofs & buildings",
+    "title": "Two roofs at 6 m and 9 m",
+    "img": "two-roofs",
+    "path": "3D / 3D Studio / Building",
+    "intro": "Use the included DXF in a new drawing, or work through the same example manually. The 10 × 8 m main roof carries a raised rectangular area on the left.",
+    "steps": [
+      [
+        "Set the base",
+        "Enter **6** in **Building height (m)**. Click **Set building height**."
+      ],
+      [
+        "Raise one part",
+        "Use the existing upper roof from the DXF, or add a new level. Enter **3** in **Low edge above deck (m)**."
+      ],
+      [
+        "Check the result",
+        "Select **Upper roof** in the list. Its low edge should read **9 m** above ground. Save the drawing."
+      ]
+    ],
+    "note": "For the practice file, open **Import the two-level DXF** first.",
+    "caption": "The example uses two independent arrays, a wall and an AC unit. The module count is illustrative.",
+    "boxes": [
+      [
+        83,
+        20.3,
+        16.3,
+        9.4
+      ],
+      [
+        83,
+        51.1,
+        16.3,
+        6.7
+      ],
+      [
+        83,
+        38.2,
+        16.3,
+        6.2
+      ]
+    ],
+    "tags": "multi roof different levels floor"
+  },
+  {
+    "id": "height",
+    "category": "Roofs & buildings",
+    "title": "Change the height of the whole building",
+    "img": "height",
+    "path": "Drawing / 3D / 3D Studio / Building",
+    "intro": "The roof deck is the top of the main building. Its height is measured from the ground. Older drawings can open with a shallow 0.45 m deck.",
+    "steps": [
+      [
+        "Open the controls",
+        "Choose **3D** at the bottom of the drawing. Click **3D Studio** at the top left."
+      ],
+      [
+        "Set the new height",
+        "On the right, choose **Building**. Enter the measured height in metres and click **Set building height**."
+      ],
+      [
+        "Verify the change",
+        "Read **Ground to main roof** below the button. Use **Iso** or **Fit site** to see the building, then save."
+      ]
+    ],
+    "note": "Changing 6 m to 8 m raises all levels by 2 m. A 3 m offset now reaches 11 m. Adjust the offset to 1 m to keep that roof at 9 m.",
+    "caption": "Building height controls the walls below the deck. Structure controls change the posts supporting the modules.",
+    "boxes": [
+      [
+        0.45,
+        4.1,
+        5.6,
+        3.8
+      ],
+      [
+        82.9,
+        20.8,
+        16.5,
+        10.2
+      ],
+      [
+        82.9,
+        31.8,
+        16.4,
+        6.5
+      ]
+    ],
+    "tags": "raise increase building storey"
+  },
+  {
+    "id": "level",
+    "category": "Roofs & buildings",
+    "title": "Add a second roof by hand",
+    "img": "level",
+    "path": "Building / Roof level / + New rectangular level",
+    "intro": "For a flat roof 9 m above ground on a 6 m building, enter 9 − 6 = 3 m. Each additional level uses the same main deck as its starting point.",
+    "steps": [
+      [
+        "Name and position",
+        "Choose **+ New rectangular level**. Name it **Upper roof**. Set **X = 0** and **Y = 0** to start at the plan’s top-left corner."
+      ],
+      [
+        "Size the footprint",
+        "For this example, set **Width = 4.85 m**, **Depth = 8 m** and **Low edge above deck = 3 m**."
+      ],
+      [
+        "Finish the level",
+        "For a flat roof set **Pitch = 0°**. For a sloped roof, enter its pitch and azimuth. Click **Add level**."
+      ]
+    ],
+    "note": "To change a level, select its name and click **Update level**. Use **Delete level** to lower its equipment onto the surface below.",
+    "caption": "The left side of the 10 m wide deck will become the upper roof. Skip Add level if the DXF already created that face.",
+    "boxes": [
+      [
+        83,
+        40,
+        16.3,
+        13.2
+      ],
+      [
+        83,
+        54.2,
+        16.3,
+        18.9
+      ],
+      [
+        83,
+        74,
+        16.3,
+        9.8
+      ]
+    ],
+    "tags": "multi roof floor elevation"
+  },
+  {
+    "id": "dashboard",
+    "category": "Workspace",
+    "title": "Filter the dashboard and change themes",
+    "img": "dashboard",
+    "path": "Workspace / Dashboard",
+    "intro": "Interactive charts filter the project list. A theme choice applies across the workspace and designer in this browser.",
+    "steps": [
+      [
+        "Filter by month",
+        "Select **Projects** in the monthly chart, then select a bar. Check the projects below. Select the same bar to clear the filter."
+      ],
+      [
+        "Filter by status",
+        "Choose a status in **Design status**. Select the centre of the chart to reset it."
+      ],
+      [
+        "Change the theme",
+        "Use the sun or moon in the header. Open a drawing to check the theme, then reload to confirm it stays selected."
+      ]
+    ],
+    "note": "Capacity uses each project’s designated design once. Projects without a designated design can still appear in the project count.",
+    "caption": "Four example projects share one month. Chart results depend on the projects in your workspace.",
+    "boxes": [
+      [
+        8.4,
+        31.3,
+        50.2,
+        30.3
+      ],
+      [
+        60.1,
+        31.3,
+        31.4,
+        30.3
+      ],
+      [
+        80.3,
+        1,
+        7.5,
+        5.3
+      ]
+    ],
+    "tags": "theme light dark charts"
+  },
+  {
+    "id": "controls",
+    "category": "Drawings & CAD",
+    "title": "Work beside the selected object",
+    "img": "controls",
+    "path": "Designer / 2D Layout / Explorer and Properties",
+    "intro": "Use the compact controls to keep the drawing visible while editing. Actions change with the selection.",
+    "steps": [
+      [
+        "Resize the panels",
+        "Toggle **Explorer** or **Properties**. Drag a divider, or focus it and use the arrow keys. Panel size also offers Compact and Wide."
+      ],
+      [
+        "Edit a structure",
+        "Select a structure. Right-click its name or use the three-dot menu on the floating toolbar. Try **Lock position** or **Reverse facing**."
+      ],
+      [
+        "Use touch or keyboard",
+        "On a tablet use the three dots. Opening one panel closes the opposite one at narrow widths. Press **Esc** to dismiss a menu."
+      ]
+    ],
+    "note": "In 3D, switch to **Orbit** to see the selection toolbar. In the single-line diagram, select a symbol or connection to see its available actions.",
+    "caption": "The yellow outline shows the selected structure. The floating toolbar stays close to it.",
+    "boxes": [
+      [
+        0.55,
+        7.3,
+        12.5,
+        4.3
+      ],
+      [
+        11.3,
+        44,
+        11,
+        39
+      ],
+      [
+        28.3,
+        57.4,
+        13.7,
+        7
+      ]
+    ],
+    "tags": "resize sidebar tablet context menu"
+  },
+  {
+    "id": "scale",
+    "category": "Roofs & buildings",
+    "title": "Check the drawing scale before tracing",
+    "img": "scale",
+    "path": "2D Layout / Roof dimensions / Import roof plan",
+    "intro": "For a PDF, choose the page containing the roof. For a scan or image, check the suggested rotation against a long straight edge.",
+    "steps": [
+      [
+        "Review the scale",
+        "Read the two highlighted measurements. Verify the endpoints and units against the printed drawing. They should run in different directions."
+      ],
+      [
+        "Correct a mismatch",
+        "Drag the markers or correct the value and units. If recognition is uncertain, choose **Set manually**, mark a known length and verify a second length."
+      ],
+      [
+        "Trace the outline",
+        "Click **Confirm scale & trace**. If the plot surrounds the building, choose the actual roof from the candidate outlines or use **Pick inside**."
+      ]
+    ],
+    "note": "This calibration example uses 16 m and 12 m. They set the scale of the page. A smaller roof inside the plot can have different dimensions.",
+    "caption": "Scale review highlights A–B and C–D. Check printed dimensions flagged as inconsistent before confirming.",
+    "boxes": [
+      [
+        79.4,
+        31.8,
+        19.3,
+        21
+      ],
+      [
+        79.4,
+        53,
+        19.3,
+        19.4
+      ],
+      [
+        77.2,
+        94.2,
+        13.1,
+        5.1
+      ]
+    ],
+    "tags": "upload pdf image scan rotation dimensions"
+  },
+  {
+    "id": "import",
+    "category": "Roofs & buildings",
+    "title": "Import the two-level DXF",
+    "img": "import",
+    "path": "2D Layout / Roof dimensions / Import roof plan",
+    "intro": "Start with an empty drawing. Choose **Two-level-roof.dxf**. This sample has a main boundary, an upper roof, an internal wall and an AC unit.",
+    "steps": [
+      [
+        "Check units and layers",
+        "Check millimetres and **Primary roof → Main Roof** at the top of the review panel. Verify **10.000 × 8.000 m**. Select **Upper Roof** under **Source layer**."
+      ],
+      [
+        "Set the upper level",
+        "Keep **Import as → Roof**. Enter **300** in **Height (cm)**. If you change a role, recheck which outline is the primary roof."
+      ],
+      [
+        "Import and verify",
+        "Check **I checked the scale and geometry** and click **Confirm CAD import**. In **3D Studio → Building** set the main roof to **6 m**."
+      ]
+    ],
+    "note": "300 cm in the CAD importer equals 3 m in 3D Studio. The upper roof now reads 9 m. Select the imported face to edit it. Adding another rectangle would duplicate it.",
+    "caption": "Visible closed roof paths can become separate roof faces. This review is also available for supported DWG files.",
+    "boxes": [
+      [
+        79.4,
+        7.2,
+        19.3,
+        6.8
+      ],
+      [
+        79.4,
+        38.3,
+        19.3,
+        16.1
+      ],
+      [
+        79.4,
+        86.6,
+        19.3,
+        12.9
+      ]
+    ],
+    "tags": "dwg layers upload scale"
+  },
+  {
+    "id": "trace",
+    "category": "Roofs & buildings",
+    "title": "Trace an irregular roof or a second wing",
+    "img": "trace",
+    "path": "2D Layout / Explorer / More tools / Site & dimensions",
+    "intro": "For an L-shaped roof, draw its outline on the plan. For a PDF or image, one active footprint is applied per import. Add the other levels as roof faces.",
+    "steps": [
+      [
+        "Choose the tool",
+        "Expand **More tools** and **Site & dimensions** in Explorer. In **Site feature**, choose **Roof face** and click **Draw roof face**."
+      ],
+      [
+        "Mark the corners",
+        "Click the corners in order, including the inward corner of the L. Above the canvas, click **Finish polygon** to close the final edge."
+      ],
+      [
+        "Set the elevation",
+        "Open **3D Studio → Building**. Select the drawn face in **Roof level**, enter a name, offset and pitch, then choose **Update level**."
+      ]
+    ],
+    "note": "**Detached buildings** can share a drawing. Use **New building** for an independent height above ground. A roof face uses the main deck as its base.",
+    "caption": "An L-shaped outline needs six corners. Esc cancels an unfinished outline.",
+    "boxes": [
+      [
+        0.45,
+        52,
+        13.8,
+        9
+      ],
+      [
+        19.7,
+        12.7,
+        6.9,
+        3.6
+      ]
+    ],
+    "tags": "polygon irregular boundary"
+  },
+  {
+    "id": "layers",
+    "category": "Roofs & buildings",
+    "title": "Review walls, obstacles and layers",
+    "img": "layers",
+    "path": "2D Layout / Properties / Roof and array",
+    "intro": "Check the objects before placing panels. The blue area is a roof face. The narrow wall and the AC unit are separate site objects.",
+    "steps": [
+      [
+        "Check detected objects",
+        "In a PDF or image preview, select a wall or obstacle. Drag its body or handles. Check height, width or thickness and clearances before **Review → Confirm roof**."
+      ],
+      [
+        "Control the background",
+        "In **Roof and array**, hide, lock or fade the plan. Choose **Edit CAD layers** to change individual source layers. Unlock a layer before moving its linework."
+      ],
+      [
+        "Keep an existing layout",
+        "Choose **Replace roof plan → Replace background only**. Align it against known corners and check the structures before confirming."
+      ]
+    ],
+    "note": "Editing source linework after import leaves the site objects in place. Edit the actual roof face in Building or the wall or obstacle in Site & dimensions.",
+    "caption": "Recognition can suggest tanks, AC units, skylights and stairs. Verify the type and height on the original plan.",
+    "boxes": [
+      [
+        51.4,
+        40.9,
+        18.2,
+        37.8
+      ],
+      [
+        80.9,
+        55,
+        18.8,
+        16
+      ],
+      [
+        80.9,
+        50.4,
+        8.4,
+        3.7
+      ]
+    ],
+    "tags": "obstacles walls replacement transparency"
+  },
+  {
+    "id": "geometry",
+    "category": "Drawings & CAD",
+    "title": "Trim, extend and shape CAD lines",
+    "img": "geometry",
+    "path": "2D Layout / Precision / Geometry",
+    "intro": "This example uses two crossing lines. Open Precision in the compact toolbar, on Home in the full ribbon, or through Ctrl+K.",
+    "steps": [
+      [
+        "Draw the lines",
+        "Select **Line** and click two endpoints. Press **Enter** to finish. Repeat to draw the crossing line. Backspace removes the last point."
+      ],
+      [
+        "Trim or extend",
+        "Choose **Trim**. Pick the vertical cutting edge first, then the part of the horizontal line to remove. For **Extend**, pick the boundary and then the shorter line."
+      ],
+      [
+        "Offset or round",
+        "Enter a distance in mm. Use **Offset** on a path, with a negative value for an inset. Use **Fillet** with a positive radius near a connected corner."
+      ]
+    ],
+    "note": "Use **Snaps** for endpoint, midpoint, intersection or perpendicular. F3 toggles object snap. Hold Alt to bypass it for one move.",
+    "caption": "Here the vertical line is the cutting edge. Click to its left on the blue line to remove the left portion.",
+    "boxes": [
+      [
+        22.2,
+        7.1,
+        6.2,
+        4.8
+      ],
+      [
+        38.8,
+        30.2,
+        2.2,
+        39.7
+      ],
+      [
+        81,
+        39.7,
+        18.3,
+        11.9
+      ]
+    ],
+    "tags": "trim extend fillet offset snap"
+  },
+  {
+    "id": "spacing",
+    "category": "Drawings & CAD",
+    "title": "Copy, distribute and lock distances",
+    "img": "spacing",
+    "path": "Precision / Blocks / Dimensions / Shortcuts",
+    "intro": "Three independent frames make a simple test. Temporary dimensions appear while you drag. Use locks to keep a measured separation.",
+    "steps": [
+      [
+        "Copy from a corner",
+        "Select a structure. Choose **Copy from base**, pick a corner and click the destination. To reuse the selection, name it in **Blocks**, choose **Create block**, pick a base point and use **Insert**."
+      ],
+      [
+        "Space three structures",
+        "Ctrl-click three frames and choose **Distribute X** or **Distribute Y**. The outside frames stay put. Select two neighbours and use **Lock gap** to move them together."
+      ],
+      [
+        "Edit a measurement",
+        "Choose **Dimensions → Distance**, pick two points and press Enter. Double-click its label. For **Lock distance**, snap both ends to different objects."
+      ]
+    ],
+    "note": "Use **Shortcuts** to choose a command and assign a key. Saved blocks and shortcuts belong to your current browser and workspace. Reconnect copied electrical components separately.",
+    "caption": "The green gap labels between the selected structures show equal spacing. Use Unlock gap to separate the pair again.",
+    "boxes": [],
+    "tags": "copy distribute shortcuts gap"
+  },
+  {
+    "id": "board",
+    "category": "Electrical",
+    "title": "Route an inverter output to an AC board",
+    "img": "board",
+    "path": "Electrical Design / Boards & combiners",
+    "intro": "Use a drawing with an inverter and strings for these electrical exercises. With the compact ribbon, use the Electrical switch above the canvas.",
+    "steps": [
+      [
+        "Place the board",
+        "Click **+ AC board** and click an open place on the drawing. To reuse a scheduled board, choose **Placed & scheduled → Place on plan**."
+      ],
+      [
+        "Edit the board",
+        "Enter its equipment tag, board ways and rating from your design. Click **Update board**. Choose a free way and the intended inverter."
+      ],
+      [
+        "Connect and check",
+        "Click **Connect inverter**. Verify the assigned way, then double-click a cable section to insert a bend. Drag it to adjust the route."
+      ]
+    ],
+    "note": "Engineering uses the configured phase count, AC voltage and power factor. Cabinet routes show plan length. Risers and installation allowance are separate sizing inputs.",
+    "caption": "The violet path runs from the inverter to Main AC. Values here belong to an illustrative drawing.",
+    "boxes": [
+      [
+        80.3,
+        20.8,
+        18.9,
+        4.3
+      ],
+      [
+        80.3,
+        34.1,
+        18.9,
+        35.9
+      ],
+      [
+        80.3,
+        71.3,
+        18.9,
+        20.4
+      ]
+    ],
+    "tags": "ac distribution board"
+  },
+  {
+    "id": "combiner",
+    "category": "Electrical",
+    "title": "Group strings in a DC combiner",
+    "img": "combiner",
+    "path": "Electrical Design / Boards & combiners / + DC combiner",
+    "intro": "A combiner connects string inputs to an inverter. Keep the box and inverter assignments visible while you work.",
+    "steps": [
+      [
+        "Create the box",
+        "Click **+ DC combiner**, place it, enter the tag and choose an output arrangement. Click **Update box**."
+      ],
+      [
+        "Assign strings",
+        "Use **Connect string** for each input. **Separate** uses individual ports on one inverter. **Combined** shares one output and one MPPT port. Check the current in Engineering."
+      ],
+      [
+        "Confirm the diagram",
+        "Save and reopen. Open **SLD** or **Single-line Diagram** and follow the strings through the combiner, inverter and board."
+      ]
+    ],
+    "note": "For missing cold Voc or hot Vmp, use **Exports → Voltage inputs** on the latest revision. Check temperature limits and module voltage coefficients, record their source, apply and regenerate the export.",
+    "caption": "This example shows two string inputs. The example arrangement is illustrative and does not establish equipment compatibility.",
+    "boxes": [
+      [
+        54.2,
+        34.7,
+        7.9,
+        10
+      ],
+      [
+        80.6,
+        30.3,
+        18.7,
+        34.2
+      ],
+      [
+        17,
+        96.6,
+        2.9,
+        3
+      ]
+    ],
+    "tags": "dc combiner strings"
+  },
+  {
+    "id": "arrays",
+    "category": "Drawings & CAD",
+    "title": "Place an array on each roof",
+    "img": "arrays",
+    "path": "2D Layout / Panel array / Create structure",
+    "intro": "Use the DXF with the 1 × 2 m reference module and 10 cm gaps. The example has eight panels on the upper roof and three on the main roof.",
+    "steps": [
+      [
+        "Place the upper array",
+        "Choose **Panel array**, **2 rows × 4 columns**, Portrait and **Create structure**. Drag the grid onto the raised area at upper left. Use **Apply array** or Enter."
+      ],
+      [
+        "Place the lower array",
+        "Start a new array with **1 row × 3 columns**. Move it to the lower right, clear of the wall and AC unit. Confirm the placement."
+      ],
+      [
+        "Apply and check",
+        "Click **Apply array**. Switch to **3D**. In **Building**, verify the main height is 6 m and the upper face is 3 m above it. Save the drawing."
+      ]
+    ],
+    "note": "Each panel follows the highest roof face under its centre. Keep each array fully inside its own face and use a separate structure on each side of a height change.",
+    "caption": "The second grid is still a preview. The sample uses reference dimensions. Other module sizes change how many panels fit.",
+    "boxes": [
+      [
+        24.1,
+        26,
+        23.7,
+        33
+      ],
+      [
+        56.2,
+        61.4,
+        17.9,
+        18.5
+      ],
+      [
+        81,
+        65.1,
+        18.3,
+        4.2
+      ]
+    ],
+    "tags": "modules panel layout"
+  },
+  {
+    "id": "views",
+    "category": "3D & simulation",
+    "title": "Inspect elevations, sections and equipment",
+    "img": "views",
+    "path": "3D / 3D Studio / Views",
+    "intro": "The elevation shows the step between the two roofs. Building height sets the main deck. Low-edge height in the mounting controls sets the columns above a roof.",
+    "steps": [
+      [
+        "Inspect the side view",
+        "Choose **South elevation** or another direction. Check that the upper roof rises above the lower deck. Return to **Iso** for a three-dimensional view."
+      ],
+      [
+        "Look inside",
+        "Choose X, Y or Z under **Cut axis**. Drag **Slide section**, then try **Reverse cut** and **Clear cut**. For a walkthrough, drag to look and use WASD or the arrows. Esc exits."
+      ],
+      [
+        "Show the actual cabinet",
+        "In **Building → Manufacturer models**, select placed equipment, choose the units, attach a Z-up binary STL and adjust its rotation if needed."
+      ]
+    ],
+    "note": "An attached cabinet mesh changes its appearance. Cable anchors and electrical ratings stay fixed. The X and Y cuts follow the plan. The Z cut starts at the main deck.",
+    "caption": "The left side rises to 9 m. The main deck at the right is 6 m above ground.",
+    "boxes": [
+      [
+        83,
+        16,
+        16.5,
+        10.7
+      ],
+      [
+        83,
+        27.5,
+        16.5,
+        9.2
+      ]
+    ],
+    "tags": "section cut"
+  },
+  {
+    "id": "sun",
+    "category": "3D & simulation",
+    "title": "Watch the sun and inspect panel output",
+    "img": "sun",
+    "path": "3D / Play day / 3D Studio / Energy",
+    "intro": "Set the site location, time zone and weather in Analysis. Check the drawing date before interpreting the shadows.",
+    "steps": [
+      [
+        "Play a day",
+        "In **3D**, choose a date at the bottom. Click **Play day** and use **Sun path** if needed. Drag the time slider. Clear any annual map to inspect the instant **Shade map**."
+      ],
+      [
+        "Review annual losses",
+        "Choose **3D Studio → Energy → Annual shade**. Read the legend and select a module to isolate its estimated annual shading loss."
+      ],
+      [
+        "Check energy",
+        "Choose **Panel production**. Compare the module values in kWh DC. Inspect a low-output panel in 3D and check whether a roof or obstacle shades it."
+      ]
+    ],
+    "note": "The annual maps use representative days. DC production is an estimate before string and inverter effects. Compare values using the same weather and assumptions.",
+    "caption": "This separate 24-module example shows the output contrast between the two roof heights.",
+    "boxes": [
+      [
+        0.5,
+        88.8,
+        81.2,
+        4.6
+      ],
+      [
+        83.1,
+        27,
+        16.4,
+        3.6
+      ],
+      [
+        83.1,
+        30.6,
+        16.4,
+        3.7
+      ]
+    ],
+    "tags": "shading shadows heatmap production"
+  },
+  {
+    "id": "weather",
+    "category": "3D & simulation",
+    "title": "Compare weather and simulation results",
+    "img": "weather",
+    "path": "Analysis / Historical weather / Reference simulations",
+    "intro": "Use this view when you have weather inputs or independently reviewed monthly production figures for the same design.",
+    "steps": [
+      [
+        "Review history",
+        "Save the drawing. Open **Historical weather**, select a completed year and check the cell temperature offset. **Load weather** sends the site coordinates and year to NASA POWER. You can also import a local JSON file."
+      ],
+      [
+        "Run the model",
+        "Review the monthly inputs, select **Apply historical weather** and click **Run simulation**. Open **Reference simulations** in the results."
+      ],
+      [
+        "Compare like for like",
+        "Use **Reference template** for 12 monthly AC kWh totals. Import the CSV, enter its source and reviewer, confirm matching inputs and save the comparison record."
+      ]
+    ],
+    "note": "**Run pvlib comparison** checks a single built-in, unshaded Dubai case. A successful result there does not verify the current project.",
+    "caption": "The pictured simulation uses example inputs. Match site, time period, equipment and losses before comparing two results.",
+    "boxes": [],
+    "tags": "reference historical nasa"
+  },
+  {
+    "id": "tour",
+    "category": "3D & simulation",
+    "title": "Record a 3D tour",
+    "img": "tour",
+    "path": "3D / 3D Studio / Present",
+    "intro": "The supplied video was recorded in SolarCAD using the same two-level practice roof. It shows the camera orbit and daylight changes.",
+    "steps": [
+      [
+        "Frame the project",
+        "Select **Iso**, then **Fit site**. Orbit or zoom as needed. Clear a section cut or annual map if you want a plain model view."
+      ],
+      [
+        "Choose the output",
+        "Use the PNG buttons for a still image up to 3,840 pixels wide. For video, choose a camera sequence, duration and size. The example uses a 12-second daylight orbit at 720p."
+      ],
+      [
+        "Record and check",
+        "Click **Play tour** to preview. Click **Save video**, keep the tab visible and wait for the download. Open the file to confirm the framing and motion."
+      ]
+    ],
+    "note": "The browser records WebM or MP4 depending on encoder support. The included example plays locally in a compatible browser.",
+    "caption": "The two roofs and the wall in this view come from the supplied DXF. The panels were added in SolarCAD.",
+    "boxes": [],
+    "tags": "save video presentation png"
+  },
+  {
+    "id": "equipment",
+    "category": "Equipment",
+    "title": "Choose the equipment category",
+    "img": "equipment",
+    "path": "Equipment / New private model / Category",
+    "intro": "The library now distinguishes **Hybrid inverter** and **Non-hybrid inverter**. Both can be selected in the designer.",
+    "steps": [
+      [
+        "Choose the type",
+        "Use **Hybrid inverter** to record battery voltage limits and maximum charge and discharge currents. Choose **Non-hybrid inverter** for a model without those fields."
+      ],
+      [
+        "Enter the physical inputs",
+        "Set the MPPT tracker count and enter the number of physical string inputs for each tracker. Verify the current and voltage limits separately."
+      ],
+      [
+        "Manage the library",
+        "Use the matching category for batteries, optimizers, breakers, fuses, isolators or SPDs. Choose **Conductor** to record cable material, area, cores, insulation and resistance."
+      ]
+    ],
+    "note": "For a duplicate, publish a revision or restore the deleted model. Older unclassified inverters remain selectable. A hybrid rating alone does not simulate battery dispatch.",
+    "caption": "Private models belong to the organization. Platform operators publish shared records from Administration → Equipment → Add equipment.",
+    "boxes": [
+      [
+        66.4,
+        15.9,
+        30.7,
+        7.5
+      ],
+      [
+        66.4,
+        62.8,
+        30.7,
+        10.9
+      ]
+    ],
+    "tags": "battery hybrid inverter mppt conductor"
+  },
+  {
+    "id": "extract",
+    "category": "Equipment",
+    "title": "Review a manufacturer’s datasheet",
+    "img": "extract",
+    "path": "Equipment / Datasheet / Upload PDF / Review datasheet",
+    "intro": "Choose the category before attaching the PDF. The reader proposes fields and a product image. You decide what reaches the form.",
+    "steps": [
+      [
+        "Pick the exact model",
+        "For a multi-model PDF, use **Datasheet model**. Check the rating, dimensions, MPPT limits and efficiency against the correct column. Click a page reference to inspect the source."
+      ],
+      [
+        "Select and correct",
+        "Check individual fields or use **Select clear values**. Correct any errors and check the units. Choose an embedded product photo or drag a crop on the page."
+      ],
+      [
+        "Publish and use",
+        "Click **Apply to form**, verify the specifications and click **Publish model**. In the designer, open **Project Equipment → Change**, choose the model, review the layout and apply."
+      ]
+    ],
+    "note": "The reader checks up to 40 PDF pages locally. Image-only tables require manual entry. Keep unknown coefficients blank. Isc, Voc, Vmp and Pmax coefficients describe different quantities.",
+    "caption": "The pictured PDF is a two-model test sheet. Checking an image for the card does not publish the equipment.",
+    "boxes": [
+      [
+        58,
+        10.2,
+        33.2,
+        9.1
+      ],
+      [
+        58,
+        23.3,
+        33.2,
+        22.2
+      ],
+      [
+        82.4,
+        90.7,
+        9.7,
+        5.9
+      ]
+    ],
+    "tags": "pdf manufacturer import"
+  },
+  {
+    "id": "detached",
+    "category": "Roofs & buildings",
+    "title": "Add a detached building",
+    "img": "detached",
+    "path": "3D / 3D Studio / New building",
+    "intro": "Start with a 10 × 8 m main building at 6 m. This second roof has its own footprint and ground reference.",
+    "steps": [
+      [
+        "Leave a gap",
+        "Enter **X 14**, **Y 0**, width **8** and depth **8** in metres. Set **Height above ground** to **4**. Click **Add building**."
+      ],
+      [
+        "Edit just one building",
+        "Select **Building 2**, change the height to **3.5 m** and click **Update building**. The main deck should stay at 6 m."
+      ],
+      [
+        "Place modules",
+        "In **2D Layout → Panel array**, set **Placement surface** to **Building 2**. Position the array and click **Apply array**."
+      ]
+    ],
+    "note": "**Check** Save and reopen. Look for a 4 m clear gap and modules resting on the second building.",
+    "caption": "The empty strip between footprints is ground. A raised roof face would share the main building.",
+    "boxes": [],
+    "tags": "multi roof separate buildings"
+  },
+  {
+    "id": "mount",
+    "category": "Electrical",
+    "title": "Mount an inverter on the façade",
+    "img": "mount",
+    "path": "3D / 3D Studio / Mounting wall",
+    "intro": "Use a drawing with an inverter and a connected string. Inspect the route in a side view.",
+    "steps": [
+      [
+        "Choose the support",
+        "Select the inverter, choose the building under **Mounting wall** and pick **Wall side**."
+      ],
+      [
+        "Set the bottom edge",
+        "Enter **1.5** in **Inverter bottom height (m)**. Click **Mount on wall**. Change the value and use **Update wall mount**."
+      ],
+      [
+        "Inspect the drop",
+        "Turn on **DC wiring**. Look along the roof edge and down the façade. Try **Detach to stand** and check the support."
+      ]
+    ],
+    "note": "**Check** The inverter stays supported. The route changes elevation at the wall, with no diagonal span through open air.",
+    "caption": "Follow a lead from a raised roof to the lower roof and down to the inverter. Same-frame module jumpers keep their original routing.",
+    "boxes": [],
+    "tags": "inverter wall height"
+  },
+  {
+    "id": "wall",
+    "category": "Roofs & buildings",
+    "title": "Draw a wall and test mounting limits",
+    "img": "wall",
+    "path": "2D Layout / Wall / 3D Studio",
+    "intro": "A custom wall gives the inverter its own mounting surface. This example uses a 2.7 m wall.",
+    "steps": [
+      [
+        "Draw the wall",
+        "Choose **Wall**, set **Height (cm)** to **270**, then drag from the first endpoint to the second and release."
+      ],
+      [
+        "Test the fit",
+        "In **3D Studio**, choose **Wall 1** and the desired side. Try **2.4 m** for the bottom of an inverter taller than 30 cm."
+      ],
+      [
+        "Move the inverter",
+        "Set the bottom to **1.3 m** and click **Mount on wall**. Change it to **1.6 m** and choose **Update wall mount**."
+      ]
+    ],
+    "note": "**Check** An over-height mount is rejected. A valid mount follows the chosen side of the wall.",
+    "caption": "The wall height is entered in centimetres. Inverter bottom height is entered in metres.",
+    "boxes": [],
+    "tags": "house wall"
+  },
+  {
+    "id": "crossing",
+    "category": "Cable routing",
+    "title": "Move a cable’s wall entry and exit",
+    "img": "crossing",
+    "path": "Electrical Design / Edit cable / Wall crossings",
+    "intro": "Choose a routed lead that crosses a wall. If no crossing appears, check the path against the wall in plan.",
+    "steps": [
+      [
+        "Select a crossing",
+        "Pick the cable and wall crossing. Drag **Entry** or **Exit** along the highlighted wall face in plan."
+      ],
+      [
+        "Set the heights",
+        "Use the height handles or enter metres above the wall base. Try **1.9 m** in and **1.2 m** out on a tall enough wall."
+      ],
+      [
+        "Check both views",
+        "Click **Apply crossing**. Switch to **3D → Edit cables**, select the lead and drag a handle. Press **Esc** to cancel a trial drag."
+      ]
+    ],
+    "note": "**Check** The route follows both points. **Reset crossing** restores automatic placement.",
+    "caption": "Plan view shows the locations on each face. A height change can be easier to see in the side view.",
+    "boxes": [],
+    "tags": "entry exit penetration"
+  },
+  {
+    "id": "sleeve",
+    "category": "Cable routing",
+    "title": "Share a wall opening",
+    "img": "sleeve",
+    "path": "3D / Edit cables / Wall crossings / Shared opening",
+    "intro": "Pick two leads crossing the same wall faces. Leads running in opposite directions can share an opening.",
+    "steps": [
+      [
+        "Choose the bundle",
+        "Under **Shared opening & sleeve**, include the other compatible cables. Check the selected count."
+      ],
+      [
+        "Set diameters",
+        "Try a **120 mm** sleeve in a **100 mm** hole. Correct the hole to **160 mm** and click **Apply crossing**."
+      ],
+      [
+        "Move together",
+        "Drag one shared handle in 3D and check the group in plan. Choose **Detach this cable** to edit just one lead."
+      ]
+    ],
+    "note": "**Check** The smaller hole fails. All attached cables follow the opening. Resetting the entire opening affects the group.",
+    "caption": "Example of a shared penetration. The original crossing view predates the automatic sizing controls.",
+    "boxes": [],
+    "tags": "hole multiple cables"
+  },
+  {
+    "id": "sizing",
+    "category": "Cable routing",
+    "title": "Check the sleeve against cable sizes",
+    "img": "sizing",
+    "path": "Wall crossings / Shared opening / Use calculated sizes",
+    "intro": "Cross-section in mm² describes the conductor. Sleeve fill uses insulated outside diameter in mm.",
+    "steps": [
+      [
+        "Build a test bundle",
+        "Include three compatible cables with **6.13 mm** outside diameter each. To include earth, first choose the earth connection order."
+      ],
+      [
+        "Adjust the target",
+        "Set maximum fill to **40%**, sleeve wall to **2 mm** and clearance to **3 mm** per side. Try an undersized **10 mm** sleeve."
+      ],
+      [
+        "Use the calculation",
+        "Choose **Use calculated sizes**. Review both diameters and the fill warning before applying the crossing."
+      ]
+    ],
+    "note": "**Check** For these inputs expect **21 mm** sleeve OD and **27 mm** hole. A smaller fill target needs more space.",
+    "caption": "The plan shows the shared route. The calculation is a geometric estimate using the entered diameters and allowances.",
+    "boxes": [],
+    "tags": "diameter fill"
+  },
+  {
+    "id": "earth",
+    "category": "Cable routing",
+    "title": "Choose the earth connection order",
+    "img": "earth",
+    "path": "Electrical Design / Cable sizes & earth / Earth route",
+    "intro": "Use two or more structures and an inverter. The default DC and earth conductor sizes are 6 mm².",
+    "steps": [
+      [
+        "Choose the earth path",
+        "Select **All structures → INV-1**. Review the size fields and click **Apply cable settings**."
+      ],
+      [
+        "Reorder the frames",
+        "Under **Structure order**, use the up arrow to move Frame 2 above Frame 1. Check the destination of each section."
+      ],
+      [
+        "Follow the route",
+        "Inspect the green and yellow line to the inverter in 2D and 3D. Save and reopen the drawing."
+      ]
+    ],
+    "note": "**Check** With two frames the new chain runs Frame 2 → Frame 1 → INV-1. Both frames stay separate.",
+    "caption": "This test drawing contains two independent DC strings and a single earth chain.",
+    "boxes": [],
+    "tags": "grounding earthing"
+  },
+  {
+    "id": "tray",
+    "category": "Cable routing",
+    "title": "Route earth inside a shared DC tray",
+    "img": "tray",
+    "path": "3D / Edit cables / Earth section / Share DC tray",
+    "intro": "A shared tray carries several conductors through a common run. The connections at either end remain separate.",
+    "steps": [
+      [
+        "Create a tray",
+        "Pick a straight DC section. Use **Share cable tray**, add a second lead, set width **240 mm** and height **80 mm**, then **Create tray**."
+      ],
+      [
+        "Add the earth section",
+        "Choose **Earth section**, then select the tray under **Share DC tray**. Check the direction and reverse it if necessary."
+      ],
+      [
+        "Edit the path",
+        "Move the tray section in 3D and check in plan. For a free earth run, drag a green midpoint to add a bend or a yellow handle to move it."
+      ]
+    ],
+    "note": "**Check** All assigned runs move together. Double-click a free bend to remove it. Esc cancels a drag.",
+    "caption": "The earth section selector identifies the two ends. Inspect the direction before joining an existing tray.",
+    "boxes": [],
+    "tags": "bends tray earth"
+  },
+  {
+    "id": "contacts",
+    "category": "Cable routing",
+    "title": "Move earth contacts on the steel",
+    "img": "contacts",
+    "path": "Electrical Design or 3D / Edit cables / Edit earth points",
+    "intro": "Move the contact on a structure while keeping the structure and panels fixed.",
+    "steps": [
+      [
+        "Select a contact",
+        "Enable **Edit earth points**. Find the numbered point for the frame you want to change."
+      ],
+      [
+        "Drag and release",
+        "Move the point towards another part of the frame. Check the nearest steel position or the footprint on an empty frame."
+      ],
+      [
+        "Compare lengths",
+        "Watch adjacent section lengths and the total. Repeat in the other view. Use the reset control to restore automatic placement."
+      ]
+    ],
+    "note": "**Check** The contact stays on its frame. Moving an intermediate point updates the routes on both sides.",
+    "caption": "Use the individual section readings to identify which leg changed. A terminal frame may have only one neighbouring leg.",
+    "boxes": [],
+    "tags": "earth length"
+  },
+  {
+    "id": "slack",
+    "category": "Cable routing",
+    "title": "Allow for installation slack",
+    "img": "slack",
+    "path": "Cable settings / Lengths & installation slack",
+    "intro": "Actual length follows the modelled path. Required length adds the chosen percentage to each cable.",
+    "steps": [
+      [
+        "Record the baseline",
+        "Start with both percentages at **0%**. Check that actual and required lengths match for each row."
+      ],
+      [
+        "Preview allowances",
+        "Enter **12.5%** for DC and **5%** for earth. Review the per-cable lengths, then choose **Apply slack**."
+      ],
+      [
+        "Check the totals",
+        "A 10 m DC cable requires **11.25 m**. A 10 m earth cable requires **10.50 m**. Save and reopen."
+      ]
+    ],
+    "note": "**Check** Changing slack leaves the modelled path unchanged. This sample totals **61.513 m** actual and **68.155 m** required.",
+    "caption": "The slack example uses the original conductor settings. The separate colour example starts at zero slack.",
+    "boxes": [],
+    "tags": "percentage length"
+  },
+  {
+    "id": "colours",
+    "category": "Cable routing",
+    "title": "Set each cable’s size and colour",
+    "img": "colours",
+    "path": "Cable settings / Individual cable settings",
+    "intro": "An individual override travels with the drawing and appears in both schedule formats.",
+    "steps": [
+      [
+        "Select a lead",
+        "Choose **String 1 +**. Set **4 mm²** and **Blue**. Click **Apply to cable**."
+      ],
+      [
+        "Change the return",
+        "Choose **String 1 −**. Set **10 mm²**, **Brown** and outside diameter **8.5 mm**. Apply and check the sleeve fill again."
+      ],
+      [
+        "Test persistence",
+        "Apply **4 mm² Green / yellow** to the first earth leg. Save and reopen. Check all three overrides and the untouched second string."
+      ]
+    ],
+    "note": "**Check** Export before using **Reset cable settings** to return an individual lead to its default.",
+    "caption": "These colours and sizes are test data. The schedule records the selections without certifying their suitability.",
+    "boxes": [],
+    "tags": "color cable size wire"
+  },
+  {
+    "id": "schedule",
+    "category": "Cable routing",
+    "title": "Compare Excel and PDF schedules",
+    "img": "schedule",
+    "path": "Lengths & installation slack / Export Excel / Export PDF",
+    "intro": "Use the same saved drawing and settings for both files. The pictured example uses zero slack.",
+    "steps": [
+      [
+        "Download both files",
+        "Click **Export Excel** and **Export PDF**. Find the group for **4 mm² Blue**, then **10 mm² Brown**."
+      ],
+      [
+        "Trace both endpoints",
+        "Compare source panel and polarity, destination inverter, MPPT and input. Check the earth legs between frames and to the inverter."
+      ],
+      [
+        "Verify each group",
+        "Compare actual length, slack, required length and group totals. In the supplied example the two leads are **11.814 m** and **15.828 m**."
+      ]
+    ],
+    "note": "**Check** The two exports agree. Your own values depend on cable bends, elevations, earth contacts and installation slack.",
+    "caption": "Sample exports are supplied separately. Compare like-for-like drawings and allow for rounding of displayed rows.",
+    "boxes": [],
+    "tags": "excel pdf export"
+  },
+  {
+    "id": "start",
+    "category": "Workspace",
+    "title": "Create a practice project",
+    "img": "start",
+    "path": "Workspace / Get started",
+    "intro": "Try SolarCAD with a fictional rooftop and a draft project. This uses one project slot.",
+    "steps": [
+      [
+        "Choose a workspace",
+        "Check the workspace selector in the header. You need permission to create projects."
+      ],
+      [
+        "Create a sample",
+        "Choose **Create practice project**. Name it Training roof."
+      ],
+      [
+        "Continue",
+        "Click **Save and choose equipment**. Open the project to see its sample site."
+      ]
+    ],
+    "note": "Look for Training roof in **Projects**. Archive it from its overview when you finish.",
+    "caption": "Workspace / Get started · Sample workspace",
+    "boxes": [],
+    "tags": "onboarding beginner start tutorial"
+  },
+  {
+    "id": "overview",
+    "category": "Workspace",
+    "title": "Explore a sample without editing",
+    "img": "overview",
+    "path": "Get started / Explore a sample",
+    "intro": "Compare the rooftop plan with its electrical diagram.",
+    "steps": [
+      [
+        "Open the sample",
+        "Choose **View roof plan and single-line diagram**."
+      ],
+      [
+        "Switch sheets",
+        "Use the tabs above the drawing to switch between the layout and single-line diagram."
+      ],
+      [
+        "Check the figures",
+        "Compare the module and string counts in Drawing details. Use **Open sheet** for a larger view."
+      ]
+    ],
+    "note": "The example is read-only. Use a practice project to edit a drawing.",
+    "caption": "Get started / Explore a sample · Sample workspace",
+    "boxes": [],
+    "tags": "tour demo sld"
+  },
+  {
+    "id": "search",
+    "category": "Workspace",
+    "title": "Find a project, site or drawing",
+    "img": "search",
+    "path": "Workspace / Search",
+    "intro": "Search across your active workspace.",
+    "steps": [
+      [
+        "Open search",
+        "Click **Search workspace** or press Ctrl+K on a workspace page."
+      ],
+      [
+        "Try a name",
+        "Enter Practice to find a practice project and its site."
+      ],
+      [
+        "Open the result",
+        "Choose the matching entry. If no result appears, check the active workspace and spelling."
+      ]
+    ],
+    "note": "Search results reflect your access in the selected workspace.",
+    "caption": "Workspace / Search · Sample workspace",
+    "boxes": [],
+    "tags": "find switch organization"
+  },
+  {
+    "id": "feedback",
+    "category": "Workspace",
+    "title": "Report and retest a problem",
+    "img": "feedback",
+    "path": "Workspace / Beta feedback",
+    "intro": "Record a reproducible issue for your team.",
+    "steps": [
+      [
+        "Choose the workflow",
+        "Open the test plan and select the affected workflow."
+      ],
+      [
+        "Describe what happened",
+        "Choose severity. Record the actions, expected result and actual result using fictional data."
+      ],
+      [
+        "Follow up",
+        "Find the report by status. Retest the same steps after a fix and record the result."
+      ]
+    ],
+    "note": "Your workspace can see feedback. Keep private links and credentials out of reports.",
+    "caption": "Workspace / Beta feedback · Sample workspace",
+    "boxes": [],
+    "tags": "bug issue support help"
+  },
+  {
+    "id": "projects",
+    "category": "Projects & sites",
+    "title": "Create a project and edit its details",
+    "img": "projects",
+    "path": "Projects / New project",
+    "intro": "Keep related sites and design options together.",
+    "steps": [
+      [
+        "Create a draft",
+        "Select **+ New project**. Enter a project name such as Villa A and complete the required fields."
+      ],
+      [
+        "Save",
+        "Click **Create project**. Find Villa A in Projects. Clear status filters if needed."
+      ],
+      [
+        "Update",
+        "Open its overview and choose **Edit project details**. Change the target and click **Save details**."
+      ]
+    ],
+    "note": "Reopen the project and verify the revised target.",
+    "caption": "Projects / New project · Sample workspace",
+    "boxes": [],
+    "tags": "add new manage"
+  },
+  {
+    "id": "locations",
+    "category": "Projects & sites",
+    "title": "Add a site and check its coordinates",
+    "img": "locations",
+    "path": "Projects / Sites / Add site",
+    "intro": "Locate a roof before starting a drawing.",
+    "steps": [
+      [
+        "Choose the project",
+        "Open **Sites** in the project and select **+ Add site**."
+      ],
+      [
+        "Set the location",
+        "Name the site. Enter its address or coordinates. For a practice location try latitude 25.17576 and longitude 55.29974."
+      ],
+      [
+        "Verify the pin",
+        "Save with **Add site**, then open **Locations**. Find the site and compare the map position with the address."
+      ]
+    ],
+    "note": "Use **Edit site** to correct the coordinates. Check latitude and longitude order.",
+    "caption": "Projects / Sites / Add site · Sample workspace",
+    "boxes": [],
+    "tags": "gps map location address"
+  },
+  {
+    "id": "clients",
+    "category": "Projects & sites",
+    "title": "Create a client record",
+    "img": "clients",
+    "path": "Workspace / Clients",
+    "intro": "Keep customer details in the correct workspace.",
+    "steps": [
+      [
+        "Check existing clients",
+        "Look for the name first. **Show deleted clients** includes previously removed records."
+      ],
+      [
+        "Add the client",
+        "Choose **+ New client** and enter a sample name such as Villa A owner."
+      ],
+      [
+        "Save the record",
+        "Click **Save client**, then find the new name in the list."
+      ]
+    ],
+    "note": "Use fictional customer details for practice.",
+    "caption": "Workspace / Clients · Sample workspace",
+    "boxes": [],
+    "tags": "customer contact"
+  },
+  {
+    "id": "duplicate",
+    "category": "Projects & sites",
+    "title": "Duplicate a project with selected content",
+    "img": "duplicate",
+    "path": "Project / Overview / Duplicate project",
+    "intro": "Create an independent copy and choose what to carry over.",
+    "steps": [
+      [
+        "Name the copy",
+        "Choose **Duplicate project** and give the copy a distinct name."
+      ],
+      [
+        "Choose content",
+        "Try **Sites only** or **All site content**. Adjust the drawing selections for each site."
+      ],
+      [
+        "Check the copy",
+        "Click **Create duplicate**. Compare its sites and drawings with the original."
+      ]
+    ],
+    "note": "For a variation inside the same project, create a design alternative instead.",
+    "caption": "Project / Overview / Duplicate project · Sample workspace",
+    "boxes": [],
+    "tags": "clone copy"
+  },
+  {
+    "id": "alternatives",
+    "category": "Projects & sites",
+    "title": "Create a design alternative",
+    "img": "alternatives",
+    "path": "Project / Design alternatives",
+    "intro": "Compare two layouts for the same site.",
+    "steps": [
+      [
+        "Start from a saved drawing",
+        "Save the first layout in Visual Designer, then open **Design alternatives**."
+      ],
+      [
+        "Create a variation",
+        "Choose **Create alternative**, name it Option B and click **Create and open**."
+      ],
+      [
+        "Compare",
+        "Change the array in Option B and save. Return to Design alternatives to compare the options."
+      ]
+    ],
+    "note": "The original drawing remains available.",
+    "caption": "Project / Design alternatives · Sample workspace",
+    "boxes": [],
+    "tags": "compare designs clone variant"
+  },
+  {
+    "id": "choose",
+    "category": "Drawings & CAD",
+    "title": "Choose modules and inverters for a drawing",
+    "img": "choose",
+    "path": "Project / Visual Designer",
+    "intro": "Set the working equipment before placing the first array.",
+    "steps": [
+      [
+        "Choose the site",
+        "Open a project site and name the new drawing."
+      ],
+      [
+        "Select equipment",
+        "Pick a **PV module** and **Inverter**. Verify the revisions and choose **Open designer**."
+      ],
+      [
+        "Change later",
+        "In **Project Equipment**, select **Change**, find the model and apply it. Review the fit before saving."
+      ]
+    ],
+    "note": "Confirm the new wattage under Panel layout. Review existing strings after any equipment change.",
+    "caption": "Project / Visual Designer · Sample workspace",
+    "boxes": [],
+    "tags": "change panel model jinko"
+  },
+  {
+    "id": "drawings",
+    "category": "Drawings & CAD",
+    "title": "Delete or restore drawings",
+    "img": "drawings",
+    "path": "Workspace / Drawings",
+    "intro": "Manage drawings without opening them one at a time.",
+    "steps": [
+      [
+        "Find practice drawings",
+        "Check the active workspace and search for your practice drawing."
+      ],
+      [
+        "Review the selection",
+        "Select the drawings and click **Delete selected**. Check the names and count. Cancel to leave them unchanged."
+      ],
+      [
+        "Restore",
+        "After confirming a practice deletion, include archived drawings and restore the drawing."
+      ]
+    ],
+    "note": "Verify the restored drawing returns to the active list.",
+    "caption": "Workspace / Drawings · Sample workspace",
+    "boxes": [],
+    "tags": "archive bulk remove multiple"
+  },
+  {
+    "id": "catalog",
+    "category": "Equipment",
+    "title": "Enter module temperature coefficients",
+    "img": "catalog",
+    "path": "Equipment / PV module",
+    "intro": "Review the source datasheet before checking string temperatures.",
+    "steps": [
+      [
+        "Choose a model",
+        "Open a PV module record. Match its model suffix to the datasheet."
+      ],
+      [
+        "Check each coefficient",
+        "Enter the signed **Voc** coefficient in %/°C. Use the **Vmp** field only for an explicit Vmp coefficient."
+      ],
+      [
+        "Check Engineering",
+        "Review the selected module revision and design temperatures before inspecting cold Voc and hot Vmp."
+      ]
+    ],
+    "note": "Leave unavailable coefficients blank. Isc and Pmax coefficients cannot substitute for Vmp.",
+    "caption": "Equipment / PV module · Sample workspace",
+    "boxes": [],
+    "tags": "missing hot cold voltage"
+  },
+  {
+    "id": "reports",
+    "category": "Reports & reviews",
+    "title": "Preview a report and export a proposal",
+    "img": "reports",
+    "path": "Workspace / Reports",
+    "intro": "Build a customer presentation from a saved version.",
+    "steps": [
+      [
+        "Choose a report",
+        "Pick the report type, drawing and version. Check any linked simulation matches the version."
+      ],
+      [
+        "Preview",
+        "Click **Generate preview** for a supported report. Check equipment, customer information, units and totals."
+      ],
+      [
+        "Present or download",
+        "For a customer proposal choose **Present proposal**. Use **Print / PDF** or an available download format."
+      ]
+    ],
+    "note": "Check the revision in the exported file before sharing it.",
+    "caption": "Workspace / Reports · Sample workspace",
+    "boxes": [],
+    "tags": "print excel customer presentation"
+  },
+  {
+    "id": "reviews",
+    "category": "Reports & reviews",
+    "title": "Submit and review a revision",
+    "img": "reviews",
+    "path": "Designer / Revisions / Reviews",
+    "intro": "Keep approval tied to the correct drawing version.",
+    "steps": [
+      [
+        "Save the draft",
+        "Save a drawing, then open **Revisions** and submit the version for review."
+      ],
+      [
+        "Find the submission",
+        "Open **Reviews** and filter by the review status. Check the version and comments."
+      ],
+      [
+        "Review the result",
+        "A reviewer with approval rights records the decision. Refresh Reviews to verify the status."
+      ]
+    ],
+    "note": "If editing is locked, check the current editor before reopening the latest revision.",
+    "caption": "Designer / Revisions / Reviews · Sample workspace",
+    "boxes": [],
+    "tags": "approval collaboration lock"
+  },
+  {
+    "id": "login",
+    "category": "Account & team",
+    "title": "Sign in or reset a password",
+    "img": "login",
+    "path": "Sign in / Account recovery",
+    "intro": "Recover access using the email associated with your account.",
+    "steps": [
+      [
+        "Request a link",
+        "Use the password recovery action on the sign-in screen and enter your account email."
+      ],
+      [
+        "Check email",
+        "Look in spam if needed. Use the latest link within 30 minutes."
+      ],
+      [
+        "Return to SolarCAD",
+        "Set your new password and sign in. Check the active organization."
+      ]
+    ],
+    "note": "For an invitation, use the invited email address. Ask the manager to resend an expired invitation.",
+    "caption": "Sign in / Account recovery · Sample workspace",
+    "boxes": [],
+    "tags": "forgot login verification"
+  },
+  {
+    "id": "account",
+    "category": "Account & team",
+    "title": "Check your profile and workspace",
+    "img": "account",
+    "path": "Workspace / Profile",
+    "intro": "Confirm which organization you are working in.",
+    "steps": [
+      [
+        "Open Profile",
+        "Choose **Profile** and verify your account details."
+      ],
+      [
+        "Switch workspace",
+        "Use the workspace selector in the header to choose another membership."
+      ],
+      [
+        "Check your access",
+        "Verify the workspace name and role before opening a project."
+      ]
+    ],
+    "note": "Available actions can change with your role.",
+    "caption": "Workspace / Profile · Sample workspace",
+    "boxes": [],
+    "tags": "organization settings switch"
+  },
+  {
+    "id": "team",
+    "category": "Account & team",
+    "title": "Invite a teammate and manage access",
+    "img": "team",
+    "path": "Workspace / Team",
+    "intro": "Managers can invite members into the selected workspace.",
+    "steps": [
+      [
+        "Select the workspace",
+        "Check the organization and workspace in the header before inviting anyone."
+      ],
+      [
+        "Choose access",
+        "Enter the intended member’s email and choose the appropriate role. Review permissions before clicking **Send invitation**."
+      ],
+      [
+        "Check membership",
+        "Search the member list. Use **Resend invitation** if the previous link expired."
+      ]
+    ],
+    "note": "The recipient must use the newest invitation. Invitations last seven days.",
+    "caption": "Workspace / Team · Sample workspace",
+    "boxes": [],
+    "tags": "user permissions add member staff"
+  },
+  {
+    "id": "billing",
+    "category": "Administration",
+    "title": "Check plan limits and invoices",
+    "img": "billing",
+    "path": "Workspace / Billing",
+    "intro": "Review workspace usage and sandbox billing information.",
+    "steps": [
+      [
+        "Check the plan",
+        "Open Billing with an authorized account. Identify the current plan and included features."
+      ],
+      [
+        "Compare usage",
+        "Compare usage with the displayed project and storage limits."
+      ],
+      [
+        "Review invoices",
+        "Find **Invoices** and use **Download invoice CSV** when records are available."
+      ]
+    ],
+    "note": "The example shows sandbox billing. No actual payment is made by viewing this screen.",
+    "caption": "Workspace / Billing · Sample workspace",
+    "boxes": [],
+    "tags": "subscription pricing quota"
+  },
+  {
+    "id": "admin",
+    "category": "Administration",
+    "title": "Understand platform operator access",
+    "img": "admin",
+    "path": "Administration / Access",
+    "intro": "Check which account can manage the platform.",
+    "steps": [
+      [
+        "Verify your account",
+        "Confirm the signed-in email. Organization ownership and platform operator access are separate permissions."
+      ],
+      [
+        "Open Administration",
+        "An authorized operator can open Administration. If access is restricted, return to the workspace and contact your operator."
+      ],
+      [
+        "Manage shared equipment",
+        "With operator access, open **Equipment → Add equipment**. Review the model and source before publishing."
+      ]
+    ],
+    "note": "A published shared model is available across organizations. Use workspace equipment for private models.",
+    "caption": "Administration / Access · Sample workspace",
+    "boxes": [],
+    "tags": "admin global library shared permissions"
+  },
+  {
+    "id": "tilt",
+    "category": "Drawings & CAD",
+    "title": "Tilt several structures without merging them",
+    "img": "spacing",
+    "path": "3D / Box select / Structure layout",
+    "intro": "Use a separate continuous plane for each frame.",
+    "steps": [
+      [
+        "Select the frames",
+        "Drag a box around complete structures or Ctrl-click to adjust the selection. Check the frame count."
+      ],
+      [
+        "Choose the layout",
+        "Click **One structure**. This replaces individual row slopes on each frame. Each selected frame stays separate."
+      ],
+      [
+        "Apply the direction",
+        "Set **Full tilt (°)** to 10 and choose **Front** or **Back**. Use **Lock position** to prevent accidental moves."
+      ]
+    ],
+    "note": "Inspect a side view. Each structure should slope independently and keep its own footprint.",
+    "caption": "3D / Box select / Structure layout · Sample workspace",
+    "boxes": [],
+    "tags": "mounting angle reverse frames group row"
+  },
+  {
+    "id": "columns",
+    "category": "Drawings & CAD",
+    "title": "Set short and long mounting columns",
+    "img": "views",
+    "path": "3D / Structure layout / Columns",
+    "intro": "Control the support height on a flat roof.",
+    "steps": [
+      [
+        "Choose frames",
+        "Select one or more full structures and choose **One structure**."
+      ],
+      [
+        "Set the lengths",
+        "Expand the column measurements. Try **75 cm** short and **100 cm** long on a practice array."
+      ],
+      [
+        "Check the slope",
+        "Choose **Apply column heights**. Inspect a side view. Use Front or Back to swap ends."
+      ]
+    ],
+    "note": "Tilt updates to fit the chosen lengths. For a sloped roof, use low-edge height.",
+    "caption": "3D / Structure layout / Columns · Sample workspace",
+    "boxes": [],
+    "tags": "mounting post clearance leg height"
+  },
+  {
+    "id": "stringing",
+    "category": "Electrical",
+    "title": "Make a fast string and connect an MPPT",
+    "img": "board",
+    "path": "Electrical Design / Fast string",
+    "intro": "Start with unassigned panels and an inverter with a free input.",
+    "steps": [
+      [
+        "Trace the string",
+        "Choose **Fast string**. Drag across the modules in connection order, then release."
+      ],
+      [
+        "Review before saving",
+        "Check the sequence. Press **Enter** to confirm or **Escape** to cancel the preview."
+      ],
+      [
+        "Connect the input",
+        "Select the string and click a free MPPT input. Review the assignment in Engineering."
+      ]
+    ],
+    "note": "Check the start and end labels, module count and validation messages before saving.",
+    "caption": "Electrical Design / Fast string · Sample workspace",
+    "boxes": [],
+    "tags": "connect dc wiring panel inverter drag release"
+  },
+  {
+    "id": "grid",
+    "category": "Drawings & CAD",
+    "title": "Resize a roof and place a panel grid",
+    "img": "arrays",
+    "path": "2D Layout / Panel layout",
+    "intro": "Adjust the plan dimensions before placing a grid.",
+    "steps": [
+      [
+        "Set the roof",
+        "Drag a side or corner, or double-click a dimension to enter an exact value. Confirm the units."
+      ],
+      [
+        "Place a grid",
+        "Try 2 rows and 4 columns. Choose portrait or landscape, set gaps and generate the grid."
+      ],
+      [
+        "Confirm",
+        "Move the preview into the roof. Check blocked panels and any proposed roof expansion. Press Enter to place or Esc to cancel."
+      ]
+    ],
+    "note": "Check the installed count. Only accept a roof expansion that matches the measured building.",
+    "caption": "2D Layout / Panel layout · Sample workspace",
+    "boxes": [],
+    "tags": "roof dimensions resize rows columns panels layout"
+  }
+]

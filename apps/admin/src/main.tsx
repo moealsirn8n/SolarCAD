@@ -1,3 +1,4 @@
+import {HelpButton} from '../../web/src/learn/HelpButton';
 import {downloadCsv} from '../../web/src/projects/downloadCsv';
 import {exportCatalog} from '../../web/src/projects/EquipmentUsage';
 import {EquipmentCard,useEquipmentView} from '../../web/src/projects/EquipmentCard';
@@ -208,7 +209,7 @@ function Portal({user}:{user:Account}){
     </div>
     <div className="sc-page" ref={chrome.page}><header className="sc-top">
       <button className="sc-menu" aria-controls="sc-navigation" aria-expanded={open} onClick={()=>toggle(true)}>Menu</button><div className="page-title"><small>Administration</small><h1>{current}</h1></div>
-      <span className="bill-test">Sandbox billing</span>{chrome.density}<ThemeButton/><span>{user.name}</span><button onClick={logout}>Sign out</button>
+      <span className="bill-test">Sandbox billing</span>{chrome.density}<HelpButton/><ThemeButton/><span>{user.name}</span><button onClick={logout}>Sign out</button>
     </header>
     <div id="sc-content" className="billing">
       <div className="bill-row">

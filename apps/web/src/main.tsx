@@ -1,3 +1,4 @@
+import {HelpButton} from './learn/HelpButton';
 import {Loading,ThemeButton} from './workspace/Appearance';
 import {Billing} from './account/Billing';
 import {AccountGate} from './account/AccountGate';
@@ -28,7 +29,7 @@ function App() {
   return <>
     <header className="mast"><div className="mast-inner">
       <span className="brand"><img src="/mark.svg" width="36" height="36" alt="" />Solar<span>CAD</span></span>
-      <ThemeButton/><span className="environment"><i aria-hidden="true" />Local environment</span>
+      <HelpButton/><ThemeButton/><span className="environment"><i aria-hidden="true" />Local environment</span>
     </div></header>
     <main>
       <div className="page-heading"><div><p className="kicker">Solar engineering</p><h1>Workspace overview</h1><a href="/">Open Visual Designer</a></div>

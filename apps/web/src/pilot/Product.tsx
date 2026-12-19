@@ -1,18 +1,9 @@
 import {ThemeButton} from '../workspace/Appearance';
-import {useEffect,useState} from 'react';
+import {lazy,useEffect,useState} from 'react';
 import './product.css';
 
 const pages={product:'Product',pricing:'Pricing',help:'Help center',privacy:'Privacy notice',terms:'Pilot terms'};
 const current=location.pathname.split('/')[1] as keyof typeof pages;
-const topics=[
-  ['Join a workspace','Open the newest invitation in your email. Sign in with the invited address or create an account through that link. Verify your address and accept the invitation. If verification opened a different tab, reopen the invitation there. Invitations last seven days.','Sign in','/login'],
-  ['Find a missing email','Check spam, then request a fresh verification or password reset link on the sign-in page. Only the latest link works. It lasts 30 minutes. For an expired invitation, ask your workspace manager to choose Resend invitation in Team.','Account help','/login'],
-  ['Create a first project','Choose Get started and create a practice project or use the full project form. Add a site with a sample address or a pair of coordinates. The project’s Visual Designer page lets you choose a module and inverter before opening a drawing.','Get started','/start'],
-  ['Select panels and route strings','Use Panel array for rows and columns or Fill area for a boundary. Drag a selection box and hold Ctrl to toggle individual modules. Use Fast string, release, then confirm. Assign each string to a free MPPT input in Electrical.','Open drawings','/drawings'],
-  ['Review and export a drawing','Save your version and use Revisions to submit it for review. Resolve comments before approval. In Exports, check the revision, equipment and units. Treat every calculation as preliminary.','Open reviews','/reviews'],
-  ['Recover access to a locked design','Check the active workspace and the editor shown in Reviews. Ask the editor to release the lock, then reopen the latest revision. If your role is read only, contact your workspace manager.','Check team access','/team'],
-  ['Report a problem','In Beta feedback, choose the workflow and severity. Include the steps, expected outcome and what happened. Your workspace can see these entries. For access or privacy issues, contact your inviter privately. Never include credentials, customer data or private links.','Open beta feedback','/feedback'],
-];
 const notices={
   terms:[
     ['Who can participate','Access is for invited testers evaluating SolarCAD. Use your own account, work only in authorized workspaces and keep invitations and shared links private.'],
@@ -58,18 +49,7 @@ function Sample(){
   </figure>;
 }
 
-function Help(){
-  const [query,search]=useState('');
-  const results=topics.filter(row=>row.join(' ').toLowerCase().includes(query.trim().toLowerCase()));
-  return <div className="tour-reading">
-    <p className="tour-label">SolarCAD support</p><h1>Help center</h1>
-    <label>Search the guides<input type="search" placeholder="Try invitation, MPPT or export" value={query} onChange={e=>search(e.target.value)}/></label>
-    <small role="status">{results.length} matching {results.length===1?'guide':'guides'}</small>
-    {results.map(([title,copy,label,href])=><details key={title+query} open={!!query.trim()}><summary>{title}</summary><p>{copy}</p><a href={href}>{label} →</a></details>)}
-    {!results.length&&<button onClick={()=>search('')}>Show all guides</button>}
-    <section><h2>Still stuck?</h2><p>For sign-in issues, contact the person who invited you. Signed-in testers can send a report to their workspace managers and track the result.</p><a className="tour-action" href="/feedback">Report a problem →</a></section>
-  </div>;
-}
+const Help=lazy(()=>import('../learn/Learn'));
 
 export default function Product(){
   useEffect(()=>{document.title=pages[current]+' · SolarCAD';},[]);
