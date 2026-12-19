@@ -61,7 +61,7 @@ type Input=Pick<Doc,'roof'|'structures'|'panels'|'strings'|'inverters'|'ratings'
 export function buildScene(d:Input){
   const {roof}=d,north=roof.north??0;
   const outline=(roof.boundary??[{x:0,y:0},{x:roof.width,y:0},{x:roof.width,y:roof.height},{x:0,y:roof.height}]).map(planar);
-  const deck:Solid={id:'deck',name:'Roof deck',kind:'Deck',base:-.45,top:outline,normal:v(0,0,1),tilt:0,azimuth:180};
+  const deck:Solid={id:'deck',name:'Roof deck',kind:'Deck',base:-(roof.buildingHeightM??.45),top:outline,normal:v(0,0,1),tilt:0,azimuth:180};
   const solids=[deck];
   const faces=(roof.regions??[]).filter(a=>a.kind==='Roof face').map(r=>{
     const axis=heading(r.azimuth+north),points=r.points.map(planar),low=Math.max(...points.map(p=>dot(axis,p)));

@@ -2,7 +2,7 @@ import {useRef,useState} from 'react';
 import {moduleAngles} from '../../../../api/src/drawings/inclination';
 import type {Drawing,Structure} from '../model';
 import {selectedPanels} from '../cad/panelMove';
-import {assemble,attachToFrame,insideFrame,onePlanePerFrame} from './assembly';
+import {withFrameLock,assemble,attachToFrame,insideFrame,onePlanePerFrame} from './assembly';
 import './assembly.css';
 
 type Props={drawing:Drawing;selected:string[];select:(ids:string[])=>void;
@@ -11,12 +11,11 @@ type Props={drawing:Drawing;selected:string[];select:(ids:string[])=>void;
 type FrameProps=Pick<Props,'change'|'disabled'>&{d:Drawing;frames:Structure[]};
 
 function PositionLock({d,frames,change,disabled}:FrameProps){
-  const ids=new Set(frames.map(f=>f.id));
   const count=frames.filter(s=>s.positionLocked).length;
   const all=count===frames.length;
   return <button type="button" className="position-lock" disabled={disabled}
     aria-pressed={all||!!count&&'mixed'} title="Fix the frame and its panels in place. Tilt and height stay editable."
-    onClick={()=>change({...d,structures:d.structures?.map(s=>ids.has(s.id)?{...s,positionLocked:!all||undefined}:s)})}>
+    onClick={()=>change(withFrameLock(d,frames,!all))}>
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
       <rect x="5" y="10" width="14" height="11" rx="2"/><path d={all?'M8 10V7a4 4 0 0 1 8 0v3':'M8 10V7a4 4 0 0 1 8 0'}/><path d="M12 14v3"/>
     </svg>
@@ -96,7 +95,7 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
       if(change(onePlanePerFrame(d,frames)))select(affected.map(p=>p.id));
     }catch(e){fail((e as Error).message);}
   }
-  const showAngle=!!plane||multiple&&(frames.some(f=>f.plane)||frames.every(f=>selected.includes(f.id))||!members.has(undefined)&&affected.length===items.length);
+  const showAngle=!!plane||!!single&&selected.includes(single.id)||multiple&&(frames.some(f=>f.plane)||frames.every(f=>selected.includes(f.id))||!members.has(undefined)&&affected.length===items.length);
   const locked=disabled||items.some(p=>p.locked);
   const outside=single&&all.some(p=>!insideFrame(single,p));
   const first=items.find(p=>p.structureId===frames[0]?.id)??items[0];

@@ -6,7 +6,7 @@ import {activity,versions,locations,projects,clients,simulations,files} from '..
 import type {SiteData,ProjectData,ClientData} from '../projects/fields';
 import {validateSave} from '../drawings/validation';
 import {diagram,blankSheet,pathPoints} from '../drawings/diagram';
-import {terminal,outline,jumper,lead,sockets,resolve,dimensions} from '../drawings/plan-geometry';
+import {cabinetPaths,cabinets,terminal,outline,jumper,lead,sockets,resolve,dimensions} from '../drawings/plan-geometry';
 import {electricalReport} from '../drawings/engineering';
 import {kw} from '../drawings/sizing';
 import {panelLabels} from '../drawings/numbering';
@@ -52,14 +52,14 @@ export function scene(d:Doc){
       return {kind:'series',points:route?.points.length?[terminal(a,'positive'),...route.points,terminal(b,'negative')]:jumper(a,b,i)};
     });
     // The drawn series leads are schematic. Combined circuits are documented through the SLD.
-    if(!s.combiner)for(const kind of ['positive','negative'] as const){
+    if(!s.combiner||d.engineering?.combiners.find(b=>b.id===s.combiner?.id)?.position)for(const kind of ['positive','negative'] as const){
       const pts=lead(d,s,kind);
       if(pts.length)paths.push({kind,points:pts});
     }
     return paths;
   });
   const electrical=electricalReport(d);
-  return {outline:outline(d),panels,cables,dimensions:d.dimensions?.map(m=>({...resolve(d,m),kind:m.kind}))??[],
+  return {outline:outline(d),panels,cables,cabinets:cabinets(d),cabinetRuns:cabinetPaths(d),dimensions:d.dimensions?.map(m=>({...resolve(d,m),kind:m.kind}))??[],
     inverters:d.inverters.map(v=>({...v,inputs:sockets(d,v.id)})),kw:kw(d.panels,d),
     electrical:{...electrical,routes:electrical.routes.map(({candidates,...row})=>row)},
     diagram:{sheet,blocks:g.blocks,wires:g.wires.map(w=>({...w,points:pathPoints(g.blocks,w)})),width:g.width,footer:g.footer,notes:g.notes}};

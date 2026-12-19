@@ -34,7 +34,7 @@ export function useShortlist(models:Model[],user:Account){
   const picked=models.filter(m=>list.includes(m.id)&&!m.retired);
   const kind=picked[0]?.data.kind;
   const fields=kind?specifications(kind):[];
-  if(kind==='inverter')fields.push({key:'mpptInputs',label:'String inputs per MPPT'});
+  if(kind==='inverter')fields.push({key:'hybrid',label:'Inverter type'},{key:'mpptInputs',label:'String inputs per MPPT'});
   function actions(m:Model){
     if(m.retired)return null;
     const selected=list.includes(m.id);

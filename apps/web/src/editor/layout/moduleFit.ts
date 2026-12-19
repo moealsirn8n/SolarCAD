@@ -103,7 +103,7 @@ export function moduleFit(d:Drawing,footprint:Footprint,options:FitOptions={}){
   const conflict=outsideFace?'The new panels exceed the mounting area.':resized?fixedProblem(d,fixed):'';
   const arrange=options.arrange??!!conflict;
   const info={portrait:portrait.length,landscape:landscape.length,spacing,arrange,count,area:face?.name,
-    canGrow:box.rectangle&&!area&&areas.size<=1,capacity:Math.max(portrait.length,landscape.length),
+    canGrow:!d.roofPlan&&box.rectangle&&!area&&areas.size<=1,capacity:Math.max(portrait.length,landscape.length),
     slots:portrait.length>=landscape.length?portrait:landscape};
   let proposed:Drawing|undefined,problem='',expanded:Roof|undefined;
   function place(roof:Roof,slots:Slot[]){

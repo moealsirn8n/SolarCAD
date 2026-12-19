@@ -1,43 +1,110 @@
+import {useState} from 'react';
+import {active,type Account} from '../session';
+import {Icon} from '../workspace/Appearance';
 import type {Index} from './Projects';
+import type {PortfolioRow} from './Portfolio';
 
-function SolarArray(){
-  return <svg className="portfolio-art" aria-hidden="true" viewBox="0 0 300 126" fill="none">
-    <circle cx="221" cy="42" r="23" fill="#ffd17b"/>
-    <circle cx="221" cy="42" r="29" stroke="#ffe5a3" strokeDasharray="2 4"/>
-    <path d="M10 82 60 54 93 65 134 38 163 55 193 50 260 77 299 66V126H0Z" fill="#73cbbb" opacity=".13"/>
-    <path d="M0 100 60 72 100 87 151 70 165 76 218 59 288 87 300 83" stroke="#87d6bd" opacity=".52"/>
-    <g stroke="#8cd8c7" strokeWidth="1.35">
-      <path d="M51 116h218M96 85v31M210 85v31M75 116l21-24 22 24M190 116l20-24 21 24"/>
-      <path d="M78 42h151l23 50H55z" fill="#164851"/>
-      <path d="M78 42h151l23 50H55zM116 42l-12 50m50-50v50m37-50 12 50M67 64h172"/>
-      <path opacity=".45" d="M96 42 79 92m56-50-6 50m44-50 5 50m32-50 17 50M73 53h161M61 77h184"/>
-      <path d="M55 92v4h197v-4" fill="#32756a"/>
-    </g>
-  </svg>;
+export type ChartFilter={type:'month'|'status';key:string;label:string};
+const groups=[
+  ['draft','In design','var(--ui-bar)'],
+  ['primary','Design selected','#609ee2'],
+  ['none','No drawing','#edb651']
+] as const;
+function monthKey(row:PortfolioRow){
+  const date=row.p.created&&new Date(row.p.created);
+  return date&&Number.isFinite(date.getTime())?date.toISOString().slice(0,7):'';
+}
+export function designStage(row:PortfolioRow){
+  return row.d?.primaryFor?'primary':row.d?'draft':'none';
+}
+export function chartIncludes(row:PortfolioRow,filter?:ChartFilter){
+  return !filter||(filter.type==='month'?monthKey(row):designStage(row))===filter.key;
+}
+export function StageDot({row}:{row:PortfolioRow}){
+  const [,label,color]=groups.find(([key])=>key===designStage(row))!;
+  return <span className="stage-dot"><i style={{background:color}}/>{label}</span>;
 }
 
-type Props={index:Index;projects:number;running:number;designated:number;dc:number;create?:()=>void};
-export function PortfolioOverview({index,projects,running,designated,dc,create}:Props){
+type Props={
+  index:Index;user:Account;rows:PortfolioRow[];create?:()=>void;
+  filter?:ChartFilter;apply:(next?:ChartFilter)=>void;
+};
+export function PortfolioOverview({index,user,rows,filter,apply,create}:Props){
+  const [unit,showCount]=useState<boolean>();
+  const pinned=rows.filter(r=>r.d?.primaryFor);
+  const count=unit??(!pinned.length&&rows.length>0);
+  const capacity=(list:PortfolioRow[])=>list.reduce((total,row)=>total+(row.d?.primaryFor?row.dc??0:0),0);
+  const format=(n:number)=>n.toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:3});
+  const running=rows.filter(r=>r.status==='ACTIVE').length;
+  const recent=rows.find(r=>r.d)?.d;
   const metrics=[
-    ['Projects',projects,'/projects','M3 6h7l2 3h9v11H3zM3 11h18'],
-    ['Active projects',running,'/projects?status=ACTIVE','M2 12h5l3-8 4 16 3-8h5'],
-    ['Locations',index.sites.length,'/locations','M19 10q0 5-7 12-7-7-7-12a7 7 0 0 1 14 0M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0'],
-    ['Drawings',index.designs.filter(d=>!d.archived).length,'/drawings','M20 13v7H4V4h9M10 14l1-4 7-7 3 3-7 7z']
+    ['folder','Projects',rows.length,'/projects'],
+    ['pin','Locations',index.sites.length,'/locations'],
+    ['plan','Drawings',index.designs.filter(d=>!d.archived).length,'/drawings'],
+    ['bolt','DC capacity',pinned.length?format(capacity(pinned)):'—','/projects']
   ] as const;
-  return <>
-    <section className="portfolio-hero">
-      <div><span>Workspace portfolio</span><h2>Design overview</h2>
-        <p>{projects?<>Project design selected for {designated} of {projects} {projects===1?'project':'projects'}</>:'Create a project to start tracking design capacity.'}</p>
-        {!!projects&&<progress aria-label="Projects with a designated design" value={designated} max={projects}/>}
+
+  // Use project creation dates in UTC. Only the designated drawing contributes capacity.
+  const now=new Date();
+  const months=Array.from({length:6},(_,i)=>{
+    const date=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-5+i,1));
+    const key=date.toISOString().slice(0,7);
+    const label=date.toLocaleDateString('en',{month:'short',year:'numeric',timeZone:'UTC'});
+    const matches=rows.filter(row=>monthKey(row)===key);
+    const value=count?matches.length:capacity(matches);
+    const display=count?String(value):matches.some(r=>r.d?.primaryFor)?format(value):'—';
+    return {key,label,value,display};
+  });
+  const max=Math.max(...months.map(m=>m.value),.001);
+  let angle=0;
+  const statuses=groups.map(([key,label,color])=>{
+    const n=rows.filter(r=>designStage(r)===key).length;
+    const start=angle;
+    angle+=360*n/(rows.length||1);
+    return {key,label,color,n,segment:color+' '+start+'deg '+angle+'deg'};
+  });
+  const toggle=(f:ChartFilter)=>apply(f.key===filter?.key?undefined:f);
+  return <div className="portfolio-home">
+    <div className="home-title">
+      <div><p>{active(user).name} &nbsp; / &nbsp; Workspace</p><h1 aria-label="Dashboard · Portfolio overview">Portfolio overview</h1></div>
+      <div className="home-links">
+        {create&&<button onClick={create} className={recent?'':'home-cta'}>+ New project</button>}
+        {recent&&<a className="home-cta" href={'/designs/'+recent.id+'/layout'}><Icon name="plan"/>Open {recent.name} in Designer</a>}
       </div>
-      <SolarArray/>
-      <div className="portfolio-total"><small>Designated DC capacity</small>
-        <strong>{designated?dc.toLocaleString(undefined,{maximumFractionDigits:3}):'—'} <small>kWp</small></strong></div>
-      {create&&<button onClick={create}>+ New project</button>}
-    </section>
-    <div className="metrics portfolio-metrics">{metrics.map(([name,n,url,path])=>
-      <a key={name} href={url}><i><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none"
-        stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round"><path d={path}/></svg></i>
-        <small>{name}</small><strong>{n}</strong><span aria-hidden="true">↗</span></a>)}</div>
-  </>;
+    </div>
+    <div className="home-metrics">
+      {metrics.map(([icon,name,value,url])=><a key={name} href={url} aria-label={name}>
+        <Icon name={icon} size={21}/><div><small>{name}</small><strong>{value}{icon==='bolt'&&<small> kWp</small>}</strong></div>
+      </a>)}
+    </div>
+    <div className="home-plots">
+      <section aria-label="Monthly project chart">
+        <div className="plot-title"><div><h2>{count?'Project count':'Project capacity'}</h2>
+          <small>By creation month · {count?'Projects':'Selected designs in kWp'}</small></div>
+          <div className="plot-unit">{['kWp','Projects'].map((name,i)=><button type="button" key={name}
+            aria-pressed={count===!!i} onClick={()=>showCount(!!i)}>{name}</button>)}</div>
+        </div>
+        <div className="home-bars">{months.map(({key,label,value,display})=>{
+          const detail=label+' · '+(display==='—'?'No designated design':display+(count?(value===1?' project':' projects'):' kWp'));
+          return <button key={key} title={detail} aria-label={detail} aria-pressed={filter?.key===key}
+            onClick={()=>toggle({type:'month',key,label})}><b>{display}</b>
+            <i style={{height:value/max*65+'%'}}/><span>{label.split(' ')[0]}</span></button>;
+        })}</div>
+      </section>
+      <section aria-label="Project design status">
+        <h2>Design status</h2><small>Choose a status to filter the project list</small>
+        <div className="home-donut">
+          <button className="plot-ring" type="button" title="Show all projects" aria-label="Clear chart filter" onClick={()=>apply()}
+            style={{background:rows.length?'conic-gradient('+statuses.map(s=>s.segment).join(',')+')':'var(--ui-line)'}}>
+            <span><b>{rows.length}</b>Projects</span>
+          </button>
+          <div>{statuses.map(({key,label,color,n})=><button key={key} aria-pressed={filter?.key===key}
+            onClick={()=>toggle({type:'status',key,label})}><i style={{background:color}}/>{label}<b>{n}</b></button>)}</div>
+        </div>
+      </section>
+    </div>
+    <div className="home-caption"><a href="/projects?status=ACTIVE">{running} active projects</a>
+      <span>Project design selected for {pinned.length} of {rows.length} {rows.length===1?'project':'projects'}</span>
+      <a href="/team">Team</a><a href="/billing">Billing</a></div>
+  </div>;
 }

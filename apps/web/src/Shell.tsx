@@ -1,7 +1,9 @@
+import {ProductNav,ThemeButton} from './workspace/Appearance';
 import {Notices} from './account/Billing';
 import {useEffect,useState,type ReactNode} from 'react';
 import {active,call,logout,type Account} from './session';
 import './shell.css';
+import './projects/dashboard.css';
 import {useWorkspaceChrome} from './workspace/WorkspaceChrome';
 
 const icons={
@@ -38,6 +40,9 @@ export function Shell({user,children}:{user:Account;children:ReactNode}){
   const {open,toggle:setOpen}=chrome;
   const [compact,setCompact]=useState(()=>(localStorage.getItem(chrome.scope+'.sidebar')??localStorage.getItem('sc.compact'))==='1');
   const title=groups.flatMap(([,items])=>items).find(([key])=>key===path)?.[1]??'Dashboard';
+  const dashboard=title==='Dashboard';
+  const last=localStorage.getItem('solarcad.lastDrawing.'+user.id+'.'+user.active);
+  const [issue,report]=useState('');
   useEffect(()=>{
     document.title=title+' · SolarCAD';
     const escape=(e:KeyboardEvent)=>{
@@ -57,12 +62,12 @@ export function Shell({user,children}:{user:Account;children:ReactNode}){
   async function switchTo(i:number){
     const target=user.workspaces[i];
     try{await call('team/switch',{org:target.org,workspace:target.workspace});location.assign('/workspace');}
-    catch{location.reload();}
+    catch(e){report(e instanceof Error?e.message:'Workspace switch failed. Please try again.');}
   }
-  return <div className={'sc-shell'+(compact?' narrow':'')+chrome.layout}>
+  return <div className={'sc-shell'+(dashboard?' sc-dashboard':compact?' narrow':'')+chrome.layout}>
     {chrome.skip}
     {open&&<button className="sc-mask" tabIndex={-1} aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
-    <div ref={chrome.rail} id="sc-navigation" className="sc-rail">{chrome.closeMenu}
+    <div ref={chrome.rail} id="sc-navigation" aria-hidden={dashboard&&!open||undefined} className="sc-rail">{chrome.closeMenu}
       <a href="/dashboard" className="sc-logo" aria-label="SolarCAD dashboard"><Glyph name="sun"/><b>SolarCAD<small>Project management</small></b></a>
       <div className="sc-company" title={w.organization}><Glyph name="clients"/><b><small>Active workspace</small>{w.organization}</b></div>
       <nav aria-label="Workspace navigation">{groups.map(([group,items])=><section key={group}><small>{group}</small>
@@ -76,15 +81,17 @@ export function Shell({user,children}:{user:Account;children:ReactNode}){
     <div className="sc-page" ref={chrome.page}>
       <header className="sc-top">
         <button className="sc-menu" aria-expanded={open} aria-controls="sc-navigation" aria-label="Open navigation" onClick={()=>setOpen(true)}><Glyph name="menu"/></button>
-        <div className="page-title"><small>{groups.find(([,items])=>items.some(([,label])=>label===title))?.[0]??'Workspace'}</small><h1>{title}</h1></div>
+        {dashboard?<ProductNav href={last?'/designs/'+encodeURIComponent(last)+'/layout':undefined}/>:<div className="page-title"><small>{groups.find(([,items])=>items.some(([,label])=>label===title))?.[0]??'Workspace'}</small><h1>{title}</h1></div>}
         <a href="/search" aria-label="Open workspace search" aria-keyshortcuts="Control+k Meta+k" title="Search workspace (Ctrl or ⌘ + K)"><Glyph name="search"/><span>Search workspace</span><kbd>Ctrl K</kbd></a>
         <select aria-label="Active workspace" value={user.workspaces.indexOf(w)} onChange={e=>switchTo(Number(e.target.value))}>
           {user.workspaces.map((m,i)=><option value={i} key={i}>{m.organization} / {m.name} · {m.role}</option>)}
         </select>
         {chrome.density}
+        <ThemeButton/>
         <a className="sc-person" aria-label={'Profile for '+user.name} href="/account" title={user.email}><b>{user.name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()}</b><span>{user.name}</span></a>
         <button aria-label="Sign out" onClick={logout}><Glyph name="exit"/><span>Sign out</span></button>
       </header>
+      {issue&&<div className="sc-issue" role="alert">{issue}<button onClick={()=>report('')} aria-label="Dismiss notification">×</button></div>}
       <Notices/>
       <div id="sc-content" className="sc-content-start"/>
       {children}

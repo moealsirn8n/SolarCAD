@@ -1,11 +1,19 @@
 // Pure planar geometry shared by the editor and the drawing API. Units are cm.
 export type Vertex = { x: number; y: number };
+// Distances are in cm, as for the traced roof. The calibrated background stays fixed in plan coordinates.
+export type PlanPath={points:Vertex[];closed:boolean;text?:string};
+export type PlanLayer={name:string;hidden:boolean;locked:boolean;opacity:number;paths:PlanPath[]};
+export type RoofPlan = {
+  png?:string; page:number; source?:'image'|'dxf'|'dwg'; locked?:boolean; opacity?:number; layers?:PlanLayer[]; width:number; height:number; hidden?:boolean;
+  reference:number; expected:number; measured:number;
+};
 type Rect = Vertex & { w: number; h: number };
 export const cadActions=['Site geometry','Dimensions','Layers','Panel layout','Structures','Strings','Equipment','Groups'] as const;
 export type CadEntry={action:typeof cadActions[number];time:number;added:number;removed:number;modified:number};
 export const kinds=['Roof face','Obstacle','Walkway','Parapet','Mounting area'] as const;
 export type Region={id:string;name:string;kind:typeof kinds[number];points:Vertex[];height:number;tilt:number;azimuth:number;margin:number;layer?:string};
 export type Roof = {
+  buildingHeightM?:number;
   regions?:Region[];
   north?:number;origin?:Vertex;
   width: number; height: number; setback: number;

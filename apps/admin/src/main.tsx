@@ -10,11 +10,12 @@ import '@fontsource-variable/dm-sans';
 import '../../web/src/style.css';
 import '../../web/src/shell.css';
 import {AccountGate} from '../../web/src/AccountGate';
-import {call,logout,type Account} from '../../web/src/session';
+import {call,logout,RequestError,type Account} from '../../web/src/session';
 import {date,stamp,money,mb,PlanList,Modal,type Feature,type Plan,type Invoice,type Usage} from '../../web/src/Billing';
 import {Edit,type Editor,type Organization,type Announcement,type Model} from './Editors';
 import './admin.css';
 import '../../web/src/platform.css';
+import {ThemeButton} from '../../web/src/workspace/Appearance';
 import {useWorkspaceChrome} from '../../web/src/workspace/WorkspaceChrome';
 
 import {AuditTrail,type Log} from './AuditTrail';
@@ -48,10 +49,24 @@ function Portal({user}:{user:Account}){
   const [search,filter]=useState(''),[message,tell]=useState('');
   const chrome=useWorkspaceChrome(user,'admin');
   const {open,toggle}=chrome;
+  const [denied,restrict]=useState(false);
   async function load(){
-    const result=await call<Dashboard>('platform');set(result);
+    const read=()=>call<Dashboard>('platform');
+    const result=await read().catch(e=>{
+      if(e instanceof RequestError&&[502,503,504].includes(e.status))return read();
+      throw e;
+    });
+    set(result);
   }
-  useEffect(()=>{void load().catch(e=>fail(e.message));},[]);
+  async function check(){
+    fail('');
+    try{await load();}
+    catch(e){
+      restrict(e instanceof RequestError&&e.status===403);
+      fail(e instanceof RequestError?e.message:'Could not reach SolarCAD. Check your connection and try again.');
+    }
+  }
+  useEffect(()=>{void check();},[]);
   async function act(change?:unknown,confirm?:string){
     if(busy||confirm&&!window.confirm(confirm))return;
     wait(true);fail('');tell('');
@@ -63,9 +78,9 @@ function Portal({user}:{user:Account}){
     finally{wait(false);}
   }
   if(!data)return <div className="billing op-gate"><section className="bill-box"><small>SolarCAD / Administration</small>
-    <h2>{error?'Platform access restricted':'Checking platform access…'}</h2>
-    {error&&<><p role="alert">{error}</p><p>Signed in as {user.email}. Organization ownership and operator access are separate permissions.</p>
-      <div className="bill-tools"><a href="/dashboard">Return to workspace</a><button onClick={logout}>Sign out</button></div></>}
+    <h2>{error?(denied?'Platform access restricted':'Administration unavailable'):'Checking platform access…'}</h2>
+    {error&&<><p role="alert">{error}</p><p>Signed in as {user.email}.{denied&&' Organization ownership and operator access are separate permissions.'}</p>
+      <div className="bill-tools">{!denied&&<button onClick={check}>Retry</button>}<a href="/dashboard">Return to workspace</a><button onClick={logout}>Sign out</button></div></>}
     </section></div>;
   const d=data,org=(id:string)=>d.organizations.find(o=>o.id===id)?.name??'Platform';
   const match=(...values:unknown[])=>values.join(' ').toLowerCase().includes(search.toLowerCase().trim());
@@ -131,7 +146,7 @@ function Portal({user}:{user:Account}){
       case 'Payment events':return table(['Received','Organization','Event','Sequence','Result'],d.events.filter(e=>match(e.id,e.kind,org(e.org))).map(e=>[stamp(e.created),org(e.org),pair(e.kind,e.id),e.sequence,badge(e.outcome,e.outcome==='applied')]));
       case 'Equipment':{
         const {visible,controls,deleted}=filterEquipment(d.catalog);
-        const shown=visible.filter(m=>match(m.data.model,m.data.manufacturer,typeLabel(m.data.kind)));
+        const shown=visible.filter(m=>match(m.data.model,m.data.manufacturer,typeLabel(m.data.kind,m.data.kind==='inverter'&&m.data.hybrid)));
         const actions=(m:Model)=><div className="bill-tools">{!m.retired&&<button onClick={()=>newEditor({kind:'equipment',data:m})}>Edit model</button>}
           <button onClick={()=>manage({action:'retire',id:m.id,retired:!m.retired,version:m.version},(m.retired?'Restore ':'Remove ')+m.data.manufacturer+' '+m.data.model+(m.retired?' for all organizations':' from new designs in all organizations. Saved designs keep their specifications. Continue'))}>{m.retired?'Restore':'Delete'}</button></div>;
         return <section className="bill-box">
@@ -141,7 +156,7 @@ function Portal({user}:{user:Account}){
           {view.cards&&shown.length?<div className="eq-gallery">{shown.map(m=><EquipmentCard key={m.id} model={m} scope="Shared">{actions(m)}</EquipmentCard>)}</div>:
             table(['Equipment','Type','Rating','Revision','Reference','Actions'],shown.map(m=>[
             <div className="eq-name"><Thumbnail file={m.media?.thumbnail} kind={m.data.kind}/><div><b>{m.data.manufacturer}</b><small>{m.data.model}</small></div></div>,
-            typeLabel(m.data.kind),rating(m.data),'R'+m.version,<div><Datasheet file={m.media?.datasheet}/><small>{m.data.source||(m.media?.datasheet?'':'—')}</small></div>,
+            typeLabel(m.data.kind,m.data.kind==='inverter'&&m.data.hybrid),rating(m.data),'R'+m.version,<div><Datasheet file={m.media?.datasheet}/><small>{m.data.source||(m.media?.datasheet?'':'—')}</small></div>,
             actions(m)]))}
         </section>;
       }
@@ -193,7 +208,7 @@ function Portal({user}:{user:Account}){
     </div>
     <div className="sc-page" ref={chrome.page}><header className="sc-top">
       <button className="sc-menu" aria-controls="sc-navigation" aria-expanded={open} onClick={()=>toggle(true)}>Menu</button><div className="page-title"><small>Administration</small><h1>{current}</h1></div>
-      <span className="bill-test">Sandbox billing</span>{chrome.density}<span>{user.name}</span><button onClick={logout}>Sign out</button>
+      <span className="bill-test">Sandbox billing</span>{chrome.density}<ThemeButton/><span>{user.name}</span><button onClick={logout}>Sign out</button>
     </header>
     <div id="sc-content" className="billing">
       <div className="bill-row">
@@ -220,7 +235,7 @@ function Portal({user}:{user:Account}){
           <button className="bill-primary" onClick={()=>{inspect('');newEditor({kind:'subscription',data:selected});}}>Change plan</button>
         </div>
       </Modal>}
-      {editor&&<Edit editor={editor} close={()=>{if(!busy){edit(undefined);fail('');}}} busy={busy} submit={data=>void act(data)} error={error} plans={d.plans} features={d.features}/>}
+      {editor&&<Edit records={d.catalog} editor={editor} close={()=>{if(!busy){edit(undefined);fail('');}}} busy={busy} submit={data=>void act(data)} error={error} plans={d.plans} features={d.features}/>}
     </div></div>
   </div>;
 }

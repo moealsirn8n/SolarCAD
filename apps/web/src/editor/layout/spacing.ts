@@ -1,7 +1,7 @@
 import {placementIssue} from '../../../../api/src/drawings/geometry';
 import {checkEdit} from '../cad/cad';
 import {roofBox} from '../cad/roofGeometry';
-import {dimensions,moveObjects,type Drawing,type Point,type Structure} from '../model';
+import {dimensions,prepareObjectMove,type Drawing,type Point,type Structure} from '../model';
 
 export const sides=['Left','Right','Top','Bottom'] as const;
 type Side=typeof sides[number];
@@ -70,7 +70,7 @@ function relocate(d:Drawing,positions:Map<string,Point>){
     if(!p)continue;
     const delta={x:+(p.x-s.x).toFixed(7),y:+(p.y-s.y).toFixed(7)};
     if(s.positionLocked&&(delta.x||delta.y))throw Error('Unlock the structure position before moving it.');
-    if(delta.x||delta.y)next=moveObjects(next,[s.id],delta);
+    if(delta.x||delta.y)next=prepareObjectMove(next,[s.id],false).at(delta);
   }
   if(next===d)return d;
   checkEdit(d,next);
@@ -101,6 +101,23 @@ export function setGap(d:Drawing,s:Structure,gap:Gap,value:number){
   const measured=measureGaps(next,updated).find(g=>g.side===gap.side&&g.target===gap.target);
   if(!measured||Math.abs(measured.distance-value)>.001)throw Error('Another edge prevents that distance.');
   return next;
+}
+
+export function distributeFrames(d:Drawing,frames:Structure[],axis:'x'|'y'){
+  if(frames.length<3)throw Error('Select at least three structures.');
+  const size=axis==='x'?'w':'h';
+  const sorted=[...frames].sort((a,b)=>a[axis]-b[axis]);
+  const first=sorted[0],last=sorted.at(-1)!;
+  const free=last[axis]+last[size]-first[axis]-sorted.reduce((sum,s)=>sum+s[size],0);
+  if(free< -epsilon)throw Error('Move the outer structures apart to allow equal gaps.');
+  const gap=Math.max(0,free)/(sorted.length-1);
+  const positions=new Map<string,Point>();
+  let at=first[axis]+first[size]+gap;
+  for(const s of sorted.slice(1,-1)){
+    positions.set(s.id,{x:s.x,y:s.y,[axis]:at});
+    at+=s[size]+gap;
+  }
+  return relocate(d,positions);
 }
 
 export function alignFrames(d:Drawing,anchor:Structure,others:Structure[],axis:'row'|'column',align:number,gap?:number){

@@ -54,7 +54,7 @@ export function previewGrid(d:Drawing,o:Options,area:Box,fill:boolean,region:str
   const current=grid(d,o,area,fill,region);
   const fits=current.filter(p=>!p.invalid).length;
   const original={slots:current,fits,roof:d.roof,issue:''};
-  if(!expand||fill||region||fits===current.length||current.length>panelLimit||!roofBox(d.roof).rectangle)return original;
+  if(d.roofPlan||!expand||fill||region||fits===current.length||current.length>panelLimit||!roofBox(d.roof).rectangle)return original;
   const last=current.at(-1);
   if(!last)return original;
   try{

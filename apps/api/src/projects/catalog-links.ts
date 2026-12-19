@@ -1,6 +1,6 @@
 import type {Engineering} from '../drawings/engineering-schema';
 import type {Model} from './catalog';
-import type {Kind} from './equipment-types';
+import {modelKey,type Kind} from './equipment-types';
 
 export type Revision={id:string;version:number;label:string};
 export type Group='combiners'|'conductors'|'equipment';
@@ -37,8 +37,8 @@ export function checkSchedule(e:Engineering,models:Model[],requireActive=false){
   return '';
 }
 export function duplicateModel(data:Model['data'],id:string,records:Pick<Model,'id'|'version'|'data'>[]){
-  const normalize=(s:string)=>s.trim().replace(/\s+/g,' ').toLowerCase();
+  const key=modelKey(data);
   const latest=new Map<string,typeof records[number]>();
   for(const m of records)if(m.id!==id&&(latest.get(m.id)?.version??0)<m.version)latest.set(m.id,m);
-  return [...latest.values()].some(({data:v})=>data.kind===v.kind&&normalize(data.manufacturer)===normalize(v.manufacturer)&&normalize(data.model)===normalize(v.model));
+  return [...latest.values()].some(({data:v})=>modelKey(v)===key);
 }

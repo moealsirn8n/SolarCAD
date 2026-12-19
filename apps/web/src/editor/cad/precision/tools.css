@@ -1,0 +1,42 @@
+.editor.workbench.in-plan .ed-side>.pc-panel{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 14px;margin:0;max-width:none;
+  border-bottom:1px solid var(--ui-line);font-size:12px;color:var(--ui-ink);background:var(--ui-surface);line-height:1.45
+}
+.pc-panel .pc-head,.pc-panel .pc-key{display:flex;align-items:center;gap:5px}
+.pc-panel :is(.pc-head strong,.pc-key span){flex:1}
+.pc-panel .pc-head strong{font-size:14px}
+.pc-panel .pc-tabs,.pc-panel .pc-block>div{display:flex;gap:4px;flex-wrap:wrap}
+.editor.workbench .ed-side .pc-panel .pc-tabs button{
+  flex:1 0 max-content;white-space:nowrap;overflow-wrap:normal;word-break:normal;padding:5px 7px;margin:0
+}
+.editor.workbench .ed-side .pc-panel :is(.pc-pair,.pc-key,.pc-head) button{margin:0;min-width:0}
+.editor.workbench .ed-side .pc-panel .pc-key .precision-key{min-width:62px}
+.editor.workbench .ed-side .pc-panel .pc-pair button{padding:5px 3px}
+.pc-panel .pc-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.ed-side .pc-panel label{display:grid;gap:4px;min-width:0}
+.ed-side .pc-panel label.pc-check{display:flex;align-items:center;gap:8px}
+.pc-panel label :is(input:not([type=checkbox]),select){width:100%;min-width:0;box-sizing:border-box}
+.ed-side .pc-panel button{border:1px solid var(--ui-line);border-radius:5px;background:var(--ui-second);color:var(--ui-ink);min-height:29px;white-space:normal;line-height:1.2}
+.editor.workbench .ed-side .pc-panel button:is(:enabled:hover,[aria-pressed=true]){background:var(--ui-tint);border-color:var(--ui-accent);color:var(--ui-accent)}
+.ed-side .pc-panel button:disabled{opacity:.5}
+.editor.workbench .ed-side .pc-panel p{color:var(--ui-sub);margin:0;font-size:12px}
+.pc-panel .pc-result,.pc-panel .pc-status,.pc-panel .pc-block{display:grid;gap:7px;color:var(--ui-accent);padding:9px;border-radius:6px;background:var(--ui-tint);border:1px solid var(--ui-line);overflow-wrap:anywhere}
+.editor.workbench .ed-side .pc-panel p.pc-error{color:#ffc187}
+:root[data-appearance=light] .editor.workbench .ed-side .pc-panel p.pc-error{color:#9c430f}
+@media screen{
+  .plan .pc-dimension polyline{stroke:var(--ui-blue)}
+  .plan .pc-dimension circle{fill:var(--ui-blue)}
+  .plan .pc-dimension text{fill:var(--ui-ink);stroke:var(--ui-bg);stroke-linejoin:round}
+  .plan .pc-dimension.locked text{fill:var(--ui-accent)}
+  :root[data-appearance=light] .plan .pc-path polyline:last-of-type{stroke:#245c95}
+  :root[data-appearance=light] .plan .pc-path.selected polyline:last-of-type{stroke:#a4500b}
+  :root[data-appearance=light] .plan [aria-label="Proposed path"]{stroke:#03735c}
+}
+.pc-panel .pc-key button{min-width:32px}
+.pc-panel .pc-key .precision-key{min-width:62px}
+.pc-panel .pc-key button:focus-visible{outline:2px solid #6de5ce}
+.pc-prompt{position:absolute;z-index:5;left:50%;top:48px;transform:translateX(-50%);max-width:78%;border-radius:6px;padding:7px 12px;background:#0b2438eb;border:1px solid #406b89;color:#e7f4ff;pointer-events:none;font-size:12px;text-align:center}
+.pc-prompt b{color:#64e6c6;margin-right:8px}
+.pc-prompt.is-error{color:#ffbd82;border-color:#d89651}
+.planboard .pc-path{cursor:move}
+@media print{.pc-prompt,[aria-label="Precision preview"],[aria-label="Temporary movement dimensions"]{display:none}}

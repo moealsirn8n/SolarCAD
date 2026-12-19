@@ -97,7 +97,10 @@ def table(c,code,content,data):
         if code=='electrical':
             e=data['scene']['electrical']
             c.text(26,y+8,f"SC-E1     AC {e['ac']['acKw']} kW     AC current (A) {fmt(e['ac'].get('acA'))}     Design basis: {(e.get('assumptions') or {}).get('basis') or 'Missing'}",9,teal,True,span=w-52)
-            y+=26
+            t=e.get('climate') or {}
+            caption=(f"Cell temperatures    Cold {t['coldC']} °C    Hot {t['hotC']} °C" if t else 'Set cold and hot cell temperatures in Exports > Voltage inputs.')
+            c.text(26,y+24,caption+'     Voltage coefficients use %/°C relative to 25 °C.',8,muted,span=w-52)
+            y+=40
         x=26
         c.rect(x,y,w-52,24,ink)
         for label,span in zip(headers,spans):
@@ -122,7 +125,7 @@ def table(c,code,content,data):
             x=26
             for cell,span in zip(cells,spans):
                 for j,text in enumerate(cell[offset:offset+count]):
-                    c.text(x+5,y+14+12*j,text,size,orange if text=='Missing' else ink,span=span-9)
+                    c.text(x+5,y+14+12*j,text,size,orange if text.startswith(('Missing','Set cell','Add Voc','Add Vmp')) else ink,span=span-9)
                 x+=span
             c.shape([(26,y+height),(w-26,y+height)],line,.4)
             y+=height

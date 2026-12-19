@@ -4,6 +4,8 @@ import {useEffect,useMemo,useRef,useState,type PointerEvent} from 'react';
 import {symbols,type Sheet,type SymbolKind,type Route} from '../../../../api/src/drawings/sheet';
 import {findings,uid,type Drawing,type Point} from '../model';
 import {sourceReport,blankSheet,diagram,lineCenter,pathPoints} from '../diagram';
+import {QuickProperties} from '../workspace/QuickProperties';
+import {ContextMenu} from '../workspace/WorkspaceParts';
 import {SheetCanvas} from './SheetCanvas';
 import {exportSheet} from './sheetExport';
 import './sheet.css';
@@ -18,6 +20,7 @@ export function SingleLine({readOnly,onSnapshot,drawing,version,doc,dirty,saving
   const [list,setList]=useState<{version:number;created:string}[]>([]);
   const [loading,setLoading]=useState(false);
   const [reload,refresh]=useState(0);
+  const [menu,setMenu]=useState<{x:number;y:number}>();
   const [selection,pick]=useState('');
   const viewport=useRef<HTMLElement>(null);
   const [area,setArea]=useState({w:900,h:600});
@@ -137,9 +140,24 @@ export function SingleLine({readOnly,onSnapshot,drawing,version,doc,dirty,saving
   function output(png:boolean){
     void exportSheet(svg.current!,sheet.number,png).catch(()=>message('Export failed. Try the SVG format.'));
   }
-  const sources=graph.blocks.filter(b=>!b.source||b.kind==='Inverter');
+  const sources=graph.blocks.filter(b=>!b.source||b.kind==='Inverter'||b.kind==='Distribution board');
   const options=(items:{id:string;name:string}[])=>items.map(p=><option value={p.id} key={p.id}>{p.name}</option>);
+  function addBend(){
+    if(!wire||wire.points.length>=20)return;
+    const p=lineCenter(pathPoints(graph.blocks,wire));
+    commit({routes:reroute(wire.id,{points:[p,...wire.points]})});
+  }
+  const actions:[string,()=>void][]=[];
+  if(block?.source&&block.kind!=='Inverter'&&!past)actions.push(['Edit in Electrical Design',()=>inspect(block.id)]);
+  if(!locked&&wire){
+    if(wire.points.length<20)actions.push(['Add route bend',addBend]);
+    if(wire.points.length)actions.push(['Reset automatic route',()=>commit({routes:reroute(wire.id,{points:[]})})]);
+  }
+  if(!locked&&((block&&!block.source)||(wire&&!wire.source)))actions.push([block?'Remove component':'Remove connection',remove]);
+  actions.push(['Fit sheet',()=>setZoom(1)],['Zoom in',()=>setZoom(Math.min(80,zoom*1.25))],
+    ['Zoom out',()=>setZoom(Math.max(.5,zoom/1.25))],['Export SVG',()=>output(false)]);
   return <div className="sld-work">
+    {menu&&<ContextMenu at={menu} close={()=>setMenu(undefined)} items={actions}/>}
     <div className="cad-strip">
       <button disabled={locked||saving} className="apply" onClick={save}>Save new SLD revision</button>
       <select aria-label="Saved SLD revisions" disabled={loading} value={past?.version??''} onChange={e=>void load(e.target.value)}>
@@ -170,16 +188,26 @@ export function SingleLine({readOnly,onSnapshot,drawing,version,doc,dirty,saving
         <h3>Sheet components</h3>
         {graph.blocks.map(b=><button key={b.id} className="tree-row" aria-pressed={selection===b.id} onClick={()=>pick(b.id)}>{b.name}</button>)}
       </aside>
-      <section className="sld-viewport" ref={viewport}>
+      <section className="sld-viewport" ref={viewport} onContextMenu={e=>{
+        e.preventDefault();
+        if((e.target as Element).closest('.cad-quick')){setMenu({x:e.clientX,y:e.clientY});return;}
+        const item=(e.target as Element).closest('[data-wire],[data-part]');
+        pick(item?.getAttribute('data-wire')??item?.getAttribute('data-part')??'');
+        setMenu({x:e.clientX,y:e.clientY});
+      }}>
         <div className="sheet-paper" style={{width:Math.floor(paperWidth)}}>
           <SheetCanvas graph={graph} svg={svg} selected={selection} stamp={stamp} sheet={sheet} pick={pick} start={start} move={move} cancel={cancel} readonly={locked}/>
+          {(block||wire)&&<QuickProperties sheet ids={[selection]} name={block?.name??wire?.label??'Connection'} more={(x,y)=>setMenu({x,y})}>
+            {wire&&!locked&&wire.points.length<20&&<button onClick={addBend}>Add bend</button>}
+            <button onClick={()=>setZoom(1)} aria-label="Fit diagram to viewport">Fit</button>
+          </QuickProperties>}
         </div>
       </section>
       <aside className="ed-side props">
         <h2>Diagram inspector</h2>
         {block?<><h3>{block.kind}</h3>
           {block.source?<><strong>{block.name}</strong><p>{block.detail}</p>
-            {block.kind==='PV string'&&!past&&<button onClick={()=>inspect(block.id)}>Edit in Electrical Design</button>}
+            {block.kind!=='Inverter'&&!past&&<button onClick={()=>inspect(block.id)}>Edit in Electrical Design</button>}
             <small>Linked to the source drawing. Drag to reposition.</small></>:<>
             {text('Name',block.name,name=>commit({parts:sheet.parts.map(p=>p.id===selection?{...p,name}:p)}))}
             {text('Specification / rating',block.detail,detail=>commit({parts:sheet.parts.map(p=>p.id===selection?{...p,detail}:p)}),240,true)}
@@ -187,11 +215,7 @@ export function SingleLine({readOnly,onSnapshot,drawing,version,doc,dirty,saving
         </>:wire?<><h3>Connection</h3>
           {wire.source?<strong>{wire.label}</strong>:text('Connection label',wire.label,label=>commit({links:sheet.links.map(l=>l.id===selection?{...l,label}:l)}))}
           {text('Cable type / size / reference',wire.cable,cable=>commit({routes:reroute(wire.id,{cable})}))}
-          <button disabled={locked||wire.points.length>=20} onClick={()=>{
-            const pts=pathPoints(graph.blocks,wire);
-            const p=lineCenter(pts);
-            commit({routes:reroute(wire.id,{points:[p,...wire.points]})});
-          }}>Add route bend</button>
+          <button disabled={locked||wire.points.length>=20} onClick={addBend}>Add route bend</button>
           <button disabled={locked||!wire.points.length} onClick={()=>commit({routes:reroute(wire.id,{points:[]})})}>Reset automatic route</button>
           {!wire.source&&<button disabled={locked} onClick={remove}>Remove connection</button>}
         </>:<p>Select a symbol or connection. Drag symbols and bend handles to adjust the sheet.</p>}

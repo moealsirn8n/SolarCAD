@@ -1,0 +1,116 @@
+import {randomUUID} from 'node:crypto';
+import {test,expect,type Page} from './authenticated';
+
+async function sheet(page:Page){
+  const doc=await page.context().newPage();
+  await doc.setContent(`<style>body{font:16px Arial;margin:48px}section{break-before:page}tr{height:44px}td{width:150px}td:first-child{width:320px}</style>
+    <h1>Solar panel series</h1><p>Manufacturer: Demo Energy</p>
+    <canvas width="210" height="260"></canvas>
+    <p>Dimensions (L x W x H) 2382 x 1134 x 30 mm</p><p>Product warranty 15 years</p>
+    <section><table>
+    <tr><td>Model</td><td>DE-600</td><td>DE-650</td></tr>
+    <tr><td>Maximum power (W)</td><td>600</td><td>650</td></tr>
+    <tr><td>Open circuit voltage (Voc)</td><td>49.3</td><td>50.28</td></tr>
+    <tr><td>Maximum power voltage (Vmp)</td><td>40.3</td><td>41.58</td></tr>
+    <tr><td>Maximum power current (Imp)</td><td>14.5</td><td>15.64</td></tr>
+    <tr><td>Short circuit current (Isc)</td><td>15.1</td><td>16.44</td></tr>
+    <tr><td>Module efficiency (%)</td><td>20.9</td><td>22.7</td></tr></table>
+    <p>Maximum system voltage 1500 V</p><p>Temperature coefficient of Voc -0.25 %/°C</p>
+    <p>Temperature coefficient of Isc +0.045 %/°C</p></section>`);
+  await doc.evaluate(()=>{
+    const el=document.querySelector('canvas')!,g=el.getContext('2d')!;
+    g.fillStyle='#285489';g.fillRect(0,0,210,260);
+    g.fillStyle='#eee';for(let i=1;i<6;i++)g.fillRect(35*i,0,2,260);
+    const img=new Image();img.src=el.toDataURL();el.replaceWith(img);
+    return img.decode();
+  });
+  const buffer=await doc.pdf({format:'A4',printBackground:true});await doc.close();
+  return {name:'demo.pdf',mimeType:'application/pdf',buffer};
+}
+
+test('compare PDF columns, inspect source, review photo and save only selected specifications',async({page},info)=>{
+  await page.setViewportSize({width:1420,height:930});
+  await page.goto('/catalog');
+  const file=await sheet(page);
+  await page.getByLabel('Datasheet file').setInputFiles(file);
+  await page.getByRole('button',{name:'Review datasheet'}).click();
+  const d=page.getByRole('dialog',{name:'Review datasheet'});
+  const field=(name:string)=>d.getByLabel(name,{exact:true});
+  await d.getByRole('combobox',{name:'Datasheet model'}).selectOption({label:'DE-650'});
+  await expect(field('Power (W)')).toHaveValue('650');
+  await expect(field('Voc (V)')).toHaveValue('50.28');
+  await expect(field('Vmp (V)')).toHaveValue('41.58');
+  await expect(field('Imp (A)')).toHaveValue('15.64');
+  await field('Show Voc (V) source').click();
+  await expect(d.getByText('Page 2 / 2')).toBeVisible();
+  await expect(d.locator('.eq-page i')).toBeVisible();
+  await d.getByRole('button',{name:'Select clear values'}).click();
+  await field('Product warranty (years)').fill('12');
+  await field('Use Width (mm)').check();await field('Use Height (mm)').check();
+  await field('Use Max system voltage (V DC)').check();
+  await field('Use Voc (%/°C)').check();
+  await field('Use image 1 from page 1').click();
+  await expect(d.locator('.eq-page canvas')).toBeVisible();
+  await page.screenshot({path:info.outputPath('review.png')});
+  await d.getByRole('button',{name:'Apply to form'}).click();
+  await expect(page.locator('input[name=watts]')).toHaveValue('650');
+  await expect(page.locator('input[name=vmpCoeff]')).toHaveValue('');
+  await expect(page.getByAltText('New thumbnail')).toBeVisible();
+  await page.getByRole('button',{name:'Publish model'}).click();
+  await expect(page.locator('.eq-detail')).toContainText('Demo Energy DE-650');
+  const saved=(await (await page.request.get('/api/v1/catalog')).json()).models.find((m:any)=>m.data.model==='DE-650');
+  expect(saved.data).toMatchObject({watts:650,efficiency:22.7,warrantyYears:12,sourcePages:{watts:2,manufacturer:1,thumbnail:1}});
+  await page.getByRole('button',{name:'Review datasheet'}).click();
+  await expect(d.getByRole('combobox',{name:'Datasheet model'})).toBeVisible();
+  await page.keyboard.press('Escape');await expect(d).toHaveCount(0);
+  await page.goto('/catalog');
+  await page.getByLabel('Manufacturer',{exact:true}).fill('demoenergy');
+  await page.getByLabel('Model',{exact:true}).fill('DE 650');
+  await expect(page.locator('.eq-match')).toContainText('Duplicate model');
+  await expect(page.locator('input[name=model]')).toHaveJSProperty('willValidate',true);
+});
+
+test('hybrid and non-hybrid choices are distinct and battery fields follow the selection',async({page})=>{
+  await page.goto('/catalog');
+  const category=page.getByRole('combobox',{name:'Category',exact:true});
+  await category.selectOption({label:'Hybrid inverter'});
+  await page.getByLabel('Battery min (V)',{exact:true}).fill('100');
+  await category.selectOption({label:'Non-hybrid inverter'});
+  await expect(page.getByLabel('Battery min (V)')).toHaveCount(0);
+  await category.selectOption({label:'Hybrid inverter'});
+  for(const [k,v] of Object.entries({manufacturer:'Demo',model:'Hybrid XX',acKw:10,maxV:1000,minMppt:200,maxMppt:850,maxImp:16,maxIsc:20,maxKw:15,batteryMaxV:500,chargeA:35}))
+    await page.locator('input[name="'+k+'"]').fill(String(v));
+  await page.getByRole('button',{name:'Publish model'}).click();
+  await expect(page.locator('.eq-detail')).toContainText('Hybrid inverter');
+  await expect(page.getByLabel('Battery min (V)',{exact:true})).toHaveValue('100');
+  await page.goto('/catalog');
+  const filter=page.getByLabel('Filter by type');
+  await filter.selectOption('hybrid');await expect(page.getByRole('article',{name:'Demo Hybrid XX'})).toHaveCount(1);
+  await filter.selectOption('non-hybrid');await expect(page.getByRole('article',{name:'Demo Hybrid XX'})).toHaveCount(0);
+});
+
+test('Publish extra categories, reject duplicate writes and preserve private revisions',async({page})=>{
+  const specs=[
+    {kind:'Battery',capacity:8,usableKwh:7.3,chemistry:'LFP',chargeA:25},
+    {kind:'Optimizer',maxInputA:16,efficiency:98},
+    {kind:'Breaker',circuit:'AC',interruptKa:15,poles:3},
+    {kind:'Fuse',deviceClass:'gPV',circuit:'DC'},
+    {kind:'Isolator',circuit:'DC',poles:2},
+    {kind:'SPD',circuit:'AC',surgeKa:24,protectionKv:1.5},
+    {kind:'Conductor',material:'Copper',area:6,cores:1,insulation:'XLPE',resistance:3,alpha:.004}
+  ];
+  const create=async(spec:object)=>page.request.put('/api/v1/catalog/'+randomUUID(),{data:{data:spec,version:0}});
+  for(const spec of specs){
+    const data={...spec,manufacturer:'Solar fixture',model:'MP-19',volts:500,amps:20,source:'Fixture'};
+    const saved=await create(data);
+    expect(saved.status(),await saved.text()).toBe(200);
+    expect((await create({...data,model:'mp 19'})).status()).toBe(409);
+  }
+  await page.goto('/catalog');
+  for(const spec of specs){
+    await page.getByLabel('Filter by type').selectOption(spec.kind);
+    const card=page.getByRole('article',{name:'Solar fixture MP-19'});
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText(spec.kind);
+  }
+});

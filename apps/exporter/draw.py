@@ -172,7 +172,7 @@ def plan(c,data,mode):
     c.start(titles[mode],'PV INSTALLATION')
     c.rect(26,87,right-26,h-146,white,line)
     geometry=list(g['outline'])
-    for p in g['panels']+g['inverters']+d.get('structures',[]):
+    for p in g['panels']+g['inverters']+g.get('cabinets',[])+d.get('structures',[]):
         height=p.get('h',max(96,32+32*len(p.get('inputs',[]))) if mode=='wiring' else 96)
         geometry.extend([p,dict(x=p['x']+p.get('w',100),y=p['y']+height)])
     for r in roof.get('regions',[]):
@@ -182,7 +182,7 @@ def plan(c,data,mode):
     for dim in g['dimensions']:
         geometry.extend(dim['pts'])
     if mode=='wiring':
-        for cable in g['cables']:
+        for cable in g['cables']+g.get('cabinetRuns',[]):
             geometry.extend(cable['points'])
     x,y,x1,y1=bounds(geometry)
     minimum=max((x1-x)*10*mm/(right-130),(y1-y)*10*mm/(h-232))
@@ -239,6 +239,10 @@ def plan(c,data,mode):
                 label='M'+str(t['mppt'])+('.'+str(t['slot']) if t['count']>1 else '')
                 c.text(a+50*k,b+(47+i*32)*k,label,min(8,11*k),ink,True,'center',48*k)
     if mode=='wiring':
+        for run in g.get('cabinetRuns',[]):
+            path=[pt(p) for p in run['points']]
+            c.shape(path,white,3.1)
+            c.shape(path,'#7449B5' if run['ac'] else '#0E8182',1.6)
         for cable in g['cables']:
             path=[pt(p) for p in cable['points']]
             c.shape(path,white,2.4)
@@ -250,6 +254,13 @@ def plan(c,data,mode):
                     r=min(5.4,k*12)
                     c.rect(a-r,b-r,2*r,2*r,color,white,.5)
                     c.text(a,b+r*.58,sign,r*1.6,white,True,'center')
+    for box in g.get('cabinets', []):
+        a,b=pt(box)
+        tone='#7449B5' if box['ac'] else '#0E8182'
+        u,v=box['w']*k,box['h']*k
+        c.rect(a,b,u,v,'#F5F8FC',tone,1)
+        c.text(a+u/2,b+v*.4,box['name'],min(11,u/7),tone,True,'center',u-2)
+        c.text(a+u/2,b+v*.75,'AC DB' if box['ac'] else 'DC BOX',min(9,u/6),ink,True,'center',u-2)
     for dim in g['dimensions']:
         path=[pt(p) for p in dim['pts']]
         c.shape(path,orange,1.1,None,dim['kind']=='Area')

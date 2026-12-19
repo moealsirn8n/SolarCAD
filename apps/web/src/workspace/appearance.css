@@ -1,0 +1,124 @@
+/* Shared shell, account, workspace and editor surfaces. Leave print colours to the document. */
+:root{
+  --ui-font:"Segoe UI",system-ui,sans-serif;
+  --ui-bg:#f2f5f7;--ui-surface:#fff;--ui-second:#f4f7f8;--ui-ink:#102d39;--ui-sub:#536a76;
+  --ui-line:#d8e2e7;--ui-accent:#006e63;--ui-bar:#159581;--ui-tint:#ddf4ee;
+  --ui-blue:#276eac;--ui-amber:#956100;--ui-danger:#a53122;--ui-alert:#fff1e7;
+  --ui-canvas:#eaf1f4;--ui-grid:#d5e1e6;--ui-shadow:0 8px 30px #0b294615
+}
+@media screen{
+  :root[data-appearance=dark]{
+    color-scheme:dark;
+    --ui-bg:#0e1924;--ui-surface:#182634;--ui-second:#203343;--ui-ink:#e3eef6;--ui-sub:#a3b8ca;
+    --ui-line:#30485b;--ui-accent:#60e0c3;--ui-bar:#37baa0;--ui-tint:#113e40;
+    --ui-blue:#77baff;--ui-amber:#f6bb5f;--ui-danger:#ffbea9;--ui-alert:#452f2a;
+    --ui-canvas:#0e1c2a;--ui-grid:#223446;--ui-shadow:0 9px 30px #0004
+  }
+  :root[data-appearance] body{background:var(--ui-bg);color:var(--ui-ink);font-family:var(--ui-font)}
+  :root[data-appearance] :is(.sc-shell,.account-wait,.signin,.tour,.workspace,.settings,.billing){
+    --line:var(--ui-line);--ink:var(--ui-ink);--green:var(--ui-accent);--muted:var(--ui-sub);
+    color:var(--ui-ink);font-family:var(--ui-font);background:var(--ui-bg);font-variant-numeric:tabular-nums
+  }
+  :root[data-appearance] :is(.sc-shell,.signin,.tour) :is(button,input,select,textarea,h1,h2,h3,.card){font-family:var(--ui-font)}
+  :root[data-appearance] .sc-shell :is(.sc-top,.sc-rail){
+    color:var(--ui-ink);background:var(--ui-surface);border-color:var(--ui-line)
+  }
+  :root[data-appearance] .sc-rail{border-right:1px solid var(--ui-line)}
+  :root[data-appearance] .sc-rail :is(a,button,.sc-company){color:var(--ui-ink)}
+  :root[data-appearance] .sc-rail :is(small,footer){color:var(--ui-sub);border-color:var(--ui-line)}
+  :root[data-appearance] .sc-rail :is(a:hover,button:hover,.sc-company){background:var(--ui-second);border-color:var(--ui-line)}
+  :root[data-appearance] .sc-rail nav a[aria-current]{background:var(--ui-tint);color:var(--ui-accent);box-shadow:none;border-color:transparent}
+  :root .sc-rail .sc-logo svg,:root .sc-product-nav .sc-wordmark svg{background:#094e4d;color:#ffcc67;padding:5px;border-radius:10px;flex:none}
+  :root .sc-shell .sc-top :is(a,button,select),:root .sc-shell .sc-page .card{
+    color:var(--ui-ink);border-color:var(--ui-line);background:var(--ui-surface)
+  }
+  :root .sc-shell .sc-page .card{border-radius:14px;box-shadow:0 2px 3px #092b3904}
+  :root .sc-top :is(h1,.page-title),:root .sc-shell .sc-page h2{color:var(--ui-ink);letter-spacing:-.02em}
+  :root .sc-shell .sc-top :is(button,a):hover{color:var(--ui-accent);background:var(--ui-tint)}
+  :root .sc-shell .sc-top :is(kbd,.sc-person b,.sc-density[aria-pressed=true]){background:var(--ui-tint);color:var(--ui-accent);border-color:var(--ui-line)}
+  :root .sc-product-nav,:root button.sc-theme,:root .sc-product-nav>:is(span,a){
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex:none;
+    font:600 14px/1.45 var(--ui-font);color:var(--ui-ink);border:0;border-radius:7px;text-decoration:none
+  }
+  :root .sc-product-nav{gap:4px}
+  :root :is(.sc-top,.design-mast) .sc-product-nav>:is(a,span),:root body button.sc-theme{
+    background:transparent;color:var(--ui-ink);padding:9px 12px;min-height:38px;border:0;margin:0
+  }
+  :root body .sc-product-nav svg,:root body button.sc-theme svg{flex:none}
+  :root body :is(.sc-top,.design-mast) .sc-product-nav .sc-wordmark{font-size:21px;letter-spacing:-.045em;padding:0;margin-right:clamp(10px,2.4vw,42px)}
+  :root body :is(.sc-top,.design-mast) .sc-product-nav>[aria-current],:root body button.sc-theme:hover{
+    background:var(--ui-tint);color:var(--ui-accent)
+  }
+  :root .sc-shell .sc-top button.sc-theme{border:0}
+  :root body .signin>button.sc-theme{position:absolute;top:10px;right:10px;width:auto}
+  :root .sc-loading{display:flex;gap:10px;align-items:center;justify-content:center;min-height:90px;color:var(--ui-sub);font:600 14px var(--ui-font)}
+  .sc-loading i,.sc-shell button[aria-busy=true]::before{content:"";display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid var(--ui-line);border-top-color:var(--ui-accent);animation:sc-spin .8s linear infinite}
+  @keyframes sc-spin{to{transform:rotate(1turn)}}
+  @media(prefers-reduced-motion:reduce){.sc-loading i,.sc-shell button[aria-busy=true]::before{animation:none}}
+  :root .sc-issue,:root :is(.sc-shell,.signin) :is(p,div)[role=alert]:not(:empty){
+    padding:10px 14px;border-radius:8px;border-left:3px solid currentColor;color:var(--ui-danger);background:var(--ui-alert);overflow-wrap:anywhere
+  }
+  .sc-issue button{float:right;border:0;background:none;color:inherit}
+  :root :is(.sc-shell,.signin,.tour) :is(button,a,select,input):focus-visible{outline:3px solid #409aff;outline-offset:2px}
+  @media(max-width:1220px){:root button.sc-theme span{display:none}}
+  @media(pointer:coarse){:root .sc-shell :is(.sc-top,.actions,.filters,.local-nav,.tiles,.sc-rail) :is(a,button,select,input:not([type=checkbox])){min-height:42px}}
+}
+/* Data tables, drawers and account panels share the shell palette. */
+@media screen{
+  :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(h1,h2,h3,h4,label,th,td,legend,dt,dd,strong,p,b,summary){
+    color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(small,.muted,.subtle,.empty){color:var(--ui-sub)}
+  :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) a:not(.tour-action){color:var(--ui-accent)}
+  :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(input,select,textarea,button,.outline,fieldset,article,.tiles>*,.local-nav,.bill-card,.op-card,.scroll,.table-scroll,details,dialog,.drawer>section,.drawer>form,.drawer header,.drawer footer,.filters,.tile,.equipment-card,.card,.project-body,.tour-nav){
+    color:var(--ui-ink);background-color:var(--ui-surface);border-color:var(--ui-line)
+  }
+  :root[data-appearance=dark] :is(.drawer section,.drawer dialog,.signin form,.signin section,.signin .card,.sc-page .workspace,.sc-page .billing,dialog.drawer,.sc-page .equipment-drawer,.sc-page .op-table,.sc-page .drawer form,.sc-page table){
+    background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(thead,th,tbody tr:hover,tbody tr:focus-within,.portfolio-advanced,.tile,.option-line,.badge,.notice,.bill-test,.project-facts span,.project-switches button span,button:hover:enabled,.table-head,.bill-total,.bill-summary,.bill-row,.op-note){
+    background:var(--ui-second);color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(button[aria-pressed=true],.local-nav a[aria-current],a.active,.badge.ACTIVE,.badge.COMPLETED,.filter-chips button){
+    background:var(--ui-tint);color:var(--ui-accent);border-color:var(--ui-line)
+  }
+  :root[data-appearance=dark] :is(.sc-page,.tour,.signin,.drawer) :is(button.solid,button.primary,a.solid,.tour-action,button[type=submit],button.home-cta,a.home-cta){
+    color:var(--ui-bg);background:var(--ui-accent);border-color:transparent
+  }
+  :root[data-appearance=dark] :is(.sc-page,.drawer) :is(.danger,button.remove){color:var(--ui-danger)}
+  :root[data-appearance=dark] .sc-page .project-banner :is(h2,h3,p,b,small){color:white}
+  :root[data-appearance=dark] :is(input,textarea)::placeholder{color:var(--ui-sub)}
+}
+
+@media screen{
+  :root[data-appearance=dark] .sc-page main:is(.settings,.workspace,.projects,.billing),
+  :root[data-appearance=dark] .sc-dashboard .portfolio-home{background:var(--ui-bg)}
+  :root[data-appearance=dark] .sc-dashboard .home-plots .home-bars button:not(:hover,[aria-pressed=true]){background:transparent}
+  :root[data-appearance=dark] .sc-page :is(.eq-drop,.eq-actions,.eq-section,.eq-files,.eq-card,.eq-choose,.eq-reference,.equipment-fields section,.project-switches,.project-switches>div,.eq-thumb,.eq-pdf){
+    background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root[data-appearance=dark] .sc-page :is(.eq-drop,.eq-actions,.eq-photo,.eq-kind){background:var(--ui-second);color:var(--ui-sub)}
+  :root[data-appearance=dark] .sc-page .eq-drop:is(:hover,:focus-within){border-color:var(--ui-accent);background:var(--ui-tint)}
+  :root[data-appearance] .sc-dashboard .portfolio-home h1{font-weight:700}
+  :root[data-appearance] .sc-dashboard .portfolio-home .home-cta{max-width:min(440px,90vw);text-align:left;height:auto}
+}
+
+@media screen{
+  :root[data-appearance=dark] .sc-shell .sc-skip{color:var(--ui-bg);background:var(--ui-accent)}
+  :root[data-appearance=dark] .sc-page :is(.billing .bill-box,.billing .bill-tabs a,.bill-modal,.bill-invoice,.bill-paper,.bill-service,.bill-event,.bill-switch,.bill-impact,.eq-datasheet-help,.drawing-pages,.drawing-card,.report-head,.report-options,.report-types,.team-row,.team-diff,.team-roles,.op-metrics>*,.op-form,.op-alert,.op-events>*,.op-health,.op-check,.op-table tbody tr:hover,.team-access table tr:hover,.team-access .team-row,.team-access .team-tools){
+    color:var(--ui-ink);background:var(--ui-surface);border-color:var(--ui-line)
+  }
+  :root[data-appearance=dark] .sc-page :is(.billing .bill-box,.bill-summary,.bill-tools,.bill-event,.bill-meters,.bill-allowance,.report-head,.drawing-card,.team-row,.team-access,.op-table) :is(div,span,b,small,strong,dd,label,dt,td){
+    color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root[data-appearance=dark] .sc-page :is(.billing .bill-tabs a[aria-current],.bill-tag,.bill-grants span,.bill-off,.team-access .badge,.report-head span,.eq-detail,.eq-datasheet-help,.team-roles b,.op-health code){
+    color:var(--ui-accent);background:var(--ui-tint);border-color:var(--ui-line)
+  }
+  :root[data-appearance=dark] .sc-page :is(a.bill-primary,.page-heading a.new-draft,.report-types a[aria-current],.op-form button[type=submit]){
+    color:var(--ui-bg);background:var(--ui-accent);border-color:transparent
+  }
+  :root[data-appearance=dark] .sc-page button.favorite{color:var(--ui-amber);background:var(--ui-second)}
+  :root[data-appearance=dark] .sc-page .eq-datasheet-help small{color:var(--ui-ink)}
+  :root[data-appearance] .sc-page .pin-grid>a{color:white;background:#086a53}
+  :root[data-appearance=dark] .sc-shell .sc-page .projects .directory-actions .favorite:not([aria-pressed=true]){color:var(--ui-sub)}
+}

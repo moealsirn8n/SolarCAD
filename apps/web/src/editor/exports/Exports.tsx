@@ -3,6 +3,9 @@ import {scopedFetch} from '../../session';
 import {type Format,type Options,type Section,extensions,formats,layouts,sections} from '../../../../api/src/exports/options';
 import type {Presentation} from '../../../../api/src/drawings/presentation';
 import {RoofPreview} from '../revisions/Presentation';
+import {cabinets} from '../../../../api/src/drawings/plan-geometry';
+import {VoltageInputs} from './VoltageInputs';
+import type {Drawing} from '../model';
 import './exports.css';
 
 const PdfPages=lazy(()=>import('./PdfPages'));
@@ -13,7 +16,7 @@ type Job={id:string;name:string;version:number;created:string;expires:string;sta
   message:string;bytes:number;sha:string;manifest:Options&{status:string;layoutHash:string}};
 type Listing={items:Job[];organization:string;color:string};
 type ImportResult={problems:string[];name:string;panels:number;strings:number;dimensions:number;regions:number;attachments:number;id?:string};
-type Props={id:string;version:number;dirty:boolean;write:boolean;saving:boolean;save:()=>void;current:string;requested?:number};
+type Props={design:Drawing;change:(next:Drawing)=>boolean;id:string;version:number;dirty:boolean;write:boolean;saving:boolean;save:()=>void;current:string;requested?:number};
 const keys=<T extends object>(o:T)=>Object.keys(o) as (keyof T)[];
 const running=(j:Job)=>j.state==='queued'||j.state==='running';
 const date=(s:string)=>new Date(s).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
@@ -39,11 +42,11 @@ function download(blob:Blob,name:string){
   a.href=URL.createObjectURL(blob);a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-export function Exports({id,version,dirty,write,saving,save,current,requested}:Props){
+export function Exports({design,change,id,version,dirty,write,saving,save,current,requested}:Props){
   const [v,select]=useState(requested||version),[format,choose]=useState<Format>('pdf');
   const base='/api/v1/drawings/'+id,path=base+'/exports';
   const [revs,setRevs]=useState<Revision[]>([]),[studies,setStudies]=useState<Study[]>([]);
-  const [listing,set]=useState<Listing>(),[view,show]=useState<Presentation>();
+  const [listing,set]=useState<Listing>(),[view,show]=useState<Presentation & {cabinets:ReturnType<typeof cabinets>}>();
   const [error,fail]=useState(''),[busy,wait]=useState(false),[preview,display]=useState<{url:string;job:Job}>();
   const [tab,open]=useState<'create'|'import'>('create');
   const [archive,load]=useState<unknown>(),[result,inspect]=useState<ImportResult>(),[newName,rename]=useState('');
@@ -80,7 +83,7 @@ export function Exports({id,version,dirty,write,saving,save,current,requested}:P
     if(!v)return;
     let live=true;
     show(undefined);
-    request<{presentation:Presentation}>(base+'/revisions/'+v).then(r=>{if(live)show(r.presentation);}).catch(stop);
+    request<{presentation:Presentation;drawing:Drawing}>(base+'/revisions/'+v).then(r=>{if(live)show({...r.presentation,cabinets:cabinets(r.drawing)});}).catch(stop);
     return ()=>{live=false;};
   },[id,v]);
   useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview.url);},[preview]);
@@ -148,6 +151,8 @@ export function Exports({id,version,dirty,write,saving,save,current,requested}:P
         <label>Source revision<select value={v} onChange={e=>{
           select(+e.target.value);options({study:undefined});check(checked.filter(s=>!['energy','shade'].includes(s)));display(undefined);
         }}>{revs.map(r=><option key={r.version} value={r.version}>v{r.version} · {r.label||r.name} · {r.status}</option>)}</select></label>
+        {v===version&&design.strings.length>0&&<VoltageInputs key={v} design={design} change={change} dirty={dirty} editable={write&&!saving}/>}
+        {v!==version&&!!v&&<small>To change voltage inputs, select the latest drawing version.</small>}
         <label>Report type<select value={format} onChange={e=>{
           choose(e.target.value as Format);display(undefined);fail('');
           if(e.target.value==='dxf'&&drawing==='sld')pick('physical');
@@ -205,7 +210,7 @@ export function Exports({id,version,dirty,write,saving,save,current,requested}:P
           view&&<><header><strong>Source plan · v{v}</strong><span>{revision?.status}</span></header>
             <article><div><small>{listing?.organization}　/　SOLAR PV</small><h2>{view.name}</h2></div>
               {settings.logo&&paper&&<img src={settings.logo} alt="Selected logo"/>}
-              <RoofPreview view={view}/><strong>{view.dc.toFixed(2)} kWp　 /　 {view.modules} modules　 /　 {view.strings} strings</strong>
+              <RoofPreview view={view} cabinets={view.cabinets}/><strong>{view.dc.toFixed(2)} kWp　 /　 {view.modules} modules　 /　 {view.strings} strings</strong>
             </article><p>Generate a file and choose Preview to inspect the finished pages.</p></>}
       </div>
       <aside ref={focused}><header><h3>Export history</h3><button onClick={()=>void action(reload)}>Refresh</button></header>

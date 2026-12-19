@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
+import {dwgBindings} from './dwgBindings';
 import react from '@vitejs/plugin-react';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -7,7 +8,8 @@ export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, root, ''), ...process.env };
   return {
     build:{rollupOptions:{input:{main:root+'apps/web/index.html',admin:root+'apps/web/admin/index.html'}}},
-    plugins: [react(), {
+    worker:{plugins:()=>[dwgBindings()]},
+    plugins: [dwgBindings(),react(), {
       name: 'solarcad-admin-entry',
       configureServer(server) {
         // Match nginx's /admin entry instead of the designer SPA fallback.

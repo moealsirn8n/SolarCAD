@@ -1,0 +1,225 @@
+@media screen{
+  :root .editor.workbench{
+    --line:var(--ui-line);--ink:var(--ui-ink);--sub:var(--ui-sub);--blue:var(--ui-blue);
+    font:13px/1.42 var(--ui-font);font-variant-numeric:tabular-nums;
+    background:var(--ui-bg);color:var(--ui-ink)
+  }
+  :root .workbench :is(button,select,input,textarea){font-family:var(--ui-font)}
+  :root .editor.workbench.studio-compact .design-mast{
+    height:64px;min-height:64px;gap:12px;padding-inline:3%;background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root .workbench.studio-compact .design-mast .design-identity{flex:1;min-width:0;color:var(--ui-ink)}
+  :root .workbench.studio-compact .design-mast .design-identity :is(a,h1){color:var(--ui-ink)}
+  :root .workbench.studio-compact .design-mast .design-buttons{margin-left:auto}
+  :root .editor.workbench.studio-compact .design-buttons :is(a,button){
+    background:none;color:var(--ui-ink);border:1px solid transparent;min-height:36px;display:flex;align-items:center;gap:6px
+  }
+  :root .editor.workbench.studio-compact .design-buttons button[aria-label="Save drawing"]{background:var(--ui-tint);color:var(--ui-accent)}
+  :root .editor.workbench.studio-compact .design-buttons button:hover:enabled{background:var(--ui-second)}
+  :root .editor.workbench .design-buttons button.sc-theme{order:4;font-weight:600;padding-inline:8px}
+  :root .workbench:not(.studio-compact) .design-buttons button.sc-theme{background:transparent;color:inherit;padding:2px;min-height:25px}
+  :root .workbench:not(.studio-compact) .sc-theme span{display:none}
+  :root .editor.workbench .studio-toolbar{background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line);min-height:56px;align-items:center;overflow-x:auto;overflow-y:hidden}
+  :root .editor.workbench .studio-toolbar>div{border-color:var(--ui-line);--icon:var(--ui-sub)}
+  :root .editor.workbench .studio-toolbar button{
+    border-radius:7px;align-items:center;justify-content:center;flex-direction:row;min-height:38px;height:38px;
+    background:none;color:var(--ui-ink);border:0;gap:6px;font-size:13px;padding:6px 9px;font-weight:600;white-space:nowrap
+  }
+  :root .editor.workbench .studio-toolbar button:hover:enabled{background:var(--ui-second)}
+  :root .editor.workbench .studio-toolbar button[aria-pressed=true]{background:var(--ui-tint);color:var(--ui-accent)}
+  :root .editor.workbench .studio-toolbar button svg{color:currentColor;width:18px;height:18px}
+  :root .editor.workbench .studio-toolbar .cad-toggles{flex:none;padding:0 8px;gap:3px}
+  :root .editor.workbench.in-plan :is(.ed-body,.ed-center,.planboard,.planboard .plan){background:var(--ui-canvas)}
+  :root .editor.workbench.in-plan .plan #grid path{stroke:var(--ui-grid)}
+  :root .editor.workbench.in-plan .plan #major path{stroke:var(--ui-grid);stroke-width:1.6}
+  :root .editor.workbench.in-plan .plan :is(polygon,rect)[fill="#1c303d"]{fill:var(--ui-surface)}
+  :root .editor.workbench .rail-resize{background:var(--ui-line);width:4px;touch-action:none}
+  :root .editor.workbench .rail-resize:hover{background:var(--ui-bar)}
+  :root .editor.workbench.in-plan .ed-side{background:var(--ui-surface);color:var(--ui-ink);scrollbar-color:var(--ui-line) transparent}
+  :root .editor.workbench.in-plan .ed-side :is(.dark-panel,.objects,.studio-inputs,.studio-roof,.studio-tool-info,.layer-list,.studio-total,.selection-box,.explorer-tools,.project-equipment,details,.summary-grid,h2,h3,summary){
+    border-color:var(--ui-line);background:var(--ui-surface);color:var(--ui-ink)
+  }
+  :root .editor.workbench.in-plan .ed-side h2{font-size:14px;text-transform:none;font-weight:650;min-height:48px;letter-spacing:normal}
+  :root .editor.workbench.in-plan .ed-side :is(.objects button.tree-row,.objects summary,.layer-list button){color:var(--ui-ink);min-height:33px;font:500 13px/1.4 var(--ui-font)}
+  :root .editor.workbench.in-plan .ed-side .objects button.tree-row.chosen{color:var(--ui-accent);background:var(--ui-tint)}
+  :root .editor.workbench.in-plan .ed-side :is(input,select,textarea){border-radius:6px;background:var(--ui-second);color:var(--ui-ink);border-color:var(--ui-line);accent-color:var(--ui-accent)}
+  :root .editor.workbench.in-plan .ed-side :is(label,small,.studio-total span){color:var(--ui-sub)}
+  :root .editor.workbench .ed-side button{border-radius:6px}
+  :root .editor.workbench.studio-compact .design-identity small:last-child{flex:none;white-space:nowrap;color:var(--ui-sub)}
+  :root .editor.workbench :is(.ed-status,.ed-center .hint,.studio-views,.selection-actions){
+    background:var(--ui-surface);color:var(--ui-sub);border-color:var(--ui-line)
+  }
+  :root .editor.workbench .ed-status :is(button,span,b,output){color:var(--ui-sub);border-color:var(--ui-line)}
+  :root .editor.workbench :is(.ed-status,.studio-views,.selection-actions) button{background:none;color:var(--ui-ink);border-color:var(--ui-line)}
+  :root .editor.workbench :is(.ed-status,.studio-views,.selection-actions) button:is(:hover,[aria-pressed=true]){
+    background:var(--ui-tint);color:var(--ui-accent)
+  }
+  :root .editor.workbench .ed-alert{background:var(--ui-alert);color:var(--ui-danger);padding:8px 14px;max-height:16vh;overflow:auto;overflow-wrap:anywhere;border-left:3px solid currentColor}
+  :root .editor.workbench .ed-alert .cad-dismiss{float:right;margin-left:auto;color:inherit;background:none;border:none;font-size:17px}
+  :root .editor.workbench :is(.cad-quick,.cad-context){
+    background:var(--ui-surface);border:1px solid var(--ui-line);color:var(--ui-ink);border-radius:9px;
+    padding:4px;gap:2px;box-shadow:var(--ui-shadow);white-space:nowrap
+  }
+  .cad-quick{position:absolute;display:flex;align-items:center;max-width:calc(100% - 12px);z-index:3}
+  .cad-quick[hidden],.planboard:has(>svg.plan:active) .cad-quick{visibility:hidden}
+  .cad-quick strong{padding:0 9px;border-right:1px solid var(--ui-line);max-width:155px;text-overflow:ellipsis;overflow:hidden}
+  :root .editor.workbench .cad-context{width:max-content;max-width:min(290px,95vw);max-height:calc(100dvh - 12px);overflow:auto;z-index:70}
+  :root .editor.workbench :is(.cad-quick,.cad-context,.cad-panel-size) button{
+    display:inline-flex;justify-content:flex-start;align-items:center;gap:6px;background:transparent;
+    color:var(--ui-ink);font:600 13px var(--ui-font);min-height:34px;padding:6px 10px;margin:0;border:none;border-radius:6px;overflow-wrap:anywhere
+  }
+  :root .editor.workbench .cad-context button{white-space:normal}
+  :root .editor.workbench :is(.cad-quick,.cad-context,.cad-panel-size) button:is(:hover,:focus-visible){background:var(--ui-tint);color:var(--ui-accent)}
+  .cad-panel-size{display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:8px;border-top:1px solid var(--ui-line)}
+  .cad-panel-size span{color:var(--ui-sub);flex:1 0 100%;font-size:12px}
+  :root .editor.workbench .cad-panel-size button{flex:1;justify-content:center;background:var(--ui-second)}
+  :root .editor.workbench :is(.cad-quick,.cad-context,.cad-toggles) button:focus-visible{outline:2px solid var(--ui-blue)}
+}
+@media screen and (max-width:1320px){
+  :root .editor.workbench.studio-compact .design-mast{padding-inline:12px;gap:7px;height:54px;min-height:54px}
+  :root .editor.workbench.studio-compact .design-mast .sc-product-nav .sc-wordmark{margin-right:7px}
+  :root .editor.workbench.studio-compact .design-mast .design-buttons{gap:1px}
+  :root .editor.workbench .studio-toolbar>div{gap:1px;padding:0 4px}
+  :root .editor.workbench .studio-toolbar button{font-size:12px;padding-inline:6px}
+}
+@media screen and (max-width:1289px){
+  :root .editor.workbench .studio-toolbar .cad-toggles span,.workbench .sc-product-nav>a:not(.sc-wordmark) span,.workbench .sc-product-nav>span span{display:none}
+  :root .editor.workbench .studio-toolbar .cad-toggles button{min-width:35px}
+}
+@media screen and (max-width:1080px){
+  :root .editor.workbench.studio-compact .design-buttons .use-design{max-width:119px;white-space:normal;line-height:1.12}
+  :root .editor.workbench.studio-compact .design-mast .sc-product-nav .sc-wordmark b{display:none}
+}
+@media screen and (max-width:960px){
+  :root .editor.workbench.in-plan:has(.planboard){display:flex;flex-direction:column;min-height:0;height:100dvh;overflow:hidden}
+  :root .editor.workbench.in-plan:has(.planboard) .ed-body{position:relative;display:flex;flex-wrap:nowrap;flex:1;min-height:0;overflow:hidden}
+  :root .editor.workbench.in-plan .ed-body:has(.planboard) .ed-center{min-width:0;flex:1;min-height:0;height:100%;overflow:hidden}
+  :root .editor.workbench.in-plan .ed-center .planboard{min-height:80px;flex:1}
+  :root .editor.workbench.in-plan .ed-body:has(.planboard) .ed-side{position:absolute;inset:0 auto 0 0;z-index:12;min-width:0;width:min(85vw,var(--left));max-width:90vw;max-height:100%;height:100%;box-shadow:var(--ui-shadow);overflow-y:auto}
+  :root .editor.workbench.in-plan .ed-body:has(.planboard) .ed-side.props{left:auto;right:0;width:min(85vw,var(--right))}
+  .workbench .ed-body:has(.planboard) .rail-resize{display:none}
+  :root .editor.workbench .studio-toolbar button{font-size:11px;min-width:36px;padding-inline:5px}
+  :root .editor.workbench .studio-toolbar>div{gap:0;padding:0 3px}
+  :root .editor.workbench .studio-toolbar{padding-inline:3px}
+}
+@media screen and (max-width:699px){
+  :root .editor.workbench.studio-compact .design-identity small:last-child{display:none}
+  :root .editor.workbench .studio-toolbar button{flex-direction:column;font-size:10px;gap:2px;padding:2px 4px;min-width:36px}
+  :root .editor.workbench .studio-toolbar .cad-toggles{padding:0;gap:0}
+  :root .editor.workbench.studio-compact .design-mast{padding-inline:4px;gap:2px}
+  :root .editor.workbench.studio-compact .design-mast .sc-product-nav .sc-wordmark{display:none}
+  :root .editor.workbench.studio-compact .design-mast .sc-product-nav>:is(a,span){padding:7px 5px}
+  :root .editor.workbench.studio-compact .design-mast .design-buttons button{padding-inline:5px}
+  :root .editor.workbench .studio-toolbar>div{flex:none;gap:0;justify-content:flex-start}
+}
+@media screen and (pointer:coarse){
+  :root .editor.workbench :is(.cad-quick,.cad-context,.studio-toolbar,.studio-views) button{min-height:42px;min-width:40px}
+  :root .editor.workbench .ed-side :is(button,select,input:not([type=checkbox])){min-height:38px}
+}
+@media print{.cad-quick,.cad-context,.cad-panel-size,.sc-theme,.sc-product-nav{display:none!important}}
+
+@media screen and (min-width:961px) and (max-width:1800px){
+  :root .editor.workbench .studio-toolbar>div{gap:1px;padding-inline:4px}
+  :root .editor.workbench .studio-toolbar button{font-size:12px;padding-inline:5px}
+}
+@media screen and (max-width:960px){
+  :root .editor.workbench.in-plan .ed-body:has(.planboard) .ed-side>.dark-panel:first-child>h2{position:sticky;top:0;z-index:5}
+  :root .editor.workbench.in-plan .ed-side>.dark-panel:first-child>h2 button{min-height:36px;min-width:36px}
+}
+@media screen{
+  :root .editor.workbench.in-plan :is(.camera,.camera button,.camera span){background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)}
+  :root .editor.workbench.in-plan .studio-compass text{fill:var(--ui-sub)}
+  :root .editor.workbench.in-plan .ed-side :is(.pe-heading,.pe-slot,.pe-model,.studio-title,.studio-fact,.studio-tool-info,.assembly-controls,.assembly-lock,.assembly-caption,.batch-tilt,.structure-form,.feature-panel,.array-fit,.roof-settings,.studio-inputs,.frame-spacing,.row-tilt,.panel-offset,.studio-shortcuts,.tree-frames){
+    color:var(--ui-ink);background:var(--ui-surface);border-color:var(--ui-line)
+  }
+  :root .editor.workbench.in-plan .ed-side :is(.assembly-controls,.pe-slot){background:var(--ui-second)}
+  :root .editor.workbench.in-plan .ed-side :is(.studio-tool-info,.project-equipment,.studio-inputs,.assembly-controls,.feature-panel,.batch-tilt,.studio-fact,.summary-grid,.structure-form) :is(span,strong,b,p,div,small,i,em,label,summary){
+    color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root .editor.workbench.in-plan .ed-side :is(.studio-tool-info,.project-equipment,.assembly-controls,.feature-panel,.studio-inputs,.batch-tilt) :is(p,small,em,label){color:var(--ui-sub)}
+  :root .editor.workbench.in-plan .ed-side :is(.pe-slot,.studio-title,.objects,h2,.layer-list) svg{color:var(--ui-sub)}
+  :root .editor.workbench.in-plan .ed-side :is(.pe-slot:hover,.pe-slot:hover span,.assembly-caption b,.assembly-caption strong){color:var(--ui-accent)}
+  :root .editor.workbench.in-plan .ed-side :is(.assembly-controls,.batch-tilt,.feature-panel,.studio-tool-info,.structure-form,.studio-inputs,.roof-settings,.studio-roof,.coords) button,
+  :root .editor.workbench.in-plan .ed-side button.studio-action{
+    background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root .editor.workbench.in-plan .ed-side :is(.assembly-controls,.batch-tilt,.feature-panel,.studio-tool-info,.studio-inputs,.structure-form,.roof-settings,.coords) button:is(:hover:enabled,[aria-pressed=true]),
+  :root .editor.workbench.in-plan .ed-side button.studio-action:hover:enabled{background:var(--ui-tint);border-color:var(--ui-accent);color:var(--ui-accent)}
+  :root .editor.workbench.in-plan .ed-side :is(button.apply,button.primary,.assembly-controls button[aria-pressed=true],.batch-tilt button[aria-pressed=true]){
+    background:var(--ui-accent);color:var(--ui-surface);border-color:var(--ui-accent)
+  }
+  :root .editor.workbench.in-plan .ed-side .studio-tool-info kbd{background:var(--ui-second);color:var(--ui-ink);border-color:var(--ui-line)}
+  :root[data-appearance=light] .editor.workbench .plan image[aria-label="Calibrated roof plan"]{filter:none!important;mix-blend-mode:multiply!important}
+  :root[data-appearance=light] .editor.workbench .plan [stroke="#d1e4ea"]{stroke:#526d84}
+  :root[data-appearance=light] .editor.workbench .plan [data-object]>text[fill="#ffbf67"]{fill:#9b4b04}
+  :root[data-appearance=light] .editor.workbench .plan [data-object]>text[fill="#56c9b7"]{fill:var(--ui-accent)}
+  :root[data-appearance=light] .editor.workbench .ed-side :is(h2 button,.tree-row,.layer-list button,.tree-scroll button,.objects button,.module-pages button,.position-lock,.studio-action,.panel-set-buttons button,.tilt-row-choice){color:var(--ui-ink);background:var(--ui-surface);border-color:var(--ui-line)}
+  :root[data-appearance=light] .editor.workbench .ed-side :is(.tree-row.chosen,button[aria-pressed=true],.objects button:hover){color:var(--ui-accent);background:var(--ui-tint)}
+  :root[data-appearance=light] .editor.workbench .ed-side :is(.tree-row span,.tree-row small,.tree-row b,.pe-slot div,.pe-slot span,.pe-slot b,.pe-slot strong,.layer-list button span,.studio-roof span){color:inherit}
+  :root[data-appearance=light] .editor.workbench .ed-side .pe-slot>span:first-child{background:var(--ui-tint)}
+  :root[data-appearance=light] .editor.workbench :is(.sld-work,.study.spatial) :is(aside,.cad-strip,.sun-bar,.sun-clock,.sun-pair,.mount-inspect,.mount-height,.site-cables,h2,h3,summary,details){
+    background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root[data-appearance=light] .editor.workbench :is(.sld-work,.study.spatial) :is(aside,.cad-strip,.sun-bar,.sun-clock) :is(button,input,select,textarea){
+    background:var(--ui-second);color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root[data-appearance=light] .editor.workbench :is(.sld-work,.study.spatial) :is(aside,.cad-strip,.sun-bar,.sun-clock) :is(button:hover:enabled,button[aria-pressed=true],button.apply){
+    background:var(--ui-tint);color:var(--ui-accent);border-color:var(--ui-accent)
+  }
+  :root[data-appearance=light] .editor.workbench :is(.sld-work,.study.spatial) :is(aside,.sun-clock) :is(label,p,small,span,b,strong,output){color:var(--ui-ink)}
+}
+
+@media screen{
+  .cad-receipt{position:fixed;right:16px;bottom:54px;z-index:42;pointer-events:none;
+    background:var(--ui-tint);color:var(--ui-accent);border:1px solid var(--ui-accent);border-radius:8px;
+    padding:10px 16px;box-shadow:var(--ui-shadow);font-weight:600}
+  .mount-selection{padding:12px 14px;border-bottom:1px solid var(--ui-line);margin-bottom:10px}
+  .mount-selection small{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:650}
+  .mount-selection strong{display:block;margin:6px 0 12px;font-size:16px;overflow-wrap:anywhere}
+  .mount-selection>div{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:7px 0}
+  :root .editor.workbench .ed-side :is(.mount-selection,.mount-selection b){color:var(--ui-ink)}
+  :root .editor.workbench.in-plan .ed-side :is(.pe-model,.assembly-caption,.assembly-lock){background:transparent}
+  :root .editor.workbench .ed-side .assembly-angle input{min-height:34px}
+  :root .editor.workbench .ed-side .assembly-angle button{min-height:33px}
+  :root .editor.workbench .ed-side .assembly-angle button[aria-pressed=true]{background:var(--ui-tint);color:var(--ui-accent)}
+  :root[data-appearance=light] .editor.workbench{color-scheme:light}
+  :root[data-appearance=light] .editor.workbench :is(.design-mast,.rb-tabs,.rb-track,.rb-block,.rb-group,.rb-group>div,.studio-controls,.modes,.mode-summary,.design-stats,.top-hud,.ucs,.studio-strip,.file-strip){
+    background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root[data-appearance=light] .editor.workbench :is(.design-mast,.rb-tabs,.rb-track,.modes,.studio-strip,.file-strip) :is(button,a,label,select,input,span,h1,small,em,strong,div){
+    background-color:transparent;color:var(--ui-ink);border-color:var(--ui-line)
+  }
+  :root[data-appearance=light] .editor.workbench :is(.design-mast,.rb-tabs,.rb-track,.modes,.studio-strip,.file-strip) :is(button,a):is(:hover,[aria-pressed=true],[aria-selected=true],.active){
+    background:var(--ui-tint);color:var(--ui-accent)
+  }
+  :root[data-appearance=light] .editor.workbench :is(.rb-track,.rb-tabs,.design-buttons) svg{color:var(--ui-blue)}
+  :root[data-appearance=light] .editor.workbench :is(.rb-track,.design-buttons) svg [stroke^="#"]{stroke:var(--ui-blue)}
+  :root[data-appearance=light] .editor.workbench :is(.ed-side,.sun-bar,.sun-clock,.study.spatial aside,.design-mast,.rb-track) :is(input,select,textarea){color-scheme:light}
+  :root[data-appearance=light] .editor.workbench :is(.ed-side,.sun-bar,.sun-clock,.study.spatial aside,.design-mast,.rb-track) :is(input,textarea)::placeholder{color:var(--ui-sub)}
+  :root[data-appearance=light] .editor.workbench .study.spatial aside :is(section,.frame-height,.assembly-controls,.assembly-lock,.assembly-caption,.feature-panel,.batch-tilt,.site-cables,.sun-check,.row-tilt,.assembly-angle,.panel-set-buttons,.tilt-rows,summary){
+    color:var(--ui-ink);background:var(--ui-surface);border-color:var(--ui-line)
+  }
+  :root[data-appearance=light] .editor.workbench .ed-side .layer-list button[aria-pressed=true]{background:transparent;color:var(--ui-ink)}
+  :root[data-appearance=light] .editor.workbench .ed-side .layer-list button:hover{background:var(--ui-tint)}
+  :root[data-appearance=light] .editor.workbench .ed-side :is(.selection-box,.summary-grid,.frame-spacing,.gap-field,.coords,.studio-actions,.tree-frames,.assembly-controls) :is(label,small,span,strong,b,p){color:var(--ui-ink)}
+}
+
+@media screen{
+  :root[data-appearance=light] .editor.workbench :is(.ed-side,.study.spatial aside) :is(.array-card,.site-item,.drawing-doc,.cad-labels,.mount-height,.tilt-selected,.frame-height,.panel-group-picker,.mount-inspect,.site-cables,.wire-sequence,.rating-settings,.inv-load,.inv-bank,.string-readout,.cable-moves,.studio-actions,.electrical-settings,.wire-bar,.coords,.roof-settings,.panel-offset,.studio-inputs,.array-review){
+    color:var(--ui-ink);background:var(--ui-surface);border-color:var(--ui-line)
+  }
+  :root[data-appearance=light] .editor.workbench :is(.ed-side,.study.spatial aside) :is(label,p,small,dt,dd,summary,b,code,.site-item span,.mount-height span,.studio-meter span),
+  :root[data-appearance=light] .editor.workbench :is(.hint,.top-hud) :is(b,small,svg){color:var(--ui-ink)}
+  :root[data-appearance=light] .editor.workbench .study.spatial aside code{background:var(--ui-second)}
+  :root[data-appearance=light] .editor.workbench :is(.ucs i,.ucs b,.planboard .cad-north,.top-hud){color:var(--ui-blue)}
+  :root[data-appearance=light] .editor.workbench .design-mast .sc-product-nav>[aria-current]{background:var(--ui-tint);color:var(--ui-accent)}
+  :root[data-appearance=light] .editor.workbench .study.spatial aside h3{border-color:var(--ui-line)}
+  :root .editor.workbench.in-plan .ed-side .mount-selection+.assembly-controls .assembly-caption{display:none}
+  :root .editor.workbench .study.spatial{grid-template-columns:minmax(0,1fr) clamp(255px,var(--right),40vw)}
+  :root .editor.workbench .study.spatial[data-folded=true]{grid-template-columns:minmax(0,1fr)}
+  :root .editor.workbench .study.spatial[data-folded=true] aside{display:none}
+  :root[data-appearance=light] .editor.workbench .study.spatial aside .mount-height span{background:var(--ui-second)}
+  .sheet-paper,.sun-stage{position:relative}
+  .sheet-paper:has(svg:active) .cad-quick,.sun-stage:has(canvas:active) .cad-quick{visibility:hidden}
+  .sun-stage .cad-quick{cursor:default}
+}

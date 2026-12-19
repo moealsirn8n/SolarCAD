@@ -1,0 +1,18 @@
+.editor.workbench.in-plan .ed-side>.cab-panel{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:9px;
+  background:var(--ui-surface);border-bottom:1px solid var(--ui-line);color:var(--ui-ink);
+  padding:14px;margin:0;max-width:none;font-size:12.5px
+}
+.editor.workbench .ed-side .cab-panel :is(fieldset,form,label,.cab-route){
+  display:grid;gap:7px;margin:0;min-width:0;padding:0;border:none
+}
+.editor.workbench .ed-side .cab-panel :is(button,select,input){
+  padding:5px 7px;white-space:normal;min-width:0;min-height:30px;max-width:100%;margin:0;line-height:1.25
+}
+.cab-panel .cab-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:6px}
+.cab-panel .cab-link{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.cab-panel :is(.cab-link,.cab-route,small){color:var(--ui-sub);overflow-wrap:anywhere;font-size:12px}
+.cab-panel .cab-route{background:var(--ui-second);padding:8px;border-radius:6px}
+.editor.workbench .ed-side .cab-panel .cab-primary{background:var(--ui-tint);color:var(--ui-accent);border-color:var(--ui-accent)}
+.cab-panel [role=alert]{color:#da7a33}
+.cab-panel fieldset>strong{margin-top:8px;border-top:1px solid var(--ui-line);padding-top:10px}

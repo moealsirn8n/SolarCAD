@@ -12,7 +12,7 @@ export type Announcement={updated:string;id:string;title:string;body:string;visi
 export type Model={media?:Media;id:string;data:Equipment;version:number;retired:boolean};
 export type Editor={kind:'plan';data?:Plan}|{kind:'subscription';data:Organization}|{kind:'equipment';data?:Model}|{kind:'message';data?:Announcement};
 
-export function Edit({editor,close,submit,busy,error,plans,features}:{editor:Editor;close:()=>void;submit:(data:unknown)=>void;busy:boolean;error:string;plans:Plan[];features:Feature[]}){
+export function Edit({records,editor,close,submit,busy,error,plans,features}:{records:Model[];editor:Editor;close:()=>void;submit:(data:unknown)=>void;busy:boolean;error:string;plans:Plan[];features:Feature[]}){
   const files=useMediaDraft();
   const [kind,select]=useState<Equipment['kind']>(editor.kind==='equipment'&&editor.data?editor.data.data.kind:'module');
   const plan=editor.kind==='plan'?editor.data:undefined;
@@ -60,7 +60,7 @@ export function Edit({editor,close,submit,busy,error,plans,features}:{editor:Edi
         <label className="op-check"><input type="checkbox" name="visible" defaultChecked={message?.visible}/>Publish to all customer workspaces</label>
       </>}
       {editor.kind==='equipment'&&<>
-        <fieldset disabled={busy} className="eq-body"><EquipmentFields shared model={model} kind={kind} change={select} files={files}/></fieldset>
+        <fieldset disabled={busy} className="eq-body"><EquipmentFields records={records} shared model={model} kind={kind} change={select} files={files}/></fieldset>
         <small>Revision {(model?.version??0)+1} will be shared with all organizations. Earlier drawings keep their specifications and files.</small>
       </>}
       {error&&<p role="alert">{error}</p>}

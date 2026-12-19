@@ -5,7 +5,7 @@ import type {Tool} from '../cad/Plan';
 import {StudioIcon,type StudioSymbol} from './StudioIcon';
 
 type Command={icon:StudioSymbol;label:string;run:()=>void;name?:string;key?:string;active?:boolean;disabled?:boolean};
-type Props={
+type Props={precision:()=>void;precisionOpen:boolean;panels:React.ReactNode;
   electrical:boolean; placing:boolean; selection:number;
   tool:Tool; choose:(t:Tool)=>void; grid:(fill:boolean)=>void; tilt?:()=>void;rotate:()=>void; flip:()=>void;
   fast:()=>void; inverter:()=>void; editCable:()=>void; fit:()=>void; undo?:()=>void; redo?:()=>void;
@@ -15,6 +15,7 @@ export function StudioToolbar(p:Props){
   const groups:Command[][]=[
     [{icon:'select',label:'Select',key:'V',active:p.tool==='Select'&&!p.connecting,run:()=>p.choose('Select')},
      {icon:'brush',label:'Brush',name:'Brush select',key:'P',active:p.tool==='Brush select',run:()=>p.choose('Brush select')},
+     {icon:'dimension',label:'Precision',active:p.precisionOpen,disabled:p.readOnly,run:p.precision},
      {icon:'pan',label:'Pan',key:'H',active:p.tool==='Pan',run:()=>p.choose('Pan')}],
     [{icon:'array',label:'Panel array',key:'A',active:p.tool==='Place grid',disabled:p.readOnly,run:()=>p.grid(false)},
      {icon:'area',label:'Fill area',active:p.tool==='Fill area',disabled:p.readOnly,run:()=>p.grid(true)},
@@ -34,22 +35,29 @@ export function StudioToolbar(p:Props){
   const more=useRef<HTMLDialogElement>(null);
   const current:StudioSymbol[]=p.placing?['rotate','flip']:p.electrical?['string','connect','cable']:
     p.selection?['rotate','tilt','flip']:['array','area'];
-  const priority:StudioSymbol[]=['select','pan',...current,'undo','fit','brush','array','area','string','connect','cable','tilt','redo','rotate','flip','wall','obstacle'];
+  const priority:StudioSymbol[]=['select','pan',...current,'dimension','undo','fit','brush','array','area','string','connect','cable','tilt','redo','rotate','flip','wall','obstacle'];
   const order=[...new Set(priority)];
+  // Keep both directions of a pending history edit within reach.
+  if(p.redo){
+    order.splice(order.indexOf('redo'),1);
+    order.splice(order.indexOf('undo')+1,0,'redo');
+  }
   // Keep the active command visible as the available space changes.
   const active=groups.flat().find(c=>c.active);
   if(active)order.unshift(...order.splice(order.indexOf(active.icon),1));
-  const count=width<960?Math.max(2,Math.floor((width-160)/73)):order.length;
-  const visible=(c:Command)=>{
-    if(order.indexOf(c.icon)>=count)return false;
+  const count=width>=1560?order.length:Math.max(2,Math.floor((width-(width>=1290?405:width>=700?270:165))/(width>=1290?79:73)));
+  // Only commands applicable to this mode consume a slot on the ribbon.
+  const applicable=(c:Command)=>{
     if(c.active)return true;
     if(p.placing)return ['select','pan','rotate','flip','fit','undo','redo'].includes(c.icon);
-    if(p.electrical&&['wall','obstacle','area','array','flip','rotate','tilt'].includes(c.icon))return false;
+    if(p.electrical&&['dimension','wall','obstacle','area','array','flip','rotate','tilt'].includes(c.icon))return false;
     if(c.icon==='cable'&&!p.hasStrings)return false;
     if(c.icon==='tilt'&&!p.tilt)return false;
     if(['flip','rotate'].includes(c.icon)&&!p.selection)return false;
     return true;
   };
+  const primary=new Set(groups.flat().filter(applicable).sort((a,b)=>order.indexOf(a.icon)-order.indexOf(b.icon)).slice(0,count));
+  const visible=(c:Command)=>primary.has(c);
   const labels=['Selection','Panel layout','Electrical','Site','View and history'];
   function actions(extra:boolean){
     return groups.map((group,i)=>{
@@ -79,6 +87,7 @@ export function StudioToolbar(p:Props){
   const hidden=groups.flat().some(c=>!visible(c));
   return <>
     <nav className="studio-toolbar" aria-label="CAD tools" onKeyDown={navigate}>
+      {p.panels}
       {actions(false)}
       {hidden&&<button type="button" aria-haspopup="dialog" className="overflow-toggle" onClick={()=>more.current?.showModal()}>
         <StudioIcon name="down"/>More</button>}

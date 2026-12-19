@@ -8,6 +8,10 @@
 .sld-work textarea {display:block;width:100%;margin-top:4px;min-height:75px;resize:vertical}
 .sld-work .props .tree-row {padding:5px;margin:1px 0}
 .sld-work .ed-side small {display:block;color:#49655c;line-height:1.5}
+@media screen and (min-width:851px){
+  .studio:not(.in-plan) .sld-work .ed-body{align-items:stretch;min-height:420px;height:calc(100dvh - 200px)}
+  .sld-work .ed-side{max-height:100%}
+}
 .sld-viewport {flex:1;min-width:0;overflow:auto;padding:16px;background:#dce5e1}
 .sheet-paper {background:white;box-shadow:0 3px 12px #23463822;margin:auto}
 .sheet-paper svg {display:block;width:100%;touch-action:none;user-select:none}

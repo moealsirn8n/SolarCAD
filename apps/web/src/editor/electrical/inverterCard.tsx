@@ -1,5 +1,6 @@
 import {dimensions,equipmentName,type Drawing,type Device,type Circuit,type Point} from '../model';
 import {sockets,terminal,type Pole} from './wiring';
+import {combinerLead} from '../../../../api/src/drawings/plan-geometry';
 import {wireColor} from './wireColors';
 
 import {cardBounds,cardPort} from './cardGeometry';
@@ -43,6 +44,8 @@ export function cardLead(d:Drawing,s:Circuit,pole:Pole):Point[]{
   const row=inputs.findIndex(t=>t.mppt===s.mppt&&t.slot===(s.port??1));
   if(row<0)return [];
   const from=terminal(panel,pole),to=cardPort(inv,inputs.length,row,pole);
+  const boxLead=combinerLead(d,s,pole,from);
+  if(boxLead)return boxLead;
   const bends=s[pole];
   if(bends?.length)return [from,...bends,to];
   const {w,h}=dimensions(panel);

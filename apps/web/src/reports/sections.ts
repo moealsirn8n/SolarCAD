@@ -29,10 +29,14 @@ export function engineering(r:ElectricalReport,materials:boolean):Table[]{
       ['Inverter',r.equipment?.inverter?.label],['Plant AC kW',r.ac.acKw],['AC current A',r.ac.acA],
       ['Cold module °C',r.climate?.coldC],['Hot module °C',r.climate?.hotC],['Nominal storage kWh',r.summary.nominalKwh],
       ['Feeder change %',r.feeder?.percent],['Feeder loss kW',r.feeder?.lossKw]]},
-    {title:'Strings',heads:['String','Inverter','MPPT','Port','Modules','Voc V','Cold Voc V','Hot Vmp V','Imp A','Isc A'],rows:r.strings.map(({s,n,inv,voc,cold,hot,imp,isc})=>
-      [s.name,inv>=0?'INV-'+(inv+1):'Unassigned',inv>=0?s.mppt:null,inv>=0?s.port??1:null,n,voc,cold,hot,imp,isc])},
+    {title:'Strings',heads:['String','Inverter','MPPT','Port','Modules','Voc V','Cold Voc V','Hot Vmp V','Imp A','Isc A'],rows:r.strings.map(({s,n,inv,voc,cold,hot,coldReason,hotReason,imp,isc})=>
+      [s.name,inv>=0?'INV-'+(inv+1):'Unassigned',inv>=0?s.mppt:null,inv>=0?s.port??1:null,n,voc,cold??coldReason,hot??hotReason,imp,isc])},
     {title:'MPPT headroom',heads:['Inverter','MPPT','Strings','DC kWp','Voc V','Min Vmp V','Max Vmp V','Imp A','Isc A'],
       rows:r.margins.map(v=>[v.name,v.mppt,v.strings,v.kw,v.cold,v.hot,v.upper,v.imp,v.isc])},
+    ...(r.boards?.length?[{title:'AC distribution boards',heads:['Board','Used ways','Total ways','kW','Load A','Rating A','Rating V','Source'],
+      rows:r.boards.map(b=>[b.name,b.used,b.ways,b.kw,b.current,b.amps,b.volts,b.source])}]:[]),
+    ...(r.combiners?.length?[{title:'DC combiners',heads:['Box','Mode','Used inputs','Total inputs','Output Isc A','Cold Voc V','Rating A','Rating V','Source'],
+      rows:r.combiners.map(b=>[b.name,b.mode,b.used,b.inputs,b.isc,b.cold,b.maxA,b.maxV,b.source])}]:[]),
     {title:'Cable schedule',heads:['Circuit','One way m','Area mm²','Drop %','Corrected A','Source'],
       rows:r.routes.map(a=>[a.label,a.route?.length,a.applied?.area,a.applied?.percent,a.applied?.ampacity,a.route?.source])},
     {title:'Findings',heads:['Level','Finding'],rows:r.findings.map(v=>[v.level,v.text])},bom

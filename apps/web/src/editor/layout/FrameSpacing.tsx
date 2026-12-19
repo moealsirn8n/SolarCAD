@@ -2,7 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {Drawing,Structure,Point} from '../model';
 import {gapAxis,type Grip,type FramePreview} from './frameDrag';
-import {alignFrames,chosenFrames,measureGaps,mm,setGap,type Gap} from './spacing';
+import {gapLock} from '../cad/precision/dimensions';
+import {alignFrames,distributeFrames,chosenFrames,measureGaps,mm,setGap,type Gap} from './spacing';
 
 type Props={d:Drawing;selected:string[];change:(d:Drawing)=>boolean;disabled:boolean};
 export function FrameSpacing({d,selected,change,disabled}:Props){
@@ -14,6 +15,7 @@ export function FrameSpacing({d,selected,change,disabled}:Props){
   const choices=d.structures?.filter(f=>f.id!==s.id)??[];
   const target=choices.find(f=>f.id===other)??choices.find(f=>measured.some(g=>g.target===f.id))??choices[0];
   const multi=frames.length>1;
+  const lock=frames.length===2?gapLock(d,s,frames[1]):!multi&&target?gapLock(d,s,target):undefined;
   const pinned=(multi?frames.slice(1):frames).some(f=>f.positionLocked);
   function edit(work:()=>Drawing){
     try{fail('');const next=work();if(next!==d)change(next);}
@@ -25,6 +27,12 @@ export function FrameSpacing({d,selected,change,disabled}:Props){
       <small>Outer edges · roof setback {mm(d.roof.setback)} mm. Drag a dimension to move the frame or double-click for an exact gap. Alt bypasses alignment.</small>
       <label className="assembly-lock"><input type="checkbox" checked={!!s.showGaps} onChange={e=>change({...d,
         structures:d.structures?.map(f=>frames.includes(f)?{...f,showGaps:e.target.checked||undefined}:f)})}/> Keep dimensions visible</label>
+      {lock&&<button onClick={()=>edit(lock.run)}>{lock.label}</button>}
+      {frames.length>2&&<>
+        <small>Distribute keeps both outer structures fixed.</small>
+        <div className="assembly-actions">{(['x','y'] as const).map(axis=>
+          <button key={axis} onClick={()=>edit(()=>distributeFrames(d,frames,axis))}>Distribute {axis.toUpperCase()}</button>)}</div>
+      </>}
       {pinned&&<small>Unlock the moving frames to adjust spacing.</small>}
       <fieldset disabled={pinned}>
       {multi?<small>{s.name} stays fixed. {frames.length===2?frames[1].name+' moves.':'The other '+(frames.length-1)+' frames move.'}</small>:<>

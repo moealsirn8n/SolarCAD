@@ -1003,12 +1003,6 @@
                                 "type": "string",
                                 "maxLength": 240
                               },
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "module"
-                                ]
-                              },
                               "widthMm": {
                                 "type": "number",
                                 "minimum": 100,
@@ -1018,6 +1012,50 @@
                                 "type": "number",
                                 "minimum": 100,
                                 "maximum": 10000
+                              },
+                              "depthMm": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 10000
+                              },
+                              "weightKg": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "efficiency": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100
+                              },
+                              "warrantyYears": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100
+                              },
+                              "sourcePages": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 40
+                                }
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "module"
+                                ]
+                              },
+                              "performanceYears": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100
+                              },
+                              "powerCoeff": {
+                                "type": "number",
+                                "minimum": -1,
+                                "maximum": 0
                               },
                               "watts": {
                                 "type": "number",
@@ -1069,9 +1107,9 @@
                               "manufacturer",
                               "model",
                               "source",
-                              "kind",
                               "widthMm",
                               "heightMm",
+                              "kind",
                               "watts",
                               "voc",
                               "vmp",
@@ -1098,6 +1136,67 @@
                               "source": {
                                 "type": "string",
                                 "maxLength": 240
+                              },
+                              "widthMm": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 10000
+                              },
+                              "heightMm": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 10000
+                              },
+                              "depthMm": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 10000
+                              },
+                              "weightKg": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "efficiency": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100
+                              },
+                              "warrantyYears": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100
+                              },
+                              "sourcePages": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 40
+                                }
+                              },
+                              "batteryMinV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "batteryMaxV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "chargeA": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "dischargeA": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "hybrid": {
+                                "type": "boolean"
                               },
                               "kind": {
                                 "type": "string",
@@ -1189,6 +1288,64 @@
                                 "type": "string",
                                 "maxLength": 240
                               },
+                              "widthMm": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 10000
+                              },
+                              "heightMm": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 10000
+                              },
+                              "depthMm": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 10000
+                              },
+                              "weightKg": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "efficiency": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100
+                              },
+                              "warrantyYears": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100
+                              },
+                              "sourcePages": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 40
+                                }
+                              },
+                              "batteryMinV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "batteryMaxV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "chargeA": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "dischargeA": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
                               "kind": {
                                 "type": "string",
                                 "enum": [
@@ -1199,9 +1356,91 @@
                                   "Transformer",
                                   "Battery",
                                   "Optimizer",
+                                  "Breaker",
+                                  "Fuse",
+                                  "Isolator",
+                                  "SPD",
                                   "Mounting structure",
                                   "Other"
                                 ]
+                              },
+                              "usableKwh": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "chemistry": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "cycles": {
+                                "type": "integer",
+                                "exclusiveMinimum": true,
+                                "maximum": 1000000
+                              },
+                              "maxInputV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "maxInputA": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "maxOutputV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "circuit": {
+                                "type": "string",
+                                "enum": [
+                                  "AC",
+                                  "DC",
+                                  "AC/DC"
+                                ]
+                              },
+                              "poles": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 16
+                              },
+                              "interruptKa": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "surgeKa": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "protectionKv": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "deviceClass": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "cores": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000
+                              },
+                              "insulation": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "maxTempC": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 1000
                               },
                               "description": {
                                 "type": "string",
@@ -4125,12 +4364,6 @@
                             "type": "string",
                             "maxLength": 240
                           },
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "module"
-                            ]
-                          },
                           "widthMm": {
                             "type": "number",
                             "minimum": 100,
@@ -4140,6 +4373,50 @@
                             "type": "number",
                             "minimum": 100,
                             "maximum": 10000
+                          },
+                          "depthMm": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 10000
+                          },
+                          "weightKg": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "efficiency": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100
+                          },
+                          "warrantyYears": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100
+                          },
+                          "sourcePages": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 40
+                            }
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "module"
+                            ]
+                          },
+                          "performanceYears": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100
+                          },
+                          "powerCoeff": {
+                            "type": "number",
+                            "minimum": -1,
+                            "maximum": 0
                           },
                           "watts": {
                             "type": "number",
@@ -4191,9 +4468,9 @@
                           "manufacturer",
                           "model",
                           "source",
-                          "kind",
                           "widthMm",
                           "heightMm",
+                          "kind",
                           "watts",
                           "voc",
                           "vmp",
@@ -4220,6 +4497,67 @@
                           "source": {
                             "type": "string",
                             "maxLength": 240
+                          },
+                          "widthMm": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 10000
+                          },
+                          "heightMm": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 10000
+                          },
+                          "depthMm": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 10000
+                          },
+                          "weightKg": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "efficiency": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100
+                          },
+                          "warrantyYears": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100
+                          },
+                          "sourcePages": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 40
+                            }
+                          },
+                          "batteryMinV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "batteryMaxV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "chargeA": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "dischargeA": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "hybrid": {
+                            "type": "boolean"
                           },
                           "kind": {
                             "type": "string",
@@ -4311,6 +4649,64 @@
                             "type": "string",
                             "maxLength": 240
                           },
+                          "widthMm": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 10000
+                          },
+                          "heightMm": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 10000
+                          },
+                          "depthMm": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 10000
+                          },
+                          "weightKg": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "efficiency": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100
+                          },
+                          "warrantyYears": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100
+                          },
+                          "sourcePages": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 40
+                            }
+                          },
+                          "batteryMinV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "batteryMaxV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "chargeA": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "dischargeA": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
                           "kind": {
                             "type": "string",
                             "enum": [
@@ -4321,9 +4717,91 @@
                               "Transformer",
                               "Battery",
                               "Optimizer",
+                              "Breaker",
+                              "Fuse",
+                              "Isolator",
+                              "SPD",
                               "Mounting structure",
                               "Other"
                             ]
+                          },
+                          "usableKwh": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "chemistry": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "cycles": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 1000000
+                          },
+                          "maxInputV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "maxInputA": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "maxOutputV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "circuit": {
+                            "type": "string",
+                            "enum": [
+                              "AC",
+                              "DC",
+                              "AC/DC"
+                            ]
+                          },
+                          "poles": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 16
+                          },
+                          "interruptKa": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "surgeKa": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "protectionKv": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "deviceClass": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "cores": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000
+                          },
+                          "insulation": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "maxTempC": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 1000
                           },
                           "description": {
                             "type": "string",
@@ -4994,6 +5472,29 @@
         ]
       }
     },
+    "/api/v1/drawings/{id}/analysis/weather/power": {
+      "get": {
+        "operationId": "SimulationController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Analysis"
+        ]
+      }
+    },
     "/api/v1/drawings/{id}/analysis/{job}": {
       "get": {
         "operationId": "SimulationController_detail",
@@ -5594,6 +6095,157 @@
       "Drawing": {
         "type": "object",
         "properties": {
+          "roofPlan": {
+            "type": "object",
+            "properties": {
+              "png": {
+                "type": "string",
+                "minLength": 60,
+                "maxLength": 900000,
+                "format": "base64",
+                "contentEncoding": "base64",
+                "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+              },
+              "page": {
+                "type": "integer",
+                "exclusiveMinimum": true,
+                "maximum": 9007199254740991
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "image",
+                  "dwg",
+                  "dxf"
+                ]
+              },
+              "opacity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "locked": {
+                "type": "boolean"
+              },
+              "layers": {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "locked": {
+                      "type": "boolean"
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "paths": {
+                      "maxItems": 3000,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "closed": {
+                            "type": "boolean"
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "points": {
+                            "minItems": 1,
+                            "maxItems": 512,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number",
+                                  "minimum": -10000,
+                                  "maximum": 10000
+                                },
+                                "y": {
+                                  "type": "number",
+                                  "minimum": -10000,
+                                  "maximum": 10000
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "closed",
+                          "points"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "hidden",
+                    "locked",
+                    "opacity",
+                    "paths"
+                  ]
+                }
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 10000
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 10000
+              },
+              "hidden": {
+                "type": "boolean"
+              },
+              "reference": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 100000
+              },
+              "expected": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 100000
+              },
+              "measured": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 100000
+              }
+            },
+            "required": [
+              "page",
+              "width",
+              "height",
+              "reference",
+              "expected",
+              "measured"
+            ]
+          },
           "cableTrays": {
             "maxItems": 100,
             "type": "array",
@@ -5936,6 +6588,169 @@
                   ]
                 }
               },
+              "boards": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "position": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 10000
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 10000
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    },
+                    "ways": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 32
+                    },
+                    "volts": {
+                      "type": "number",
+                      "minimum": 0.000001,
+                      "maximum": 1000000
+                    },
+                    "amps": {
+                      "type": "number",
+                      "minimum": 0.000001,
+                      "maximum": 1000000
+                    },
+                    "source": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "inlets": {
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "inverter": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "way": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 32
+                          }
+                        },
+                        "required": [
+                          "inverter",
+                          "way"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "position",
+                    "ways",
+                    "source",
+                    "inlets"
+                  ]
+                }
+              },
+              "runs": {
+                "maxItems": 150,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "feed": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "points": {
+                      "minItems": 1,
+                      "maxItems": 60,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": -10000,
+                            "maximum": 10000
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": -10000,
+                            "maximum": 10000
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "feed",
+                    "points"
+                  ]
+                }
+              },
+              "thermal": {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "model": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "source": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "vocCoeff": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 0
+                    },
+                    "vmpCoeff": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 0
+                    }
+                  },
+                  "required": [
+                    "model",
+                    "source"
+                  ]
+                }
+              },
               "combiners": {
                 "maxItems": 50,
                 "type": "array",
@@ -5974,6 +6789,25 @@
                         "id",
                         "version",
                         "label"
+                      ]
+                    },
+                    "position": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 10000
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 10000
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
                       ]
                     },
                     "mode": {
@@ -6060,6 +6894,10 @@
                         "Transformer",
                         "Battery",
                         "Optimizer",
+                        "Breaker",
+                        "Fuse",
+                        "Isolator",
+                        "SPD",
                         "Mounting structure",
                         "Other"
                       ]
@@ -6548,6 +7386,52 @@
               "maxLength": 60
             }
           },
+          "linework": {
+            "maxItems": 300,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "closed": {
+                  "type": "boolean"
+                },
+                "points": {
+                  "minItems": 2,
+                  "maxItems": 60,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number",
+                        "minimum": -10000,
+                        "maximum": 10000
+                      },
+                      "y": {
+                        "type": "number",
+                        "minimum": -10000,
+                        "maximum": 10000
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "closed",
+                "points"
+              ]
+            }
+          },
           "dimensions": {
             "maxItems": 100,
             "type": "array",
@@ -6558,6 +7442,18 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "axis": {
+                  "type": "string",
+                  "enum": [
+                    "x",
+                    "y"
+                  ]
+                },
+                "lockedCm": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
                 },
                 "kind": {
                   "type": "string",
@@ -6589,6 +7485,11 @@
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       },
+                      "fraction": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
                       "vertex": {
                         "type": "integer",
                         "minimum": 0,
@@ -6606,6 +7507,48 @@
                 "id",
                 "kind",
                 "anchors"
+              ]
+            }
+          },
+          "models": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "file": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "mm",
+                    "m"
+                  ]
+                },
+                "turn": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3
+                },
+                "data": {
+                  "type": "string",
+                  "maxLength": 667000
+                }
+              },
+              "required": [
+                "key",
+                "file",
+                "unit",
+                "turn",
+                "data"
               ]
             }
           },
@@ -7006,6 +7949,11 @@
             },
             "type": "object",
             "properties": {
+              "buildingHeightM": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
               "regions": {
                 "maxItems": 60,
                 "type": "array",

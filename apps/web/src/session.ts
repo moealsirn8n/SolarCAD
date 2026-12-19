@@ -20,11 +20,18 @@ export async function scopedFetch(input:RequestInfo|URL,init?:RequestInit){
   if(await refreshing)return fetch(request);
   return res;
 }
+export class RequestError extends Error{
+  constructor(message:string,readonly status:number){super(message);}
+}
 export async function call<T=Record<string,string>>(path:string,body?:unknown):Promise<T>{
   const send=['login','logout','register','request-link','verify','reset'].includes(path.split('/')[1])?fetch:scopedFetch;
   const res=await send('/api/v1/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
-  const result=await res.json();
-  if(!res.ok)throw Error(result.error?.message??'Request failed');
+  const result=await res.json().catch(()=>{
+    const message=res.status===504?'The server took too long to respond. Please try again.':
+      res.status>=500?'SolarCAD is temporarily unavailable. Please try again.':'Unexpected server response. Please try again.';
+    throw new RequestError(message,res.status);
+  });
+  if(!res.ok)throw new RequestError(result?.error?.message??'Request failed',res.status);
   return result;
 }
 export async function logout(){

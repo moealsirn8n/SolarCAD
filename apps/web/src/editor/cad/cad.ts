@@ -104,6 +104,11 @@ export function checkEdit(before:Drawing, after:Drawing) {
     for(const s of after.strings)if(s.positive?.some(invalid)||s.negative?.some(invalid)||s.jumpers?.some(j=>j.points.some(invalid)))
       throw Error('Keep all cable bends within 100 m of the drawing origin.');
   }
+  if(after.linework!==before.linework||after.roof!==before.roof){
+    for(const path of [...after.linework??[],...after.roof.regions??[]]){
+      if(path.points.some(p=>!(Math.max(Math.abs(p.x),Math.abs(p.y))<=10000)))throw Error('Keep geometry within 100 m of the drawing origin.');
+    }
+  }
   const next=equipment(after);
   const old=equipment(before);
   const byId=new Map(next.map(p=>[p.id,p]));

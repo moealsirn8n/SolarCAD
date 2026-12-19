@@ -171,7 +171,7 @@ export function EngineeringDesk(props:Props){
         <>{edit(b.id,b.name)}{b.catalog&&<small> R{b.catalog.version}</small>}</>,b.mode,b.used+' / '+b.inputs,show(b.isc),show(b.maxA),show(b.cold),show(b.maxV),b.source||'—']))}
       {form(selected,c?'Update combiner':'Add combiner',f=>{
         const id=c?.id??uid();
-        apply({combiners:replace(e.combiners,{id,catalog:link(f,c),name:value(f,'name'),mode:value(f,'mode') as 'Combined'|'Separate',
+        apply({combiners:replace(e.combiners,{id,position:c?.position,catalog:link(f,c),name:value(f,'name'),mode:value(f,'mode') as 'Combined'|'Separate',
           inputs:num(f,'inputs')!,maxV:num(f,'maxV'),maxA:num(f,'maxA'),source:value(f,'source')})},d,id);
       },<ScheduleFields group="combiners" entry={c} models={catalog} frames={0}/>,
         c?()=>apply({combiners:e.combiners.filter(b=>b!==c)},d,''):undefined)}</>;
@@ -269,6 +269,14 @@ export function EngineeringDesk(props:Props){
         e.conductors.find(c=>c.id===a.applied?.conductor)?.name??'Incomplete',
         a.applied&&a.route?.length?(2*a.route.length*a.applied.resistance/1000).toFixed(4):'—',
         show(a.applied?.percent),show(a.applied?a.imp*a.applied.drop:undefined)]))}
+      {r.boards.length>0&&<>
+        <h3>AC distribution boards</h3>
+        <p>Each board includes its assigned inverter outputs. Connect and edit ways in Electrical Design.</p>
+        {table(['Board','Used / ways','Inverters','AC kW','Load A','Rating A','Rating V','Source'],r.boards.map(b=>[
+          b.name,b.used+' / '+b.ways,b.inlets.map(a=>'Way '+a.way+' · INV-'+(d.inverters.findIndex(v=>v.id===a.inverter)+1)).join(', ')||'—',
+          show(b.kw),show(b.current),show(b.amps),show(b.volts),b.source||'—'
+        ]))}
+      </>}
       <h3>AC feeder · combined inverter output</h3>
       <p>{show(r.ac.acKw,' kW')} · {show(r.ac.acA,' A')} · {e.phases??'—'} phase · {show(e.acV,' V')} · PF {show(e.pf)}. Set the supply in Equipment and cable data in Conductors. Balanced full load, lagging power factor.</p>
       {e.conductors.length?form('feeder',f?'Update feeder':'Add feeder',data=>apply({feeder:{

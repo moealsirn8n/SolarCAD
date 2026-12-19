@@ -1,3 +1,4 @@
+import {ThemeButton,Loading} from '../workspace/Appearance';
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import {active,bindWorkspace,call,logout,type Account} from '../session';
 import './accounts.css';
@@ -63,12 +64,12 @@ export function AccountGate({children}:{children:(user:Account)=>ReactNode}){
     }catch(err){setError((err as Error).message);}
     finally{setBusy(false);}
   }
-  if(me===undefined||(!me&&!invite&&page==='register'&&restricted===undefined))return <div className="account-wait">Opening SolarCAD…</div>;
+  if(me===undefined||(!me&&!invite&&page==='register'&&restricted===undefined))return <div className="account-wait"><Loading>Opening SolarCAD…</Loading></div>;
   if(me&&!invite)return children(me);
   const labels:Record<string,string>={login:'Sign in',register:'Create account',verify:'Verify email',reset:'Set new password',forgot:'Send reset link',resend:'Resend verification'};
   const gated=restricted&&page==='register'&&!invite;
   const title=me?'Accept invitation':gated?'Invitation required':labels[page];
-  return <main className="signin">
+  return <main className="signin"><ThemeButton/>
     <a href="/product" className="signin-brand"><img src="/mark.svg" width="40" alt=""/>SolarCAD</a>
     <section>
       <p className="kicker">Solar engineering workspace</p>

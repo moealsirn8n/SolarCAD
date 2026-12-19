@@ -1,3 +1,4 @@
+import {ThemeButton} from '../workspace/Appearance';
 import {useEffect,useState} from 'react';
 import './product.css';
 
@@ -75,7 +76,7 @@ export default function Product(){
   const nav=(name:keyof typeof pages)=><a key={name} href={'/'+name} aria-current={current===name?'page':undefined}>{pages[name]}</a>;
   return <div className="tour">
     <header className="tour-nav"><a className="tour-brand" href="/product"><img src="/mark.svg" width="32" alt=""/>SolarCAD</a>
-      <nav>{(['product','pricing','help'] as const).map(nav)}</nav><a className="tour-action" href="/login">Sign in ↗</a></header>
+      <nav>{(['product','pricing','help'] as const).map(nav)}</nav><ThemeButton/><a className="tour-action" href="/login">Sign in ↗</a></header>
     <main>
       {current==='product'?<>
         <section className="tour-intro"><div><p className="tour-label">Private beta　 /　 Solar design</p>

@@ -29,7 +29,7 @@ export function useArrays(d:Drawing,edit:(d:Drawing)=>boolean,choose:(t:Tool)=>v
     choose(fill?'Fill area':'Place grid');mark(fill?full:{...full,w:0,h:0});focus();
   }
   const fill=!!area&&(area.w!==0||area.h!==0);
-  const canGrow=!fill&&!zone&&roofBox(d.roof).rectangle;
+  const canGrow=!d.roofPlan&&!fill&&!zone&&roofBox(d.roof).rectangle;
   const {slots,fits,roof,issue}=useMemo(()=>area?previewGrid(d,o,area,fill,zone?.id??'',autoGrow):
     {slots:[],fits:0,roof:d.roof,issue:''},[d,o,area,fill,zone,autoGrow]);
   const expanded=roof!==d.roof;

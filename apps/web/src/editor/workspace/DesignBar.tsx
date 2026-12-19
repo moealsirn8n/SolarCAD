@@ -1,6 +1,7 @@
 import {useRibbonWidth} from './useRibbonWidth';
 import {useFrame} from '../cad/useFrame';
-import {StudioIcon,StudioLogo} from './StudioIcon';
+import {ThemeButton,ProductNav} from '../../workspace/Appearance';
+import {StudioIcon} from './StudioIcon';
 import {exportPlan} from '../exports/exportPlan';
 import {Glyph} from './Glyph';
 import {useState,useEffect,useLayoutEffect,useRef} from 'react';
@@ -53,10 +54,11 @@ export function DesignBar({compact,expand,editing,revisions,drawing,id,version,r
   }
   return <>
     <header className={'design-mast'+(narrow?' narrow-mast':'')}>
-      <a className="brand-cad" href="/drawings">{compact?<StudioLogo/>:<><Glyph name="sun" color="#ffcc64" size={23}/> SolarCAD</>}</a>
+      {compact?<ProductNav designer/>:<a className="brand-cad" href="/drawings"><Glyph name="sun" color="#ffcc64" size={23}/> SolarCAD</a>}
       <div className="design-identity"><small>{project?<a href={'/projects/'+project.id}>{project.data.name}</a>:compact?<a href="/drawings">Drawings</a>:'SolarCAD'}{compact?<StudioIcon name="chev" size={15}/>:' / Engineering workspace'}</small>
         <h1 title={drawing.name}>{drawing.name}</h1><small className={dirty?'modified':''}>{loading?'Loading…':archived?'Archived':dirty?'Unsaved changes':version?'Saved · v'+version:'Unsaved drawing'}</small></div>
       <div className="design-buttons">
+        <ThemeButton/>
         {compact?<><button onClick={()=>showFiles(!files)} aria-controls="file-strip" aria-expanded={files}><Glyph name="folder"/>File</button>
           {(!narrow||files)&&<button onClick={commands} aria-label="Commands · Ctrl+K" title="Commands · Ctrl+K"><StudioIcon name="adjust"/></button>}
           <button className="studio-canvas" aria-label={only?'Show workspace':'Canvas only'} onClick={toggle}><StudioIcon name="focus"/>{only?'Show workspace':'Canvas only'}</button>
@@ -130,13 +132,14 @@ export function Commands({close,items}:{close:()=>void;items:[string,()=>void][]
     {!filtered.length&&<p role="status">No matching commands</p>}
   </dialog>;
 }
+export function resizePanel(side:'left'|'right',width:number,persist=true){
+  const value=Math.min(440,Math.max(190,width))+'px';
+  document.querySelector<HTMLElement>('.editor')?.style.setProperty('--'+side,value);
+  if(persist)localStorage.setItem('sc.panel.'+side,value);
+}
 export function Resize({side}:{side:'left'|'right'}){
   const paint=useFrame();
-  function resize(width:number,persist=true){
-    const value=Math.min(440,Math.max(190,width))+'px';
-    document.querySelector<HTMLElement>('.editor')?.style.setProperty('--'+side,value);
-    if(persist)localStorage.setItem('sc.panel.'+side,value);
-  }
+  const resize=(width:number,persist=true)=>resizePanel(side,width,persist);
   return <div role="separator" tabIndex={0} aria-orientation="vertical" aria-label={'Resize '+side+' panel'} className="rail-resize"
     onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
     onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){

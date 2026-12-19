@@ -67,7 +67,7 @@ export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message
   const grips=box?{l:[box.x,box.y+box.h/2],r:[box.x+box.w,box.y+box.h/2],t:[box.x+box.w/2,box.y],b:[box.x+box.w/2,box.y+box.h]}:{};
   return <g onPointerMove={e=>update(e)} onPointerUp={e=>update(e,true)} onPointerCancel={cancel} onLostPointerCapture={cancel}>
     {creating?<rect x="-20000" y="-20000" width="40000" height="40000" fill="transparent" cursor="crosshair" onPointerDown={e=>start(e)}/>:
-      features.map(f=><polygon key={f.id} aria-label={'Edit '+f.name} points={coords(f)} fill="transparent"
+      features.map(f=><polygon data-object={f.id} key={f.id} aria-label={'Edit '+f.name} points={coords(f)} fill="transparent"
         stroke="transparent" strokeWidth={pixel*5} cursor="move" onPointerDown={e=>start(e,f)}/>)}
     {r&&box&&<g pointerEvents="none">
       <polygon fill={ink} fillOpacity=".15" stroke={ink} strokeWidth={2*pixel} points={coords(r)}/>

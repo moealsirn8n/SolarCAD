@@ -1,4 +1,10 @@
 import './unit/scale-cases.mjs';
+import './unit/roof-plan-cases.mjs';
+import './unit/import-review.mjs';
+import './unit/precision.mjs';
+import './unit/cabinets.mjs';
+import './unit/studio7.mjs';
+import './unit/smart-equipment.mjs';
 import './unit/revision-workflows-cases.mjs';
 import './unit/designer-cases.mjs';
 import './unit/panel-fit-cases.mjs';

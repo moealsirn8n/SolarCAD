@@ -1,10 +1,11 @@
 import {memo,useEffect,useState} from 'react';
 import type {Presentation as View} from '../../../../api/src/drawings/presentation';
+import type {cabinets as planCabinets} from '../../../../api/src/drawings/plan-geometry';
 import './reviews.css';
 
 const points=(list:View['outline'])=>list.map(p=>p.x+','+p.y).join(' ');
-export const RoofPreview=memo(function RoofPreview({view:v}:{view:View}){
-  const xy=[...v.outline,...v.panels,...v.panels.map(p=>({x:p.x+p.w,y:p.y+p.h})),
+export const RoofPreview=memo(function RoofPreview({view:v,cabinets=[]}:{view:View;cabinets?:ReturnType<typeof planCabinets>}){
+  const xy=[...v.outline,...cabinets,...cabinets.map(p=>({x:p.x+p.w,y:p.y+p.h})),...v.panels,...v.panels.map(p=>({x:p.x+p.w,y:p.y+p.h})),
     ...v.inverters,...v.inverters.map(p=>({x:p.x+100,y:p.y+96}))];
   const xs=xy.map(p=>p.x),ys=xy.map(p=>p.y),l=Math.min(...xs),t=Math.min(...ys);
   const w=Math.max(...xs)-l,h=Math.max(...ys)-t,pad=Math.max(w,h)*.06;
@@ -19,6 +20,12 @@ export const RoofPreview=memo(function RoofPreview({view:v}:{view:View}){
       <rect width="100" height="96" rx="6" fill="#dce9f3" stroke="#44e5c1" strokeWidth="3"/>
       <path d="M21 38q15-36 30 0t30 0" fill="none" stroke="#254563" strokeWidth="7"/>
       <text x="50" y="81" textAnchor="middle" fontSize="21" fontWeight="700" fill="#183249">INV-{i+1}</text>
+    </g>)}
+    {cabinets.map(b=><g key={b.id} transform={`translate(${b.x} ${b.y})`}>
+      <title>{b.name}</title>
+      <rect width={b.w} height={b.h} rx="6" fill={b.ac?'#e3daff':'#a4f0e6'} stroke="#142537" strokeWidth="3"/>
+      <text x={b.w/2} y={b.h/2-4} textAnchor="middle" fontSize="21" fontWeight="700" fill="#183249">{b.ac?'AC BOARD':'DC BOX'}</text>
+      <text x={b.w/2} y={b.h/2+22} textAnchor="middle" fontSize="17" fill="#183249">{b.name.length>12?b.name.slice(0,11)+'…':b.name}</text>
     </g>)}
   </svg>;
 });

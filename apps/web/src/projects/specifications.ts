@@ -1,0 +1,55 @@
+import type {Equipment} from '../../../api/src/catalog';
+import {protectionKinds,type Kind} from '../../../api/src/projects/equipment-types';
+export const batteryInputs=['batteryMinV','batteryMaxV','chargeA','dischargeA'];
+export const requiredRatings=['watts','voc','vmp','imp','isc','systemV','vocCoeff','trackers','acKw','maxV','minMppt','maxMppt','maxImp','maxIsc','maxKw'];
+export const words=['description','chemistry','deviceClass','insulation'];
+export const choices:Record<string,string[]>={
+  material:['Copper','Aluminium'],circuit:['AC','DC','AC/DC']
+};
+export const labels:Record<string,string>={
+  manufacturer:'Manufacturer',model:'Model',mpptInputs:'String inputs per MPPT',hybrid:'Hybrid inverter',
+  depthMm:'Depth (mm)',weightKg:'Weight (kg)',efficiency:'Efficiency (%)',warrantyYears:'Product warranty (years)',
+  performanceYears:'Performance warranty (years)',powerCoeff:'Pmax (%/°C)',
+  batteryMinV:'Battery min (V)',batteryMaxV:'Battery max (V)',chargeA:'Max charge (A)',dischargeA:'Max discharge (A)',
+  chemistry:'Chemistry',usableKwh:'Usable energy (kWh)',cycles:'Cycle life',maxInputV:'Max input (V)',maxInputA:'Max input (A)',maxOutputV:'Max output (V)',
+  circuit:'Circuit',poles:'Poles',interruptKa:'Breaking capacity (kA)',surgeKa:'Max discharge (kA)',protectionKv:'Protection level (kV)',deviceClass:'Device class',
+  cores:'Cores',insulation:'Insulation',maxTempC:'Max temperature (°C)',
+  watts:'Power (W)',widthMm:'Width (mm)',heightMm:'Height (mm)',voc:'Voc (V)',vmp:'Vmp (V)',imp:'Imp (A)',isc:'Isc (A)',
+  systemV:'Max system voltage (V DC)',vocCoeff:'Voc (%/°C)',vmpCoeff:'Vmp (%/°C)',iscCoeff:'Isc (%/°C)',
+  acKw:'AC rating (kW)',maxV:'DC max (V)',minMppt:'MPPT min (V)',maxMppt:'MPPT max (V)',
+  maxImp:'MPPT Imp (A)',maxIsc:'MPPT Isc (A)',maxKw:'PV max (kWp)',trackers:'MPPT trackers',
+  volts:'Rated voltage (V)',amps:'Rated current (A)',inputs:'Inputs',area:'Area (mm²)',material:'Material',
+  resistance:'Resistance (Ω/km)',alpha:'Alpha (/°C)',description:'Specification notes'
+};
+export function specifications(kind:Kind,hybrid=true){
+  const storage=batteryInputs.join(' ');
+  const physical='widthMm heightMm depthMm weightKg';
+  const keys=kind==='module'?'widthMm heightMm watts voc vmp imp isc systemV vocCoeff vmpCoeff iscCoeff powerCoeff depthMm weightKg efficiency performanceYears':
+    kind==='inverter'?'trackers acKw maxV minMppt maxMppt maxImp maxIsc maxKw efficiency '+storage+' '+physical:
+    kind==='Battery'?'volts amps capacity usableKwh chemistry cycles '+storage+' efficiency '+physical+' description':
+    kind==='Optimizer'?'volts amps capacity maxInputV maxInputA maxOutputV efficiency '+physical+' description':
+    protectionKinds.some(k=>k===kind)?'circuit volts amps poles deviceClass '+(kind==='SPD'?'surgeKa protectionKv ':kind==='Isolator'?'':'interruptKa ')+physical+' description':
+    kind==='Combiner'?'inputs volts amps description':
+    kind==='Conductor'?'material area resistance alpha amps volts cores insulation maxTempC description':
+    kind==='Mounting structure'||kind==='Other'?'description':'volts amps capacity description';
+  return (keys+' warrantyYears').split(' ').filter(key=>kind!=='inverter'||hybrid||!batteryInputs.includes(key)).map(key=>({key,label:labels[key]??('Capacity ('+(kind==='Battery'?'kWh':kind==='Transformer'?'kVA':'kW')+')')}));
+}
+
+export function specValue(data:Equipment|undefined,key:string){
+  if(key==='hybrid'&&data?.kind==='inverter')return data.hybrid==null?'Unclassified':data.hybrid?'Hybrid':'Non-hybrid';
+  if(key==='mpptInputs'&&data?.kind==='inverter')return (data.mpptInputs??Array(data.trackers).fill(1)).join(' / ');
+  return data?Reflect.get(data,key) as string|number|undefined:undefined;}
+export function rating(data:Equipment){
+  if(data.kind==='module')return data.watts+' W';
+  if(data.kind==='inverter')return data.acKw+' kW';
+  return [data.area&&data.area+' mm²',data.volts&&data.volts+' V',data.amps&&data.amps+' A',
+    data.capacity&&data.capacity+(data.kind==='Battery'?' kWh':data.kind==='Transformer'?' kVA':' kW')].filter(Boolean).join(' · ')||'—';
+}
+
+export function equipmentValues(f:FormData,kind:Kind){
+  const str=(k:string)=>String(f.get(k)??'').trim();
+  const specs=specifications(kind,str('hybrid')==='yes').filter(({key})=>str(key)).map(({key})=>[key,words.includes(key)||choices[key]?str(key):Number(str(key))]);
+  const sourcePages=JSON.parse(str('verifiedPages')||'{}') as Record<string,number>;
+  return {kind,...(Object.keys(sourcePages).length?{sourcePages}:{}),model:str('model'),manufacturer:str('manufacturer'),source:str('source'),...Object.fromEntries(specs),
+    ...(kind==='inverter'?{...(str('hybrid')?{hybrid:str('hybrid')==='yes'}:{}),mpptInputs:f.getAll('mpptInputs').map(Number)}:{})};
+}

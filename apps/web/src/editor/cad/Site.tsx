@@ -44,17 +44,19 @@ export function Regions({d}:{d:Drawing}){
     <g className="print-north" transform={'translate('+d.roof.width+' -34) rotate('+(d.roof.north??0)+')'}><path d="M0 -23L10 8L0 3L-10 8Z" fill="#173b56"/><text y={25} fontSize={16} textAnchor="middle">N</text></g>
   </g>
 }
-export function Dimensions({d}:{d:Drawing}){
+export function Dimensions({d,edit}:{d:Drawing;edit?:(m:Dimension)=>void}){
   return <g pointerEvents="none">{d.dimensions?.map(m=>{
     const {pts,label,broken}=resolve(d,m),color=broken?'#bd3026':'#194ba5';
     const line=m.kind==='Area'?[...pts,pts[0]]:pts;
-    return <g key={m.id}><polyline points={line.map(p=>p.x+','+p.y).join(' ')} stroke={color} strokeWidth="3" fill="none"/>
+    return <g key={m.id} className={broken?undefined:'pc-dimension'+(m.lockedCm!=null?' locked':'')}><polyline points={line.map(p=>p.x+','+p.y).join(' ')} stroke={color} strokeWidth="3" fill="none"/>
       {pts.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={5} fill={color}/>)}
-      <text fontSize="21" x={(pts[0].x+pts[1].x)/2} y={(pts[0].y+pts[1].y)/2-8} textAnchor="middle" stroke="white" strokeWidth="5" paintOrder="stroke" fill={color}>{label}</text></g>
+      <text pointerEvents={edit?'all':'none'} style={{cursor:edit?'pointer':undefined}}
+        aria-label={'Dimension '+label} onPointerDown={e=>{if(edit&&e.button===0)e.stopPropagation();}}
+        onDoubleClick={e=>{if(edit){e.stopPropagation();edit(m);}}} fontSize="21" x={(pts[0].x+pts[1].x)/2} y={(pts[0].y+pts[1].y)/2-8} textAnchor="middle" stroke="white" strokeWidth="5" paintOrder="stroke" fill={color}>{m.lockedCm!=null?'Locked · ':''}{label}</text></g>
   })}</g>
 }
-type Props={d:Drawing;change:(d:Drawing)=>boolean;selected:string[];select:(ids:string[])=>void;start:(tool:Tool)=>void;message:(s:string)=>void};
-export function Site({d,change,selected,select,start,message}:Props){
+type Props={importRoof:()=>void;d:Drawing;change:(d:Drawing)=>boolean;selected:string[];select:(ids:string[])=>void;start:(tool:Tool)=>void;message:(s:string)=>void};
+export function Site({d,change,selected,select,start,message,importRoof}:Props){
   const [kind,setKind]=useState<Region['kind']>('Roof face');
   const roof=d.roof,regions=roof.regions??[],layers=d.layers??[],groups=[...new Set(d.panels.flatMap(p=>p.group?[p.group]:[]))];
   const patch=(delta:Partial<typeof roof>)=>change({...d,roof:{...roof,...delta}});
@@ -71,6 +73,7 @@ export function Site({d,change,selected,select,start,message}:Props){
   }
   return <details className="site-card"><summary>Site &amp; dimensions</summary><div>
     <strong>Roof · {area(outline(d)).toFixed(2)} m²</strong>
+    <button onClick={importRoof}>Import roof plan</button>
     {number('North clockwise (°)',roof.north??0,north=>patch({north}),360)}
     <div className="pair">{(['x','y'] as const).map(axis=><div key={axis}>{number('Origin '+axis+' (cm)',roof.origin?.[axis]??0,n=>patch({origin:{...roof.origin??{x:0,y:0},[axis]:n}}),10000,-10000)}</div>)}</div>
     <div className="pair"><button onClick={()=>start('Wall')}>Create wall</button>

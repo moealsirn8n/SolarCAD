@@ -2,6 +2,8 @@
 
 **Current project direction.** Build SolarCAD independently. SolarWise supplies the visual and workflow reference only. Earlier extraction, import and migration proposals below are historical and superseded.
 
+**Approved update.** [Phase 15K](phase-15k.md) covers only 15K.1, 15K.2, 15K.3, 15K.6, 15K.7 and 15K.8. The checklist defines the approved scope and the review for each area.
+
 **Current focus.** Start with the Visual Designer and CAD tools. [Phase 15](#phase-15--private-beta-preparation) covers 15A, 15B, 15C, 15D, 15F, 15I and 15J. The interface remains open to revision throughout private testing. The immediate target is a free, invitation-only pilot. The original Phase 1–14 milestones below remain as project history.
 
 **Current status.** [Phase 13](phase-13.md), [13B](phase-13b.md), [13C–13E](phase-13cde.md) and [13F–13G](phase-13fg.md) have local implementations. The two original example models use the shared equipment catalog. Visual and engineering acceptance, staging measurements, security review and production acceptance remain open. [Phase 14](phase-14.md) has passed local integration and recovery exercises. The hosted release workflow and owner sign-off are pending.

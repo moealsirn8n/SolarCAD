@@ -10,7 +10,7 @@ import type {Wiring} from '../electrical/useWiring';
 type Props={
   tab:string;setTab:(t:string)=>void;electrical:boolean;mode:(electrical:boolean)=>void;
   tool:Tool;choose:(t:Tool)=>void;wire:Wiring;locked:boolean;flip:()=>void;flipDisabled:boolean;
-  grid:(area:boolean)=>void;planner:()=>void;site:()=>void;roof:()=>void;
+  importRoof:()=>void;grid:(area:boolean)=>void;planner:()=>void;site:()=>void;roof:()=>void;
   focus:(section:string)=>void;cad:ReactNode;extra:ReactNode;views:ReactNode;output:ReactNode;
   toggleMap:()=>void;map:boolean;user:string;workspace:string;readOnly:boolean;
   engineering:()=>void;fit:()=>void;locate:()=>void;sheet:()=>void;flipOrientation:()=>void;
@@ -63,7 +63,7 @@ export function Ribbon(p:Props){
   const wiring=<Group name="String tools"><WireBar wire={p.wire} choose={p.choose}/></Group>;
   const contents:Record<string,ReactNode>={
     Home:select,
-    Site:<>{draw}{site}</>,
+    Site:<><Group name="Plan"><Key large icon="roof" text="Import roof plan" run={p.importRoof} disabled={p.readOnly} color={green}/></Group>{draw}{site}</>,
     Panels:<>{panels}<Group name="Array"><Key icon="grid" text="Panel layout" large run={()=>p.focus('arrays')}/></Group></>,
     Structures:structures,
     Electrical:<>{wiring}{electric}</>,

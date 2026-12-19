@@ -19,7 +19,7 @@ export function PrimaryEquipment({d,catalog}:{d:Drawing;catalog:Model[]}){
     return <div key={kind}><label>{kind==='module'?'Primary PV module':'Primary inverter'}
       <select name={kind} value={choice[kind]} onChange={event=>set({...choice,[kind]:event.target.value})}>
         {!current[kind]&&<option value="">Keep {equipmentName(d,kind)}</option>}
-        {items.map(x=><option key={keyOf(x)} value={keyOf(x)}>{pinOf(x).label} · R{x.version}{x.retired?' · Retired':''}</option>)}
+        {items.map(x=><option key={keyOf(x)} value={keyOf(x)}>{pinOf(x).label}{x.data.kind==='inverter'&&x.data.hybrid!=null?(x.data.hybrid?' · Hybrid':' · Non-hybrid'):''} · R{x.version}{x.retired?' · Retired':''}</option>)}
       </select></label>
       {m&&<><ModelReference kind={kind} pin={pinOf(m)} media={m.media}/>
         <small>{m.data.kind==='module'?m.data.watts+' W · '+m.data.widthMm+' × '+m.data.heightMm+' mm':

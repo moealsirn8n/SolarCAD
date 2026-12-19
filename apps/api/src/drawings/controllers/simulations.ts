@@ -1,4 +1,5 @@
-import {BadRequestException,Body,ConflictException,Controller,Get,NotFoundException,Param,ParseUUIDPipe,Put,ServiceUnavailableException,UseGuards} from '@nestjs/common';
+import {historyUrl,powerMonths} from '../history';
+import {BadRequestException,Query,Body,ConflictException,Controller,Get,NotFoundException,Param,ParseUUIDPipe,Put,ServiceUnavailableException,UseGuards} from '@nestjs/common';
 import {ApiBody,ApiTags} from '@nestjs/swagger';
 import {and,desc,eq} from 'drizzle-orm';
 import {isDeepStrictEqual} from 'node:util';
@@ -28,7 +29,7 @@ const command=z.object({name:label,version:z.int().positive(),inputs:profile});
 const {snapshot,...columns}={snapshot:runs.snapshot,id:runs.id,name:runs.name,version:runs.version,
   created:runs.created,archived:runs.archived,inputs:runs.inputs,result:runs.result};
 const where=(s:Scope,id:string)=>and(eq(runs.org,s.org),eq(runs.workspace,s.workspace),eq(runs.drawingId,id));
-let busy=0;
+let busy=0,weatherRequests=0;
 export async function calculate(doc:Doc,inputs:Inputs){
   if(busy>=4)throw new ServiceUnavailableException('Simulation queue is busy. Retry shortly.');
   busy++;
@@ -50,6 +51,27 @@ export class SimulationController {
   async list(@WorkspaceScope() s:Scope,@Param('id',ParseUUIDPipe) id:string){
     await this.repo.load(s,id);
     return this.db.scoped(s,tx=>tx.select(columns).from(runs).where(where(s,id)).orderBy(desc(runs.created)).limit(100));
+  }
+  @Get('weather/power')
+  async history(@WorkspaceScope() s:Scope,@Param('id',ParseUUIDPipe) id:string,@Query() query:unknown){
+    const valid=z.object({year:z.coerce.number().int().min(1984).max(new Date().getUTCFullYear()-1),
+      latitude:z.coerce.number().min(-90).max(90),longitude:z.coerce.number().min(-180).max(180),
+      offset:z.coerce.number().min(0).max(60)}).safeParse(query);
+    if(!valid.success)throw new BadRequestException('Select valid coordinates, a completed year and a temperature offset.');
+    await this.repo.load(s,id);
+    const params=valid.data;
+    if(weatherRequests>=4)throw new ServiceUnavailableException('Weather service busy. Retry shortly.');
+    weatherRequests++;
+    try{
+      const response=await fetch(historyUrl(params),{signal:AbortSignal.timeout(20000),redirect:'error'});
+      if(!response.ok)throw Error();
+      const data=await response.json();
+      try{return {weather:powerMonths(params,data,params.offset)};}
+      catch(e){throw new BadRequestException((e as Error).message);}
+    }catch(e){
+      if(e instanceof BadRequestException)throw e;
+      throw new ServiceUnavailableException('POWER unavailable. Download the daily JSON and import it here.');
+    }finally{weatherRequests--;}
   }
   @Get(':job')
   async detail(@WorkspaceScope() s:Scope,@Param('id',ParseUUIDPipe) id:string,@Param('job',ParseUUIDPipe) job:string){

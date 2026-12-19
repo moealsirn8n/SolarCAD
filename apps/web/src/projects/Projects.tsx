@@ -1,3 +1,4 @@
+import {Loading} from '../workspace/Appearance';
 import {CopyProject,Alternatives} from './DesignOptions';
 import {useShortlist} from './Shortlist';
 import {Portfolio} from './Portfolio';
@@ -20,7 +21,7 @@ import {initialDrawing,uid} from '../editor/model';
 import './projects.css';
 
 type Row<T>={id:string;version:number;data:T};
-export type Project=Row<ProjectData>;
+export type Project=Row<ProjectData>&{created?:string};
 type Site=Row<SiteData>&{project:string};
 type Asset={id:string;site:string|null;model:string|null;revision:number|null;name:string;sha:string};
 type Library={models:Model[];files:Asset[]};
@@ -137,7 +138,7 @@ function NewDrawing({site,models,submit}:{site:Site;models:Model[];submit:Submit
   })}>
     <h2>New drawing</h2>{field('name','Drawing name',site.data.name.slice(0,80),true)}
     {(['module','inverter'] as const).map(kind=><label key={kind}>{kind==='module'?'PV module':'Inverter'}
-      <select name={kind} required onChange={e=>setChoice({...choice,[kind]:e.target.value})}>{[...new Set(available.filter(m=>m.data.kind===kind).map(m=>m.data.manufacturer))].map(maker=><optgroup label={maker} key={maker}>{available.filter(m=>m.data.kind===kind&&m.data.manufacturer===maker).map(m=><option key={key(m)} value={key(m)}>{title(m)} · {m.published?'Shared':m.global?'Example':'Private'}</option>)}</optgroup>)}</select></label>)}
+      <select name={kind} required onChange={e=>setChoice({...choice,[kind]:e.target.value})}>{[...new Set(available.filter(m=>m.data.kind===kind).map(m=>m.data.manufacturer))].map(maker=><optgroup label={maker} key={maker}>{available.filter(m=>m.data.kind===kind&&m.data.manufacturer===maker).map(m=><option key={key(m)} value={key(m)}>{title(m)}{m.data.kind==='inverter'&&m.data.hybrid!=null?' · '+typeLabel('inverter',m.data.hybrid):''} · {m.published?'Shared':m.global?'Example':'Private'}</option>)}</optgroup>)}</select></label>)}
     <div className="drawing-refs eq-choices">{(['module','inverter'] as const).map(kind=>{
       const item=available.find(m=>key(m)===choice[kind])??available.find(m=>m.data.kind===kind)!;
       return <ModelReference key={kind} kind={kind} pin={pin(item)} media={item.media}/>;
@@ -173,8 +174,8 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
   if(id&&!model)return <p>Equipment unavailable</p>;
   const data=model?.data;
   const fields=specifications(kind);
-  if(kind==='inverter')fields.push({key:'mpptInputs',label:'String inputs per MPPT'});
-  const shown=visible.filter(m=>(deleted||shortlist.favorites.include(m.id))&&match(q,m.data.manufacturer,m.data.model,m.data.kind,typeLabel(m.data.kind)));
+  if(kind==='inverter')fields.push({key:'hybrid',label:'Inverter type'},{key:'mpptInputs',label:'String inputs per MPPT'});
+  const shown=visible.filter(m=>(deleted||shortlist.favorites.include(m.id))&&match(q,m.data.manufacturer,m.data.model,m.data.kind,typeLabel(m.data.kind,m.data.kind==='inverter'&&m.data.hybrid)));
   const availability=(m:Model)=>write&&!m.platformRetired?<form onSubmit={e=>submit(e,async()=>{
     if(!m.retired&&!confirm('Remove '+title(m)+' from new drawings in this organization? Saved revisions will remain available.'))return;
     await put('catalog/'+m.id+'/availability',{version:m.version,retired:!m.retired});location.assign('/catalog');
@@ -186,11 +187,11 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
     location.assign('/'+url);
   })}>
     <h2>{model?'Publish revision':'New private model'}</h2>
-    <EquipmentFields model={model} kind={kind} change={setKind} files={draft}/>
+    <EquipmentFields records={current} model={model} kind={kind} change={setKind} files={draft}/>
     <button className="primary" disabled={draft.blocked}>{model?'Publish revision '+(model.version+1):'Publish model'}</button>
   </form>;
   return <div className="project-grid"><section className="card">
-    {model&&data?<><div className="eq-detail"><Thumbnail file={model.media?.thumbnail} kind={kind}/><div><p className="kicker">{model.published?'Shared':model.global?'Global example':'Private'} · {typeLabel(kind)}</p><h2>{title(model)}</h2><p>{data.source}</p><Datasheet file={model.media?.datasheet}/></div></div>
+    {model&&data?<><div className="eq-detail"><Thumbnail file={model.media?.thumbnail} kind={kind}/><div><p className="kicker">{model.published?'Shared':model.global?'Global example':'Private'} · {typeLabel(kind,data.kind==='inverter'&&data.hybrid)}</p><h2>{title(model)}</h2><p>{data.source}</p><Datasheet file={model.media?.datasheet}/></div></div>
       {versions.length>1&&<div className="pair">
         <label>Revision<select aria-label="Revision" value={model.version} onChange={e=>location.assign('?revision='+e.target.value)}>
           {versions.map(m=><option key={m.version}>{m.version}</option>)}</select></label>
@@ -202,7 +203,7 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
         <tbody>{fields.map(({key:k,label})=>{
           const old=specValue(other?.data,k),v=specValue(data,k);
           if(other&&differences&&old===v)return null;
-          return <tr key={k} className={other&&old!==v?'changed':''}><td>{label}</td><td>{v??'—'}</td>{other&&<td>{old??'—'}</td>}</tr>;
+          return <tr key={k} className={other&&old!==v?'changed':''}><td>{label}</td><td>{v??'—'}{data.sourcePages?.[k]&&<small> · p. {data.sourcePages[k]}</small>}</td>{other&&<td>{old??'—'}</td>}</tr>;
         })}</tbody></table>
       {versions.length>1&&<details><summary>Revision files</summary>{versions.map(m=><div className="eq-name" key={m.version}><Thumbnail kind={kind} file={m.media?.thumbnail}/><a href={'?revision='+m.version}>{title(m)}</a><Datasheet file={m.media?.datasheet}/>{!m.media?.thumbnail&&!m.media?.datasheet&&<small>No files</small>}</div>)}</details>}
       <EquipmentUsage id={id}/>
@@ -217,7 +218,7 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
         shown.map((m,i)=><div key={m.id}>
         {(i===0||shown[i-1].data.manufacturer!==m.data.manufacturer||shown[i-1].data.kind!==m.data.kind)&&<h3 className="catalog-group">{m.data.manufacturer} · {typeLabel(m.data.kind)}</h3>}
         <div className="catalog-row"><Thumbnail file={m.media?.thumbnail} kind={m.data.kind}/><a className="record-link" href={'/catalog/'+m.id}><b>{title(m)}</b>
-        <span>{rating(m.data)} · {m.published?'Shared':m.global?'Global example':'Private'}</span></a><Datasheet file={m.media?.datasheet}/>{shortlist.actions(m)}{availability(m)}</div></div>)}</>}
+        <span>{m.data.kind==='inverter'?typeLabel('inverter',m.data.hybrid)+' · ':''}{rating(m.data)} · {m.published?'Shared':m.global?'Global example':'Private'}</span></a><Datasheet file={m.media?.datasheet}/>{shortlist.actions(m)}{availability(m)}</div></div>)}</>}
     </section>
     <div className="stack">{model&&!model.global&&<Assets files={files.filter(f=>f.model===id&&f.revision===model.version)}
       parent={{kind:'sheet',model:id,revision:model.version}} write={write} submit={submit}/>}
@@ -376,8 +377,8 @@ function Browse({index}:{index:Index}){
       {index.clients.filter(c=>match(q,c.data.name,c.data.contact,c.data.email)).map(c=><a className="record-link" key={c.id} href="/clients"><b>{c.data.name}</b><span>Client · {c.data.email}</span></a>)}</>}
     {section==='search'&&sites.map(s=><a className="record-link" key={s.id} href={'/locations/'+s.id}><b>{s.data.name}</b>
       <span>{index.projects.find(p=>p.id===s.project)?.data.name} · {s.data.address||'No address recorded'}</span></a>)}
-    {section==='search'&&q.trim()&&catalog?.filter(m=>match(q,m.data.manufacturer,m.data.model,typeLabel(m.data.kind))).map(m=>
-      <a key={m.id} className="record-link" href={'/catalog/'+m.id}><b>{title(m)}</b><span>Equipment · {typeLabel(m.data.kind)} · {rating(m.data)}</span></a>)}
+    {section==='search'&&q.trim()&&catalog?.filter(m=>match(q,m.data.manufacturer,m.data.model,typeLabel(m.data.kind,m.data.kind==='inverter'&&m.data.hybrid))).map(m=>
+      <a key={m.id} className="record-link" href={'/catalog/'+m.id}><b>{title(m)}</b><span>Equipment · {typeLabel(m.data.kind,m.data.kind==='inverter'&&m.data.hybrid)} · {rating(m.data)}</span></a>)}
     {!sites.length&&section==='locations'&&<p>No locations found. <a href="/projects">Open projects</a></p>}
   </section>
     {section==='search'?<DesignLinks rows={index.designs.filter(d=>match(q,d.name))}/>:<SitesMap index={index} sites={sites}/>}</div>;
@@ -559,7 +560,7 @@ export default function Projects({user}:{user:Account}){
     {!modal&&error&&<p role="alert">{error}</p>}
     <fieldset disabled={busy}>
     {section==='catalog'?library?<>{id&&<p><a href="/catalog">← Equipment library</a></p>}<Catalog user={user} library={library} q={q}
-      search={search} submit={submit} write={write}/></>:!error&&<p role="status">Loading equipment…</p>:!index?!error&&<p role="status">Loading workspace…</p>:
+      search={search} submit={submit} write={write}/></>:!error&&<Loading>Loading equipment…</Loading>:!index?!error&&<Loading>Loading workspace…</Loading>:
       id?project?<ProjectView {...common} index={index} p={project} site={site} detail={detail} user={user} library={library} submit={submit} run={run}/>:<p>Project or site unavailable in this workspace.</p>:
       section==='start'?<GettingStarted index={index} user={user} create={()=>open({type:'project'})} practice={async name=>{
         const pid=uid();

@@ -1,3 +1,5 @@
+import {outputId} from '../../../../api/src/drawings/topology';
+import {cabinetPaths,cabinets} from '../../../../api/src/drawings/plan-geometry';
 import * as T from 'three';
 import type {Scene,Module3D} from '../../../../api/src/drawings/solar';
 import {trayPoints,trayKey} from '../electrical/trays';
@@ -85,7 +87,32 @@ function directLead(path:Point[],from:T.Vector3,to:T.Vector3,approach:number,z:n
   return {tray:false,sections:points,points};
 }
 
+function cabinetTerminals(d:Drawing,m:Scene){
+  return new Map(cabinets(d).map(b=>{
+    const point=deckPoint({x:b.x+b.w/2,y:b.y+b.h/2},m.solids);
+    point.z+=.35;
+    return [b.id,point] as const;
+  }));
+}
+
+// Keep trunk runs out of the string bend picker. Each combined output is drawn once.
+function trunks(d:Drawing,m:Scene,only:string):Run[]{
+  const boxes=cabinetTerminals(d,m);
+  const selected=d.strings.find(s=>s.id===only);
+  return cabinetPaths(d).flatMap(r=>{
+    if(only&&(!selected||r.ac||outputId(selected,d.engineering)!==r.feed))return [];
+    const inv=m.inverters.find(v=>v.id===r.inverter);
+    const box=boxes.get(r.cabinet);
+    if(!inv||!box)return [];
+    const end=vec(inv.center).add(new T.Vector3(r.ac?.34:-.34,0,.35));
+    const path=r.points;
+    const geometry=trayRun(m,path,r.ac?end:box,r.ac?box:end);
+    return [{...geometry,id:r.feed,path,plan:path,pole:'positive' as const,color:r.ac?'#bd99ff':'#44dbc7'}];
+  });
+}
+
 export function siteRuns(d:Drawing,m:Scene,only=''){
+  const boxes=cabinetTerminals(d,m);
   const panels=new Map(d.panels.map(p=>[p.id,p]));
   const faces=new Map(m.panels.map(p=>[p.id,p]));
   const devices=new Map(m.inverters.map(inv=>[inv.id,{inv,inputs:sockets(d,inv.id)}]));
@@ -119,6 +146,13 @@ export function siteRuns(d:Drawing,m:Scene,only=''){
       if(!p||!route.length)continue;
       const to=vec(inv.center).add(socketPosition(inputs.length,row,pole));
       const from=on(p,route[0]);
+      const box=s.combiner&&boxes.get(s.combiner.id);
+      if(box){
+        const stop=box.clone().add(new T.Vector3(pole==='positive'?.04:-.04,0,0));
+        const geometry=trayRun(m,route,from,stop,shared.get(s.id+'/'+pole));
+        runs.push({...geometry,color,plan:route,path:route,id:s.id,pole});
+        continue;
+      }
       // The plan symbol has stacked sockets. The cabinet has a horizontal gland plate.
       // Give each pole its own approach to the cabinet instead of doubling back along the card.
       const lane=row*2+Number(pole==='positive'),count=inputs.length*2;
@@ -160,7 +194,7 @@ export function siteRuns(d:Drawing,m:Scene,only=''){
 function trayMesh(size:number){
   const section=new T.Shape();
   section.moveTo(-.044,-.023);
-  for(const [x,y] of [[.044,-.023],[.044,.019],[.036,.019],[.036,-.016],[-.036,-.016],[-.036,.019],[-.044,.019]])
+  for(const [x,y] of [[.044,-.023],[.044,.019],[.032,.019],[.032,.014],[.04,.014],[.04,-.018],[-.04,-.018],[-.04,.014],[-.032,.014],[-.032,.019],[-.044,.019]])
     section.lineTo(x,y);
   section.closePath();
   const shape=new T.ExtrudeGeometry(section,{depth:1,bevelEnabled:false});
@@ -172,7 +206,7 @@ function trayMesh(size:number){
     (vertices.getY(i)<-.014?bed:steel).toArray(colors,3*i);
   }
   shape.setAttribute('color',new T.BufferAttribute(colors,3));
-  const mesh=new T.InstancedMesh(shape,new T.MeshStandardMaterial({vertexColors:true,metalness:.22,roughness:.6}),size);
+  const mesh=new T.InstancedMesh(shape,new T.MeshStandardMaterial({vertexColors:true,metalness:.46,roughness:.42}),size);
   mesh.name='DC cable trays';
   mesh.frustumCulled=false;
   const matrix=new T.Matrix4(),across=new T.Vector3(),up=new T.Vector3();
@@ -280,9 +314,9 @@ export function siteWiring(d:Drawing,m:Scene,only=''){
     };
   }
   const links=layer(false),trays=layer(true);
-  links(runs);trays(runs);
+  links(runs);trays([...runs,...trunks(d,m,only)]);
   return {runs,object:group,update(next:Drawing,scene:Scene){
     const preview=siteRuns(next,scene,only);
-    links(preview);trays(preview);
+    links(preview);trays([...preview,...trunks(next,scene,only)]);
   }};
 }

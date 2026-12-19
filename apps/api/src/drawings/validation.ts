@@ -1,3 +1,5 @@
+import {validMesh} from './equipment-model';
+import {attachmentBytes} from '../projects/attachments';
 import {lane,samePoint,trayError} from './trayGeometry';
 import {minMountHeight,maxMountHeight} from './mounting';
 import {maxTrackers} from '../projects/equipment-types';
@@ -10,6 +12,7 @@ import {BadRequestException} from '@nestjs/common';
 import {z} from 'zod';
 import {symbols,reconcile} from './sheet';
 import {ratingError} from './ratings';
+import {invalidDistanceLock} from './plan-geometry';
 import {simplePolygon,kinds,cadActions} from './geometry';
 
 const id = z.string().uuid();
@@ -46,7 +49,7 @@ const sheet=z.object({
 });
 const mm=z.number().min(100).max(10000);
 const footprint=z.object({widthMm:mm,heightMm:mm}).optional();
-const anchor=z.object({x:position,y:position,target:id.optional(),vertex:z.number().int().min(0).max(59).optional()});
+const anchor=z.object({x:position,y:position,target:id.optional(),fraction:z.number().min(0).max(1).optional(),vertex:z.number().int().min(0).max(59).optional()});
 const title=z.string().trim().min(1).max(60);
 const region=z.object({id,name:title,kind:z.enum(kinds),points:polygon,height:gap,margin:gap,tilt:z.number().min(0).max(89),azimuth:z.number().min(0).max(360),layer:id.optional()});
 export const settings=z.object({
@@ -67,7 +70,25 @@ const cableTray=z.object({
   members:z.array(z.object({stringId:id,pole:z.enum(['positive','negative']),from:id.optional(),to:id.optional(),
     at:z.int().min(1).max(61),reverse:z.boolean()})).min(1).max(32)
 });
+const planDistance=z.number().positive().max(100000);
+const opacity=z.number().min(0).max(1);
+const planLayer=z.object({
+  name:z.string().trim().min(1).max(128),hidden:z.boolean(),locked:z.boolean(),opacity,
+  paths:z.array(z.object({closed:z.boolean(),text:z.string().max(120).optional(),
+    points:z.array(trayPoint).min(1).max(512)})).max(3000)
+});
+const roofPlan=z.object({
+  png:z.base64().min(60).max(900000).optional(),page:z.int().positive(),source:z.enum(['image','dwg','dxf']).optional(),
+  opacity:opacity.optional(),locked:z.boolean().optional(),layers:z.array(planLayer).max(100).optional(),
+  width:z.number().positive().max(10000),height:z.number().positive().max(10000),
+  hidden:z.boolean().optional(),reference:planDistance,expected:planDistance,measured:planDistance
+}).refine(p=>Math.abs(p.expected-p.measured)<=p.expected*.01).refine(p=>{
+  const paths=p.layers?.flatMap(l=>l.paths)??[];
+  if(paths.length>3000||paths.reduce((sum,x)=>sum+x.points.length,0)>16000)return false;
+  return p.source==='dwg'||p.source==='dxf'?paths.length>0:!!p.png;
+});
 export const drawing = z.object({
+  roofPlan:roofPlan.optional(),
   cableTrays:z.array(cableTray).max(100).optional(),
   numbering:z.object({prefix:z.string().regex(/^[a-zA-Z0-9_-]{0,8}$/),start:z.int().min(0).max(99999),digits:z.int().min(1).max(5),order:z.enum(['Drawing','Rows','Columns'])}).optional(),
   engineering:engineering.optional(), layout:accepted.optional(),
@@ -75,12 +96,19 @@ export const drawing = z.object({
     added:z.number().int().min(0).max(panelLimit),removed:z.number().int().min(0).max(panelLimit),modified:z.number().int().min(0).max(panelLimit)})).max(60).optional(),
   layers:z.array(z.object({id,name:title,hidden:z.boolean()})).max(50).optional(),
   groupNames:z.record(id,title).optional(),
-  dimensions:z.array(z.object({id,kind:z.enum(['Distance','Area','Angle']),anchors:z.array(anchor).min(2).max(60)}).refine(m=>m.kind==='Distance'?m.anchors.length===2:m.kind==='Angle'?m.anchors.length===3:m.anchors.length>=3)).max(100).optional(),
+  linework:z.array(z.object({id,closed:z.boolean(),points:z.array(trayPoint).min(2).max(60)})
+    .refine(p=>(!p.closed||simplePolygon(p.points))&&p.points.every((v,i)=>!i||Math.hypot(v.x-p.points[i-1].x,v.y-p.points[i-1].y)>.00001))).max(300).optional(),
+  dimensions:z.array(z.object({id,axis:z.enum(['x','y']).optional(),lockedCm:z.number().min(0).max(30000).optional(),kind:z.enum(['Distance','Area','Angle']),anchors:z.array(anchor).min(2).max(60)}).refine(m=>m.kind==='Distance'?m.anchors.length===2:m.kind==='Angle'?m.anchors.length===3:m.anchors.length>=3)).max(100).optional(),
+  models:z.array(z.object({key:z.string().min(1).max(150),file:z.string().min(1).max(160),
+    unit:z.enum(['mm','m']),turn:z.int().min(0).max(3),data:z.string().max(667000)})
+    .refine(validMesh)).max(6).refine(list=>new Set(list.map(m=>m.key)).size===list.length&&
+      list.reduce((sum,m)=>sum+m.data.length,0)<=1400000).optional(),
   footprint,site:id.optional(),equipment:selection.optional(),
   sheet:sheet.optional(),
   ratings:ratings.optional(),
   climate:z.object({coldC:z.number().min(-100).max(25),hotC:z.number().min(25).max(120)}).optional(),
   roof: z.object({
+    buildingHeightM:z.number().min(0).max(1000).optional(),
     regions:z.array(region).max(60).optional(),north:z.number().min(0).max(360).optional(),
     origin:z.object({x:position,y:position}).optional(),
     boundary: polygon.optional(),
@@ -104,6 +132,7 @@ export function validateSave(raw:unknown){
     if (!parsed.success) throw new BadRequestException({message:'Invalid drawing',
       fields:parsed.error.issues.slice(0,20).map(i=>({path:i.path.join('.'),message:i.message}))});
     const { version, drawing: doc } = parsed.data;
+    if(doc.roofPlan?.png)attachmentBytes('roof-plan.png',doc.roofPlan.png);
     if(doc.panels.some(p=>p.variant?!p.footprint:(p.footprint?.widthMm!==doc.footprint?.widthMm||p.footprint?.heightMm!==doc.footprint?.heightMm)))
       throw new BadRequestException('Inconsistent module dimensions');
     if(doc.strings.some(s=>s.mppt>(doc.equipment?.trackers??2)))throw new BadRequestException("Tracker unavailable");
@@ -128,9 +157,10 @@ export function validateSave(raw:unknown){
         assignedRuns.add(key);
       }
     }
-    const ids = [...doc.cableTrays??[],...doc.layers??[],...doc.dimensions??[],...doc.roof.regions??[],...doc.structures??[], ...doc.panels, ...doc.inverters, ...doc.strings].map(obj => obj.id);
+    if(invalidDistanceLock(doc))throw new BadRequestException('Unlock the fixed dimension before changing its distance.');
+    const ids = [...doc.linework??[],...doc.cableTrays??[],...doc.layers??[],...doc.dimensions??[],...doc.roof.regions??[],...doc.structures??[], ...doc.panels, ...doc.inverters, ...doc.strings].map(obj => obj.id);
     const e=doc.engineering;
-    if(e)ids.push(...[...e.combiners,...e.conductors,...e.equipment].map(c=>c.id));
+    if(e)ids.push(...[...e.boards??[],...e.combiners,...e.conductors,...e.equipment].map(c=>c.id));
     const error=networkError(doc);
     if(error)throw new BadRequestException(error);
     if(doc.sheet){

@@ -4,6 +4,23 @@ import {selectedPanels} from '../cad/panelMove';
 import {frame} from './structures';
 import {moduleAngles} from '../../../../api/src/drawings/inclination';
 
+export function withFrameLock(d:Drawing,frames:Structure[],locked:boolean):Drawing{
+  const ids=new Set(frames.map(f=>f.id));
+  return {...d,structures:d.structures?.map(s=>ids.has(s.id)?{...s,positionLocked:locked||undefined}:s)};
+}
+
+export function reverseMounts(d:Drawing,frames:Structure[]):Drawing{
+  const ids=new Map(frames.map(f=>[f.id,f]));
+  return {...d,
+    structures:d.structures?.map(s=>ids.has(s.id)&&s.plane?{...s,plane:s.plane==='front'?'back':'front'}:s),
+    panels:d.panels.map(p=>{
+      const frame=ids.get(p.structureId??'');
+      if(!frame||frame.plane)return p;
+      return {...p,inclination:{...p.inclination,reverse:!p.inclination?.reverse}};
+    })
+  };
+}
+
 export function insideFrame(s:Structure,p:Panel){
   const {w,h}=dimensions(p);
   return p.x>=s.x+s.edge-1e-6&&p.y>=s.y+s.edge-1e-6&&

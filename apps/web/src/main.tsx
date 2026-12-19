@@ -1,3 +1,4 @@
+import {Loading,ThemeButton} from './workspace/Appearance';
 import {Billing} from './account/Billing';
 import {AccountGate} from './account/AccountGate';
 import {Settings} from './account/Team';
@@ -27,7 +28,7 @@ function App() {
   return <>
     <header className="mast"><div className="mast-inner">
       <span className="brand"><img src="/mark.svg" width="36" height="36" alt="" />Solar<span>CAD</span></span>
-      <span className="environment"><i aria-hidden="true" />Local environment</span>
+      <ThemeButton/><span className="environment"><i aria-hidden="true" />Local environment</span>
     </div></header>
     <main>
       <div className="page-heading"><div><p className="kicker">Solar engineering</p><h1>Workspace overview</h1><a href="/">Open Visual Designer</a></div>
@@ -63,14 +64,14 @@ const Reviews=lazy(()=>import('./workspace/ReviewQueue'));
 const Reports=lazy(()=>import('./reports/Reports').then(m=>({default:m.Reports})));
 const path=location.pathname;
 createRoot(document.getElementById('root')!).render(<StrictMode>
-  {/^\/(product|help|pricing|terms|privacy)\/?$/.test(path)?<Suspense fallback={<p>Opening SolarCAD…</p>}><Product/></Suspense>:path==='/present'?<ClientLink/>:path==='/overview'?<App/>:<AccountGate>{user=>
+  {/^\/(product|help|pricing|terms|privacy)\/?$/.test(path)?<Suspense fallback={<Loading>Opening SolarCAD…</Loading>}><Product/></Suspense>:path==='/present'?<ClientLink/>:path==='/overview'?<App/>:<AccountGate>{user=>
     /^\/(start|feedback|projects|locations|catalog|reviews|reports|dashboard|clients|search|workspace|drawings|login|register|billing|team|account)(\/|$)/.test(path)?
       <Shell user={user}>
         {path.replace(/\/$/,'')==='/billing'?<Billing user={user}/>:path==='/team'||path==='/account'?<Settings user={user}/>:
-          /^\/feedback\/?$/.test(path)?<Suspense fallback={<p>Loading feedback…</p>}><Feedback user={user}/></Suspense>:
-          /^\/reviews\/?$/.test(path)?<Suspense fallback={<p>Loading reviews…</p>}><Reviews user={user}/></Suspense>:
-          /^\/reports\/?$/.test(path)?<Suspense fallback={<p>Loading reports…</p>}><Reports user={user}/></Suspense>:
-          path==='/drawings'?<Workspace user={user}/>:<Suspense fallback={<p>Opening projects…</p>}><Projects user={user}/></Suspense>}
+          /^\/feedback\/?$/.test(path)?<Suspense fallback={<Loading>Loading feedback…</Loading>}><Feedback user={user}/></Suspense>:
+          /^\/reviews\/?$/.test(path)?<Suspense fallback={<Loading>Loading reviews…</Loading>}><Reviews user={user}/></Suspense>:
+          /^\/reports\/?$/.test(path)?<Suspense fallback={<Loading>Loading reports…</Loading>}><Reports user={user}/></Suspense>:
+          path==='/drawings'?<Workspace user={user}/>:<Suspense fallback={<Loading>Opening projects…</Loading>}><Projects user={user}/></Suspense>}
       </Shell>:
     <Designer user={user} existing={path.match(/^\/designs\/([^/]+)\/(?:layout|3d|analysis|revisions|exports)\/?$/)?.[1]}/>
   }</AccountGate>}

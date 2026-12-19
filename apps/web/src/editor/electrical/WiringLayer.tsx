@@ -251,7 +251,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
         <polyline key={s.id+pole} points={coords(pathFor(d,s,pole))} fill="none" stroke={compact?wireColor(i):ink[pole]}
           strokeWidth={weight} strokeDasharray={pole==='negative'?'10 5':undefined}/>))}
     </g>}
-    {d.strings.map((s,i)=>({s,i})).sort((a,b)=>Number(a.s===active)-Number(b.s===active)).map(({s,i})=>filter!=='all'&&active&&active.id!==s.id?null:<g key={s.id} pointerEvents="none" opacity={active&&active.id!==s.id ? (editing ? .14 : .42) : 1}>
+    {d.strings.map((s,i)=>({s,i})).sort((a,b)=>Number(a.s===active)-Number(b.s===active)).map(({s,i})=>filter!=='all'&&active&&active.id!==s.id?null:<g key={s.id} data-circuit={s.id} pointerEvents="none" opacity={active&&active.id!==s.id ? (editing ? .14 : .42) : 1}>
       {s.panels.map((id,j)=>{
         const p=panels.get(id)!,next=panels.get(s.panels[j+1]);
 

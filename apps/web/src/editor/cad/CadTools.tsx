@@ -8,6 +8,7 @@ import { dimensions, moveObjects, type Structure, type Drawing } from '../model'
 import type { PlanControls, Tool } from './Plan';
 
 type Props = {
+  precision?:()=>void;
   features:ReturnType<typeof import('./featureEdits').useFeatureEdits>;
   drawing: Drawing;
   selected: string[];
@@ -20,7 +21,7 @@ type Props = {
   enabled: boolean;
 };
 
-export function CadTools({features,drawing,selected,select,change,edit,message,choose,controls,enabled}:Props) {
+export function CadTools({precision,features,drawing,selected,select,change,edit,message,choose,controls,enabled}:Props) {
   const frame=selected.length===1?drawing.structures?.find(f=>f.id===selected[0]):undefined;
   const members=frame?drawing.panels.filter(p=>p.structureId===frame.id):[];
   type Clip={frame:Structure;members:typeof members}|Item[];
@@ -106,6 +107,7 @@ export function CadTools({features,drawing,selected,select,change,edit,message,c
   });
   if(!enabled)return null;
   return <>
+    {precision&&<Group name="Precision"><Key large icon="dim" text="Precision" run={precision}/></Group>}
     <Group name="Modify">
       <Key large icon="move" text="Move" run={()=>choose('Select')}/>
       <div>

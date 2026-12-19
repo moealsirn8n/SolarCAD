@@ -1,4 +1,4 @@
-import {PortfolioOverview} from './PortfolioOverview';
+import {PortfolioOverview,chartIncludes,StageDot,type ChartFilter} from './PortfolioOverview';
 import './portfolio.css';
 import {useFavorites} from './Shortlist';
 import type {Account} from '../session';
@@ -40,6 +40,7 @@ function collect(index:Index){
     return {p,d,client,places,dc,ac,count:counts.get(p.id)??0,status:p.data.archived?'ARCHIVED':p.data.status??'DRAFT'};
   });
 }
+export type PortfolioRow=ReturnType<typeof collect>[number];
 export function Portfolio({index,dashboard,create,user}:{user:Account;index:Index;dashboard?:boolean;create?:()=>void}){
   const rows=useMemo(()=>collect(index),[index]);
   const favorites=useFavorites(user,'projects');
@@ -51,10 +52,11 @@ export function Portfolio({index,dashboard,create,user}:{user:Account;index:Inde
   const [cards,show]=useState(()=>(localStorage.getItem(viewKey)??localStorage.getItem('sc.projects.view'))==='cards');
   const [expanded,reveal]=useState('');
   const [mobileTools,showTools]=useState(false);
+  const [chart,setChart]=useState<ChartFilter>();
   const [sort,order]=useState('recent');
   const [stage,filterStage]=useState('all');
   const f=filters,applied=keys.filter(k=>f[k]);
-  const filtered=rows.filter(({p,d,client,places,dc,ac,status})=>
+  const filtered=rows.filter(r=>chartIncludes(r,chart)).filter(({p,d,client,places,dc,ac,status})=>
     favorites.include(p.id)&&(f.status?status===f.status:!p.data.archived)&&(!f.application||p.data.application===f.application)&&(!f.system||p.data.system===f.system)
     &&includes([p.data.reference,p.data.name,client].join(' '),f.q)&&includes(client,f.client)
     &&(!f.location||places.some(s=>includes([s.data.name,s.data.area,s.data.address].join(' '),f.location)))
@@ -99,16 +101,19 @@ export function Portfolio({index,dashboard,create,user}:{user:Account;index:Inde
     </div>;
   }
   const active=rows.filter(r=>!r.p.data.archived);
-  const pinned=active.filter(r=>r.d?.primaryFor);
+  const summary=dashboard&&!mobileTools;
   const chip=(s:string)=><span className={'badge '+s}>{clean(s)}</span>;
   return <>
-    {dashboard&&<PortfolioOverview index={index} projects={active.length} running={active.filter(p=>p.status==='ACTIVE').length}
-      designated={pinned.length} dc={pinned.reduce((n,r)=>n+(r.dc??0),0)} create={create}/>}
-    <section className="card portfolio" data-tools={mobileTools}><div className="bar">
+    {dashboard&&<PortfolioOverview index={index} user={user} rows={active} filter={chart} apply={next=>{
+      setChart(next);setLimit(initial);filterStage('all');
+      if(f.status==='ARCHIVED')commit({...filters,status:''});
+    }} create={create}/>}
+    <section className={'card portfolio'+(summary?' home-summary':'')} data-tools={mobileTools}><div className="bar">
       <div><h2>{dashboard?'Recent projects':'Project directory'}</h2><small role="status">{list.length} of {matches.length} {matches.length===1?'project':'projects'}</small></div>
       <div className="actions">{dashboard?<a href="/projects">All projects →</a>:create&&<button className="solid" onClick={create}>+ New project</button>}
         <button className="mobile-project-tools" aria-expanded={mobileTools} aria-controls="project-filters"
           onClick={()=>showTools(!mobileTools)}>{mobileTools?'Hide filters':'Filters & view'}</button>
+        {chart&&<button onClick={()=>setChart(undefined)}>Clear filter · {chart.label} ×</button>}
         {favorites.button}
         <button onClick={exportRows} disabled={!list.length} title="Export loaded projects">Export CSV</button>
         <div className="view-pair">{['Table','Cards'].map((name,i)=><button key={name} aria-pressed={cards===!!i} onClick={()=>{
@@ -125,7 +130,7 @@ export function Portfolio({index,dashboard,create,user}:{user:Account;index:Inde
           <option value="designs">Most designs</option>
         </select>
       </div>
-      <form className="filters" onSubmit={e=>{e.preventDefault();commit(Object.fromEntries(keys.map(k=>[k,typed[k].trim()])) as typeof filters);}}>
+      <form className="filters" onSubmit={e=>{e.preventDefault();if(typed.status==='ARCHIVED')setChart(undefined);commit(Object.fromEntries(keys.map(k=>[k,typed[k].trim()])) as typeof filters);}}>
         <input aria-label="Search" placeholder="Project, reference or client" {...control('q')}/>
         {menu('status',['DRAFT','ACTIVE','ON_HOLD','COMPLETED','CANCELLED','ARCHIVED'],'All statuses')}
         {menu('application',['RESIDENTIAL','COMMERCIAL','INDUSTRIAL'],'All applications')}
@@ -137,13 +142,23 @@ export function Portfolio({index,dashboard,create,user}:{user:Account;index:Inde
       </form>
       {error&&<p role="alert">{error}</p>}
       {(!!applied.length||stage!=='all')&&<div className="actions filter-chips">{applied.map(k=><button key={k} onClick={()=>commit({...filters,[k]:''})}
-        aria-label={'Remove '+labels[k]+' filter'}>{labels[k]} · {f[k].replaceAll('_',' ')} ×</button>)}<button onClick={()=>{commit(empty);filterStage('all');}}>Clear filters</button></div>}
-      {!matches.length?<div className="portfolio-empty">{favorites.only?'No favorites match. Turn off Favorites to see all projects.':applied.length||stage!=='all'?'No matching projects. Try removing a filter.':'Create your first project to organize sites and drawings.'}</div>:
+        aria-label={'Remove '+labels[k]+' filter'}>{labels[k]} · {f[k].replaceAll('_',' ')} ×</button>)}<button onClick={()=>{commit(empty);filterStage('all');setChart(undefined);}}>Clear filters</button></div>}
+      {!matches.length?<div className="portfolio-empty">{favorites.only?'No favorites match. Turn off Favorites to see all projects.':chart||applied.length||stage!=='all'?'No matching projects. Try removing a filter.':'Create your first project to organize sites and drawings.'}</div>:
         cards?<div className="tiles">{list.map(({p,d,client,places,dc,ac,status,count})=><article key={p.id}>
           <div className="bar"><small>{p.data.reference}</small>{favorites.mark(p.id,p.data.name)}{chip(status)}</div><h3>{p.data.name}</h3><p>{client||'Client not recorded'} · {clean(p.data.system)}</p>
           <div className="project-facts"><span>{places.length} {places.length===1?'site':'sites'}</span><span>{dc==null?'DC unknown':value(dc)+' kWp DC'}</span><span>{ac==null?'AC unknown':value(ac)+' kW AC'}</span></div>
           {d&&<p>{d.panelLabel||'Manual module'} · {d.inverterLabel||'Manual inverter'}</p>}
-          <a className="open-project" href={link(p)}>Open project →</a>{links(p,d,count)}</article>)}</div>:
+          <a className="open-project" href={link(p)}>Open project →</a>{links(p,d,count)}</article>)}</div>:summary?<div className="scroll"><table className="home-table">
+          <thead><tr>{['Project','Location','Design status','Started','DC capacity','Actions'].map(s=><th key={s}>{s}</th>)}</tr></thead>
+          <tbody>{list.map(row=><tr key={row.p.id}>
+            <td><a href={link(row.p)}>{row.p.data.name}</a>{expanded===row.p.id&&links(row.p,row.d,row.count)}</td>
+            <td>{row.places[0]?.data.area||row.places[0]?.data.name||'—'}</td>
+            <td><StageDot row={row}/></td>
+            <td>{row.p.created?new Date(row.p.created).toLocaleDateString('en',{month:'short',year:'numeric',timeZone:'UTC'}):'—'}</td>
+            <td>{row.d?.primaryFor?<><b>{value(row.dc)}</b> kWp</>:'—'}</td>
+            <td><button aria-label={'Actions for '+row.p.data.name} aria-expanded={expanded===row.p.id}
+              onClick={()=>reveal(expanded===row.p.id?'':row.p.id)}>•••</button></td>
+          </tr>)}</tbody></table></div>:
         <div className="scroll"><table className="directory-table"><thead><tr>{['Project / Client','Status','Site / System','PV / Inverter','DC / AC','Target','Actions'].map(k=><th key={k}>{k}</th>)}</tr></thead>
           <tbody>{list.map(({p,d,client,places,dc,ac,status,count})=><tr key={p.id}>
             <td><small>{p.data.reference}</small><a href={link(p)}><b>{p.data.name}</b></a><small>{client||'—'}</small></td><td>{chip(status)}<small>{d?.primaryFor?'Design selected':count?count+' draft'+(count>1?'s':''):'No drawings'}</small></td>
@@ -155,7 +170,7 @@ export function Portfolio({index,dashboard,create,user}:{user:Account;index:Inde
                 onClick={()=>reveal(expanded===p.id?'':p.id)}>•••</button></div>
               {expanded===p.id&&links(p,d,count)}</td></tr>)}</tbody></table></div>}
       {matches.length>limit&&<button onClick={()=>setLimit(limit+25)}>Load more</button>}
-      {!!list.length&&<small>Equipment and capacity use the project design, or the latest active drawing when none is designated.</small>}
+      {!summary&&!!list.length&&<small>Equipment and capacity use the project design, or the latest active drawing when none is designated.</small>}
     </section>
   </>;
 }

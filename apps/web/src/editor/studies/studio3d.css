@@ -1,0 +1,30 @@
+.workbench .study button.studio-launch{color:#86f3de;border-color:#337f7b;background:#174541;font-weight:600}
+.study-studio{font-size:13px;padding-top:12px;overflow-wrap:anywhere}
+.study-studio fieldset{display:grid;gap:7px;min-width:0;grid-template-columns:minmax(0,1fr);margin:0;padding:0;border:0}
+.study-studio form{display:grid;gap:3px}
+.study-studio small,.study-card small{color:#afc4da;line-height:1.5}
+.study-card a{color:#94e5fa}
+.study-card table,.energy-list table{width:100%;font-size:12px;border-collapse:collapse}
+.study-card :is(td,th),.energy-list :is(td,th){padding:6px 3px;text-align:right;border-bottom:1px solid #445668}
+.study-card tr:last-child,.energy-list thead{color:#8cf3db}
+.study-deltas,.energy-list{overflow:auto;max-height:300px}
+.studio-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;margin:0 -6px 8px}
+.workbench .study .studio-tabs button{padding:6px 2px;font-size:12px}
+.workbench .study .studio-tabs button[aria-pressed=true]{background:#104943;border-color:#62ddc9;color:#9cf7eb}
+.workbench .study .studio-back{width:100%;margin-top:20px;background:transparent}
+.studio-stack{display:grid;gap:5px}
+.study-look,.sun-stage canvas.study-film{position:absolute;inset:0;z-index:6;display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:0;object-fit:contain;background:#0b141f}
+.study-look{background:none}
+.study-look:active{cursor:grabbing}
+.study-look:focus-visible{box-shadow:inset 0 0 0 2px #85d6ff}
+.study .exit-walk,.cut-readout,.map-key{position:absolute;right:14px;top:15px;z-index:8}
+.cut-readout,.map-key{background:#0b182bea;border:1px solid #42607a;border-radius:6px;padding:10px 14px;font-size:12px;pointer-events:none;color:white}
+.cut-readout{top:60px;left:14px;right:auto}
+.map-key{top:auto;bottom:44px;display:grid;gap:6px;min-width:188px;grid-template-columns:auto auto}
+.map-key i,.map-key b{grid-column:1/-1}
+.map-key i{height:7px;background:linear-gradient(90deg,#24cdb9,#f86c42);border-radius:8px}
+.map-key[data-production=true] i{background:linear-gradient(90deg,#37468e,#ffda54)}
+.map-key span:last-child{text-align:right}
+.workbench .study .study-studio [role=alert],.workbench .study .study-card [role=alert]{color:#ffd29d}
+.study-studio input[type=file]{white-space:normal}
+.study.spatial:has(.study-film) :is(.sun-bar,.sun-clock,.sun-help){pointer-events:none;opacity:.45}

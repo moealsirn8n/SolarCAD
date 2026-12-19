@@ -40,12 +40,19 @@ def tables(m, data):
                         str(e['ratings']['acKw'])+' kW AC',str(len(t['inputs']))+' MPPT'])
     for b in e['combiners']:
         devices.append([b['name'],b['mode']+' combiner',1,str(b['inputs'])+' inputs',b['source'] or 'Missing'])
+    for b in e.get('boards', []):
+        rating = f"{b.get('volts', '—')} V / {b.get('amps', '—')} A"
+        devices.append([b['name'], 'AC distribution board', 1, rating,
+                        f"{len(b['inlets'])}/{b['ways']} ways · {b['source'] or 'Source required'}"])
+    for run in scene.get('cabinetRuns', []):
+        devices.append([run['label'], 'AC feeder' if run['ac'] else 'DC pair', 1,
+                        f"{run['metres']:.2f} m", 'Plan centre line · excludes vertical runs and allowance'])
     for a in d.get('engineering',{}).get('equipment',[]):
         rating = ' / '.join(str(a[k])+unit for k,unit in [('volts',' V'),('amps',' A')] if k in a)
         devices.append([a['name'],a['kind'],a['quantity'],rating or 'Missing',a['source'] or 'Missing'])
     for b in e['bom']:
         key = b['item'].split(' · ')[0]
-        how = 'Counted' if key in ('Module','Inverter','Combiner') else 'Manual'
+        how = 'Counted' if key in ('Module','Inverter','Combiner','AC distribution board') else 'Manual'
         if key=='DC cable':
             how = 'Calculated, 2 x route'
         materials.append([b['item'],b['quantity'],b['unit'],how,b['source'] or 'Missing'])
@@ -68,7 +75,8 @@ def tables(m, data):
         'equipment':('Equipment schedule',['Tag','Equipment','Quantity','Rating','Source or input count'],devices),
         'bom':('Bill of materials',['Item','Quantity','Unit','Basis','Source'],materials),
         'electrical':('Electrical calculations',['String','Voc V','Vmp V','Cold Voc V','Hot Vmp V','Imp A','Isc A','DC kWp'],
-            [[r['s']['name']]+[r.get(k) for k in ('voc','vmp','cold','hot','imp','isc','power')] for r in e['strings']]),
+            [[r['s']['name'],r['voc'],r['vmp'],r.get('cold',r.get('coldReason','Check Voc %/°C and cell °C')),
+              r.get('hot',r.get('hotReason','Check Vmp %/°C and cell °C')),r['imp'],r['isc'],r['power']] for r in e['strings']]),
         'routes':('DC routes',['Circuit','One way m','mm²','Imp A','Isc A','Drop V','Drop %','Source'],routes),
         'findings':('Engineering findings',['Level','Finding'],[[r['level'],r['text']] for r in e['findings']])}
     if data.get('run'):
@@ -88,6 +96,10 @@ def spreadsheet(m,data):
           ['Modules',len(scene['panels'])],['DC kWp',scene['kw']],['Strings',len(data['archive']['drawing']['strings'])],
           ['Inverters',len(scene['inverters'])],['Coordinates','mm from drawing origin, positive Y down'],
           ['Scope','Preliminary. Missing quantities are not zero. Check source data.']]
+    climate=data['scene']['electrical'].get('climate') or {}
+    rows.extend([['Cold cell °C',climate.get('coldC')],['Hot cell °C',climate.get('hotC')]])
+    for entry in (data['scene']['electrical'].get('assumptions') or {}).get('thermal',[]):
+        rows.append(['Voltage coefficient source',entry['source']])
     if data.get('run'):
         rows.extend([['Study',data['run']['name']],['Weather',data['run']['inputs']['source']],['AC kWh',data['run']['result']['ac']]])
     sheets={'summary':('Summary',['Design record','Value'],rows),**tables(m,data)}
@@ -138,6 +150,8 @@ def cad(m,data):
     space=doc.modelspace()
     d=data['archive']['drawing']
     scene=data['scene']
+    for layer,color in [('AC_BOARD',6),('COMBINER',4),('AC_FEED',6),('DC_BUS',3)]:
+        doc.layers.add(layer,color=color)
     for i,layer in enumerate(('ROOF','REGIONS','EXCLUSION','FRAME','PV','INVERTER','LABEL','DC_POS','DC_NEG','SERIES','DIMENSIONS')):
         doc.layers.add(layer,color=[7,8,1,3,5,4,7,1,5,2,6][i])
     def line(points,layer,closed=False):
@@ -167,7 +181,12 @@ def cad(m,data):
     for i,p in enumerate(scene['inverters'],1):
         rect(p,100,96,'INVERTER')
         text(p['x']+4,p['y']+20,'INV-'+str(i))
+    for b in scene.get('cabinets', []):
+        rect(b,b['w'],b['h'],'AC_BOARD' if b['ac'] else 'COMBINER')
+        text(b['x']+4,b['y']+20,b['name'])
     if m['sheets'][0]=='wiring':
+        for run in scene.get('cabinetRuns', []):
+            line(run['points'],'AC_FEED' if run['ac'] else 'DC_BUS')
         for c in scene['cables']:
             line(c['points'],{'negative':'DC_NEG','positive':'DC_POS','series':'SERIES'}[c['kind']])
     for dim in scene['dimensions']:
