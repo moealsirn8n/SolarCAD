@@ -1,3 +1,5 @@
+import {SiteTextEditor,grabText,TextList,withPreview} from '../SiteTextEditor';
+import {onSurface,planeHeight} from '../../../../api/src/drawings/solar';
 import {director} from './director';
 import type {StudioState} from './Studio';
 import {cutSurface,modelsFor,profilePieces} from './sceneDetail';
@@ -18,7 +20,7 @@ import {expand,mergeSelection} from '../cad/cad';
 import {dragSite,type DragProps} from './dragSite';
 import {buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{mountPreview?:import("../electrical/cabinets").MountPreview;placeDB?:(x:number,y:number)=>void;turning:boolean;placingText:boolean;finishText:()=>void;hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
 import {roofViews} from './roofViews';
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
@@ -97,7 +99,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     bar.style.left=Math.max(6,Math.min(w-bw-6,(left+right-bw)/2))+'px';
     bar.style.top=Math.max(55,Math.min(h-bh-42,bottom+bh+65<h?bottom+18:top-bh-18))+'px';
   }
-  const lens=director({host,renderer,scene,sun,sky,dome,draw:()=>draw(),resize,
+  const lens=director({host,renderer,scene,sun,sky,dome,markers:[orb,halo],draw:()=>draw(),resize,
     current:()=>({camera,model,center,radius,title:props().drawing.name}),
     status:s=>props().studio.report(s),exit:()=>props().studio.enter(false)});
   props().studio.engine.current=lens;
@@ -106,6 +108,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
   };
   function disposeGeometry(){
     group.traverse(o=>{
+      if(o instanceof T.Sprite&&(o.userData.siteText||o.userData.boardTag)){o.material.map?.dispose();o.material.dispose();}
       if(o instanceof T.Mesh||o instanceof T.Line){
         o.geometry.dispose();
         const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());
@@ -148,6 +151,36 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
       mesh.userData={id:s.id,color};mesh.castShadow=!flat;mesh.receiveShadow=true;group.add(mesh);
       group.add(new T.LineSegments(new T.EdgesGeometry(g),new T.LineBasicMaterial({color:'#536a7b'})));
     }
+    const tags=cabinets(d).map(b=>({x:b.x+b.w/2,y:b.y+b.h/2,text:b.name,size:14,boardTag:b.id,top:b.anchor?.top}));
+    for(const inv of m.inverters)if(d.inverters.find(v=>v.id===inv.id)?.name)
+      tags.push({x:inv.center.x*100,y:-inv.center.y*100,text:inv.name,size:14,boardTag:inv.id,top:inv.center.z+1.2});
+    for(const label of [...d.siteTexts?.filter(t=>!t.hidden)??[],...tags]){
+      const point=deckPoint(label,m.solids);
+      for(const solid of m.solids)if(onSurface(point,solid.top))point.z=Math.max(point.z,planeHeight(solid,point));
+      for(const panel of m.panels)if(Math.abs(panel.normal.z)>1e-6&&onSurface(point,panel.top))
+        point.z=Math.max(point.z,planeHeight(panel,point));
+      const c=document.createElement('canvas'),ctx=c.getContext('2d')!;
+      ctx.font='bold 36px Segoe UI, sans-serif';
+      c.width=Math.min(2048,Math.ceil(ctx.measureText(label.text).width)+44);c.height=68;
+      ctx.fillStyle='#0b2135ed';ctx.beginPath();ctx.roundRect(0,0,c.width,c.height,14);ctx.fill();
+      ctx.fillStyle='#ffffff';ctx.font='bold 36px Segoe UI, sans-serif';ctx.textBaseline='middle';
+      ctx.fillText(label.text,22,33,c.width-44);
+      const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+      const tag=new T.Sprite(new T.SpriteMaterial({map,depthTest:false,depthWrite:false}));
+      if('boardTag' in label){tag.userData.boardTag=label.boardTag;point.z=label.top==null?point.z+1.4:label.top+.12;}
+      else {
+        tag.userData.siteText=label;
+        if(label.heightCm!=null)point.z=grade+label.heightCm/100-.06;
+      }
+      tag.renderOrder=10000;tag.frustumCulled=false;
+      tag.position.copy(point);tag.position.z+=.06;
+      tag.onBeforeRender=(r,_scene,cam)=>{
+        const depth=cam instanceof T.PerspectiveCamera?-tag.position.clone().applyMatrix4(cam.matrixWorldInverse).z:1;
+        const h=(label.size??16)/16*Math.max(.001,depth)*2*Math.min(34,r.domElement.height*.045)/(cam.projectionMatrix.elements[5]*r.domElement.height);
+        tag.scale.set(h*c.width/c.height,h,1);tag.updateMatrixWorld();
+      };
+      group.add(tag);
+    }
     // Cabinet symbols are visual equipment, separate from the beam-shade geometry.
     const custom=modelsFor(d,group);
     const up=new T.Vector3(0,0,1);
@@ -189,9 +222,22 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     }
     for(const b of cabinets(d)){
       const origin=deckPoint({x:b.x+b.w/2,y:b.y+b.h/2},m.solids);
+      const anchor=b.anchor;
+      if(anchor)origin.set(anchor.x/100,-anchor.y/100,anchor.bottom);
       const part=(x:number,y:number,z:number,w:number,depth:number,h:number,color:string)=>{
         const mesh=new T.Mesh(new T.BoxGeometry(w,depth,h),material(color));
-        mesh.position.copy(origin).add(new T.Vector3(x,y,z));mesh.receiveShadow=true;group.add(mesh);
+        mesh.userData={id:b.id,color};
+        mesh.rotation.z=anchor?.angle??0;
+        mesh.position.copy(origin).add(new T.Vector3(x,y,z).applyAxisAngle(up,mesh.rotation.z));mesh.receiveShadow=true;group.add(mesh);
+      };
+      if(anchor){
+        const w=b.w/100,h=anchor.top-anchor.bottom,t=b.h/100;
+        part(0,0,h/2,w,t,h,'#53687d');
+        part(0,-t/2-.003,h/2,w*.95,.009,h*.96,'#d3e1eb');
+        part(0,-t/2-.009,h*.84,w*.82,.006,h*.1,'#784fba');
+        part(w*.36,-t/2-.013,h*.53,w*.045,.015,h*.13,'#24394d');
+        for(let j=0;j<4;j++)part(0,-t/2-.009,h*(.13+j*.045),w*.7,.005,h*.012,'#526479');
+        continue;
       };
       const width=b.ac?.95:.78;
       part(0,0,.18,width-.14,.3,.36,'#42596a');
@@ -207,10 +253,11 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     parts.castShadow=true;parts.receiveShadow=true;
     const steel=material('#ffffff');
     steel.roughness=.54;steel.metalness=.22;
-    supports=new T.InstancedMesh(new T.BoxGeometry(1,1,1),steel,m.panels.length*maxMembers*3);
+    const capacity=m.panels.length*maxMembers*3+(d.structures??[]).reduce((n,s)=>n+9*(s.postLayout?.posts.length??0),0);
+    supports=new T.InstancedMesh(new T.BoxGeometry(1,1,1),steel,capacity);
     supports.receiveShadow=true;supports.castShadow=true;
     const starts=new Uint32Array(m.panels.length+1);
-    owners=new Uint32Array(m.panels.length*maxMembers*3);
+    owners=new Uint32Array(capacity);
     const kinds=new Map(d.structures?.map(s=>[s.id,s.kind]));
     const surfaces=new Map(m.solids.map(s=>[s.id,s]));
     const delta=new T.Vector3(),unit=new T.Vector3(0,0,1),middle=new T.Vector3(),scale=new T.Vector3();
@@ -264,9 +311,15 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
           rotation.setFromUnitVectors(unit,delta.normalize());
           middle.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);
           flange.set(0,1,0).applyQuaternion(rotation);
-          for(const [wide,thick,offset] of profilePieces(kind)){
-            scale.set(width*wide,width*thick,length);
-            piece.copy(middle).addScaledVector(flange,width*offset);
+          const depth=member.depth??width,wall=member.wall;
+          const sections=wall?[
+            [width,wall,(depth-wall)/2,0],[width,wall,-(depth-wall)/2,0],
+            [wall,depth-2*wall,0,(width-wall)/2],[wall,depth-2*wall,0,-(width-wall)/2]
+          ]:profilePieces(kind);
+          for(const [wide,thick,offset,side] of sections){
+            scale.set(wall?wide:width*wide,wall?thick:depth*thick,length);
+            piece.copy(middle).addScaledVector(flange,wall?offset:depth*offset);
+            if(side)piece.x+=side;
             owners[count]=i;
             metals[count]=colors[kind];
             supports.setColorAt(count,highlighted.has(p.id)?gold:metals[count]);
@@ -350,7 +403,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     const bearing=(model.north+90*['North','East','South','West'].indexOf(pose.split(' ')[0]))*rad;
     const direction=elevation?[Math.sin(bearing),Math.cos(bearing),0]:pose==='Top'?[0,-.0001,1]:pose==='South'?[0,-1,.045]:pose==='East'?[1,0,.045]:[.68,-1,1.12];
     const distance=3.22*viewRadius/Math.min(1,host.clientWidth/Math.max(1,host.clientHeight));
-    camera.position.copy(target).addScaledVector(new T.Vector3(...direction).normalize(),distance);
+    camera.position.copy(target).addScaledVector(new T.Vector3(...direction).normalize().applyAxisAngle(new T.Vector3(0,0,1),elevation?0:-model.north*rad),distance);
     controls=new OrbitControls(camera,canvas);
     controls.mouseButtons.MIDDLE=T.MOUSE.PAN;
     controls.screenSpacePanning=true;
@@ -419,6 +472,8 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
   function hit(e:MouseEvent){
     const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),camera);
+    const label=ray.intersectObjects(group.children.filter(o=>o.userData.boardTag),false)[0];
+    if(label)return {id:label.object.userData.boardTag,point:label.point};
     const pickMesh=parts.visible?parts:supports;
     const hit=ray.intersectObjects(group.children.filter(x=>x===pickMesh&&x.visible||x instanceof T.Mesh&&x.userData.id),false).find(hit=>renderer.clippingPlanes.every(plane=>plane.distanceToPoint(hit.point)>=0));
     const index=hit?.instanceId;
@@ -454,7 +509,39 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     draw();
   }
   let lastClip='',section:ReturnType<typeof cutSurface>|undefined;
-  return {load,view,height,grab:drag.begin,previewPassage(d:Drawing){
+  function pickText(x:number,y:number,dragging?:import("../model").SiteText|true){
+    const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();
+    ray.setFromCamera(new T.Vector2(2*(x-b.left)/b.width-1,1-2*(y-b.top)/b.height),camera);
+    const tag=ray.intersectObjects(group.children.filter(o=>o.userData.siteText),false)[0];
+    if(tag&&!dragging)return tag.object.userData.siteText;
+    // Drag in a plane parallel to the screen through the original label.
+    // This keeps a label beside a cabinet even across the roof silhouette.
+    const grade=model.solids[0].base;
+    const original=dragging&&dragging!==true&&group.children.find(o=>o.userData.siteText?.id===dragging.id);
+    let point=original?ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(
+      camera.getWorldDirection(new T.Vector3()),original.position),new T.Vector3()):null;
+    if(!point){
+      const hit=ray.intersectObjects(group.children.filter(o=>o instanceof T.Mesh&&o.userData.id||o===parts&&o.visible),false)[0];
+      point=hit?.point??ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),-grade),new T.Vector3());
+    }
+    if(point)return {id:crypto.randomUUID(),text:'',x:point.x*100,y:-point.y*100,heightCm:(point.z-grade)*100};
+  }
+  function previewMount(p:NonNullable<Props['mountPreview']>){
+    const geometry=new T.BoxGeometry(p.width/100,p.depth/100,p.top-p.bottom);
+    const color=p.fits?0x12ffe4:0xff6655;
+    const body=new T.Mesh(geometry,new T.MeshBasicMaterial({color,transparent:true,opacity:.48,depthTest:false,depthWrite:false}));
+    const outline=new T.LineSegments(new T.EdgesGeometry(geometry),new T.LineBasicMaterial({color,transparent:true,depthTest:false,depthWrite:false}));
+    body.add(outline);
+    body.position.set(p.x/100,-p.y/100,(p.top+p.bottom)/2);
+    body.rotation.z=p.angle;
+    body.renderOrder=10001;outline.renderOrder=10002;
+    scene.add(body);draw();
+    return ()=>{
+      scene.remove(body);geometry.dispose();body.material.dispose();outline.geometry.dispose();outline.material.dispose();
+      if(renderer.domElement.isConnected)draw();
+    };
+  }
+  return {previewMount,pickText,load,view,height,grab:drag.begin,previewPassage(d:Drawing){
     cables.update(d,model);
     renderer.render(scene,camera);
   },paint(p:Props){
@@ -535,19 +622,34 @@ export default function ThreeSite(props:Props){
   const ref=useRef<HTMLDivElement>(null);
   const overlay=useRef<DimensionDisplay>(null);
   const engine=useRef<ReturnType<typeof build>>(),current=useRef(props);current.current=props;
+  const [textPreview,previewText]=useState<import('../model').SiteText>();
+  const [note,setNote]=useState<import('../model').SiteText>();
   const [failed,fail]=useState(false);
   useEffect(()=>{
     const refPreview=props.heightPreview;
     try{engine.current=build(ref.current!,()=>current.current,overlay);refPreview.current=engine.current.height;}catch{fail(true);}
     return ()=>{refPreview.current=undefined;engine.current?.dispose();};
   },[]);
-  useEffect(()=>{engine.current?.load(props.model,props.drawing,props.circuit);},[props.model,props.drawing,props.circuit,props.hiddenPanels]);
+  useEffect(()=>props.mountPreview&&engine.current?.previewMount(props.mountPreview),[props.mountPreview]);
+  useEffect(()=>{engine.current?.load(props.model,textPreview?{...props.drawing,siteTexts:withPreview(props.drawing,textPreview)}:props.drawing,props.circuit);},[textPreview,props.model,props.drawing,props.circuit,props.hiddenPanels]);
   useEffect(()=>{engine.current?.view(props.perspective,props.pose,props.focus>0);},[props.perspective,props.pose,props.reset,props.focus,props.drawing.roof.buildingHeightM,props.model.north]);
   useEffect(()=>engine.current?.paint(props),[props]);
   return <div ref={ref} className={'sun-stage'+(props.boxSelect||props.editCables?' selecting':'')}>
     {props.quick&&<div className="cad-quick" hidden role="group" aria-label="3D selection properties">{props.quick}</div>}
-    <SiteDimensions passage={props.editCables&&props.wiring&&!props.readOnly?props.passage:''}
+    <SiteDimensions turning={props.turning} previewRotation={d=>engine.current?.height(d)} message={props.message} passage={props.editCables&&props.wiring&&!props.readOnly?props.passage:''}
       previewPassage={d=>engine.current?.previewPassage(d)} ref={overlay} selected={props.selected} model={props.model} readOnly={props.readOnly}
       hidden={props.editCables||props.boxSelect||props.studio.walk||props.studio.busy||!!props.studio.annual.kind||props.studio.cut.axis!=='None'} change={props.change} start={(e,grip)=>engine.current?.grab(e,grip)}/>
+    {props.placeDB&&<div aria-label="Place DB on site" style={{position:'absolute',inset:0,zIndex:10,cursor:'crosshair'}}
+      onClick={e=>{const p=engine.current?.pickText(e.clientX,e.clientY,true);if(p)props.placeDB?.(p.x,p.y);}}/>}
+    {props.placingText&&!props.readOnly&&<div style={{position:'absolute',inset:0,zIndex:10,cursor:'crosshair'}} aria-label="Place text on site"
+      onPointerDown={e=>{
+        const label=engine.current?.pickText(e.clientX,e.clientY);
+        if(label)grabText(e,label,props.drawing,props.change,setNote,(x,y)=>engine.current?.pickText(x,y,label));
+        else props.message('Choose a surface or switch to Top view.');
+      }}>
+      <span style={{position:'absolute',left:'30%',top:12,background:'#102438',color:'white',padding:8,borderRadius:6}}>Click to add or edit text · Drag a label to move</span>
+    </div>}
+    {props.placingText&&!props.readOnly&&<TextList drawing={props.drawing} edit={setNote}/>}
+    {note&&!props.readOnly&&<SiteTextEditor preview={previewText} drawing={props.drawing} change={props.change} item={note} close={()=>{setNote(undefined);props.finishText();}}/>}
     {failed&&<p role="alert">WebGL 2 unavailable. Enable hardware acceleration to view 3D. Analysis remains available.</p>}</div>;
 }

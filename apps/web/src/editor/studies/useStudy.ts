@@ -13,6 +13,7 @@ export function validZone(value:string){
 }
 
 export function useStudy(d:Drawing,preferenceKey:string,readOnly:boolean){
+  const clockRef=useRef({date:new Date().toLocaleDateString('sv-SE'),time:900});
   const [input,update]=useState(()=>example());
   const [origin,mark]=useState('Example coordinates');
   const [status,report]=useState('');
@@ -96,7 +97,7 @@ export function useStudy(d:Drawing,preferenceKey:string,readOnly:boolean){
     site.current.pending=timezone;
     void flush(site.current);
   }
-  return {input,origin,zone:{set:setZone,status,error,loading:origin==='Loading site…'},update:(p:Inputs)=>{
+  return {clockRef,input,origin,zone:{set:setZone,status,error,loading:origin==='Loading site…'},update:(p:Inputs)=>{
     if(p.latitude!==input.latitude||p.longitude!==input.longitude||p.timezone!==input.timezone)mark('Custom coordinates');
     if(p.timezone!==input.timezone){report('Study inputs only.');fail('');}
     update(p);

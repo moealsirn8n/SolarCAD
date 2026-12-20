@@ -1,3 +1,4 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {buildScene} from '../../../../api/src/drawings/solar';
 import {panelLabels} from '../../../../api/src/drawings/numbering';
 import {feedId,outputId} from '../../../../api/src/drawings/topology';
@@ -26,7 +27,7 @@ export function cableSchedule(d:Drawing){
   const overrides=new Map(d.engineering?.routes.map(r=>[r.feed,conductors.get(r.override??'')]));
   const size=(feed:string)=>overrides.get(feed)??fit.area;
   const boxes=new Map(d.engineering?.combiners.map(b=>[b.id,b]));
-  const inverter=(id:string|null)=>'INV-'+(1+d.inverters.findIndex(v=>v.id===id));
+  const inverter=(id:string|null)=>inverterName(d,id);
   const destination=(s:Circuit)=>inverter(s.inverter)+' / MPPT '+s.mppt+' / Input '+(s.port??1);
   for(const r of siteRuns(d,scene)){
     const s=strings.get(r.id)!,name=s.name,actual=routeLength(r.points),area=size(feedId(s));

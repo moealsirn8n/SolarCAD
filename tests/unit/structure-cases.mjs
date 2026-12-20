@@ -361,3 +361,185 @@ test('dragging a parapet dimension fixes its axis and blocks walls and adjacent 
   assert.match(drag.preview(moveObjects(d,['a'],{x:-50,y:0}),[]).issue,/parapets/);
   assert.match(drag.preview(moveObjects(d,['a'],{x:110,y:0}),[]).issue,/overlap/);
 });
+
+test('16-panel canopy with 4+4 posts follows the selected edge on a rotated site',()=>{
+  for(const edge of [0,90,180,270]){
+    const d=setup(),s=d.structures[0];
+    d.roof.north=37;
+    d.panels=Array.from({length:16},(_,i)=>({id:'p'+i,structureId:'a',x:100+i%8*110,y:100+210*Math.floor(i/8),landscape:false}));
+    const posts=[.1,.9].flatMap(y=>[.1,.35,.65,.9].map(x=>({x,y,widthMm:80,depthMm:80,wallMm:3})));
+    Object.assign(s,{w:870,h:410,columns:8,landscape:false,plane:'front',azimuth:(edge+360-37)%360,postLayout:{front:'top',frontCount:4,posts}});
+    const next=setFrameColumnHeights(d,measureFramePosts(buildScene(d),[s]),270,300);
+    const model=buildScene(next),bays=mountBays(model,new Map([['a','Carport']]));
+    const legs=model.panels.flatMap(p=>mountGeometry(p,'Carport',undefined,bays.get(p.id))).filter(m=>m.kind==='post');
+    assert.equal(legs.length,8);
+    for(const leg of legs){
+      near(leg.width,.08);near(leg.depth,.08);near(leg.wall,.003);
+    }
+    const projection=p=>edge===0?p.y:edge===90?p.x:edge===180?-p.y:-p.x;
+    legs.sort((a,b)=>projection(a.b)-projection(b.b));
+    near(legs[0].b.z-legs[0].a.z,3);
+    near(legs[7].b.z-legs[7].a.z,2.7);
+    assert.ok(model.panels.every(p=>p.azimuth===s.azimuth));
+    assert.deepEqual(next.panels,d.panels);
+  }
+});
+
+test('plan rotation turns the frame, panels and posts around one pivot and preserves tilt',()=>{
+  const d=setup(),s=d.structures[0];
+  s.plane='front';
+  const before=buildScene(d),angle=32.75,r=angle*Math.PI/180;
+  const pivot={x:(s.x+s.w/2)/100,y:-(s.y+s.h/2)/100};
+  s.rotationDeg=angle;s.azimuth+=angle;
+  const after=buildScene(d);
+  const positions=model=>{
+    const bays=mountBays(model,new Map([['a','Carport']]));
+    return model.panels.flatMap(p=>[...p.top,...mountGeometry(p,'Carport',undefined,bays.get(p.id)).filter(m=>m.kind==='post').map(m=>m.b)]);
+  };
+  const first=positions(before),second=positions(after);
+  assert.equal(first.length,second.length);
+  first.forEach((p,i)=>{
+    const x=p.x-pivot.x,y=p.y-pivot.y;
+    near(second[i].x,pivot.x+x*Math.cos(r)+y*Math.sin(r));
+    near(second[i].y,pivot.y+y*Math.cos(r)-x*Math.sin(r));
+    near(second[i].z,p.z);
+  });
+});
+
+import {moveBuilding,turnBuilding,buildings} from '../../apps/web/src/editor/buildingTurn.ts';
+test('building rotation carries a rotated table, loose module and label while keeping the adjacent roof fixed',()=>{
+  const d={roof:{width:1000,height:800,setback:0,north:30,regions:[
+    {id:'b',kind:'Roof face',name:'Annex',detached:true,tilt:0,height:360,azimuth:180,margin:0,
+      points:[{x:1500,y:0},{x:2300,y:0},{x:2300,y:800},{x:1500,y:800}]}]},
+    panels:[{id:'a',x:80,y:60,landscape:false},{id:'p',x:1610,y:100,landscape:false,structureId:'f'},
+      {id:'u',x:2100,y:300,landscape:false}],structures:[{id:'f',x:1550,y:50,w:300,h:300,rotationDeg:20,azimuth:170,tilt:0}],
+    siteTexts:[{id:'t',text:'Annex',x:2100,y:400}],strings:[],inverters:[]};
+  const next=turnBuilding(d,buildings(d)[1],90);
+  assert.equal(next.panels[0],d.panels[0]);
+  assert.equal(next.structures[0].rotationDeg,110);
+  assert.equal(next.structures[0].azimuth,260);
+  assert.equal(next.panels[2].rotationDeg,90);
+  assert.equal(next.siteTexts[0].y,600);
+  const a=buildScene(d),b=buildScene(next);
+  assert.deepEqual(b.panels[0],a.panels[0]);
+  for(const i of [1,2])for(const [k,p] of a.panels[i].top.entries()){
+    const q=b.panels[i].top[k];
+    assert.ok(Math.abs(q.x-(19+p.y+4))<1e-7);
+    assert.ok(Math.abs(q.y-(-4-p.x+19))<1e-7);
+    assert.ok(Math.abs(q.z-p.z)<1e-7);
+  }
+});
+
+test('building move preserves exterior walls, tray lanes, sleeve bends, earth and anchored equipment',()=>{
+  const d=setup();
+  const wall={id:'wall',name:'Outside',kind:'Parapet',height:100,margin:0,tilt:0,azimuth:180,
+    points:[{x:0,y:0},{x:1600,y:0},{x:1615,y:-15},{x:-15,y:-15}]};
+  const house={...wall,id:'annex',kind:'Roof face',detached:true,height:350,
+    points:[{x:2000,y:0},{x:2600,y:0},{x:2600,y:800},{x:2000,y:800}]};
+  const obstacle={...wall,id:'ob',kind:'Obstacle',points:[{x:100,y:550},{x:280,y:550},{x:280,y:590},{x:100,y:590}]};
+  d.roof.regions=[wall,house,obstacle];
+  d.inverters=[{id:'inv',x:1080,y:650}];
+  d.strings[0].inverter='inv';
+  d.siteTexts=[{x:145,y:570,id:'txt',text:'Roof A'},{x:2200,y:100,id:'txt2',text:'Roof B'}];
+  const tray=newTray(d,[{x:400,y:500},{x:970,y:500}],0);
+  const a=setTray(d,tray,candidates(d));
+  a.cableTrays[0].sleeveBends=[{x:1000,y:500}];
+  a.cableFit={routes:[{feed:'earth/a/inv',points:[{x:450,y:490},{x:1120,y:600}]}]};
+  const off={x:-120,y:175},delta=p=>({...p,x:p.x+off.x,y:p.y+off.y});
+  const moved=moveBuilding(a,buildings(a)[0],off);
+  assert.deepEqual(moved.roof.regions[0].points,wall.points.map(delta));
+  assert.deepEqual(moved.roof.regions[2].points,obstacle.points.map(delta));
+  assert.deepEqual(moved.roof.regions[1],house);
+  assert.deepEqual(moved.siteTexts,[delta(a.siteTexts[0]),a.siteTexts[1]]);
+  assert.deepEqual(moved.inverters,a.inverters.map(delta));
+  assert.deepEqual(moved.panels,a.panels.map(delta));
+  assert.deepEqual(moved.structures,a.structures.map(delta));
+  assert.deepEqual(moved.cableTrays[0].sleeveBends,a.cableTrays[0].sleeveBends.map(delta));
+  assert.deepEqual(moved.cableFit.routes[0].points,a.cableFit.routes[0].points.map(delta));
+  for(const pole of ['positive','negative'])assert.deepEqual(moved.strings[0][pole],a.strings[0][pole].map(delta));
+  const rotated=turnBuilding(d,buildings(d)[0],13);
+  assert.deepEqual(rotated.roof.regions[0].points.slice(0,2),rotated.roof.boundary.slice(0,2));
+  assert.throws(()=>moveBuilding(a,house,{x:-600,y:0}),/gap/);
+});
+
+import {wallMatches} from '../../apps/web/src/editor/WallRepair.tsx';
+test('repair matches rotated perimeter, leaves unrelated wall alone and restores subsequent moves',()=>{
+  const d=setup();
+  const w={id:'w',kind:'Parapet',name:'Wall · Top',height:95,azimuth:180,tilt:0,margin:0,
+    points:[{x:0,y:0},{x:1600,y:0},{x:1615,y:-15},{x:-15,y:-15}]};
+  const r=turnBuilding(d,buildings(d)[0],17);
+  r.roof.regions=[w,{...w,id:'other',name:'Garden'}];
+  const [a,b]=wallMatches(r);
+  assert.equal(a.suggested,'deck/0');
+  assert.equal(b.suggested,'');
+  const repaired=a.choices[0].wall;
+  assert.equal(repaired.height,95);
+  r.roof.regions=[repaired];
+  assert.equal(wallMatches(r).length,0);
+  const next=moveBuilding(r,buildings(r)[0],{x:100,y:-30});
+  assert.equal(wallMatches(next).length,0);
+  assert.equal(next.roof.regions[0].points[0].x,repaired.points[0].x+100);
+});
+
+import {overlappingFrames,repairPanelGrid} from '../../apps/web/src/editor/layout/panelOverlap.ts';
+import {rotateSite} from '../../apps/web/src/editor/BuildingRotation.tsx';
+test('larger landscape modules repair around the same frame centre at 20 degrees',()=>{
+  const d=setup();
+  d.structures[0].plane='front';
+  d.panels.forEach(p=>p.footprint={widthMm:1134,heightMm:2382});
+  const site=rotateSite(d,20);
+  assert.equal(overlappingFrames(site).size,1);
+  const result=repairPanelGrid(site);
+  assert.equal(overlappingFrames(result).size,0);
+  assert.equal(result.roof.north,340);
+  assert.equal(result.strings,d.strings);
+  assert.equal(result.structures[0].azimuth,200);
+  near(result.structures[0].x+result.structures[0].w/2,305);
+  near(result.panels[1].x-result.panels[0].x,248.2);
+  near(result.panels[2].y-result.panels[0].y,123.4);
+  assert.equal(repairPanelGrid(result),result);
+  const before=buildScene(repairPanelGrid(d)),after=buildScene(result);
+  after.panels.forEach((p,i)=>p.top.forEach((v,j)=>{
+    for(const a of ['x','y','z'])near(v[a],before.panels[i].top[j][a]);
+  }));
+  site.structures[0].positionLocked=true;
+  assert.throws(()=>repairPanelGrid(site),/Unlock/);
+});
+
+import {snapWall,joinWalls,wallGaps} from '../../apps/web/src/editor/cad/wallTools.ts';
+import {alignBoards,boardDefaults,boardAnchor} from '../../apps/api/src/drawings/boardMount.ts';
+import {siteSolids as wallSolids} from '../../apps/api/src/drawings/solar.ts';
+test('compound wall clearance, snapped corner and flush or surface DBs follow the joined wall',()=>{
+  const d=setup();
+  const settings={height:300,thickness:20,outside:false};
+  const a=drawFeature({x:1850,y:-100},{x:1850,y:1200},true,settings,1);
+  const b=drawFeature({x:1300,y:1200},{x:1835,y:1200},true,settings,2);
+  d.roof.regions=[a,b];
+  near(wallGaps(d,a)[0].gap,240);
+  const snapped=snapWall(b,[a],10);
+  near(featureBox(snapped).x+featureBox(snapped).w,1840);
+  const mount={...boardDefaults,wallId:a.id,edge:3,along:400};
+  const board={id:'db',name:'Main DB',position:{x:0,y:0},mount};
+  const solids=wallSolids(d.roof);
+  const surface=boardAnchor(solids,mount);
+  near(surface.top-solids[0].base,1.8);
+  near(surface.x,1830);
+  near(boardAnchor(solids,{...mount,flush:true}).x,1850);
+  near(boardAnchor(solids,{...mount,edge:1}).x,1870);
+  d.engineering=alignBoards(d.roof,{revision:1,boards:[board]});
+  const joined=joinWalls(d,b,a);
+  assert.equal(joined.roof.regions[0].points.length,6);
+  for(const angle of [0,20,90]){
+    const rad=angle*Math.PI/180;
+    const rotate=r=>({...r,points:r.points.map(({x,y})=>({x:x*Math.cos(rad)-y*Math.sin(rad),y:x*Math.sin(rad)+y*Math.cos(rad)}))});
+    const over=drawFeature({x:1300,y:1180},{x:1870,y:1180},true,settings,2);
+    const walls=[rotate(a),rotate(over)];
+    const result=joinWalls({...d,engineering:undefined,roof:{...d.roof,regions:walls}},...walls);
+    assert.equal(result.roof.regions[0].points.length,6);
+  }
+  assert.equal(joined.roof.regions.length,1);
+  const e=alignBoards(joined.roof,joined.engineering);
+  near(e.boards[0].position.x,d.engineering.boards[0].position.x);
+  near(e.boards[0].position.y,d.engineering.boards[0].position.y);
+  assert.throws(()=>alignBoards(d.roof,{boards:[board,{...board,id:'other'}]}),/overlaps/);
+});

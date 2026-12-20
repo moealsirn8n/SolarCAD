@@ -33,3 +33,20 @@
 .live-size strong{color:#74efde}
 .live-size.blocked,.sun-drag.blocked{color:#ffc2b0;border-color:#ff9174}
 .frame-dimensions [role=button]:is(:hover,:focus-visible) rect{fill:#214961;stroke-width:2}
+
+.assembly-controls .edge-grid,.assembly-controls .post-plan form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.assembly-controls .edge-grid button:nth-child(odd),.post-plan form small,.post-plan form label:has(select),.post-plan form button{grid-column:1/-1}
+.assembly-controls .edge-grid button:nth-child(2){grid-area:2/2}
+.assembly-controls .edge-grid button:nth-child(4){grid-area:2/1}
+.assembly-controls .post-plan summary{cursor:pointer;color:#a0eadd;font-weight:600}
+.assembly-controls .post-plan fieldset{display:grid;gap:8px;border:0;margin:8px 0;padding:0;min-width:0}
+.workbench .post-plan label{margin:0;display:grid;min-width:0;gap:3px}
+.workbench .post-plan input[type=number],.workbench .post-plan select{width:100%;min-width:0;margin:0}
+.post-plan svg{width:100%;background:#101f2c;touch-action:none;overflow:visible}
+.post-plan circle{cursor:grab}
+
+.frame-turn{display:grid;gap:5px;min-width:0;border-top:1px solid #406582;padding-top:7px}
+.frame-turn form{display:flex;align-items:end;gap:5px}
+.workbench .frame-turn label{margin:0;min-width:0;display:grid;gap:3px}
+.workbench .frame-turn input[type=number],.workbench .frame-turn select{margin:0;min-width:0;width:100%}
+.frame-turn strong{color:#8ee6ce}

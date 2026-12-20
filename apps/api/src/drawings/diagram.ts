@@ -1,8 +1,10 @@
+import {inverterName} from './inverterName';
 import {feedId,type Sheet,type Part,type Link} from './sheet';
 type Drawing=ReturnType<typeof import('./validation').validateSave>['drawing'];
 type Point={x:number;y:number};
 import {electricalReport} from './engineering';
-import {acFeed,outputId} from './topology';
+import {feederText} from './plan-geometry';
+import {acFeed,earthFeed,outputId} from './topology';
 import {sizing} from './sizing';
 
 export type Block=Point & Omit<Part,'kind'> & {kind:Part['kind']|'PV string'|'Inverter'|'Combiner';source:boolean;warning?:boolean;height?:number};
@@ -24,12 +26,12 @@ export function diagram(d:Drawing,sheet:Sheet,{report,engineering}=sourceReport(
   const positions=new Map(sheet.positions.map(p=>[p.id,p]));
   const routes=new Map(sheet.routes.map(p=>[p.id,p]));
   function block(b:Block){blocks.push({...b,...positions.get(b.id)});}
-  function wire(l:Link,source:boolean){
+  function wire(l:Link,source:boolean,description=''){
     const r=routes.get(l.id);
     const sizing=engineering.routes.find(f=>f.id===l.id);
     const spec=d.engineering?.conductors.find(c=>c.id===sizing?.applied?.conductor);
     const cable=spec?spec.material+' '+spec.area+' mm² · '+sizing!.route!.length+' m':'';
-    wires.push({...l,source,points:r?.points??[],cable:r?.cable||cable});
+    wires.push({...l,source,points:r?.points??[],cable:r?.cable||description||cable});
   }
   let y=118;
   function string(row:typeof report.rows[number]){
@@ -38,7 +40,7 @@ export function diagram(d:Drawing,sheet:Sheet,{report,engineering}=sourceReport(
       detail:n?n+' modules · '+Number(power.toFixed(3))+' kWp\nVoc '+Number(voc.toFixed(2))+' V · Vmp '+Number(vmp.toFixed(2))+' V':'Empty string',
       warning:!n||!s.inverter||issues.length>0});
     if(s.inverter){
-      const label='INV-'+(row.inv+1)+' / MPPT '+s.mppt+(s.port?' P'+s.port:'');
+      const label=inverterName(d,row.inv)+' / MPPT '+s.mppt+(s.port?' P'+s.port:'');
       const out=outputId(s,d.engineering);
       if(s.combiner&&out){
         const id=s.combiner.id;
@@ -75,16 +77,24 @@ export function diagram(d:Drawing,sheet:Sheet,{report,engineering}=sourceReport(
     block({id:b.id,name:b.name,kind:'Combiner',source:true,x:554,y,warning:true,detail:b.mode+' · 0 / '+b.inputs+' inputs'});
     y+=148;
   }
-  let boardY=118;
+  const boardY=[118,118,118,118];
+  let lastBoard=0;
   for(const b of engineering.boards){
-    const height=Math.max(H,b.used*48);
-    block({id:b.id,kind:'Distribution board',name:b.name,x:1056+shift,y:boardY,source:true,height,warning:!b.used,
-      detail:'AC · '+b.used+' / '+b.ways+' ways · '+b.kw+' kW\n'+(b.volts??'—')+' V · '+(b.amps??'—')+' A'});
-    columns.set(b.id,1);
-    boardY+=height+40;
+    const col=b.role==='Meter DB'?2:b.role==='Main DB'?3:1;
+    lastBoard=Math.max(lastBoard,col);
+    const height=Math.max(H,b.used*(b.role==='Solar DB'?92:48));
+    const breaker=b.role==='Solar DB'||b.role==='Main DB'?'Solar CB '+(b.solarBreaker??'—')+' A':(b.volts??'—')+' V';
+    block({id:b.id,kind:'Distribution board',name:b.name,x:1056+shift+(col-1)*502,y:boardY[col],source:true,height,warning:!b.used,
+      detail:(b.role??'AC')+' · '+b.used+' / '+b.ways+' ways · '+b.kw+' kW\n'+breaker+' · Board '+(b.amps??'—')+' A'});
+    columns.set(b.id,col);
+    boardY[col]+=height+40;
+    if(b.upstream){
+      wire({id:acFeed(b.id,b.upstream),from:b.upstream,to:b.id,label:'AC'},true,feederText(b.cable));
+      wire({id:earthFeed(b.id,b.upstream),from:b.upstream,to:b.id,label:'PE · Earth'},true,feederText(b.earth));
+    }
     for(const a of [...b.inlets].sort((x,y)=>x.way-y.way)){
-      const id=acFeed(b.id,a.inverter);
-      wire({id,from:a.inverter,to:b.id,label:'AC · Way '+a.way},true);
+      wire({id:acFeed(b.id,a.inverter),from:a.inverter,to:b.id,label:'AC · Way '+a.way},true,feederText(a.cable));
+      if(b.role==='Solar DB')wire({id:earthFeed(b.id,a.inverter),from:a.inverter,to:b.id,label:'PE · Earth'},true,feederText(a.earth));
     }
   }
   // Assign downstream columns from the inverter outward, including disconnected symbols.
@@ -95,7 +105,7 @@ export function diagram(d:Drawing,sheet:Sheet,{report,engineering}=sourceReport(
   }
   const counts=new Map<number,number>();
   for(const part of sheet.parts){
-    const col=Math.min(6,Math.max(engineering.boards.length?2:1,columns.get(part.id)??1));
+    const col=Math.min(6,Math.max(lastBoard+1,columns.get(part.id)??1));
     const n=counts.get(col)??0;
     counts.set(col,n+1);
     block({...part,source:false,x:1056+shift+(col-1)*502,y:118+n*148});
@@ -134,7 +144,8 @@ export function pathPoints(blocks:Block[],wire:Wire) {
     const x=Math.max(a.x,b.x)+W+32;
     return [{x:a.x+W,y:start.y},{x,y:start.y},{x,y:end.y},{x:b.x+W,y:end.y}];
   }
-  const x=end.x+(right?-36:36);
+  const inset=wire.id.startsWith('ac/pe/')?54:36;
+  const x=end.x+(right?-inset:inset);
   return [start,{x,y:start.y},{x,y:end.y},end];
 }
 export function lineCenter(points:Point[]){

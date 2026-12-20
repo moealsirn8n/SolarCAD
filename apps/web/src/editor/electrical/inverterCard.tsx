@@ -1,3 +1,4 @@
+import {world} from '../../../../api/src/drawings/rotation';
 import {dimensions,equipmentName,type Drawing,type Device,type Circuit,type Point} from '../model';
 import {sockets,terminal,type Pole} from './wiring';
 import {combinerLead} from '../../../../api/src/drawings/plan-geometry';
@@ -9,12 +10,12 @@ export {cardBounds,cardPort} from './cardGeometry';
 export function InverterCard({d,v,index,selected}:{d:Drawing;v:Device;index:number;selected:boolean}){
   const inputs=sockets(d,v.id);
   const box=cardBounds(v,inputs.length);
-  const name='INV-'+String(index+1).padStart(2,'0');
+  const name=d.inverters[index]?.name||'INV-'+String(index+1).padStart(2,'0');
   return <g data-object={v.id} data-inverter-card="" transform={'translate('+box.x+' '+box.y+')'} cursor="move">
     <title>{name} · {equipmentName(d,'inverter')} · {d.ratings?.acKw??10} kW AC</title>
     <rect width={box.width} height={box.height} rx="13" fill="#182838" stroke={selected?'#83ceff':'#54708c'} strokeWidth={selected?3:2.4}/>
     <rect x="10" y="10" width="160" height="74" rx="8" fill="#20374a"/>
-    <text x="29" y="41" fill="#f4faff" fontSize="22" fontWeight="700">{name}</text>
+    <text x="29" y="41" fill="#f4faff" fontSize={Math.min(22,170/name.length)} fontWeight="700">{name}</text>
     <text x="29" y="69" fill="#a9bed5" fontSize="17">Inverter</text>
     <circle cx="144" cy="37" r="5.5" fill="#52dabb"/>
     {inputs.map(({mppt,slot,count},i)=>{
@@ -43,15 +44,16 @@ export function cardLead(d:Drawing,s:Circuit,pole:Pole):Point[]{
   const inputs=sockets(d,inv.id);
   const row=inputs.findIndex(t=>t.mppt===s.mppt&&t.slot===(s.port??1));
   if(row<0)return [];
-  const from=terminal(panel,pole),to=cardPort(inv,inputs.length,row,pole);
+  const frame=d.structures?.find(f=>f.id===panel.structureId)??{...panel,...dimensions(panel)};
+  const from=world(terminal(panel,pole),frame),to=cardPort(inv,inputs.length,row,pole);
   const boxLead=combinerLead(d,s,pole,from);
   if(boxLead)return boxLead;
   const bends=s[pole];
   if(bends?.length)return [from,...bends,to];
   const {w,h}=dimensions(panel);
   const side=positive!==!!panel.flipped;
-  const exit=panel.landscape?from.x:panel.x+(side?w+5:-5);
-  const y=panel.y+((panel.landscape?side:positive)?h+6:-6);
+  const {x:exit,y}=world({x:panel.landscape?terminal(panel,pole).x:panel.x+(side?w+5:-5),
+    y:panel.y+((panel.landscape?side:positive)?h+6:-6)},frame);
   const x=to.x-30-(row*2+(positive?0:1))*Math.min(13,51/inputs.length);
   const box=cardBounds(inv,inputs.length);
   // An inverter placed to the left needs the cable to go around its housing.

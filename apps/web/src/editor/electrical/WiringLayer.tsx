@@ -1,8 +1,11 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
+import {dimensions} from '../model';
+import {world} from '../../../../api/src/drawings/rotation';
 import {cableInk} from './cableSpecs';
 import {trayFor} from './trays';
 import {cardBounds,cardLead,cardPort} from './inverterCard';
 import {alignCable,axes,type Alignment,type Target} from './cableSnap';
-import {longestSection,routeFor,slideSection,slideCorner} from './cablePaths';
+import {longestSection,planRoute,slideSection,slideCorner} from './cablePaths';
 import {wireColor} from './wireColors';
 import {useRef,useState,type PointerEvent} from 'react';
 import {useFrame} from '../cad/useFrame';
@@ -21,7 +24,7 @@ export function StringPaths({scene,active,weight}:{scene:Drawing;active?:Circuit
     {scene.strings.map(s=><g key={s.id} opacity={!active||s.id===active.id?1:.32}>
       {s.panels.slice(1).map((to,i)=>{
         const a=panels.get(s.panels[i]),b=panels.get(to);
-        return a&&b?<polyline key={a.id} points={coords(routeFor(s,a,b,i))} markerEnd="url(#sc-flow)"
+        return a&&b?<polyline key={a.id} points={coords(planRoute(scene,s,a,b,i))} markerEnd="url(#sc-flow)"
           stroke="#ffe194" strokeWidth={weight} strokeLinejoin="round" fill="none"/>:null;
       })}
     </g>)}</g>;
@@ -45,7 +48,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
     const routes=d.strings.flatMap(c=>poles.filter(p=>link||c.id!==s.id||p!==pole).map(p=>pathFor(d,c,p)));
     if(link)for(const c of d.strings)for(let j=1;j<c.panels.length;j++){
       const a=panels.get(c.panels[j-1]),b=panels.get(c.panels[j]);
-      if(a&&b&&a.id!==link.from)routes.push(routeFor(c,a,b,j-1));
+      if(a&&b&&a.id!==link.from)routes.push(planRoute(d,c,a,b,j-1));
     }
     return axes(routes);
   }
@@ -84,7 +87,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
       for(const pole of poles)if(filter==='all'||filter===pole)check(s,pathFor(d,s,pole),pole);
       if(showLinks)for(let i=1;i<s.panels.length;i++){
         const a=panels.get(s.panels[i-1]),b=panels.get(s.panels[i]);
-        if(a&&b&&(!pinned||a.id===pinned))check(s,routeFor(s,a,b,i-1),'positive',{from:a.id,to:b.id});
+        if(a&&b&&(!pinned||a.id===pinned))check(s,planRoute(d,s,a,b,i-1),'positive',{from:a.id,to:b.id});
       }
     }
     if(pick)bend(e,pick.s,pick.path,pick.pole,pick.link);
@@ -249,7 +252,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
     const m=t.members.find(v=>v.stringId===s.id&&v.pole===pole&&!v.from)!;
     return [...path.slice(0,m.at+3+(t.bends?.length??0)),m.reverse?t.a:t.b];
   }
-  const selectedPath=active&&first&&second&&showLinks?routeFor(active,first,second,linkIndex):
+  const selectedPath=active&&first&&second&&showLinks?planRoute(d,active,first,second,linkIndex):
     active&&pole&&!w.link?pathFor(d,active,pole):[];
   const selectedIndex=choice&&choice.id===active?.id&&choice.from===w.link&&(w.link||choice.pole===pole)?
     Math.min(choice.index,selectedPath.length-2):longestSection(selectedPath);
@@ -267,7 +270,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
 
         return <g key={id}>
           {next&&showLinks&&(()=>{
-            const path=routeFor(s,p,next,j,drag?.link?.from===id?drag.points:undefined);
+            const path=planRoute(d,s,p,next,j,drag?.link?.from===id?drag.points:undefined);
             const inner=path.slice(1,-1);
             const chosen=active===s&&w.link===id;
             const canDrag=adjust&&!trayFor(d,{stringId:s.id,pole:'positive',from:id});
@@ -309,7 +312,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
         </g>;
       })}
     </g>)}
-    {d.panels.map((p,i)=>inView(p)&&<g key={p.id}>{poles.map(pole=>contact('Module '+(i+1)+' '+pole,terminal(p,pole),pole,
+    {d.panels.map((p,i)=>inView(p)&&<g key={p.id}>{poles.map(pole=>contact('Module '+(i+1)+' '+pole,world(terminal(p,pole),d.structures?.find(f=>f.id===p.structureId)??{...p,...dimensions(p)}),pole,
       ()=>w.touch({id:p.id,pole}),w.start?.id===p.id&&w.start.pole===pole,p.id))}</g>)}
     {d.inverters.map((v,i)=>{
       const inputs=sockets(d,v.id),box=cardBounds(v,inputs.length);
@@ -318,7 +321,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
         const used=d.strings.filter(s=>s.inverter===v.id&&s.mppt===n&&(s.port??1)===slot);
         const connected=used.length>0;
         const y=v.y+43+row*32;
-        const title='INV-'+(i+1)+' MPPT '+n+(count>1?' PV '+slot:'');
+        const title=inverterName(d,i)+' MPPT '+n+(count>1?' PV '+slot:'');
         return <g key={n+'-'+slot}>
           <rect x={compact?box.x+11:v.x+33} y={compact?box.y+102+box.pitch*(row+.08):y-14}
             data-inverter={v.id} data-mppt={n} data-slot={slot}

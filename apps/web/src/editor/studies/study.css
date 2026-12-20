@@ -30,6 +30,7 @@
 .sun-snap{height:0;transform-origin:left center;border-top:2px dashed #e4fbff;filter:drop-shadow(0 0 2px #0083be)}
 .sun-bar,.sun-clock,.sun-actions,.workbench .study .sun-check{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sun-bar,.sun-clock{grid-column:1/-1;grid-row:1;flex-wrap:nowrap;overflow:auto;border-block:1px solid #45576b;padding:8px 13px;background:#303c4c;white-space:nowrap;scrollbar-width:thin}
+.sun-bar > button{flex-shrink:0}
 .sun-bar b{margin-right:10px;color:#96d6ff}
 .sun-bar .sun-primary{margin-left:auto}
 .sun-clock{grid-row:3;grid-column:1;background:#253342}

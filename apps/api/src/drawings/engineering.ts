@@ -1,3 +1,4 @@
+import {inverterName} from './inverterName';
 import {protectionKinds} from '../projects/equipment-types';
 import {acFeeder,trackerMargins} from './power-flow';
 import {feedId,outputId,newEngineering,type Engineering} from './topology';
@@ -15,7 +16,7 @@ export function circuitFeeds(d:Doc,rows:Row[]){
     const {s,inv}=row;
     if(inv<0)continue;
     const box=d.engineering?.combiners.find(c=>c.id===s.combiner?.id);
-    const label='INV-'+(inv+1)+' / MPPT '+s.mppt+' · P'+(s.port??1);
+    const label=inverterName(d,inv)+' / MPPT '+s.mppt+' · P'+(s.port??1);
     feeds.push({id:feedId(s),label:s.name+' → '+(box?box.name+' · IN '+s.combiner!.input:label),rows:[row]});
     const id=outputId(s,d.engineering);
     if(id&&box){
@@ -110,13 +111,23 @@ export function electricalReport(d:Doc,base=sizing(d)){
   const acA=kva&&e.acV&&e.phases?kva*1000/(e.acV*(e.phases===3?Math.sqrt(3):1)):undefined;
   if(acA===undefined)flag('Missing','AC output current unknown. Enter line voltage, phase count and power factor.');
   const boards=(e.boards??[]).map(b=>{
-    const current=acA==null||!d.inverters.length?undefined:acA*b.inlets.length/d.inverters.length;
-    if(!b.inlets.length)flag('Review',b.name+' · No connected inverter outputs.');
+    const parent=e.boards?.find(v=>v.id===b.upstream);
+    const origin=parent?.role==='Meter DB'?e.boards?.find(v=>v.id===parent.upstream):parent;
+    const count=(origin??b).inlets.length;
+    const current=acA==null||!d.inverters.length?undefined:acA*count/d.inverters.length;
+    if(b.role==='Solar DB'||b.role==='Main DB'){
+      if(!b.solarBreaker)flag('Missing',b.name+' · Enter the solar breaker rating.');
+      else{
+        add('Solar breaker · '+b.name+' · '+b.solarBreaker+' A',1,b.source);
+        if(current!=null&&above(current,b.solarBreaker))flag('Limit',b.name+' · Connected AC current exceeds solar breaker rating.');
+      }
+    }
+    if(!count)flag('Review',b.name+' · No connected inverter outputs.');
     if(!b.source||!b.volts||!b.amps||current==null)flag('Missing',b.name+' · Check AC basis, voltage, current rating and source.');
     if(e.acV&&b.volts&&above(e.acV,b.volts))flag('Limit',b.name+' · AC voltage exceeds board rating.');
     if(current!=null&&b.amps&&above(current,b.amps))flag('Limit',b.name+' · Connected AC current exceeds board rating.');
     add('AC distribution board · '+b.name,1,b.source);
-    return {...b,current,used:b.inlets.length,kw:b.inlets.length*base.r.acKw};
+    return {...b,current,used:parent?1:b.inlets.length,kw:count*base.r.acKw};
   });
   const feeder=acFeeder(e,acA);
   if(e.feeder){

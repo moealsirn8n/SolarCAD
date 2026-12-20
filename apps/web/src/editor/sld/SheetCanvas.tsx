@@ -36,7 +36,7 @@ export function SheetCanvas({graph:g,sheet:t,selected,stamp,svg,pick,start,move,
     <text x={g.width-42} y="71" textAnchor="end" fill={muted}>{stamp}</text>
     {g.wires.map(l=>{
       const pts=pathPoints(g.blocks,l),mid=lineCenter(pts),coords=pts.map(p=>p.x+','+p.y).join(' ');
-      const color=l.source?teal:'#466b91';
+      const color=l.id.startsWith('ac/pe/')?'#108453':l.source?teal:'#466b91';
       return <g key={l.id} data-wire={l.id} aria-label={'Connection '+l.label} cursor="pointer"
         onPointerDown={e=>{e.stopPropagation();pick(l.id);}}>
         <title>{l.label+' '+l.cable}</title>
@@ -44,7 +44,7 @@ export function SheetCanvas({graph:g,sheet:t,selected,stamp,svg,pick,start,move,
         <polyline points={coords} fill="none" stroke="transparent" strokeWidth="20"/>
         {selected===l.id&&<polyline data-ui="" points={coords} fill="none" stroke="#eb9f29" strokeWidth="4"/>}
         <text x={mid.x} y={mid.y-10} textAnchor="middle" fill={color} fontWeight="bold">{short(l.label,24)}</text>
-        <text x={mid.x} y={mid.y+20} textAnchor="middle" fontSize="13">{short(l.cable,28)}</text>
+        <text x={mid.x} y={mid.y+20} textAnchor="middle" fontSize="13" textLength={l.cable.length>28?200:undefined} lengthAdjust="spacingAndGlyphs">{l.cable}</text>
         {[pts[0],pts[pts.length-1]].map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="5" fill={color}/>)}
       </g>;
     })}
@@ -60,7 +60,10 @@ export function SheetCanvas({graph:g,sheet:t,selected,stamp,svg,pick,start,move,
         <text x="64" y="25" fontSize="12" letterSpacing=".9" fontWeight="bold" fill={color}>{b.kind.toUpperCase()}</text>
         <text x="64" y="49" fontSize="17" fontWeight="bold">{short(b.name,19)}</text>
         <text x="15" y="76">{details[0]}</text>
-        <text x="15" y="96">{short(details.slice(1).join(' '),32)}</text>
+        {details[1]?.startsWith('Solar CB')?<g>
+          <path d={symbols['Circuit breaker']} transform="translate(12 78) scale(.51)" fill="none" stroke={color} strokeWidth="3"/>
+          <text x="42" y="96" fontSize="12">{details.slice(1).join(' ')}</text>
+        </g>:<text x="15" y="96">{short(details.slice(1).join(' '),32)}</text>}
         {b.warning&&<text x={W-17} y="27" fill={amber} fontSize="19" fontWeight="bold">!</text>}
         {b.kind==='PV string'&&!g.wires.some(l=>l.from===b.id)&&<text x={W+14} y="57" fill={amber}>Unconnected</text>}
       </g>;

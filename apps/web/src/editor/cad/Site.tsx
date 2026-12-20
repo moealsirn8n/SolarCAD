@@ -1,3 +1,4 @@
+import {BuildingRotation} from '../BuildingRotation';
 import {useState} from 'react';
 import {kinds,simplePolygon,type Region} from '../../../../api/src/drawings/geometry';
 import {uid,dimensions,type Point,type Anchor,type Drawing,type Dimension} from '../model';
@@ -73,6 +74,7 @@ export function Site({d,change,selected,select,start,message,importRoof}:Props){
   }
   return <details className="site-card"><summary>Site &amp; dimensions</summary><div>
     <strong>Roof · {area(outline(d)).toFixed(2)} m²</strong>
+    <BuildingRotation d={d} change={change}/>
     <button onClick={importRoof}>Import roof plan</button>
     {number('North clockwise (°)',roof.north??0,north=>patch({north}),360)}
     <div className="pair">{(['x','y'] as const).map(axis=><div key={axis}>{number('Origin '+axis+' (cm)',roof.origin?.[axis]??0,n=>patch({origin:{...roof.origin??{x:0,y:0},[axis]:n}}),10000,-10000)}</div>)}</div>

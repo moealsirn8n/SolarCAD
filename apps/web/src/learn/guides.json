@@ -374,7 +374,7 @@
         "Choose **Replace roof plan → Replace background only**. Align it against known corners and check the structures before confirming."
       ]
     ],
-    "note": "Editing source linework after import leaves the site objects in place. Edit the actual roof face in Building or the wall or obstacle in Site & dimensions.",
+    "note": "Editing source linework after import leaves the site objects in place. Use **Box obstacle** for a rectangle. For a custom outline, choose **Site → Obstacle** and hold **Ctrl** to draw horizontally or vertically. Select an irregular obstacle and enter **Length**, **Side width** and **Rectangle angle**, then choose **Make rectangle**. Use **Apply rectangle** to resize it later.",
     "caption": "Recognition can suggest tanks, AC units, skylights and stairs. Verify the type and height on the original plan.",
     "boxes": [
       [
@@ -479,7 +479,7 @@
     "steps": [
       [
         "Place the board",
-        "Click **+ AC board** and click an open place on the drawing. To reuse a scheduled board, choose **Placed & scheduled → Place on plan**."
+        "For a solar connection, click **+ Solar DB**, then click the plan. For a generic board use **+ AC board**. In **3D**, click **DBs**, choose a board type and click its position on the site. Select the label or cabinet to edit it. Open **DB wall mounting**, choose the wall and face, select outside or flush and enter height, width, depth and top above ground. Enter a centre distance or use **Place beside** on the same face with a clear gap. Click **Attach DB to wall**. Use **Save as drawing defaults** for future mounts. Check wall thickness and actual mounting requirements. To reuse a scheduled board, choose **Placed & scheduled → Place on plan**."
       ],
       [
         "Edit the board",
@@ -487,7 +487,7 @@
       ],
       [
         "Connect and check",
-        "Click **Connect inverter**. Verify the assigned way, then double-click a cable section to insert a bend. Drag it to adjust the route."
+        "Click **Connect inverter** on Solar DB for separate AC and earth routes. Place **+ Meter DB**, then **+ Main DB**. Each connects to the only available upstream board. Check **Feed from** and click **Update board** after changes. Set the Solar DB breaker and the dedicated Main DB solar breaker separately. Each link has independent AC and earth routes. Select the receiving board in Electrical Design or open **3D → Edit cables → DB cables**. Use 50% width and 50% depth for the centre of the underside. Set the outgoing and incoming points independently and use **Edit bends** for exact coordinates. Select the receiving board to enter each cable size, conduit or underground sleeve, diameter and optional underground depth. Click **Update cable**. Double-click a section to add a bend, drag to move it or double-click the bend to remove it. Check names and connections in **Single-line Diagram**."
       ]
     ],
     "note": "Engineering uses the configured phase count, AC voltage and power factor. Cabinet routes show plan length. Risers and installation allowance are separate sizing inputs.",
@@ -727,8 +727,12 @@
         "Select **Iso**, then **Fit site**. Orbit or zoom as needed. Clear a section cut or annual map if you want a plain model view."
       ],
       [
+        "Orient and label the building",
+        "For separated perimeter walls choose **Realign walls**. Check the orange originals and green proposals. Choose a building edge for unmatched walls, or leave them in place. Click **Apply wall repair**. For a single building choose **Move / turn building** on the 3D toolbar or in **Site** in 2D. Drag anywhere on the highlighted roof or its four-way handle to move the building. Drag the round arrow to rotate. Release to apply or press Esc to cancel. Panels, frames, walls, obstacles, labels and cables follow the building. Use the N, E, S and W compass for direction. For all buildings choose **Rotate whole site** in 3D or **Site & dimensions** in 2D. Drag the north-up preview or enter a bearing, then apply. This turns the whole site. Use **Top** in 3D to check it. In 2D choose **Annotate → Add text** or in 3D choose **Add text**. Click a surface, type DEWA Transformer and apply. With **Add text** active, drag an existing label to move it. Click it to change **Text size (px)**, wording, or coordinates, or choose **Delete text**. Labels appear in videos and PNGs."
+      ],
+      [
         "Choose the output",
-        "Use the PNG buttons for a still image up to 3,840 pixels wide. For video, choose a camera sequence, duration and size. The example uses a 12-second daylight orbit at 720p."
+        "Use the PNG buttons for a still image up to 3,840 pixels wide. For a fixed camera choose **Current view · sun simulation**. Set local **Start time** and **End time**, or choose **Sunrise to sunset**. Turn on **Sun path** for the moving sun. Choose **Duration** for the length of the saved video and **Video size** for resolution. Both sun sequences show the changing site time. Choose **Video format → MP4 (H.264)** for WhatsApp or WebM if MP4 is unavailable."
       ],
       [
         "Record and check",
@@ -886,7 +890,7 @@
     "steps": [
       [
         "Draw the wall",
-        "Choose **Wall**, set **Height (cm)** to **270**, then drag from the first endpoint to the second and release."
+        "Choose **Wall**, set **Height (cm)** to **270**, then drag from the first endpoint to the second and release. Draw near another wall to snap, or hold Alt to bypass. In **Wall properties** choose **Measure from**, enter **Wall gap (cm)** and click **Set wall gap**. For a continuous outline select **Join with** and click **Join walls**."
       ],
       [
         "Test the fit",
@@ -1682,25 +1686,25 @@
     "title": "Set short and long mounting columns",
     "img": "views",
     "path": "3D / Structure layout / Columns",
-    "intro": "Control the support height on a flat roof.",
+    "intro": "Choose the low edge and adjust support columns in 2D or 3D. Unlock the position and drag the circular arrow in 2D or 3D. Read the angle and release when the wall turns green. The long side snaps parallel within 4°. Hold **Alt** for free rotation or press **Esc** to cancel. For an exact value enter **Structure rotation** and press **Rotate frame**. The four low edges turn with the structure. Compare panel facing and sun azimuth in 3D at the site date and time.",
     "steps": [
       [
         "Choose frames",
-        "Select one or more full structures and choose **One structure**."
+        "Select your frame and choose **One structure**. In **Low edge**, pick A (top), B (right), C (bottom) or D (left). For a carport sloping down to a wall, pick the edge by that wall. Check the true bearing against the site north setting."
       ],
       [
         "Set the lengths",
-        "Expand the column measurements. Try **75 cm** short and **100 cm** long on a practice array."
+        "Open **Support columns**. Set the front row to the wall edge and enter 4 front and 4 back posts. Enter 80 mm for width and depth. Wall thickness is a separate optional measurement. Choose **Apply post layout**. Drag dots in the diagram or select a post, edit offsets and choose **Update post**."
       ],
       [
         "Check the slope",
-        "Choose **Apply column heights**. Inspect a side view. Use Front or Back to swap ends."
+        "On a flat deck, enter **270 cm** short and **300 cm** long and choose **Apply column heights**. Or enter **Full tilt** in degrees. Check the slope in 3D using **Supports only**. Changing direction keeps the angle, so reapply lengths if the span changes."
       ]
     ],
-    "note": "Tilt updates to fit the chosen lengths. For a sloped roof, use low-edge height.",
+    "note": "The orange line marks the low edge, teal dots the front row. Restore automatic posts to undo custom spacing. Use low-edge height on a sloped roof. The view illustrates placement only.",
     "caption": "3D / Structure layout / Columns · Sample workspace",
     "boxes": [],
-    "tags": "mounting post clearance leg height"
+    "tags": "mounting post clearance leg height rotate structure azimuth orientation tilt sun bearing"
   },
   {
     "id": "stringing",
@@ -2011,5 +2015,1083 @@
     "caption": "The preview shows the proposed array before placement.",
     "boxes": [],
     "tags": "enter escape cancel place panels fast string keyboard drag release grid"
+  },
+  {
+    "id": "villa-gap",
+    "category": "Roofs & buildings",
+    "title": "Set the gap between a wall and the villa",
+    "img": "how-wall-select",
+    "screens": [
+      "how-wall-select",
+      "how-wall-ref",
+      "how-wall-gap",
+      "how-wall-apply"
+    ],
+    "path": "2D Layout / Site / Wall properties",
+    "intro": "Select the freestanding wall you want to move. The villa is the reference.",
+    "steps": [
+      [
+        "Open Wall properties",
+        "Click the wall on the plan, then the **sliders** beside its name. If Properties is already open, scroll to **Measure from**."
+      ],
+      [
+        "Choose the villa face",
+        "Under **Measure from**, pick the building edge facing your wall. A stepped villa may have several Right edges. Check the distance beside each one to identify the correct section."
+      ],
+      [
+        "Enter the clear distance",
+        "Type the required **Wall gap (cm)**. In this example the starting gap is 282.5 cm. Enter **240** for 2.4 m."
+      ],
+      [
+        "Move the wall",
+        "Click **Set wall gap**. Check the updated distance against the same reference. Switch to **3D** to inspect the space between the walls."
+      ]
+    ],
+    "note": "Use the wall gap in centimetres. The cyan dimensions to panel rows measure something else.",
+    "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        35.5,
+        47.9,
+        5.8,
+        8.8
+      ],
+      [
+        53.21,
+        44.77,
+        43.89,
+        10.26
+      ],
+      [
+        53.21,
+        45.23,
+        43.89,
+        9.74
+      ],
+      [
+        53.21,
+        45.48,
+        43.89,
+        9.23
+      ]
+    ],
+    "tags": "wall spacing distance boundary building setback 2D villa walls"
+  },
+  {
+    "id": "wall-join",
+    "category": "Roofs & buildings",
+    "title": "Draw and join walls at a corner",
+    "img": "how-wall-tool",
+    "screens": [
+      "how-wall-tool",
+      "how-wall-size",
+      "how-wall-auto",
+      "how-wall-snap",
+      "how-wall-join",
+      "how-wall-combine",
+      "how-wall-result"
+    ],
+    "path": "2D Layout / Site / Wall",
+    "intro": "Set the villa gap first. Join the wall sections before choosing a mounting face for a DB.",
+    "steps": [
+      [
+        "Start a wall",
+        "Choose **Site → Wall** in 2D Layout. In the compact toolbar shown here, click **Wall** directly."
+      ],
+      [
+        "Set the wall dimensions",
+        "Enter **Height** and **Thickness** in cm. Drag from the start point to the end of the first wall and release."
+      ],
+      [
+        "Join as you draw or after placement",
+        "For a single corner in one operation, check **Join touching wall on release** before drawing the second leg and release near the first end. The existing height is kept. For two existing walls or a manual join, leave it off and follow the remaining steps."
+      ],
+      [
+        "Snap the next section",
+        "Choose **Wall** again. Draw the return section and release near the first wall’s end. Leave **Alt** released for snapping. The highlighted corner shows where the sections meet."
+      ],
+      [
+        "Select the other wall",
+        "Select the section whose name and height you want to keep. Open its sliders and choose the adjoining section under **Join with**."
+      ],
+      [
+        "Join the two sections",
+        "Click **Join walls**. If the heights differ, confirm only if you want the selected height across both sections."
+      ],
+      [
+        "Check the corner",
+        "Click either leg. Both legs should now share a single outline and wall name. Check the corner in **3D**."
+      ]
+    ],
+    "note": "Joining can change face numbers. Recheck the face direction and length before mounting a board.",
+    "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        44.86,
+        16.92,
+        10.27,
+        11.28
+      ],
+      [
+        75.23,
+        45.02,
+        21.86,
+        9.74
+      ],
+      [
+        53.21,
+        45.95,
+        3.06,
+        7.95
+      ],
+      [
+        46.67,
+        61.86,
+        6.77,
+        10.77
+      ],
+      [
+        53.21,
+        44.76,
+        43.89,
+        10.26
+      ],
+      [
+        53.21,
+        45.28,
+        43.89,
+        9.23
+      ],
+      [
+        46.67,
+        61.86,
+        6.77,
+        10.77
+      ]
+    ],
+    "tags": "walls connect snap corner merge one wall thickness height 2D"
+  },
+  {
+    "id": "db-chain",
+    "category": "Electrical",
+    "title": "Place and connect Solar DB, Meter DB and Main DB in 2D",
+    "img": "how-db-2d",
+    "screens": [
+      "how-db-2d",
+      "how-db-add",
+      "how-db-tag",
+      "how-db-breaker",
+      "how-db-update",
+      "how-db-connect",
+      "how-db-source",
+      "how-db-main"
+    ],
+    "path": "Electrical Design / Boards & combiners",
+    "intro": "Start with a placed inverter. Work from the inverter towards Main DB so each board has an upstream source.",
+    "steps": [
+      [
+        "Open Electrical Design",
+        "Click **Electrical Design** at the bottom of the editor. Find **Boards & combiners** in the properties panel."
+      ],
+      [
+        "Place Solar DB",
+        "Click **+ Solar DB**, then click its position on the drawing. Use **+ DC combiner** separately if the DC design needs one."
+      ],
+      [
+        "Name the board",
+        "Enter a unique **Equipment tag**. Use the same name to identify this board in the 3D view and diagram."
+      ],
+      [
+        "Set the Solar DB breaker",
+        "Enter the rating in **Solar DB breaker (A)**."
+      ],
+      [
+        "Apply board settings",
+        "Click **Update board** after changing the tag or breaker."
+      ],
+      [
+        "Connect the inverter",
+        "Choose the inverter and click **Connect inverter**. Check the incoming route to Solar DB."
+      ],
+      [
+        "Add Meter DB",
+        "Click **+ Meter DB** and click its position. Check **Feed from Solar DB** and select the correct source."
+      ],
+      [
+        "Add Main DB",
+        "Place **+ Main DB**. Check the feed from Meter DB, enter the **Dedicated solar breaker (A)** for the solar connection and click **Update board**."
+      ]
+    ],
+    "note": "Use the breaker ratings specified for your project. The screenshots use demonstration values.",
+    "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        42.1,
+        35,
+        15.86,
+        8.97
+      ],
+      [
+        52.08,
+        45.32,
+        23.07,
+        9.23
+      ],
+      [
+        52.08,
+        45.12,
+        46.14,
+        9.65
+      ],
+      [
+        52.08,
+        45.29,
+        46.14,
+        9.65
+      ],
+      [
+        52.08,
+        45.35,
+        46.14,
+        9.23
+      ],
+      [
+        75.15,
+        45.3,
+        23.07,
+        9.23
+      ],
+      [
+        52.08,
+        44.78,
+        46.14,
+        10.26
+      ],
+      [
+        52.08,
+        45.3,
+        46.14,
+        9.65
+      ]
+    ],
+    "tags": "DBs distribution boards breakers connect inverter feed 2D DC combiner"
+  },
+  {
+    "id": "db-mount",
+    "category": "3D & simulation",
+    "title": "Mount a DB on either side of a wall in 2D or 3D",
+    "img": "how-db-3d",
+    "screens": [
+      "how-db-3d",
+      "how-db-mode",
+      "how-db-new",
+      "how-db-pick",
+      "how-mount-open",
+      "how-mount-wall",
+      "how-mount-face",
+      "how-mount-style"
+    ],
+    "path": "3D / DBs / Boards & combiners",
+    "intro": "Both views share the mounting controls. For 2D, open Electrical Design and select the board. For 3D, start below.",
+    "steps": [
+      [
+        "Open the 3D view",
+        "Click **3D** at the bottom of the editor. Show the properties panel if hidden."
+      ],
+      [
+        "Enable DB editing",
+        "Click **DBs** in the 3D toolbar."
+      ],
+      [
+        "Place a new board if needed",
+        "Choose **+ Solar DB**, **+ Meter DB** or **+ Main DB** and click in the scene to place it. Skip this step for existing boards."
+      ],
+      [
+        "Select an existing board",
+        "Click the board or its name in 3D, or select its tag in **Placed & scheduled**. This example mounts Meter DB first."
+      ],
+      [
+        "Expand DB wall mounting",
+        "Scroll past the board settings and click **DB wall mounting**."
+      ],
+      [
+        "Choose the wall",
+        "Choose **Main building** for the villa itself or a named wall for the boundary. This example uses the joined **Wall 2**."
+      ],
+      [
+        "Choose the side",
+        "Use **DB wall face** to choose a numbered edge. Check its direction and length. Here **2 · Left · 812.5 cm** runs along the long inside face. Your numbers may differ."
+      ],
+      [
+        "Choose surface or flush",
+        "Select **Outside · surface mounted** to project out from the face or **Flush into wall** to recess the board. A 20 cm box is 5 cm deeper than a 15 cm wall. Check the opposite side. Continue with the size and spacing guide. The preview moves as you change the wall, face or installation. Cyan shows the proposed location. Red means you should check the wall ends or height."
+      ]
+    ],
+    "note": "Face directions follow the plan. Orbit around the wall after attaching to check the side and depth.",
+    "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        47.08,
+        91.54,
+        5.85,
+        7.95
+      ],
+      [
+        46.31,
+        10.51,
+        7.48,
+        8.97
+      ],
+      [
+        61.29,
+        45.59,
+        17.66,
+        8.97
+      ],
+      [
+        61.29,
+        45.38,
+        35.32,
+        9.49
+      ],
+      [
+        63.39,
+        47.12,
+        31.13,
+        5.85
+      ],
+      [
+        63.39,
+        45.27,
+        31.13,
+        9.49
+      ],
+      [
+        63.39,
+        45.27,
+        31.13,
+        9.49
+      ],
+      [
+        63.39,
+        45.27,
+        31.13,
+        9.49
+      ]
+    ],
+    "tags": "DBs wall mounting attach flush recessed outside surface mounted 2D 3D"
+  },
+  {
+    "id": "db-gap",
+    "category": "Electrical",
+    "title": "Set DB dimensions, top height, spacing and defaults",
+    "img": "how-mount-dims",
+    "screens": [
+      "how-mount-dims",
+      "how-mount-top",
+      "how-mount-slide",
+      "how-mount-centre",
+      "how-mount-along",
+      "how-mount-default",
+      "how-mount-apply",
+      "how-mount-beside",
+      "how-mount-gap",
+      "how-mount-order",
+      "how-mount-change",
+      "how-mount-detach"
+    ],
+    "path": "Electrical Design or 3D → DBs / DB wall mounting",
+    "intro": "Select a board, wall and face first. The example puts Main DB beside Meter DB. All dimensions here are in centimetres.",
+    "steps": [
+      [
+        "Size the enclosure",
+        "Enter **Height 100**, **Width 60** and **Depth 20** for the example cabinet. Change each dimension to match your board."
+      ],
+      [
+        "Set the highest point",
+        "Enter **180** in **Top above ground**. With a 100 cm cabinet, the bottom sits 80 cm above ground."
+      ],
+      [
+        "Slide the DB into position",
+        "Leave **Place beside** on **By distance along face**. Drag **Slide along wall**. Watch the start and end gaps below it and the preview on the plan or in 3D."
+      ],
+      [
+        "Centre in one click",
+        "Click **Centre on wall** to make the gaps equal. To set an exact distance instead, use the next field."
+      ],
+      [
+        "Locate the first DB",
+        "Set **Place beside** to **By distance along face**. Enter the distance from the start of the face to the board centre."
+      ],
+      [
+        "Save reusable settings",
+        "Set **Clear gap** to 60 for this example. Click **Save as drawing defaults** to reuse the dimensions, top, gap and installation style. Repeat whenever the defaults change."
+      ],
+      [
+        "Attach the first board",
+        "Click **Attach DB to wall** to mount Meter DB. Saving defaults alone leaves the board unmounted."
+      ],
+      [
+        "Choose a neighbour",
+        "Select Main DB and choose the same wall and numbered face. Under **Place beside**, choose Meter DB. If missing, check that it is attached to this exact face."
+      ],
+      [
+        "Set the edge-to-edge gap",
+        "Enter **60** in **Clear gap (cm)** for 60 cm between cabinet edges. Two 60 cm wide boards will have their centres 120 cm apart."
+      ],
+      [
+        "Choose which end",
+        "Select **Before** or **After** under **Order along face**, then click **Attach DB to wall**. Check the order in 3D."
+      ],
+      [
+        "Change the position later",
+        "Select the mounted DB, edit the settings and click **Update DB mount**. To change the gap, select the neighbour again before applying."
+      ],
+      [
+        "Release the wall attachment",
+        "Use **Detach DB** only when you want to remove the wall attachment and keep the board."
+      ]
+    ],
+    "note": "The values shown are editable drawing settings. Check project requirements separately.",
+    "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        78.95,
+        45.53,
+        15.56,
+        8.97
+      ],
+      [
+        78.95,
+        45.53,
+        15.56,
+        8.97
+      ],
+      [
+        63.71,
+        45.53,
+        31.13,
+        8.97
+      ],
+      [
+        63.39,
+        45.42,
+        31.13,
+        8.97
+      ],
+      [
+        63.39,
+        45.42,
+        31.13,
+        8.97
+      ],
+      [
+        63.39,
+        45.63,
+        31.13,
+        8.97
+      ],
+      [
+        63.39,
+        45.57,
+        31.13,
+        8.97
+      ],
+      [
+        63.39,
+        45.27,
+        31.13,
+        9.49
+      ],
+      [
+        63.39,
+        45.53,
+        15.56,
+        8.97
+      ],
+      [
+        63.39,
+        45.27,
+        31.13,
+        9.49
+      ],
+      [
+        63.39,
+        45.47,
+        31.13,
+        8.97
+      ],
+      [
+        63.39,
+        45.47,
+        31.13,
+        8.97
+      ]
+    ],
+    "tags": "DBs wall mounting distance clear gap height size defaults attach detach 2D 3D"
+  },
+  {
+    "id": "db-ports",
+    "category": "Cable routing",
+    "title": "Adjust DB cable entry, AC and earth sizes in 2D",
+    "img": "how-port-out",
+    "screens": [
+      "how-port-out",
+      "how-port-in",
+      "how-wire-ac",
+      "how-wire-sleeve",
+      "how-wire-update",
+      "how-wire-pe"
+    ],
+    "path": "Electrical Design / Receiving board / Cable routes",
+    "intro": "Select Solar DB for the inverter feed, Meter DB for the Solar DB feed or Main DB for the Meter DB feed. Repeat for each link.",
+    "steps": [
+      [
+        "Position the exit",
+        "Find the incoming route by its endpoints. Under **From**, set **Width (%)** from left to right and **Depth (%)** from back to front on the underside of the board."
+      ],
+      [
+        "Centre the Main DB entry",
+        "Under **Into Main DB**, enter **50** for both width and depth. Change just one percentage to shift the entry along that axis."
+      ],
+      [
+        "Enter the AC size",
+        "Set **AC (mm²)** for this run. This is the conductor area. The adjacent diameter field is for containment."
+      ],
+      [
+        "Choose conduit or sleeve",
+        "Choose **Conduit** or **Underground sleeve** under **Containment**. Enter **Ø (mm)**. For a buried run enter **Underground depth (cm)** or leave it blank to display at grade."
+      ],
+      [
+        "Apply the AC changes",
+        "Click **Update cable** in the AC section. Check that the route enters the intended board."
+      ],
+      [
+        "Set the earth cable separately",
+        "Scroll to the matching earth route. Set **Earth (mm²)**, ports and containment, then click its own **Update cable**. Repeat for all three receiving boards."
+      ]
+    ],
+    "note": "Use the project cable schedule for sizes and depth. The example settings illustrate the controls.",
+    "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        52.08,
+        45.1,
+        23.07,
+        9.65
+      ],
+      [
+        75.15,
+        45.28,
+        23.07,
+        9.65
+      ],
+      [
+        52.08,
+        45.2,
+        23.07,
+        9.65
+      ],
+      [
+        52.08,
+        44.94,
+        46.14,
+        10.26
+      ],
+      [
+        52.08,
+        45.29,
+        46.14,
+        9.23
+      ],
+      [
+        52.08,
+        45.18,
+        23.07,
+        9.65
+      ]
+    ],
+    "tags": "DBs AC cable adjustments PE earth centre middle entry exit conduit underground sleeve diameter 2D 3D"
+  },
+  {
+    "id": "db-bends",
+    "category": "Cable routing",
+    "title": "Move DB cable bends in 2D and 3D",
+    "img": "how-wire-add",
+    "screens": [
+      "how-wire-add",
+      "how-wire-drag",
+      "how-three-cables",
+      "how-three-routes",
+      "how-three-receiver",
+      "how-three-earth",
+      "how-three-edit",
+      "how-three-bend",
+      "how-three-insert",
+      "how-three-reset"
+    ],
+    "path": "Electrical Design / Cable routes or 3D → Edit cables",
+    "intro": "Choose the receiving board and check whether you are editing AC or earth. Each route has its own bends.",
+    "steps": [
+      [
+        "Add a bend in 2D",
+        "Select the receiving board in **Electrical Design**. Click **Add bend** under the desired cable or double-click a section of its line."
+      ],
+      [
+        "Drag and release",
+        "Drag the round handle on the route to its new position and release. Repeat to route around corners. Follow the line colour to distinguish adjacent cables."
+      ],
+      [
+        "Open 3D cable editing",
+        "Switch to **3D** and click **Edit cables** in the toolbar."
+      ],
+      [
+        "Find the DB routes",
+        "Expand **DB cables · AC & earth** in Properties."
+      ],
+      [
+        "Select the receiving DB",
+        "Choose **Main DB** for the link from Meter DB. Check the source and destination above the settings."
+      ],
+      [
+        "Check the cable type",
+        "Scroll to **Earth (mm²)** for earth or **AC (mm²)** for AC. You can change the size, entry and containment here too. Click **Update cable** for any changes."
+      ],
+      [
+        "Open the bend list",
+        "Expand **Edit bends** on the chosen cable. The number is the current bend count. Use **Add bend** if the route has none."
+      ],
+      [
+        "Move a bend precisely",
+        "Enter **X** and **Y** in cm for the numbered bend and click **Move bend**. Check the new path in the scene."
+      ],
+      [
+        "Insert or remove a point",
+        "Click **Insert after** to add a point after this bend. Edit its coordinates. Use **Remove bend** to delete a single point."
+      ],
+      [
+        "Restore the route if needed",
+        "Click **Reset route** only to start that cable over. Otherwise keep your bends and check the diagram."
+      ]
+    ],
+    "note": "Reset route replaces manual bends for that run. Plan length excludes vertical runs and slack.",
+    "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        52.08,
+        45.27,
+        23.07,
+        9.23
+      ],
+      [
+        48.57,
+        47.64,
+        2.9,
+        4.62
+      ],
+      [
+        43.4,
+        10.51,
+        13.29,
+        8.97
+      ],
+      [
+        61.29,
+        26.67,
+        35.32,
+        5.85
+      ],
+      [
+        61.29,
+        38.15,
+        35.32,
+        9.49
+      ],
+      [
+        62.58,
+        45.57,
+        16.37,
+        8.97
+      ],
+      [
+        62.58,
+        47.01,
+        32.74,
+        5.85
+      ],
+      [
+        62.58,
+        45.62,
+        16.37,
+        8.97
+      ],
+      [
+        62.58,
+        45.62,
+        32.74,
+        8.97
+      ],
+      [
+        78.95,
+        45.47,
+        16.37,
+        8.97
+      ]
+    ],
+    "tags": "DBs cable adjustments earth move drag route split bend breakpoint 2D 3D"
+  },
+  {
+    "id": "db-sld",
+    "category": "Electrical",
+    "title": "Check DB connections on the single-line diagram",
+    "img": "how-db-sld",
+    "screens": [
+      "how-db-sld",
+      "how-sld-chain",
+      "how-db-save"
+    ],
+    "path": "Single-line Diagram / Live drawing",
+    "intro": "Check connectivity after adjusting the physical routes in 2D or 3D.",
+    "steps": [
+      [
+        "Open the diagram",
+        "Click **Single-line Diagram** and choose **Live drawing**. Use **Fit sheet** or zoom to find the boards."
+      ],
+      [
+        "Trace both connections",
+        "Follow the inverter through Solar DB, Meter DB and Main DB. Look for **AC** and **PE · Earth** between boards. Check tags, breaker labels and cable sizes."
+      ],
+      [
+        "Save the drawing",
+        "Click the disk icon in the top bar to save the drawing. Use **Save new SLD revision** if you also want a separate diagram revision."
+      ]
+    ],
+    "note": "Return to Electrical Design to correct a missing feed. Check physical bends in the plan or 3D view.",
+    "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        38.28,
+        83.85,
+        23.45,
+        9.23
+      ],
+      [
+        42.68,
+        43.78,
+        14.64,
+        12.44
+      ],
+      [
+        34.72,
+        0.71,
+        5,
+        7.82
+      ]
+    ],
+    "tags": "SLD DBs solar meter main AC earth cable diagram save"
+  },
+  {
+    "id": "text-edit",
+    "category": "3D & simulation",
+    "title": "Place, preview and hide labels in 2D and 3D",
+    "img": "how-label-mode",
+    "screens": [
+      "how-label-mode",
+      "how-label-edit",
+      "how-label-height",
+      "how-label-live",
+      "how-label-hide",
+      "how-label-apply",
+      "how-label-list",
+      "how-label-remove"
+    ],
+    "path": "2D Layout or 3D / Add text",
+    "intro": "Click next to the equipment to label it. In 3D the picked height is kept. Drag an existing label with Add text active to reposition it.",
+    "steps": [
+      [
+        "Choose Add text",
+        "Click **Add text**, then click where the label should appear. Click a label to edit it."
+      ],
+      [
+        "Type the label",
+        "Enter **Label text** and adjust **Text size (px)**. Use the X and Y fields for exact plan coordinates."
+      ],
+      [
+        "Adjust the height",
+        "Set **Height above ground (cm)** to place the label beside equipment. Clear the field to let the highest surface below the label determine its height."
+      ],
+      [
+        "Preview before applying",
+        "Choose **Preview on site**. Change the wording, size or coordinates while watching the drawing. **End preview** returns to the original view."
+      ],
+      [
+        "Hide or show",
+        "Check **Hide text in 2D and 3D** to keep a label without displaying it. Clear it to show the label. Preview temporarily shows hidden text too."
+      ],
+      [
+        "Keep your changes",
+        "Choose **Apply text**, or **Cancel** to discard the edit."
+      ],
+      [
+        "Find an existing label",
+        "Choose **Add text → Manage text** and select a label. Hidden labels are marked **Hidden**."
+      ],
+      [
+        "Delete a label",
+        "Click **Delete text** to remove the label from both views."
+      ]
+    ],
+    "note": "Use Manage text to find hidden labels. To rename the actual inverter, select the equipment and use Inverter name.",
+    "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        40.01,
+        10.51,
+        11.46,
+        8.97
+      ],
+      [
+        20.48,
+        45.5,
+        59.03,
+        8.97
+      ],
+      [
+        20.48,
+        45.5,
+        59.03,
+        8.97
+      ],
+      [
+        20.48,
+        45.58,
+        59.03,
+        8.97
+      ],
+      [
+        48.23,
+        47.31,
+        3.39,
+        5.38
+      ],
+      [
+        43.19,
+        45.58,
+        13.59,
+        8.97
+      ],
+      [
+        39.35,
+        33.85,
+        21.13,
+        10
+      ],
+      [
+        42.83,
+        45.58,
+        14.23,
+        8.97
+      ]
+    ],
+    "tags": "annotation add text edit size resize height preview show hide remove delete 2D 3D"
+  },
+  {
+    "id": "inv-name",
+    "category": "Electrical",
+    "title": "Rename an inverter",
+    "img": "how-inv-pick",
+    "screens": [
+      "how-inv-pick",
+      "how-inv-name",
+      "how-inv-rename"
+    ],
+    "path": "2D Layout / Inverter properties",
+    "intro": "Change the equipment name directly. Your string assignments and cable connections stay attached to the same inverter.",
+    "steps": [
+      [
+        "Select the inverter",
+        "Click the inverter card in the plan. You can also select the inverter in 3D with properties visible."
+      ],
+      [
+        "Enter its new name",
+        "In Properties, find **Inverter name** above Inverter mounting. Type a unique name, up to 40 characters."
+      ],
+      [
+        "Apply the name",
+        "Click **Rename inverter**, then save the drawing. Check the name on the card and live single-line diagram. Clear the field and click Rename inverter to restore automatic numbering."
+      ]
+    ],
+    "note": "Use Add text for a separate note that you want to move or hide independently.",
+    "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        45.53,
+        46.68,
+        9.09,
+        6.67
+      ],
+      [
+        53.21,
+        45.14,
+        43.89,
+        9.74
+      ],
+      [
+        53.21,
+        45.4,
+        43.89,
+        9.23
+      ]
+    ],
+    "tags": "rename INV-1 INV-01 equipment name inverter label 3D 2D"
+  },
+  {
+    "id": "inverter-wall",
+    "category": "Electrical",
+    "title": "Slide an inverter along a wall in 2D and 3D",
+    "img": "how-inv-studio",
+    "screens": [
+      "how-inv-studio",
+      "how-inv-select",
+      "how-inv-wall",
+      "how-inv-side",
+      "how-inv-slide",
+      "how-inv-middle",
+      "how-inv-height",
+      "how-inv-apply",
+      "how-inv-tree",
+      "how-inv-plan",
+      "how-inv-cancel",
+      "how-inv-update"
+    ],
+    "path": "3D Studio / Building / Inverter mounting",
+    "intro": "Preview an inverter on a wall face before applying the change. Both views use the same controls.",
+    "steps": [
+      [
+        "Open 3D Studio",
+        "In **3D**, click **3D Studio** and open **Building**. For a villa, set its building height first so the wall is exposed. For an existing wall in 2D, start at the inverter list in step 9."
+      ],
+      [
+        "Choose the inverter",
+        "Under **Inverter to mount**, select the name of the inverter."
+      ],
+      [
+        "Choose the support",
+        "Set **Mounting wall** to the building or named wall. Only surface mounting is available for inverters."
+      ],
+      [
+        "Choose the face",
+        "Pick **Wall side** by direction and length. The preview follows your selection. Red means the proposed height does not fit."
+      ],
+      [
+        "Drag the slider",
+        "Move **Slide along wall** to adjust the proposed position. Read the clear gaps from the inverter to both ends of the face. Distances here are in metres."
+      ],
+      [
+        "Centre the inverter",
+        "Click **Centre on wall** for equal gaps. For an exact position use **Distance along wall** measured from the face start to the inverter centre."
+      ],
+      [
+        "Adjust the bottom height",
+        "Enter **Inverter bottom height (m)** above the wall base. Check the resulting height above ground below the field."
+      ],
+      [
+        "Attach the inverter",
+        "Click **Mount on wall** when the preview is cyan and the position looks right."
+      ],
+      [
+        "Find the inverter in 2D",
+        "In **2D Layout**, select its name under **Inverters** in the explorer. This also works when the symbol is hard to reach on the plan."
+      ],
+      [
+        "Fine-tune the position",
+        "In **Inverter mounting**, slide along the wall or type a distance. The coloured outline shows the proposed physical footprint. The card stays put until you apply the change."
+      ],
+      [
+        "Discard a trial position",
+        "Click **Cancel preview** to return to the saved mount. Skip this if you want to apply the new position."
+      ],
+      [
+        "Keep the new position",
+        "Click **Update wall mount**, then save the drawing. To remove the wall attachment use **Detach to stand**."
+      ]
+    ],
+    "note": "The inverter centre must be at least 0.45 m from either end. Check the wall height if the mount button stays disabled.",
+    "caption": "Follow the gold outline. Click the screenshot to zoom in.",
+    "boxes": [
+      [
+        1.13,
+        10.51,
+        12.84,
+        8.97
+      ],
+      [
+        59.68,
+        45.18,
+        38.55,
+        9.49
+      ],
+      [
+        59.68,
+        45.29,
+        38.55,
+        9.49
+      ],
+      [
+        59.68,
+        45.29,
+        38.55,
+        9.49
+      ],
+      [
+        60,
+        45.41,
+        37.9,
+        8.97
+      ],
+      [
+        59.68,
+        45.47,
+        38.55,
+        8.97
+      ],
+      [
+        59.68,
+        45.53,
+        38.55,
+        8.97
+      ],
+      [
+        59.68,
+        45.45,
+        38.55,
+        8.97
+      ],
+      [
+        4.52,
+        44.97,
+        35.13,
+        10
+      ],
+      [
+        53.21,
+        45.16,
+        43.89,
+        9.74
+      ],
+      [
+        53.21,
+        45.47,
+        43.89,
+        9.23
+      ],
+      [
+        53.21,
+        45.47,
+        43.89,
+        9.23
+      ]
+    ],
+    "tags": "inverter wall mounting surface position live preview slide side height 2D 3D"
   }
 ]

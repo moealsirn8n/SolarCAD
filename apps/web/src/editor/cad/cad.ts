@@ -1,3 +1,4 @@
+import {world,oriented,intersects} from '../../../../api/src/drawings/rotation';
 import {SpatialIndex,panelLimit} from '../../../../api/src/drawings/spatial';
 import { dimensions, uid, type Device, type Drawing, type Panel, type Point } from '../model';
 import { placementIssue } from '../../../../api/src/drawings/geometry';
@@ -32,13 +33,15 @@ export function mergeSelection(previous:string[], hits:string[], add:boolean, to
 }
 
 export function boxed(d:Drawing, a:Point, b:Point,directional=false) {
+  const frames=new Map(d.structures?.map(s=>[s.id,s]));
   return expand(d,equipment(d).filter(item=>{
+    const frame=isPanel(item)?frames.get(item.structureId??''):undefined;
     if(directional){
-      const {w,h}=size(item),lo=Math.min(a.y,b.y),hi=Math.max(a.y,b.y);
-      return a.x<=b.x?item.x>=a.x&&item.y>=lo&&item.x+w<=b.x&&item.y+h<=hi:
-        item.x<=a.x&&item.x+w>=b.x&&item.y<=hi&&item.y+h>=lo;
+      const {w,h,x,y}=oriented({...item,...size(item)},frame),lo=Math.min(a.y,b.y),hi=Math.max(a.y,b.y);
+      return a.x<=b.x?x>=a.x&&y>=lo&&x+w<=b.x&&y+h<=hi:
+        x<=a.x&&x+w>=b.x&&y<=hi&&y+h>=lo;
     }
-    const {x,y}=center(item);
+    const {x,y}=world(center(item),frame);
     return x>=Math.min(a.x,b.x) && x<=Math.max(a.x,b.x) && y>=Math.min(a.y,b.y) && y<=Math.max(a.y,b.y);
   }).map(item=>item.id));
 }
@@ -116,14 +119,18 @@ export function checkEdit(before:Drawing, after:Drawing) {
   if(after.panels.length>panelLimit || after.inverters.length>50) throw Error('Drawing limit reached ('+panelLimit+' modules, 50 inverters).');
   if(next.some(p=>Math.abs(p.x)>10000 || Math.abs(p.y)>10000)) throw Error('Stay within 100 m of the drawing origin.');
   const originals=new Map(before.panels.map(p=>[p.id,p]));
-  const index=new SpatialIndex(after.panels.map(p=>({...p,...dimensions(p)})));
+  const previous=new Map(before.structures?.map(s=>[s.id,s]));
+  const frames=new Map(after.structures?.map(s=>[s.id,s]));
+  const body=(p:Panel,map:typeof frames)=>oriented({...p,...dimensions(p)},map.get(p.structureId??'')??{...p,...dimensions(p)});
+  const index=new SpatialIndex(after.panels.map(p=>({...body(p,frames),id:p.id})));
   for(const p of after.panels) {
     const original=originals.get(p.id);
-    if(p===original) continue;
-    index.some({...p,...dimensions(p)},q=>{
-      if(p.id===q.id || !overlaps(p,q)) return false;
+    if(p===original&&previous.get(p.structureId??'')===frames.get(p.structureId??'')) continue;
+    const rect=body(p,frames);
+    index.some(rect,q=>{
+      if(p.id===q.id || !intersects(rect,q)) return false;
       const other=originals.get(q.id);
-      if(!original || !other || !overlaps(original,other)) throw Error('Modules would overlap. Move them into free space.');
+      if(!original || !other || !intersects(body(original,previous),body(other,previous))) throw Error('Modules would overlap. Move them into free space.');
       return false;
     });
   }

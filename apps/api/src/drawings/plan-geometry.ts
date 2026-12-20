@@ -1,4 +1,8 @@
-import {acFeed,inputCount,outputId} from './topology';
+import {inverterName} from './inverterName';
+import {boardAnchor} from './boardMount';
+import {siteSolids} from './solar';
+import {world} from './rotation';
+import {acFeed,earthFeed,inputCount,outputId} from './topology';
 type Drawing=ReturnType<typeof import('./validation').validateSave>['drawing'];
 type Point={x:number;y:number};
 type Panel=Drawing['panels'][number];
@@ -48,7 +52,7 @@ export function lead(d:Drawing,s:Circuit,pole:Pole) {
   const inputs=sockets(d,inv.id);
   const lane=Math.max(0,inputs.findIndex(i=>i.mppt===s.mppt&&i.slot===(s.port??1)));
   const bottom=inv.y+Math.max(96,32+inputs.length*32);
-  const from=terminal(p,pole),to=port(inv,lane,pole);
+  const from=world(terminal(p,pole),d.structures?.find(f=>f.id===p.structureId)??{...p,...dimensions(p)}),to=port(inv,lane,pole);
   const box=combinerLead(d,s,pole,from);
   if(box)return box;
   const bends=s[pole];
@@ -79,8 +83,13 @@ export function cabinetPort(p:Point,ways:number,way:number){
 export function cabinets(d:Drawing){
   const dc=(d.engineering?.combiners??[]).flatMap(b=>b.position?[{...b.position,id:b.id,name:b.name,w: cabinetWidth,
     h:cabinetHeight(b.inputs),ways:b.inputs,ac:false}]:[]);
-  return [...dc,...(d.engineering?.boards??[]).map(b=>({...b.position,id:b.id,name:b.name,w:cabinetWidth,
-    h:cabinetHeight(b.ways),ways:b.ways,ac:true}))];
+  const boards=d.engineering?.boards??[];
+  const solids=boards.some(b=>b.mount)?siteSolids(d.roof):[];
+  return [...dc.map(b=>({...b,anchor:undefined})),...boards.map(b=>{
+    const anchor=b.mount&&boardAnchor(solids,b.mount);
+    return {...b.position,id:b.id,name:b.name,w:b.mount?.width??cabinetWidth,
+      h:b.mount?.depth??cabinetHeight(b.ways),ways:b.ways,ac:true,anchor};
+  })];
 }
 export function combinerLead(d:Drawing,s:Circuit,pole:Pole,from:Point){
   if(!s.combiner)return;
@@ -94,7 +103,19 @@ export function combinerLead(d:Drawing,s:Circuit,pole:Pole,from:Point){
   return [from,{x,y:from.y},{x,y:to.y},to];
 }
 
-export type CabinetRun={feed:string;inverter:string;cabinet:string;label:string;ac:boolean;points:Point[];metres:number};
+export type FeederSpec=NonNullable<NonNullable<NonNullable<Drawing['engineering']>['boards']>[number]['cable']>;
+export function feederText(spec?:FeederSpec){
+  return [spec?.area&&spec.area+' mm²',spec?.containment,spec?.diameter&&'Ø'+spec.diameter+' mm'].filter(Boolean).join(' · ');
+}
+// Percentages across the underside, viewed facing the DB. Depth runs from back to front.
+export function dbPort(box:ReturnType<typeof cabinets>[number],spec:FeederSpec|undefined,earth:boolean,out:boolean){
+  const across=(out?spec?.exit:spec?.entry)??(earth?65:50);
+  const depth=(out?spec?.exitDepth:spec?.entryDepth)??(earth?75:50);
+  const angle=box.anchor?.angle??0,c=Math.cos(angle),s=Math.sin(angle);
+  const dx=(across/100-.5)*(box.anchor?box.w:95),dy=(depth/100-.5)*(box.anchor?box.h:42);
+  return {x:box.x+box.w/2+dx*c+dy*s,y:box.y+box.h/2-dx*s+dy*c};
+}
+export type CabinetRun={spec?:FeederSpec;earth?:boolean;feed:string;inverter:string;cabinet:string;label:string;ac:boolean;points:Point[];metres:number};
 export function cabinetPaths(d:Drawing,card?:{
   dc:(inv:Drawing['inverters'][number],count:number,row:number)=>Point;
   ac:(inv:Drawing['inverters'][number],count:number,left:boolean)=>Point;
@@ -102,12 +123,28 @@ export function cabinetPaths(d:Drawing,card?:{
   const routes:CabinetRun[]=[];
   const e=d.engineering;
   if(!e)return routes;
-  function add(feed:string,inverter:string,cabinet:string,label:string,ac:boolean,a:Point,b:Point){
-    const x=(a.x+b.x)/2;
+  const boxes=new Map(cabinets(d).map(v=>[v.id,v]));
+  function add(feed:string,inverter:string,cabinet:string,label:string,ac:boolean,a:Point,b:Point,spec?:FeederSpec,earth=false){
+    if(ac){
+      const source=boxes.get(inverter),dest=boxes.get(cabinet);
+      if(source)a=dbPort(source,spec,earth,true);
+      if(dest)b=dbPort(dest,spec,earth,false);
+    }
+    const x=(a.x+b.x)/2+(earth?6:0);
     const via=e!.runs?.find(r=>r.feed===feed)?.points??[{x,y:a.y},{x,y:b.y}];
     const points=[a,...via,b];
     const metres=points.reduce((n,v,i)=>i?n+Math.hypot(v.x-points[i-1].x,v.y-points[i-1].y):0,0)/100;
-    routes.push({feed,inverter,cabinet,label,ac,points,metres});
+    routes.push({feed,inverter,cabinet,label,ac,points,metres,spec,earth});
+  }
+  for(const b of e.boards??[]){
+    const from=e.boards?.find(v=>v.id===b.upstream);
+    if(!from)continue;
+    const left=from.position.x>b.position.x;
+    const a={x:from.position.x+(left?0:cabinetWidth),y:from.position.y+cabinetHeight(from.ways)/2};
+    const end=cabinetPort(b.position,b.ways,1);
+    if(left)end.x+=cabinetWidth;
+    add(acFeed(b.id,from.id),from.id,b.id,from.name+' → '+b.name,true,a,end,b.cable);
+    add(earthFeed(b.id,from.id),from.id,b.id,'Earth · '+from.name+' → '+b.name,true,a,end,b.earth,true);
   }
   for(const b of e.boards??[])for(const f of b.inlets){
     const i=d.inverters.findIndex(v=>v.id===f.inverter);
@@ -117,7 +154,11 @@ export function cabinetPaths(d:Drawing,card?:{
     const a=card?.ac(inv,sockets(d,inv.id).length,left)??{x:inv.x+(left?0:100),y:inv.y+16};
     const end=cabinetPort(b.position,b.ways,f.way);
     if(left)end.x+=cabinetWidth;
-    add(acFeed(b.id,inv.id),inv.id,b.id,'INV-'+(i+1)+' → '+b.name+' · Way '+f.way,true,a,end);
+    add(acFeed(b.id,inv.id),inv.id,b.id,inverterName(d,i)+' → '+b.name+' · Way '+f.way,true,a,end,f.cable);
+    if(b.role==='Solar DB'){
+      add(earthFeed(b.id,inv.id),inv.id,b.id,'Earth · '+inverterName(d,i)+' → '+b.name,true,
+        {...a,y:a.y+9},{...end,y:end.y+9},f.earth,true);
+    }
   }
   for(const s of d.strings){
     if(!s.combiner)continue;
@@ -129,7 +170,7 @@ export function cabinetPaths(d:Drawing,card?:{
     if(row<0)continue;
     const y=b.mode==='Combined'?b.position.y+cabinetHeight(b.inputs)/2:cabinetPort(b.position,b.inputs,s.combiner.input).y;
     const end=card?.dc(inv,slots.length,row)??{x:inv.x+50,y:inv.y+43+32*row};
-    add(feed,inv.id,b.id,b.name+(b.mode==='Combined'?' · Bus':' · Out '+s.combiner.input)+' → INV-'+(index+1)+' / MPPT '+s.mppt+' P'+(s.port??1),
+    add(feed,inv.id,b.id,b.name+(b.mode==='Combined'?' · Bus':' · Out '+s.combiner.input)+' → '+inverterName(d,index)+' / MPPT '+s.mppt+' P'+(s.port??1),
       false,{x:b.position.x+cabinetWidth,y},end);
   }
   return routes;

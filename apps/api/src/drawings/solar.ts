@@ -1,3 +1,4 @@
+import {inverterName} from './inverterName';
 import {mainOutline,type Roof,type WallMount} from './geometry';
 import {mountHeight} from './mounting';
 import {moduleAngles} from './inclination';
@@ -57,7 +58,7 @@ export function inside(p:V,poly:V[]){
   return hit;
 }
 export type Solid={id:string;name:string;kind:string;top:V[];base:number;normal:V;tilt:number;azimuth:number};
-export type Module3D=Solid&{table?:{x:number;y:number;w:number;h:number;clearance:number};watts:number;mount?:string;surface?:string;feet:V[];center:V;inverter:string|null};
+export type Module3D=Solid&{table?:{x:number;y:number;w:number;h:number;clearance:number;layout?:import('./validation').PostLayout};watts:number;mount?:string;surface?:string;feet:V[];center:V;inverter:string|null};
 type Input=Pick<Doc,'roof'|'structures'|'panels'|'strings'|'inverters'|'ratings'>;
 // Scene Z is relative to the main roof. Grade is shared by every building.
 export function planeHeight(s:Solid,p:Pick<V,'x'|'y'>){
@@ -134,10 +135,16 @@ export function buildScene(d:Input){
   const panels:Module3D[]=d.panels.map((p,i)=>{
     const w=(p.footprint?.widthMm??1000)/1000,h=(p.footprint?.heightMm??2000)/1000;
     const a=(p.landscape?h:w)/2,b=(p.landscape?w:h)/2;
-    const center=add(planar(p),v(a,-b,0));
     const frame=frames.get(p.structureId??'');
+    const angle=(frame?.rotationDeg??p.rotationDeg??0)*rad;
+    const rotate=(u:V)=>angle?v(u.x*cos(angle)+u.y*sin(angle),u.y*cos(angle)-u.x*sin(angle),u.z):u;
+    let center=add(planar(p),v(a,-b,0));
+    if(frame&&angle){
+      const pivot=add(planar(frame),v(frame.w/200,-frame.h/200,0));
+      center=add(pivot,rotate(sub(center,pivot)));
+    }
     const original=surface(center);
-    const {tilt,azimuth}=moduleAngles(p,frame??(original.face?.kind==='Roof face'?original.face:undefined));
+    const {tilt,azimuth}=moduleAngles(p,frame??(original.face?.kind==='Roof face'?original.face:{tilt:0,azimuth:((roof.loosePanelAzimuth??180)+(p.rotationDeg??0))%360}));
     const axis=heading(azimuth+north);
     const clearance=mountHeight(frame?.kind,frame?.clearanceCm)/100;
     // Rotate all distances, including gaps, around one frame axis. Keep the
@@ -153,7 +160,7 @@ export function buildScene(d:Input){
       Object.assign(center,add(center,add(mul(axis,q*(cos(tilt*rad)-1)),v(0,0,-q*sin(tilt*rad)))));
     }
     const {face}=shared?surface(center):original;
-    const corners=[v(-a,b,0),v(a,b,0),v(a,-b,0),v(-a,-b,0)].map(c=>{
+    const corners=[v(-a,b,0),v(a,b,0),v(a,-b,0),v(-a,-b,0)].map(rotate).map(c=>{
       const q=dot(c,axis);
       return add(center,add(c,add(mul(axis,q*(cos(tilt*rad)-1)),v(0,0,-q*sin(tilt*rad)))));
     });
@@ -163,7 +170,7 @@ export function buildScene(d:Input){
     else center.z=lift;
     const top=shared?corners:corners.map(c=>({...c,z:c.z+center.z}));
     return {id:p.id,kind:'Module',name:'Module '+(i+1),tilt,azimuth,normal:normal(tilt,azimuth+north),top,feet,base:0,center,
-      ...(shared&&{table:{x:p.x/100,y:p.y/100,w:2*a,h:2*b,clearance}}),
+      ...(shared&&{table:{x:p.x/100,y:p.y/100,w:2*a,h:2*b,clearance,...(frame?.postLayout&&{layout:frame.postLayout})}}),
       watts:p.variant?.watts??d.ratings?.watts??500,mount:frame?.id,surface:face?.kind==='Roof face'?face.id:undefined,inverter:wired.get(p.id)??null};
   });
   // One vertical translation puts the lowest corner above the supporting roof
@@ -177,7 +184,7 @@ export function buildScene(d:Input){
     const p=add(planar(inv),v(.5,-.48,0));
     const mount=inv.wallMount&&locateMount(solids,inv.wallMount);
     const angle=mount?.angle??0;
-    return {id:inv.id,name:'INV-'+(i+1),mount,angle,center:mount?.center??{...p,z:surface(p).z},connected:d.strings.some(s=>s.inverter===inv.id)};
+    return {id:inv.id,name:inverterName(d,i),mount,angle,center:mount?.center??{...p,z:surface(p).z},connected:d.strings.some(s=>s.inverter===inv.id)};
   });
   return {north,solids,panels,inverters};
 }

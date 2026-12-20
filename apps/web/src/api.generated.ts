@@ -1524,6 +1524,14 @@ export interface components {
                     maxMppt?: number;
                     maxV?: number;
                 }[];
+                boardDefaults?: {
+                    height: number;
+                    width: number;
+                    depth: number;
+                    top: number;
+                    gap: number;
+                    flush: boolean;
+                };
                 boards?: {
                     /** Format: uuid */
                     id: string;
@@ -1532,14 +1540,75 @@ export interface components {
                         x: number;
                         y: number;
                     };
+                    locked?: boolean;
+                    mount?: {
+                        height: number;
+                        width: number;
+                        depth: number;
+                        top: number;
+                        gap: number;
+                        flush: boolean;
+                        wallId: string | "deck";
+                        edge: number;
+                        along: number;
+                    };
                     ways: number;
                     volts?: number;
                     amps?: number;
                     source: string;
+                    /** @enum {string} */
+                    role?: "Solar DB" | "Meter DB" | "Main DB";
+                    /** Format: uuid */
+                    upstream?: string;
+                    solarBreaker?: number;
+                    cable?: {
+                        area?: number;
+                        entry?: number;
+                        exit?: number;
+                        entryDepth?: number;
+                        exitDepth?: number;
+                        /** @enum {string} */
+                        containment?: "Conduit" | "Underground sleeve";
+                        diameter?: number;
+                        depthCm?: number;
+                    };
+                    earth?: {
+                        area?: number;
+                        entry?: number;
+                        exit?: number;
+                        entryDepth?: number;
+                        exitDepth?: number;
+                        /** @enum {string} */
+                        containment?: "Conduit" | "Underground sleeve";
+                        diameter?: number;
+                        depthCm?: number;
+                    };
                     inlets: {
                         /** Format: uuid */
                         inverter: string;
                         way: number;
+                        cable?: {
+                            area?: number;
+                            entry?: number;
+                            exit?: number;
+                            entryDepth?: number;
+                            exitDepth?: number;
+                            /** @enum {string} */
+                            containment?: "Conduit" | "Underground sleeve";
+                            diameter?: number;
+                            depthCm?: number;
+                        };
+                        earth?: {
+                            area?: number;
+                            entry?: number;
+                            exit?: number;
+                            entryDepth?: number;
+                            exitDepth?: number;
+                            /** @enum {string} */
+                            containment?: "Conduit" | "Underground sleeve";
+                            diameter?: number;
+                            depthCm?: number;
+                        };
                     }[];
                 }[];
                 runs?: {
@@ -1681,6 +1750,16 @@ export interface components {
             groupNames?: {
                 [key: string]: string;
             };
+            siteTexts?: {
+                /** Format: uuid */
+                id: string;
+                hidden?: boolean;
+                heightCm?: number;
+                size?: number;
+                text: string;
+                x: number;
+                y: number;
+            }[];
             linework?: {
                 /** Format: uuid */
                 id: string;
@@ -1823,6 +1902,7 @@ export interface components {
                     /** Format: uuid */
                     layer?: string;
                 }[];
+                loosePanelAzimuth?: number;
                 north?: number;
                 origin?: {
                     x: number;
@@ -1845,6 +1925,19 @@ export interface components {
             };
             name: string;
             structures?: {
+                rotationDeg?: number;
+                postLayout?: {
+                    frontCount: number;
+                    /** @enum {string} */
+                    front: "top" | "right" | "bottom" | "left";
+                    posts: {
+                        x: number;
+                        y: number;
+                        widthMm: number;
+                        depthMm: number;
+                        wallMm?: number;
+                    }[];
+                };
                 clearanceCm?: number;
                 /** @enum {string} */
                 plane?: "front" | "back";
@@ -1877,6 +1970,7 @@ export interface components {
                     tilt?: number;
                     reverse: boolean;
                 };
+                rotationDeg?: number;
                 variant?: {
                     /** Format: uuid */
                     id: string;
@@ -1910,6 +2004,7 @@ export interface components {
                 x: number;
                 y: number;
                 locked?: boolean;
+                name?: string;
                 wallMount?: {
                     wallId: string | "deck";
                     edge: number;

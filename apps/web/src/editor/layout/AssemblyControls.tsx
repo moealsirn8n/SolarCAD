@@ -3,6 +3,8 @@ import {moduleAngles} from '../../../../api/src/drawings/inclination';
 import type {Drawing,Structure} from '../model';
 import {selectedPanels} from '../cad/panelMove';
 import {withFrameLock,assemble,attachToFrame,insideFrame,onePlanePerFrame} from './assembly';
+import {FrameRotation} from './FrameRotation';
+import {PlaneEditor} from './PlaneEditor';
 import './assembly.css';
 
 type Props={drawing:Drawing;selected:string[];select:(ids:string[])=>void;
@@ -63,8 +65,8 @@ function FrameTilt({d,frames,change,disabled}:FrameProps){
         if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}
         if(e.key==='Escape'){e.currentTarget.value=String(shown);e.currentTarget.blur();}
       }}/></label>
-    <div>{(['front','back'] as const).map(dir=><button type="button" key={dir} disabled={disabled}
-      onClick={()=>apply(dir)} aria-pressed={faces.size===1&&faces.has(dir)}>{dir==='front'?'Front':'Back'}</button>)}</div>
+    {!frames.some(s=>s.plane&&s.postLayout)&&<div>{(['front','back'] as const).map(dir=><button type="button" key={dir} disabled={disabled}
+      onClick={()=>apply(dir)} aria-pressed={faces.size===1&&faces.has(dir)}>{dir==='front'?'Front':'Back'}</button>)}</div>}
   </div>;
 }
 
@@ -138,7 +140,9 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
     {multiple&&lockedFrame&&<small role="alert">Unlock the panels in the selected frames to edit their slopes and heights.</small>}
     {single&&<label className="assembly-lock"><input type="checkbox" checked={single.panelsLocked} disabled={disabled}
       onChange={e=>update({panelsLocked:e.target.checked})}/> Lock panels to structure</label>}
+    {single&&<FrameRotation key={single.id} d={d} frame={single} change={change} disabled={disabled||lockedFrame}/>}
     {showAngle&&<FrameTilt d={d} frames={frames} change={change} disabled={disabled||lockedFrame}/>}
+    {(plane||allPlanes)&&!members.has(undefined)&&<PlaneEditor d={d} frames={frames} change={change} disabled={disabled||lockedFrame} spatial={spatial}/>}
     <div className="assembly-actions">
       {multiple?<button type="button" disabled={disabled||allPlanes||lockedFrame} aria-pressed={allPlanes}
         onClick={convertFrames} title="Use one slope per frame. Keep frames separate.">

@@ -1,5 +1,7 @@
 // SolarCAD tool symbols share the preview's 24-unit grid.
 const paths={
+  turnBuilding:'M4 11v9h11v-9L10 6zM14 4a7 7 0 0 1 7 7l-3-3m3 3 2-4',
+  labelText:'M4 7V4h16v3M12 4v16m-4 0h8',
   wall:'M3 5h18v14H3zM3 12h18M8 5v7m8-7v7m-4 0v7',
   obstacle:'M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4m-8 4v10',
   select:'M4 3l16 10-8 1-4 7z',

@@ -1,3 +1,4 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {PrimaryEquipment,replacePrimary} from './PrimaryEquipment';
 import {ScheduleFields} from './ScheduleFields';
 import {keyOf,pinOf,type Group} from '../../../../api/src/projects/catalog-links';
@@ -120,7 +121,7 @@ export function EngineeringDesk(props:Props){
     return <>
       <h3>String configuration</h3>
       {table(['String','Modules','Connection','Imp / Isc (A)','Cold Voc (V)','Cold / hot Vmp (V)','Review'],r.strings.map(({s,n,imp,isc,cold,upper,hot,inv,issues})=>[
-        edit(s.id,s.name),n,inv<0?'Unassigned':(s.combiner?(e.combiners.find(b=>b.id===s.combiner!.id)?.name+' · IN '+s.combiner.input+' → '):'')+'INV-'+(inv+1)+' / MPPT '+s.mppt+' · P'+(s.port??1),
+        edit(s.id,s.name),n,inv<0?'Unassigned':(s.combiner?(e.combiners.find(b=>b.id===s.combiner!.id)?.name+' · IN '+s.combiner.input+' → '):'')+inverterName(d,inv)+' / MPPT '+s.mppt+' · P'+(s.port??1),
         show(imp)+' / '+show(isc),show(cold),show(upper)+' / '+show(hot),past?issues.length:<button onClick={()=>{close();inspect(s.id);}}>{issues.length?issues.length+' findings':'Inspect'}</button>
       ]))}
       {!s&&<p>Create strings on the plan to assign inverter inputs.</p>}
@@ -272,9 +273,9 @@ export function EngineeringDesk(props:Props){
       {r.boards.length>0&&<>
         <h3>AC distribution boards</h3>
         <p>Each board includes its assigned inverter outputs. Connect and edit ways in Electrical Design.</p>
-        {table(['Board','Used / ways','Inverters','AC kW','Load A','Rating A','Rating V','Source'],r.boards.map(b=>[
-          b.name,b.used+' / '+b.ways,b.inlets.map(a=>'Way '+a.way+' · INV-'+(d.inverters.findIndex(v=>v.id===a.inverter)+1)).join(', ')||'—',
-          show(b.kw),show(b.current),show(b.amps),show(b.volts),b.source||'—'
+        {table(['Board','Used / ways','Supply','Solar CB (A)','AC kW','Load A','Rating A','Rating V','Source'],r.boards.map(b=>[
+          b.name,b.used+' / '+b.ways,r.boards.find(v=>v.id===b.upstream)?.name||b.inlets.map(a=>'Way '+a.way+' · '+inverterName(d,a.inverter)).join(', ')||'—',
+          show(b.solarBreaker),show(b.kw),show(b.current),show(b.amps),show(b.volts),b.source||'—'
         ]))}
       </>}
       <h3>AC feeder · combined inverter output</h3>

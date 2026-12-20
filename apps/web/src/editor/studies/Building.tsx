@@ -1,3 +1,5 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
+import {localRoof} from '../../../../api/src/drawings/rotation';
 import {buildingIssue,mainOutline,placementIssue} from '../../../../api/src/drawings/geometry';
 import {WallMountEditor} from './WallMount';
 import {useState} from 'react';
@@ -49,7 +51,7 @@ function Models({d,change,disabled}:Props){
   </fieldset>;
 }
 
-export function Building(p:Props){
+export function Building(p:Props&{previewMount:import('./WallMount').PreviewMount}){
   const {d,change,disabled}=p,roof=d.roof,regions=roof.regions??[],faces=regions.filter(r=>r.kind==='Roof face');
   const base=roof.buildingHeightM??.45;
   const [error,fail]=useState('');
@@ -65,7 +67,8 @@ export function Building(p:Props){
     const updated={...roof,...patch},issue=buildingIssue(updated);
     if(face?.detached&&d.panels.some(p=>{
       const rect={...p,...dimensions(p)};
-      return !placementIssue(roof,rect)&&placementIssue(updated,rect)==='boundary';
+      const frame=d.structures?.find(s=>s.id===p.structureId)??rect;
+      return !placementIssue(localRoof(roof,frame),rect)&&placementIssue(localRoof(updated,frame),rect)==='boundary';
     })){
       fail('Move or remove the panels on this building first.');
       return false;
@@ -123,8 +126,8 @@ export function Building(p:Props){
       {error&&<p role="alert">{error}</p>}
     </fieldset>
     {inv&&<><label>Inverter to mount<select value={inv.id} onChange={e=>setDevice(e.target.value)}>
-      {d.inverters.map((v,i)=><option value={v.id} key={v.id}>INV-{i+1}</option>)}</select></label>
-      <WallMountEditor id={inv.id} d={d} change={change} disabled={disabled||!!inv.locked}/></>}
+      {d.inverters.map((v,i)=><option value={v.id} key={v.id}>{inverterName(d,i)}</option>)}</select></label>
+      <WallMountEditor previewMount={p.previewMount} id={inv.id} d={d} change={change} disabled={disabled||!!inv.locked}/></>}
     <Models {...p}/>
   </>;
 }

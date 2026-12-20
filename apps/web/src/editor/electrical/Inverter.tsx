@@ -1,3 +1,4 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {equipmentName} from '../model';
 import {ModelReference} from '../../projects/EquipmentMedia';
 import type {Sizing} from '../sizing';
@@ -14,11 +15,11 @@ export function Inverter({compact,d,v,index,selected,wiring}:{compact?:boolean;d
   const height=wiring?Math.max(96,inputs.length*32+32):96;
   const ac=d.ratings?.acKw??10;
   return <g data-object={v.id} transform={`translate(${v.x} ${v.y})`} cursor="move">
-    <title>INV-{index+1} · {equipmentName(d,'inverter')} · {ac} kW AC · {used}/{inputs.length} inputs connected</title>
+    <title>{inverterName(d,index)} · {equipmentName(d,'inverter')} · {ac} kW AC · {used}/{inputs.length} inputs connected</title>
     <rect width="100" height={height} rx="8" fill="#243344" stroke={color} strokeWidth={selected?4:2}/>
     <path d="M2 24V8Q2 2 8 2H92Q98 2 98 8V24Z" fill="#101e2d"/>
     <circle cx="12" cy="13" r="4" fill={color}/>
-    <text x="21" y="18" fontSize="14" fontWeight="700" fill="#f2faff">INV-{index+1}</text>
+    <text x="21" y="18" fontSize={Math.min(14,90/inverterName(d,index).length)} fontWeight="700" fill="#f2faff">{inverterName(d,index)}</text>
     <text x="94" y="17" fontSize="11" textAnchor="end" fill={color}>{used}/{inputs.length}</text>
     {wiring?inputs.length===1&&<text x="50" y="82" fill="#cee3f8" textAnchor="middle" fontSize="13">{ac} kW AC</text>:
     <g>

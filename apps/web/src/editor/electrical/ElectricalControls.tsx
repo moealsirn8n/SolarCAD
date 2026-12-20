@@ -1,3 +1,4 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {equipmentName} from '../model';
 import {wireColor} from './wireColors';
 import {Key,green,gold,blue} from '../workspace/RibbonTools';
@@ -43,7 +44,7 @@ export function InverterInputs({drawing:d,wire:w,report,compact=false,readOnly=f
     <h3>{compact?'Inverter inputs':'Live MPPT inputs'}</h3>
     {!d.inverters.length&&<p>Place an inverter to connect a string.</p>}
     {d.inverters.map((v,i)=><div key={v.id} className="inv-bank">
-      <header><b>INV-{i+1}</b><span>{report.r.acKw} kW AC</span></header>
+      <header><b>{inverterName(d,i)}</b><span>{report.r.acKw} kW AC</span></header>
       <small>{equipmentName(d,'inverter')} · {report.inverters[i].power.toFixed(2)} kWp DC</small>
       <div className="inv-load"><i style={{width:Math.min(100,report.inverters[i].ratio*100)+'%'}}/></div>
       {report.inverters[i].inputs.flatMap(({mppt:n,limit})=>Array.from({length:limit.ports},(_,index)=>{

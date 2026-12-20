@@ -16,7 +16,7 @@ export type Region={detached?:boolean;id:string;name:string;kind:typeof kinds[nu
 export type Roof = {
   buildingHeightM?:number;
   regions?:Region[];
-  north?:number;origin?:Vertex;
+  loosePanelAzimuth?:number;north?:number;origin?:Vertex;
   width: number; height: number; setback: number;
   boundary?: Vertex[];
   exclusions?: Vertex[][];
@@ -52,7 +52,7 @@ export function simplePolygon(points: Vertex[]) {
   return true;
 }
 
-function contains(p: Vertex, polygon: Vertex[]) {
+export function contains(p: Vertex, polygon: Vertex[]) {
   let inside=false;
   for (let i=0; i<polygon.length; i++) {
     const a=polygon[i], b=polygon[(i+1)%polygon.length];

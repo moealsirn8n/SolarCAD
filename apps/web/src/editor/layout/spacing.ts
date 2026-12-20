@@ -1,3 +1,4 @@
+import {localRoof,intersects,oriented,world} from '../../../../api/src/drawings/rotation';
 import {placementIssue} from '../../../../api/src/drawings/geometry';
 import {checkEdit} from '../cad/cad';
 import {roofBox} from '../cad/roofGeometry';
@@ -22,6 +23,8 @@ export function chosenFrames(d:Drawing,ids:string[]){
 export function measureGaps(d:Drawing,s:Structure,featuresOnly=false){
   const walls=[...featuresOnly?[]:[{id:'roof',name:'Roof edge',points:roofBox(d.roof).points}],
     ...d.roof.regions?.filter(r=>r.kind==='Parapet'||r.kind==='Obstacle')??[]];
+  const corners=(f:Structure)=>[{x:f.x,y:f.y},{x:f.x+f.w,y:f.y},{x:f.x+f.w,y:f.y+f.h},{x:f.x,y:f.y+f.h}].map(p=>world(p,f));
+  const source=corners(s);
   const result:Gap[]=[];
   for(const side of sides){
     const horizontal=side==='Left'||side==='Right';
@@ -39,7 +42,27 @@ export function measureGaps(d:Drawing,s:Structure,featuresOnly=false){
       const gap={side,distance:Math.max(0,dist),from:position(edge,b),to:position(a,b),target:id,name,frame};
       if(frame)neighbor=gap;else wall=gap;
     }
-    for(const w of walls)w.points.forEach((a,i)=>{
+    // Axis clearance between rotated outlines changes linearly between vertices.
+    function angled(points:Point[],id:string,name:string,frame:boolean){
+      const cuts=(path:Point[],level:number)=>path.flatMap((p,i)=>{
+        const q=path[(i+1)%path.length];
+        if(level<Math.min(p[v],q[v])-epsilon||level>Math.max(p[v],q[v])+epsilon)return [];
+        return Math.abs(q[v]-p[v])<epsilon?[p[u],q[u]]:[p[u]+(level-p[v])*(q[u]-p[u])/(q[v]-p[v])];
+      });
+      for(const point of [...source,...points]){
+        const t=point[v],span=cuts(source,t);
+        if(!span.length)continue;
+        const start=sign>0?Math.max(...span):Math.min(...span);
+        for(const end of cuts(points,t)){
+          const distance=(end-start)*sign,prior=frame?neighbor:wall;
+          if(distance< -epsilon||prior&&distance>=prior.distance-epsilon)continue;
+          const gap={side,distance:Math.max(0,distance),from:position(start,t),to:position(end,t),target:id,name,frame};
+          if(frame)neighbor=gap;else wall=gap;
+        }
+      }
+    }
+    if(s.rotationDeg)for(const w of walls)angled(w.points,w.id,w.name,false);
+    else for(const w of walls)w.points.forEach((a,i)=>{
       const b=w.points[(i+1)%w.points.length],length=b[v]-a[v];
       const left=Math.max(lo,Math.min(a[v],b[v])),right=Math.min(hi,Math.max(a[v],b[v]));
       if(left>right||Math.abs(length)<epsilon)return;
@@ -53,6 +76,7 @@ export function measureGaps(d:Drawing,s:Structure,featuresOnly=false){
     });
     for(const f of d.structures??[]){
       if(f.id===s.id)continue;
+      if(f.rotationDeg||s.rotationDeg){angled(corners(f),f.id,f.name,true);continue;}
       const left=Math.max(lo,f[v]),right=Math.min(hi,f[v]+(horizontal?f.h:f.w));
       if(right-left<=epsilon)continue;
       consider(f[u]+(sign===-1?(horizontal?f.w:f.h):0),(left+right)/2,f.id,f.name,true);
@@ -81,13 +105,13 @@ function relocate(d:Drawing,positions:Map<string,Point>){
 export function checkFramePlacement(next:Drawing,ids:Set<string>){
   const roof={...next.roof,setback:0,exclusions:[],regions:next.roof.regions?.filter(r=>r.kind==='Parapet')};
   for(const s of next.structures??[])if(ids.has(s.id)){
-    const wall=placementIssue(roof,s);
+    const wall=placementIssue(localRoof(roof,s),s);
     if(wall)throw Error('Keep the frame inside the roof and clear of parapets.');
-    for(const f of next.structures??[])if(s!==f&&s.x<f.x+f.w-epsilon&&s.x+s.w>f.x+epsilon&&
-      s.y<f.y+f.h-epsilon&&s.y+s.h>f.y+epsilon)throw Error('The structures would overlap. Choose a different gap.');
+    for(const f of next.structures??[])if(s!==f&&intersects(oriented(s,s),oriented(f,f)))throw Error('The structures would overlap. Choose a different gap.');
   }
+  const roofs=new Map(next.structures?.filter(s=>ids.has(s.id)).map(s=>[s.id,localRoof(next.roof,s)]));
   for(const p of next.panels)if(p.structureId&&ids.has(p.structureId)){
-    const issue=placementIssue(next.roof,{...p,...dimensions(p)});
+    const issue=placementIssue(roofs.get(p.structureId)??next.roof,{...p,...dimensions(p)});
     if(issue)throw Error(issue==='boundary'?'The panels would cross the roof setback.':'A panel would enter a restricted area.');
   }
 }

@@ -58,8 +58,9 @@ body:has(.lr-dialog[open],.lr-zoom[open]){overflow:hidden}
 .lr .lr-step input{width:18px;height:18px;accent-color:#087567}
 .lr .lr-note{padding:16px;border-radius:10px}
 .lr .lr-zoom{width:96vw;max-height:94dvh}
-.lr-zoom img{display:block;width:max(100%,1100px);max-width:none}
-.lr .lr-zoom button{position:sticky;top:6px;left:6px;margin:6px}
+.lr .lr-zoom .lr-picture{width:max(100%,1100px);cursor:default}
+@container (min-width:751px){.lr-walkthrough{position:sticky;top:64px}}
+.lr .lr-zoom button{position:sticky;z-index:1;top:6px;left:6px;margin:6px}
 @container (max-width:970px){.lr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:750px){
   .lr .lr-layout,.lr .lr-columns{grid-template-columns:minmax(0,1fr);gap:18px}

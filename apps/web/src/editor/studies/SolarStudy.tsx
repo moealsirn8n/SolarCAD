@@ -9,6 +9,7 @@ import type {Spacing} from '../electrical/CableSpacing';
 import {FrameHeight,type HeightPreview} from './FrameHeight';
 import {FeatureControls} from '../cad/FeatureControls';
 import {isFeature} from '../cad/features';
+import {compass} from '../layout/FrameRotation';
 import {AssemblyControls} from '../layout/AssemblyControls';
 import {mountingKinds} from '../layout/structures';
 import {measureFramePosts,measurePosts} from './columnHeights';
@@ -31,7 +32,7 @@ export type StudyProps={
   d:Drawing;id:string;version:number;dirty:boolean;readOnly:boolean;saving:boolean;save:()=>void;
   input:Inputs;update:(i:Inputs)=>void;zone:ReturnType<typeof useStudy>['zone'];
 };
-type Props=StudyProps&{sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
+type Props=StudyProps&{clockRef:ReturnType<typeof useStudy>['clockRef'];sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
 export function Geo({input:i,update,zone}:Pick<StudyProps,'input'|'update'|'zone'>){
   const valid=validZone(i.timezone);
   return <div className="sun-pair">
@@ -47,12 +48,25 @@ export function Geo({input:i,update,zone}:Pick<StudyProps,'input'|'update'|'zone
     <datalist id="study-zones">{['UTC',...Intl.supportedValuesOf('timeZone')].map(t=><option key={t} value={t}/>)}</datalist>
   </div>;
 }
+export function PlanSun({study,north}:{study:ReturnType<typeof useStudy>;north:number}){
+  const {time,date}=study.clockRef.current;
+  const sun=usePosition(study.input,date,time,north);
+  const clock=String(Math.floor(time/60)).padStart(2,'0')+':'+String(time%60).padStart(2,'0');
+  return <div className="assembly-controls" aria-label="Plan sun direction">
+    <b>{!sun?'Set location and time zone in 3D':sun.elevation<=0?'Sun below horizon':'☀ Sun '+compass(sun.azimuth)+' true · '+sun.elevation.toFixed(1)+'° high'}</b>
+    <small>{study.origin} · {date} · {clock} {study.input.timezone} · Adjust in 3D</small>
+  </div>;
+}
 function usePosition(i:Inputs,date:string,time:number,north:number){
   return useMemo(()=>{
     if(!date||!validZone(i.timezone)||!(Math.abs(i.latitude)<=90&&Math.abs(i.longitude)<=180))return;
     try{const s=solarPosition({...i,timezone:i.timezone.trim()},date,time,north);if(s.valid)return s;}catch{return;}
   },[i.latitude,i.longitude,i.timezone,date,time,north]);
 }
+import {useCabinets,put,list} from '../electrical/cabinets';
+import {electricalReport} from '../../../../api/src/drawings/engineering';
+import {CabinetInspector,DBRoutes} from '../electrical/CabinetInspector';
+import {BuildingRotation} from '../BuildingRotation';
 export function SolarStudy(props:Props&{origin:string}){
   const {input,update,d,selected,select,readOnly,change}=props;
   const studio=useStudio(props);
@@ -68,9 +82,9 @@ export function SolarStudy(props:Props&{origin:string}){
   const [choice,pick]=useState<CableChoice>();
   const [filter,setFilter]=useState('');
   const circuit=d.strings.some(s=>s.id===filter)?filter:'';
-  const [mode,setMode]=useState<'orbit'|'box'|'cable'>('orbit');
+  const [mode,setMode]=useState<'turn'|'text'|'orbit'|'box'|'cable'|'boards'>('orbit');
   useEffect(()=>editPassage(''),[mode,circuit,choice?.id,choice?.pole,choice?.from]);
-  const hasWiring=!!d.strings.length||!!d.engineering?.boards?.some(b=>b.inlets.length);
+  const hasWiring=!!d.strings.length||!!d.engineering?.boards?.some(b=>b.upstream||b.inlets.length);
   const boxSelect=mode==='box',editCables=mode==='cable'&&!readOnly&&hasWiring;
   useEffect(()=>{
     if(inspector.current)inspector.current.scrollTop=0;
@@ -79,9 +93,15 @@ export function SolarStudy(props:Props&{origin:string}){
   useEffect(()=>{if(annual.kind)map(false);},[annual.kind]);
   useEffect(()=>{if(props.analysis){studio.enter(false);studio.engine.current?.cancel();}},[props.analysis]);
   const [wiring,showWiring]=useState(true);
-  const [heat,map]=useState(false),[time,hour]=useState(900),[playing,play]=useState(false);
+  const db=useCabinets({d,id:selected[0],change,compact:false,active:mode==='boards',
+    disabled:readOnly||props.saving||walk||busy||!!annual.kind,message:props.message,
+    focus:id=>{select(id?[id]:[]);fold(false);setMode('boards');}});
+  const dbReport=useMemo(()=>mode==='boards'?electricalReport(d):undefined,[d,mode]);
+  useEffect(()=>{if(mode!=='boards')db.cancel();},[mode]);
+  const [heat,map]=useState(false),[time,hour]=useState(props.clockRef.current.time),[playing,play]=useState(false);
   useEffect(()=>{if(heat)annual.show(undefined);},[heat]);
-  const [date,day]=useState(()=>new Date().toLocaleDateString('sv-SE'));
+  const [date,day]=useState(props.clockRef.current.date);
+  useEffect(()=>{props.clockRef.current={date,time};},[props.clockRef,date,time]);
   const model=useMemo(()=>{
     const m=buildScene(d);
     if(!input.obstacles)m.solids=m.solids.filter(s=>s.kind!=='Obstacle'&&(s.kind!=='Parapet'||d.inverters.some(inv=>inv.wallMount?.wallId===s.id)||d.wallPassages?.some(p=>p.wallId===s.id)));
@@ -140,7 +160,10 @@ export function SolarStudy(props:Props&{origin:string}){
   if(props.analysis)return <Suspense fallback={<p>Opening analysis…</p>}><Analysis {...props} maps={()=>{fold(false);setMode('orbit');studio.open('Energy');annual.show('Panel production');}}/></Suspense>;
   const selectedIds=new Set(grouped);
   const choose=(ids:string[])=>{
-    if(editCables)setMode('orbit');
+    if(!annual.kind&&!readOnly&&ids.length===1&&list(d).some(b=>b.id===ids[0])){
+      fold(false);studio.close();setMode('boards');
+      if(inspector.current)inspector.current.scrollTop=0;
+    }else if(editCables||mode==='boards'&&ids.length)setMode('orbit');
     select(annual.kind?ids:expand(d,ids));
   };
   const index=model.panels.findIndex(p=>selectedIds.has(p.id));
@@ -227,7 +250,14 @@ export function SolarStudy(props:Props&{origin:string}){
         else{fold(false);setMode('orbit');studio.open(studio.tab??'Building');}
       }}>3D Studio</button>
       <button aria-label="3D properties" aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'Show properties':'Hide properties'}</button>
-      <button aria-pressed={!boxSelect&&!editCables} onClick={()=>{studio.enter(false);setMode('orbit');}}>Orbit</button>
+      <button aria-pressed={mode==='orbit'} onClick={()=>{studio.enter(false);setMode('orbit');}}>Orbit</button>
+      {!readOnly&&<button aria-pressed={mode==='text'} disabled={props.saving||walk||busy||cut.axis!=='None'||!!annual.kind}
+        onClick={()=>setMode(mode==='text'?'orbit':'text')}>Add text</button>}
+      {!readOnly&&<button aria-pressed={mode==='boards'} disabled={walk||busy||!!annual.kind||props.saving} onClick={()=>{
+        fold(false);studio.close();showWiring(true);setFilter('');setMode(mode==='boards'?'orbit':'boards');
+      }}>DBs</button>}
+      {!readOnly&&<button aria-pressed={mode==='turn'} disabled={props.saving||walk||busy||!!annual.kind||cut.axis!=='None'} onClick={()=>setMode(mode==='turn'?'orbit':'turn')}>Move / turn building</button>}
+      {!readOnly&&<BuildingRotation d={d} change={change} disabled={props.saving||walk||busy||!!annual.kind||cut.axis!=='None'}/>}
       <button aria-pressed={boxSelect} onClick={()=>setMode('box')}>Box select</button>
       <button disabled={!d.panels.length} onClick={()=>{studio.close();editTilt();}}>Tilt</button>
       {hasWiring&&<button aria-pressed={editCables} disabled={readOnly} title="Drag a wire section to align with nearby cables. Hold Alt to bypass alignment."
@@ -249,7 +279,11 @@ export function SolarStudy(props:Props&{origin:string}){
       <button className="sun-primary" onClick={()=>props.switchView(true)}>Energy analysis →</button>
     </div>
     <div className="sun-board">
-      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite shadows={shadows} hiddenPanels={hidden} passage={passage} studio={studio} quick={quick} context={(x,y)=>setMenu({x,y})} heightPreview={heightPreview} mountView={mountView} focus={focus} choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={d} wiring={wiring} model={model} selected={annual.kind?selected:grouped} select={choose}
+      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite mountPreview={db.mountPreview} placeDB={db.pending&&!db.disabled?(x,y)=>{
+        const b=db.pending!;
+        const w=148,h=Math.max(98,52+('ways' in b?b.ways:b.inputs)*16);
+        db.apply(put(d,{...b,position:{x:x-w/2,y:y-h/2}}),b.id);
+      }:undefined} turning={mode==='turn'} placingText={mode==='text'} finishText={()=>setMode('orbit')} shadows={shadows} hiddenPanels={hidden} passage={passage} studio={studio} quick={quick} context={(x,y)=>setMenu({x,y})} heightPreview={heightPreview} mountView={mountView} focus={focus} choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={d} wiring={wiring} model={model} selected={annual.kind?selected:grouped} select={choose}
         readOnly={readOnly||props.saving||walk||busy||cut.axis!=='None'||!!annual.kind} change={change} message={props.message} step={props.step} heat={heat} fractions={fractions}
         path={pathVisible||playing?directions:undefined} sun={sun?.direction??{x:0,y:0,z:-1}} perspective={perspective} pose={pose} reset={reset}/></Suspense>
       {annual.tint&&!busy&&<div className="map-key" data-production={annual.kind==='Panel production'}>
@@ -268,17 +302,22 @@ export function SolarStudy(props:Props&{origin:string}){
           });
         }}>Sun settings</button>
       </span>:!daylight?'Sun below horizon':<>
-        <b>☀ {sun.elevation.toFixed(1)}°</b> elevation　{sun.azimuth.toFixed(1)}° azimuth　{fractions.filter(n=>n>0).length} / {model.panels.length} shaded</>}</div>}
+        <b>☀ {sun.elevation.toFixed(1)}°</b> elevation　{sun.azimuth.toFixed(1)}° azimuth　{fractions.filter(n=>n>0).length} / {model.panels.length} shaded
+        {mount&&<div>{props.origin==='Example coordinates'?'Example · ':''}True north · <span style={{color:'#ffce74'}}>Sun {compass(sun.azimuth)}</span> · <span style={{color:'#7ce6cb'}}>Panels {[...new Set(model.panels.filter(p=>p.mount===mount.id&&p.tilt>0).map(p=>compass(p.azimuth)))].join(' / ')||'Flat'}</span></div>}</>}</div>}
       {cut.axis!=='None'&&!busy&&<span className="cut-readout">Section {cut.axis} · {cut.at.toFixed(3)} m · inspection only</span>}
-      {walk?<div className="sun-help">WASD to walk · Drag to look · Esc to exit</div>:<div className="sun-help">{heat?'Teal 0% · Red 100% beam shade · ':''}{annual.kind?'Select a panel to inspect its output':cut.axis!=='None'?'Drag to orbit the section':editCables?'Double-click to break · Drag to route · Alt bypasses snap · Esc cancels':positionLocked?'Position locked · Unlock in Structure layout to move':!boxSelect&&!readOnly&&singleFrame?'Drag a structure or gap · Alt bypasses snap · Esc cancels':panel&&!readOnly?'Drag selection to move · Ctrl-click toggles · Esc cancels':boxSelect?'Drag over panel centres · Ctrl-drag adds · Ctrl-click toggles':'Drag to orbit · Ctrl-drag to select'} · Middle-drag to pan · Scroll to zoom</div>}
+      {walk?<div className="sun-help">WASD to walk · Drag to look · Esc to exit</div>:<div className="sun-help">{heat?'Teal 0% · Red 100% beam shade · ':''}{annual.kind?'Select a panel to inspect its output':cut.axis!=='None'?'Drag to orbit the section':mode==='turn'?'Drag a roof to move · Circular arrow to rotate · Esc cancels':editCables?'Double-click to break · Drag to route · Alt bypasses snap · Esc cancels':positionLocked?'Position locked · Unlock in Structure layout to move':!boxSelect&&!readOnly&&singleFrame?'Drag a structure or gap · Alt bypasses snap · Esc cancels':panel&&!readOnly?'Drag selection to move · Ctrl-click toggles · Esc cancels':boxSelect?'Drag over panel centres · Ctrl-drag adds · Ctrl-click toggles':'Drag to orbit · Ctrl-drag to select'} · Middle-drag to pan · Scroll to zoom</div>}
     </div>
     <aside ref={inspector}>
-      {studio.tab?<Studio {...props} studio={studio} model={model} directions={directions}
+      {studio.tab?<Studio {...props} previewMount={db.previewMount} studio={studio} model={model} date={date}
         prepare={()=>{play(false);select([]);}} analysis={()=>props.switchView(true)}
         orient={v=>{project(false);orient(v);focusPanels(0);fit(x=>x+1);}}/>:<>
+      {dbReport&&<><CabinetInspector c={db} report={dbReport}/>
+      {db.selected?.position&&!('mount' in db.selected&&db.selected.mount)&&!db.pending&&
+        <button disabled={db.disabled} onClick={()=>db.place(db.selected!)}>Move cabinet on site</button>}</>}
+      {editCables&&!readOnly&&!props.saving&&<DBRoutes d={d} change={change} message={props.message}/>}
       {editCables&&<Suspense fallback={null}><SiteCableInspector passage={passage} editPassage={editPassage} choice={choice} pick={pick} spacing={props.spacing} circuit={circuit}
         drawing={d} model={model} change={change} message={props.message}/></Suspense>}
-      {!editCables&&cabinet&&<WallMountEditor d={d} id={cabinet.id} change={change} disabled={readOnly||props.saving||!!d.inverters.find(i=>i.id===cabinet.id)?.locked}/>}
+      {!editCables&&cabinet&&<WallMountEditor previewMount={db.previewMount} d={d} id={cabinet.id} change={change} disabled={readOnly||props.saving||!!d.inverters.find(i=>i.id===cabinet.id)?.locked}/>}
       {!editCables&&<FeatureControls edits={props.featureEdits} d={d} selected={selected} select={choose} change={change} disabled={readOnly||props.saving}/>}
       {!editCables&&<AssemblyControls spatial drawing={d} selected={panel?grouped:mount?[mount.id]:[]} select={choose}
         change={change} disabled={readOnly||props.saving}/>}

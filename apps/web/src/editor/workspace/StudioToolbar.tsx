@@ -26,7 +26,9 @@ export function StudioToolbar(p:Props){
     [{icon:'string',label:'Fast string',key:'S',active:p.tool==='Quick connect',disabled:p.readOnly,run:p.fast},
      {icon:'connect',label:'Inverter',key:'I',active:p.tool==='Inverter'||p.connecting,run:p.inverter},
      {icon:'cable',label:'Edit cable',key:'C',active:p.tool==='Drag cables',disabled:p.readOnly||!p.hasStrings,run:p.editCable}],
-    [{icon:'wall',label:'Wall',disabled:p.readOnly,active:p.tool==='Wall',run:()=>p.choose('Wall')},
+    [{icon:'turnBuilding',label:'Move / turn building',disabled:p.readOnly,active:p.tool==='Move / turn building',run:()=>p.choose('Move / turn building')},
+     {icon:'labelText',label:'Add text',disabled:p.readOnly,active:p.tool==='Add text',run:()=>p.choose('Add text')},
+     {icon:'wall',label:'Wall',disabled:p.readOnly,active:p.tool==='Wall',run:()=>p.choose('Wall')},
      {icon:'obstacle',label:'Obstacle',name:'Box obstacle',disabled:p.readOnly,active:p.tool==='Box obstacle',run:()=>p.choose('Box obstacle')}],
     [{icon:'fit',label:'Fit view',key:'F2',run:p.fit},
      {icon:'undo',label:'Undo',key:'Ctrl+Z',disabled:!p.undo,run:()=>p.undo?.()},
@@ -45,7 +47,7 @@ export function StudioToolbar(p:Props){
     const action=actionsByIcon[item.icon];
     if(action)item.key=p.shortcut(action);
   }
-  const priority:StudioSymbol[]=['select','pan',...current,'dimension','undo','fit','brush','array','area','string','connect','cable','tilt','redo','rotate','flip','wall','obstacle'];
+  const priority:StudioSymbol[]=['select','pan',...current,'dimension','undo','fit','brush','turnBuilding','labelText','array','area','string','connect','cable','tilt','redo','rotate','flip','wall','obstacle'];
   const order=[...new Set(priority)];
   // Keep both directions of a pending history edit within reach.
   if(p.redo){

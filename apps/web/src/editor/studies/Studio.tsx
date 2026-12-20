@@ -1,5 +1,6 @@
-import {useRef,useState} from 'react';
-import type {Scene,V} from '../../../../api/src/drawings/solar';
+import {useMemo,useRef,useState} from 'react';
+import {canMP4,solarDay,clock,minutes,type Sequence} from './sunVideo';
+import type {Scene} from '../../../../api/src/drawings/solar';
 import {Annual,useAnnual} from './Annual';
 import {Building} from './Building';
 import type {Cut,Director,Status} from './director';
@@ -58,11 +59,24 @@ function ViewControls({studio:s,model,orient}:{studio:StudioState;model:Scene;or
     </>}
   </>;
 }
-function Present({studio:s,directions,pathReady,prepare}:{studio:StudioState;directions:V[];pathReady:boolean;prepare:()=>void}){
-  const [style,set]=useState<'Orbit'|'Daylight'>('Orbit'),[duration,seconds]=useState(12),[width,size]=useState(1280);
+function Present({studio:s,input,date,north,prepare}:{studio:StudioState;input:StudyProps['input'];date:string;north:number;prepare:()=>void}){
+  const [style,set]=useState<Sequence>('Orbit'),[duration,seconds]=useState(12),[width,size]=useState(1280);
+  const [mp4,setMP4]=useState(canMP4);
+  const [custom,setCustom]=useState('15');
+  const [range,setRange]=useState<{from:string;to:string}>();
+  const day=useMemo(()=>solarDay(input,date,north),[input.latitude,input.longitude,input.timezone,date,north]);
+  const fixed=style==='Fixed',timed=style!=='Orbit';
+  const from=fixed&&range?range.from:day?clock(day.start):'';
+  const to=fixed&&range?range.to:day?clock(day.end):'';
+  const start=minutes(from),end=minutes(to),length=duration||Number(custom);
+  const warning=timed&&(!day||!from||!to)?'Choose a date, site and valid local times.':
+    timed&&start>=end?'End time must be later on the same day.':
+    timed&&day&&Array.from({length:end-start+1},(_,i)=>day.samples[start+i]).some(v=>!v)?'This interval crosses a skipped local time.':
+    !Number.isInteger(length)||length<1||length>600?'Enter a duration of 1 to 600 whole seconds.':'';
   function play(record:boolean){
+    if(warning)return;
     prepare();
-    requestAnimationFrame(()=>s.engine.current?.tour(record,duration,directions,style,width));
+    requestAnimationFrame(()=>s.engine.current?.tour(record,length,style,width,timed&&day?{...day,start,end}:undefined,mp4));
   }
   return <>
     <h3>Rendered image</h3>
@@ -71,28 +85,46 @@ function Present({studio:s,directions,pathReady,prepare}:{studio:StudioState;dir
     <h3>Customer presentation</h3>
     <label>Camera sequence<select value={style} onChange={e=>set(e.target.value as typeof style)}>
       <option value="Orbit">Orbit · current sunlight</option>
-      <option value="Daylight" disabled={!pathReady}>Orbit · sunrise to sunset</option>
+      <option value="Fixed" disabled={!day}>Current view · sun simulation</option>
+      <option value="Daylight" disabled={!day}>Orbit · sunrise to sunset</option>
     </select></label>
-    {!pathReady&&<small>Set site time and location for a daylight tour.</small>}
+    {!day&&<small>Set site time and location for a daylight tour.</small>}
+    {timed&&day&&<>
+      <small>{date} · {day.zone} · Local time appears in the video.</small>
+      {fixed?<><div className="sun-pair">
+        <label>Start time<input type="time" value={from} onChange={e=>setRange({from:e.target.value,to})}/></label>
+        <label>End time<input type="time" value={to} onChange={e=>setRange({from,to:e.target.value})}/></label>
+      </div>
+      <button onClick={()=>setRange(undefined)}>Sunrise to sunset · {clock(day.start)}–{clock(day.end)}</button>
+      <small>Pan, orbit or zoom before recording. The camera stays fixed. Enable Sun path to include the moving sun.</small></>:
+      <small>Sunrise to sunset · {from}–{to}</small>}
+    </>}
     <div className="sun-pair">
       <label>Duration<select value={duration} onChange={e=>seconds(+e.target.value)}>
-        {[6,12,20,30,60].map(n=><option key={n} value={n}>{n} seconds</option>)}</select></label>
+        {[6,12,20,30,60].map(n=><option key={n} value={n}>{n} seconds</option>)}<option value={0}>Custom…</option></select></label>
       <label>Video size<select value={width} onChange={e=>size(+e.target.value)}>
         <option value={1280}>HD · 720p</option><option value={1920}>Full HD · 1080p</option></select></label>
     </div>
+    {!duration&&<label>Video duration (seconds)<input type="number" min={1} max={600} step={1} value={custom} onChange={e=>setCustom(e.target.value)}/></label>}
+    {warning&&<small role="alert">{warning}</small>}
     <p>Keep this tab visible during capture. Your browser saves WebM or MP4. Annual maps and section cuts stay visible.</p>
-    <div className="sun-pair"><button onClick={()=>play(false)}>Play tour</button><button className="sun-primary" onClick={()=>play(true)}>Save video</button></div>
+    <label>Video format<select value={mp4?'mp4':'webm'} onChange={e=>setMP4(e.target.value==='mp4')}>
+      <option value="mp4" disabled={!canMP4()}>MP4 (H.264) · WhatsApp</option>
+      <option value="webm">WebM</option>
+    </select></label>
+    {!canMP4()&&<small>MP4 recording is unavailable here. Try Chrome or Edge with H.264 enabled.</small>}
+    <div className="sun-pair"><button disabled={!!warning} onClick={()=>play(false)}>Play tour</button><button disabled={!!warning} className="sun-primary" onClick={()=>play(true)}>Save video</button></div>
   </>;
 }
-export function Studio({studio:s,model,orient,directions,prepare,analysis,...p}:StudyProps&{studio:StudioState;model:Scene;orient:(v:string)=>void;
-  directions:V[];prepare:()=>void;analysis:()=>void;selected:string[];change:(d:StudyProps['d'])=>boolean}){
+export function Studio({studio:s,model,orient,date,prepare,analysis,...p}:StudyProps&{previewMount:import('./WallMount').PreviewMount;studio:StudioState;model:Scene;orient:(v:string)=>void;
+  date:string;prepare:()=>void;analysis:()=>void;selected:string[];change:(d:StudyProps['d'])=>boolean}){
   return <div className="study-studio">
     <fieldset disabled={s.busy}>
       <div className="studio-tabs">{tabs.map(t=><button key={t} aria-pressed={s.tab===t} onClick={()=>{if(t!=='Views')s.enter(false);s.open(t);}}>{t}</button>)}</div>
-      {s.tab==='Building'&&<Building d={p.d} change={p.change} disabled={p.readOnly||p.saving}/>}
+      {s.tab==='Building'&&<Building previewMount={p.previewMount} d={p.d} change={p.change} disabled={p.readOnly||p.saving}/>}
       {s.tab==='Views'&&<ViewControls studio={s} model={model} orient={orient}/>}
       {s.tab==='Energy'&&<Annual annual={s.annual} input={p.input} selected={p.selected} analysis={analysis}/>}
-      {s.tab==='Present'&&<Present studio={s} directions={directions} pathReady={directions.length>0} prepare={prepare}/>}
+      {s.tab==='Present'&&<Present studio={s} input={p.input} date={date} north={model.north} prepare={prepare}/>}
     </fieldset>
     {s.status.message&&<p role="status">{s.status.message} {s.status.progress!=null?s.status.progress+'%':''}</p>}
     {s.busy&&<button onClick={()=>s.engine.current?.cancel()}>Stop presentation</button>}

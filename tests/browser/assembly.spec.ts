@@ -1,7 +1,7 @@
 import {test,expect,type Page} from './authenticated';
 import {randomUUID} from 'node:crypto';
 
-async function rooftop(page:Page){
+async function rooftop(page:Page,wall=false){
   await page.setViewportSize({width:1520,height:920});
   const path='/api/v1/drawings/'+randomUUID();
   const structures=[80,570].map((x,i)=>({id:randomUUID(),kind:'Carport',name:'Rack '+(i+1),x,y:100+30*i,w:410,h:320,
@@ -9,7 +9,9 @@ async function rooftop(page:Page){
   const panels=structures.flatMap(s=>Array.from({length:6},(_,i)=>({id:randomUUID(),x:s.x+i%2*210,y:s.y+Math.floor(i/2)*110,
     landscape:true,structureId:s.id,inclination:{reverse:i===2,tilt:15}})));
   const strings=[{id:randomUUID(),name:'East',panels:panels.slice(0,6).map(p=>p.id),inverter:null,mppt:1}];
-  const drawing={name:'Whole structure',roof:{width:1200,height:950,setback:25},panels,structures,strings,inverters:[]};
+  const drawing={name:'Whole structure',roof:{width:1200,height:950,setback:25,
+    ...(wall&&{regions:[{id:randomUUID(),kind:'Parapet',name:'DEWA wall',height:250,margin:0,tilt:0,azimuth:180,
+      points:[{x:100,y:550},{x:600,y:800},{x:590,y:820},{x:90,y:570}]}]})},panels,structures,strings,inverters:[]};
   expect((await page.request.put(path,{data:{version:0,drawing}})).status()).toBe(200);
   await page.goto('/designs/'+path.split('/').at(-1)+'/layout');
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
@@ -305,4 +307,109 @@ for(const view of ['2D','3D'])test(view+' drag a structure, snap its row and col
   expect(saved.panels[6].y).toBe(saved.structures[1].y);
   expect(saved.panels[6].x).toBe(610);
   expect(saved.strings).toEqual(drawing.strings);
+});
+
+test('custom carport posts follow all four low edges and persist',async({page})=>{
+  const {drawing,button,field,save}=await rooftop(page);
+  await button('Rack 1').click();
+  await button('One structure').click();
+  await button('Tilt toward top edge').click();
+  await page.getByText('Support columns · Auto').click();
+  await button('Apply post layout').click();
+  await expect(page.locator('.post-plan circle')).toHaveCount(8);
+  const dot=page.locator('.post-plan circle').first();
+  await dot.scrollIntoViewIfNeeded();
+  const box=(await dot.boundingBox())!;
+  await page.mouse.move(box.x+6,box.y+6);
+  await page.mouse.down();
+  await page.mouse.move(box.x+20,box.y+6,{steps:4});
+  await page.mouse.up();
+  await expect(field('Left (cm)')).not.toHaveValue('41');
+  await field('Left (cm)').fill('35');
+  await button('Update post').click();
+  await button('3D').click();
+  await field('Select structure').selectOption({label:'Rack 1'});
+  for(const edge of ['right','bottom','left','top']){
+    await button('Tilt toward '+edge+' edge').click();
+    await expect(button('Tilt toward '+edge+' edge')).toHaveAttribute('aria-pressed','true');
+    await field('Short column (cm)').fill('270');
+    await field('Long column (cm)').fill('300');
+    await button('Apply column heights').click();
+    await expect(page.getByText('8 columns · 270–300 cm')).toBeVisible();
+  }
+  const saved=await save();
+  const frame=saved.structures.find((s:{id:string})=>s.id===drawing.structures[0].id);
+  expect(frame.azimuth).toBe(0);
+  expect(frame.postLayout).toMatchObject({front:'top',frontCount:4});
+  expect(frame.postLayout.posts).toHaveLength(8);
+  expect(frame.postLayout.posts[0]).toMatchObject({widthMm:80,depthMm:80,x:35/410});
+  expect(saved.panels.map(({id,x,y}:any)=>[id,x,y])).toEqual(drawing.panels.map(p=>[p.id,p.x,p.y]));
+  await page.reload();
+  await field('Select structure').selectOption({label:'Rack 1'});
+  await expect(page.getByText('Support columns · 8')).toBeVisible();
+});
+
+test('rotate a whole frame in 2D and 3D while retaining the local low edge',async({page})=>{
+  const {drawing,button,field,save}=await rooftop(page);
+  await button('Rack 1').click();
+  await button('One structure').click();
+  await field('Structure rotation (°)').fill('-45');
+  await button('Rotate frame').click();
+  await expect(field('Structure rotation (°)')).toHaveValue('315');
+  await expect(page.locator('[data-object="'+drawing.panels[0].id+'"]').first()).toHaveAttribute('transform',/^rotate\(315 /);
+  await expect(button('Tilt toward bottom edge')).toHaveAttribute('aria-pressed','true');
+  await button('3D').click();
+  await field('Select structure').selectOption({label:'Rack 1'});
+  await field('Structure rotation (°)').fill('28.5');
+  await button('Rotate frame').click();
+  await expect(page.getByText('Panel facing · 208.5° SW true')).toBeVisible();
+  const saved=await save();
+  expect(saved.structures.find((s:{name:string})=>s.name==='Rack 1')).toMatchObject({rotationDeg:28.5,azimuth:208.5,tilt:15});
+  expect(saved.strings).toEqual(drawing.strings);
+});
+
+for(const mode of ['2D','3D'])test(mode+' rotation handle previews, cancels and snaps parallel to a wall',async({page})=>{
+  const {button,field,save}=await rooftop(page,true);
+  await button('Rack 1').click();
+  await button('One structure').click();
+  if(mode==='3D'){
+    await button('3D').click();
+    await field('Select structure').selectOption({label:'Rack 1'});
+    await button('Top').click();
+  }
+  const handle=field('Drag to rotate structure');
+  const angle=field('Live structure angle');
+  async function drag(){
+    await expect(handle).toBeVisible();
+    await handle.hover();
+    const box=(await handle.boundingBox())!;
+    const x=box.x+box.width/2,y=box.y+box.height/2;
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await expect(angle).toBeVisible();
+    const pivot=await handle.evaluate(node=>{
+      const line=node.parentElement!.parentElement!.querySelector('line')!;
+      const pos=new DOMPoint(line.x1.baseVal.value,line.y1.baseVal.value).matrixTransform(line.getScreenCTM()!);
+      return {x:pos.x,y:pos.y};
+    });
+    const a=28*Math.PI/180,c=Math.cos(a),s=Math.sin(a),dx=x-pivot.x,dy=y-pivot.y;
+    await page.mouse.move(pivot.x+dx*c-dy*s,pivot.y+dx*s+dy*c,{steps:6});
+  }
+  await page.keyboard.down('Alt');
+  await drag();
+  await expect(angle).not.toContainText('DEWA wall');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await expect(field('Structure rotation (°)')).toHaveValue('0');
+  await drag();
+  await expect(angle).toContainText('26.57° · ∥ DEWA wall');
+  await page.mouse.up();
+  await expect(angle).toHaveCount(0);
+  await button('Undo').click();
+  await expect(field('Structure rotation (°)')).toHaveValue('0');
+  await button('Redo').click();
+  const frame=(await save()).structures.find((s:{name:string})=>s.name==='Rack 1');
+  expect(frame.rotationDeg).toBeCloseTo(Math.atan(.5)*180/Math.PI,6);
+  expect(frame.azimuth).toBeCloseTo(180+frame.rotationDeg,6);
 });

@@ -1,3 +1,4 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {useState} from 'react';
 import {ratingError,reference,type Ratings} from '../../../../api/src/drawings/ratings';
 import type {Drawing} from '../model';
@@ -103,7 +104,7 @@ export function Validation({drawing:d,change,report,layout,open,showRatings,engi
       <tbody>{rows.map(({s,n,power,voc,vmp,imp,isc,inv})=><tr key={s.id}>
         <td><button onClick={()=>open(s.id)}>{s.name}</button></td><td>{n}</td><td>{number(power,3)}</td>
         {[voc,vmp,imp,isc].map((v,i)=><td key={i}>{n?number(v):'—'}</td>)}
-        <td>{inv<0?'Unassigned':'INV-'+(inv+1)+' / MPPT '+s.mppt+' / P'+(s.port??1)}</td>
+        <td>{inv<0?'Unassigned':inverterName(d,inv)+' / MPPT '+s.mppt+' / P'+(s.port??1)}</td>
       </tr>)}</tbody></table></div>
     <h3>Temperature-adjusted string voltages</h3>
     <div className="results"><table><thead><tr><th>String</th><th>Cold Voc (V)</th><th>Hot Vmp (V)</th><th>Cold Vmp (V)</th></tr></thead>

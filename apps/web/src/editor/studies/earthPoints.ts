@@ -1,3 +1,4 @@
+import {middle,world,turn} from '../../../../api/src/drawings/rotation';
 import {Vector3} from 'three';
 import type {Drawing,Structure,Point} from '../model';
 import type {Scene} from '../../../../api/src/drawings/solar';
@@ -7,6 +8,7 @@ import {deckPoint} from './deckPoint';
 const clamp=(n:number)=>Math.min(1,Math.max(0,n));
 export function setEarthPoint(d:Drawing,s:Structure,p?:Point):Drawing{
   const anchors=d.cableFit?.anchors?.filter(a=>a.structure!==s.id)??[];
+  if(p&&s.rotationDeg)p=turn(p,middle(s),-s.rotationDeg);
   if(p)anchors.push({structure:s.id,u:clamp((p.x-s.x)/s.w),v:clamp((p.y-s.y)/s.h)});
   return {...d,cableFit:{...d.cableFit!,anchors}};
 }
@@ -35,7 +37,7 @@ export function earthPoints(d:Drawing,m:Scene,frames:Structure[]){
   const saved=new Map(d.cableFit?.anchors?.map(a=>[a.structure,a]));
   return frames.map(s=>{
     const target=saved.get(s.id);
-    const p={x:s.x+(target?target.u*s.w:Math.min(10,s.w/2)),y:s.y+(target?target.v*s.h:Math.min(10,s.h/2))};
+    const p=world({x:s.x+(target?target.u*s.w:Math.min(10,s.w/2)),y:s.y+(target?target.v*s.h:Math.min(10,s.h/2))},s);
     const point=deckPoint(p,m.solids);
     point.z+=.085;
     // Preserve existing connections until the user moves one.

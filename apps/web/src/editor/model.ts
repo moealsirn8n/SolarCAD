@@ -5,18 +5,21 @@ import type { Sheet } from '../../../api/src/drawings/sheet';
 import type {EquipmentSelection} from '../../../api/src/projects/catalog';
 import {reference} from '../../../api/src/drawings/ratings';
 import type { Ratings, Climate } from '../../../api/src/drawings/ratings';
+import {oriented,intersects,localRoof} from '../../../api/src/drawings/rotation';
 import { type CadEntry, conflict, placementIssue, type Roof } from '../../../api/src/drawings/geometry';
 import { samplePanels } from '../../../../packages/designer-core/src/sample';
 export type Point = { x: number; y: number };
 export type Device = Point & { id: string; locked?: boolean };
 type Footprint={widthMm:number;heightMm:number};
-export type Panel = Device & { inclination?:import('../../../api/src/drawings/inclination').Inclination; variant?:Variant; layer?:string; footprint?:Footprint; landscape: boolean; flipped?:boolean; group?: string; structureId?: string };
+export type Panel = Device & { rotationDeg?:number; inclination?:import('../../../api/src/drawings/inclination').Inclination; variant?:Variant; layer?:string; footprint?:Footprint; landscape: boolean; flipped?:boolean; group?: string; structureId?: string };
 import type {Engineering,Connection} from '../../../api/src/drawings/topology';
 export type Circuit = Connection & { jumpers?:{from:string;to:string;points:Point[]}[]; id: string; name: string; panels: string[]; inverter: string | null; mppt: number; positive?:Point[]; negative?:Point[] };
 export const defaultRoof = { width: 1000, height: 800, setback: 50 };
 export type Structure = Point & {
   clearanceCm?:number;
   plane?:'front'|'back';
+  rotationDeg?:number;
+  postLayout?:import('../../../api/src/drawings/validation').PostLayout;
   showGaps?:boolean;
   positionLocked?:boolean;
   id:string; w:number; h:number; name:string; kind:string; tilt:number; azimuth:number;
@@ -37,7 +40,8 @@ export type SketchLine={id:string;closed:boolean;points:Point[]};
 export type Dimension={id:string;axis?:'x'|'y';lockedCm?:number;kind:'Distance'|'Area'|'Angle';anchors:Anchor[]};
 export type TrayMember={stringId:string;pole:'positive'|'negative';from?:string;to?:string;at:number;reverse:boolean};
 export type CableTray={sleeveBends?:Point[];sleeveWall?:{offsetCm:number;fraction:number}[];sleeveRadiusMm?:number;id:string;name:string;a:Point;b:Point;bends?:Point[];widthMm:number;heightMm:number;baseCm:number;members:TrayMember[]};
-export type Drawing = { cableSpecs?:import('../../../api/src/drawings/passages').CableSpec[]; installationSlack?:{dc:number;earth:number}; cableFit?:import('../../../api/src/drawings/passages').CableFit; wallPassages?:import('../../../api/src/drawings/passages').WallPassage[]; models?:import('../../../api/src/drawings/equipment-model').EquipmentModel[]; linework?:SketchLine[]; roofPlan?:import('../../../api/src/drawings/geometry').RoofPlan; cableTrays?:CableTray[]; numbering?:import('../../../api/src/drawings/numbering').Numbering; engineering?:Engineering; layout?:Accepted; cadHistory?:CadEntry[]; dimensions?:Dimension[];layers?:{id:string;name:string;hidden:boolean}[];groupNames?:Record<string,string>; footprint?:Footprint; site?:string; equipment?:EquipmentSelection; sheet?:Sheet; ratings?:Ratings; climate?:Climate; structures?:Structure[]; roof: Roof; name: string; panels: Panel[]; inverters: (Device & {wallMount?:import('../../../api/src/drawings/geometry').WallMount})[]; strings: Circuit[] };
+export type SiteText=Point & {hidden?:boolean;heightCm?:number;size?:number;id:string;text:string};
+export type Drawing = { siteTexts?:SiteText[]; cableSpecs?:import('../../../api/src/drawings/passages').CableSpec[]; installationSlack?:{dc:number;earth:number}; cableFit?:import('../../../api/src/drawings/passages').CableFit; wallPassages?:import('../../../api/src/drawings/passages').WallPassage[]; models?:import('../../../api/src/drawings/equipment-model').EquipmentModel[]; linework?:SketchLine[]; roofPlan?:import('../../../api/src/drawings/geometry').RoofPlan; cableTrays?:CableTray[]; numbering?:import('../../../api/src/drawings/numbering').Numbering; engineering?:Engineering; layout?:Accepted; cadHistory?:CadEntry[]; dimensions?:Dimension[];layers?:{id:string;name:string;hidden:boolean}[];groupNames?:Record<string,string>; footprint?:Footprint; site?:string; equipment?:EquipmentSelection; sheet?:Sheet; ratings?:Ratings; climate?:Climate; structures?:Structure[]; roof: Roof; name: string; panels: Panel[]; inverters: (Device & {name?:string;wallMount?:import('../../../api/src/drawings/geometry').WallMount})[]; strings: Circuit[] };
 export const uid = () => crypto.randomUUID();
 export function initialDrawing(blank = false): Drawing {
   if (blank) return { roof: { ...defaultRoof }, name: 'Untitled rooftop', panels: [], inverters: [], strings: [] };
@@ -79,17 +83,19 @@ export function findings(d: Drawing) {
   const loose = d.panels.filter(p => !wired.has(p.id)).length;
   if (loose) issues.push(loose + ' unassigned module' + (loose === 1 ? '' : 's'));
   let overlaps = 0, outside = 0, excluded = 0;
-  const index=new SpatialIndex<{x:number;y:number;w:number;h:number}>();
+  const index=new SpatialIndex<ReturnType<typeof oriented>>();
+  const frames=new Map(d.structures?.map(s=>[s.id,{s,roof:localRoof(d.roof,s)}]));
   d.panels.forEach((p,i) => {
     const { w,h } = dimensions(p);
-    const issue = placementIssue(d.roof,{x:p.x,y:p.y,w,h});
+    const frame=frames.get(p.structureId??''),body=frame?.s??{...p,w,h},roof=frame?.roof??localRoof(d.roof,body);
+    const issue = placementIssue(roof,{x:p.x,y:p.y,w,h});
     if (issue==='boundary') outside++;
     if (issue==='exclusion') excluded++;
-    const zone=conflict(d.roof,{...p,w,h});
+    const zone=conflict(roof,{...p,w,h});
     if(zone)issues.push('Module '+(i+1)+' · '+zone.kind+' · '+zone.name+' · '+zone.margin+' cm setback');
-    const box={x:p.x,y:p.y,w,h};
+    const box=oriented({x:p.x,y:p.y,w,h},body);
     index.some(box,q=>{
-      if(q.x<p.x+w&&q.x+q.w>p.x&&q.y<p.y+h&&q.y+q.h>p.y)overlaps++;
+      if(intersects(box,q))overlaps++;
       return false;
     });
     index.add(box);

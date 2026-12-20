@@ -19,7 +19,7 @@ export const RoofPreview=memo(function RoofPreview({view:v,cabinets=[]}:{view:Vi
     {v.inverters.map((p,i)=><g key={i} transform={`translate(${p.x} ${p.y})`}>
       <rect width="100" height="96" rx="6" fill="#dce9f3" stroke="#44e5c1" strokeWidth="3"/>
       <path d="M21 38q15-36 30 0t30 0" fill="none" stroke="#254563" strokeWidth="7"/>
-      <text x="50" y="81" textAnchor="middle" fontSize="21" fontWeight="700" fill="#183249">INV-{i+1}</text>
+      <text x="50" y="81" textAnchor="middle" fontSize={p.name?Math.min(21,135/p.name.length):21} fontWeight="700" fill="#183249">{p.name||'INV-'+(i+1)}</text>
     </g>)}
     {cabinets.map(b=><g key={b.id} transform={`translate(${b.x} ${b.y})`}>
       <title>{b.name}</title>

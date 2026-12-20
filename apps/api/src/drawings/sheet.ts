@@ -8,7 +8,7 @@ export type Sheet = {
   title:string;company:string;number:string;author:string;notes:string;
   parts:Part[];links:Link[];positions:(SheetPoint & {id:string})[];routes:Route[];
 };
-import {acFeed,feeds,type Network as Source} from './topology';
+import {cabinetFeeds,feeds,type Network as Source} from './topology';
 export {feedId} from './topology';
 
 // Generated objects always come from the source. Retire annotations on disconnected feeds.
@@ -19,6 +19,6 @@ export function reconcile(sheet:Sheet,d:Source):Sheet {
   const nodes=new Set([...starts,...d.strings.map(s=>s.id),...d.engineering?.combiners.map(b=>b.id)??[]]);
   const links=sheet.links.filter(l=>starts.has(l.from)&&manual.has(l.to)&&l.from!==l.to);
   const edges=new Set([...links.map(l=>l.id),...feeds(d)]);
-  for(const b of boards)for(const a of b.inlets)edges.add(acFeed(b.id,a.inverter));
+  for(const id of cabinetFeeds(d))edges.add(id);
   return {...sheet,links,positions:sheet.positions.filter(p=>nodes.has(p.id)),routes:sheet.routes.filter(r=>edges.has(r.id))};
 }

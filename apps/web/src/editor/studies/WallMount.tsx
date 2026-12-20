@@ -1,10 +1,12 @@
-import {useMemo,useState} from 'react';
+import {inverterName} from '../../../../api/src/drawings/inverterName';
+import {useEffect,useMemo,useState} from 'react';
 import {siteSolids,locateMount,wallEdges,type Solid} from '../../../../api/src/drawings/solar';
 import type {WallMount} from '../../../../api/src/drawings/geometry';
 import type {Drawing} from '../model';
 import './wallMount.css';
 
-type Props={d:Drawing;id:string;change:(d:Drawing)=>boolean;disabled:boolean};
+export type PreviewMount=import('../electrical/cabinets').Cabinets['previewMount'];
+type Props={previewMount:PreviewMount;d:Drawing;id:string;change:(d:Drawing)=>boolean;disabled:boolean};
 const round=(n:number)=>Math.round(n*1000)/1000;
 
 // Re-anchor after a wall edit, independently of CAD symbol dimensions.
@@ -27,9 +29,25 @@ export function anchoredDrawing(before:Drawing,next:Drawing){
 export function WallMountEditor(props:Props){
   const inv=props.d.inverters.find(v=>v.id===props.id);
   if(!inv)return null;
-  return <Mount key={inv.id+JSON.stringify(inv.wallMount)} {...props} current={inv.wallMount}/>;
+  const {d,id,change,disabled}=props;
+  return <>
+    <form className="wall-mount" key={id+inv.name} onSubmit={e=>{
+      e.preventDefault();
+      const input=e.currentTarget.elements.namedItem('inverterName') as HTMLInputElement;
+      const name=input.value.trim();
+      if(d.inverters.some((v,i)=>v.id!==id&&inverterName(d,i).toLowerCase()===name.toLowerCase())){
+        input.setCustomValidity('Choose a different inverter name.');input.reportValidity();return;
+      }
+      change({...d,inverters:d.inverters.map(v=>v.id===id?{...v,name:name||undefined}:v)});
+    }}>
+      <label>Inverter name<input name="inverterName" maxLength={40} disabled={disabled} defaultValue={inverterName(d,id)}
+        onInput={e=>e.currentTarget.setCustomValidity('')}/></label>
+      <button disabled={disabled}>Rename inverter</button>
+    </form>
+    <Mount key={inv.id+JSON.stringify(inv.wallMount)} {...props} current={inv.wallMount}/>
+  </>;
 }
-function Mount({d,id,change,disabled,current}:Props&{current?:WallMount}){
+function Mount({d,id,change,disabled,current,previewMount}:Props&{current?:WallMount}){
   const solids=useMemo(()=>siteSolids(d.roof),[d.roof]);
   const walls=solids.filter(s=>['Deck','Roof face','Parapet'].includes(s.kind));
   const [target,setTarget]=useState(current?.wallId??'deck');
@@ -40,17 +58,30 @@ function Mount({d,id,change,disabled,current}:Props&{current?:WallMount}){
   const edge=options.find(e=>e.edge===side)??options[0];
   const [distance,setDistance]=useState(current?String(current.alongM):'');
   const [height,setHeight]=useState(String(current?.heightM??1.2));
-  const alongM=distance===''?round((edge?.length??0)/2):Number(distance);
+  const [dirty,mark]=useState(false);
+  const alongM=distance===''?(edge?.length??0)/2:Number(distance);
   const mount={edge:edge?.edge,wallId:wall.id,heightM:Number(height),alongM};
   const at=edge&&locateMount(solids,mount);
   const max=at?Math.floor((at.maxHeight+1e-8)*1000)/1000:0;
   const valid=at&&max>=mount.heightM&&mount.heightM>=.1;
-  function save(wallMount?:WallMount){
-    change({...d,inverters:d.inverters.map(v=>v.id===id?{...v,wallMount}:v)});
+  useEffect(()=>{
+    if(!dirty||disabled)return;
+    if(!at){previewMount(undefined);return;}
+    const bottom=at.base+mount.heightM;
+    previewMount({kind:'Inverter',x:at.center.x*100,y:-at.center.y*100,
+      width:86,depth:38,bottom,top:bottom+.82,angle:at.angle,normal:at.normal,fits:!!valid});
+    return ()=>previewMount(undefined);
+  },[dirty,disabled,previewMount,at?.center.x,at?.center.y,at?.angle,at?.base,mount.heightM,valid]);
+  function reset(){
+    setTarget(current?.wallId??'deck');setSide(current?.edge??0);
+    setDistance(current?String(current.alongM):'');setHeight(String(current?.heightM??1.2));mark(false);
   }
-  return <fieldset className="wall-mount" disabled={disabled}>
+  function save(wallMount?:WallMount){
+    if(change({...d,inverters:d.inverters.map(v=>v.id===id?{...v,wallMount}:v)}))mark(false);
+  }
+  return <fieldset className="wall-mount" disabled={disabled} onChange={()=>mark(true)}>
     <legend>Inverter mounting</legend>
-    <small>{current?'Wall mounted · INV-'+(d.inverters.findIndex(i=>i.id===id)+1):'On a stand at roof or ground level'}</small>
+    <small>{current?'Wall mounted · '+inverterName(d,id):'On a stand at roof or ground level'}</small>
     <label>Mounting wall<select value={wall.id} onChange={e=>{
       const s=walls.find(v=>v.id===e.target.value)!;
       setTarget(s.id);setSide(edges(s)[0]?.edge);setDistance('');
@@ -58,12 +89,19 @@ function Mount({d,id,change,disabled,current}:Props&{current?:WallMount}){
     {edge&&<><label>Wall side<select value={edge.edge} onChange={e=>{setSide(+e.target.value);setDistance('');}}>
       {options.map(e=><option key={e.edge} value={e.edge}>{e.edge+1} · {e.direction} · {round(e.length)} m</option>)}
     </select></label>
+    <small>Surface mounted · Adjust the centre along the selected face.</small>
+    <label>Slide along wall<input type="range" min=".45" max={edge.length-.45} step="any" value={alongM}
+      onChange={e=>setDistance(String(Math.max(.45,Math.min(edge.length-.45,round(+e.target.value)))))}/></label>
+    {at&&<small>Start gap {round(alongM-.43)} m · End gap {round(edge.length-alongM-.43)} m</small>}
+    <button type="button" onClick={()=>{setDistance('');mark(true);}}>Centre on wall</button>
     <label>Distance along wall (m)<input type="number" min=".45" step="any" max={edge.length-.45} value={distance} placeholder={String(round(edge.length/2))} onChange={e=>setDistance(e.target.value)}/></label>
     <small>From X {round(edge.a.x)}, Y {round(-edge.a.y)} m. Leave blank to centre.</small>
     <label>Inverter bottom height (m)<input type="number" min=".1" max={Math.max(.1,max)} step="any" value={height} onChange={e=>setHeight(e.target.value)}/></label></>}
     <small role="status">{!edge?'This wall is too narrow. Choose a wall at least 0.9 m long.':!at?'Leave at least 0.45 m at each end.':max<.1?
       'No exposed wall here. Check building height or choose a taller wall.':
       'Above the wall base · 0.1 to '+max+' m. Bottom at '+round(at.base-solids[0].base+mount.heightM)+' m above ground.'}</small>
+    {dirty&&at&&<small>{valid?'Cyan preview · Apply to keep this position.':'Red preview · Check the inverter height.'}</small>}
+    {dirty&&<button type="button" onClick={reset}>Cancel preview</button>}
     <button type="button" className="sun-primary" disabled={!valid} onClick={()=>save(mount)}>{current?'Update wall mount':'Mount on wall'}</button>
     {current&&<button type="button" onClick={()=>save()}>Detach to stand</button>}
     <small>For another wall, use 2D Layout → Wall and set its height.</small>

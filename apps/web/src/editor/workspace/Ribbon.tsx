@@ -48,10 +48,10 @@ export function Ribbon(p:Props){
   const electric=<Group name="Electrical"><Key icon="bolt" large color={gold} text="Engineering" run={p.engineering}/>
     <div>{tool('Inverter','inv','Inverter')}<Key icon="bolt" text="MPPT" color={gold} run={()=>p.focus('mppt')}/>
     <Key icon="new" text="SLD" run={p.sheet}/></div></Group>;
-  const annotations=<Group name="Annotate">{tool('Distance','dim','Dimension',true)}<div>
+  const annotations=<Group name="Annotate">{tool('Add text','cross','Add text',true)}{tool('Distance','dim','Dimension',true)}<div>
     {tool('Area','poly','Area',false,gold)}{tool('Angle','axis','Angle',false,green)}
     <Key icon="cross" text="Ruler" label="Ruler / dimension" active={p.tool==='Ruler'} run={act(p.tool==='Ruler'?'Select':'Ruler')}/></div></Group>;
-  const site=<Group name="Site model"><Key large icon="roof" text="Roof settings" run={p.roof}/>
+  const site=<Group name="Site model">{tool('Move / turn building','roof','Move / turn building',true)}<Key large icon="roof" text="Roof settings" run={p.roof}/>
     <div>{tool('Obstacle','rect','Obstacle',false,gold)}{tool('Walkway','line','Walkway')}{tool('Parapet','poly','Parapet',false,green)}</div>
     <div>{tool('Wall','rect','Wall',false,green)}{tool('Box obstacle','rect','Box obstacle',false,gold)}</div>
     <Key icon="layers" text="Site tools" run={p.site} large/></Group>;

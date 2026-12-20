@@ -25,6 +25,8 @@ import {cardBounds} from '../electrical/inverterCard';
 import {sockets} from '../electrical/wiring';
 import {panelLabels} from '../../../../api/src/drawings/numbering';
 import {TrayOverlay} from '../electrical/TrayOverlay';
+import {RotationHandle} from '../layout/RotationHandle';
+import {world,svgTurn,localRoof} from '../../../../api/src/drawings/rotation';
 import { StringPaths,WiringLayer } from '../electrical/WiringLayer';
 import type { Wiring } from '../electrical/useWiring';
 import type { WireTool } from '../electrical/wiring';
@@ -36,7 +38,9 @@ import { colors, dimensions, prepareObjectMove, uid, type Drawing, type Point } 
 
 import {FeatureOverlay} from './FeatureOverlay';
 import {isFeature,type WallSettings} from './features';
-export type Tool = 'Wall'|'Box obstacle'|WireTool | typeof kinds[number] | typeof measures[number] | 'Place grid' | 'Fill area' | 'Brush select' | 'Ruler' | 'Draw structure' | 'Box select' | 'Select' | 'Pan' | 'Module' | 'Inverter' | 'Draw roof' | 'Exclusion zone';
+import {SiteTextEditor,grabText,TextList,withPreview} from '../SiteTextEditor';
+import {BuildingHandles,Compass} from '../BuildingHandles';
+export type Tool = 'Move / turn building'|'Add text'|'Wall'|'Box obstacle'|WireTool | typeof kinds[number] | typeof measures[number] | 'Place grid' | 'Fill area' | 'Brush select' | 'Ruler' | 'Draw structure' | 'Box select' | 'Select' | 'Pan' | 'Module' | 'Inverter' | 'Draw roof' | 'Exclusion zone';
 type Camera = { x: number; y: number; width: number; height: number };
 const PassageHandles=lazy(()=>import('../studies/PassageHandles'));
 
@@ -110,6 +114,16 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
   const track=!!action||pointTool&&!electrical;
   const topology=useMemo(()=>track?segments(shapes(drawing,layers)):[],[drawing,layers,track]);
   const base=action==='Line'?precision.points.at(-1):tool==='Ruler'&&measure.length===1?measure[0]:vertices.at(-1);
+  const rubber=useRef<SVGLineElement>(null);
+  function obstaclePoint(at:Point,alt:boolean,ctrl:boolean){
+    const hit=edges||alt||precision.page?precisionHit(at,alt).point:reference(drawing,at,Math.max(10,step));
+    const q=edges||alt||precision.page||'vertex' in hit&&hit.vertex!==undefined?hit:gridPoint(at);
+    if(!base||!ctrl)return q;
+    const first=vertices[0];
+    const close=(v:number,start:number)=>vertices.length>=3&&Math.abs(v-start)<=10*unitsPerPixel?start:v;
+    return Math.abs(q.x-base.x)>=Math.abs(q.y-base.y)?
+      {x:close(q.x,first.x),y:base.y}:{x:base.x,y:close(q.y,first.y)};
+  }
   function precisionHit(at:Point,alt:boolean):Hit{
     if(pickingEdge){
       const hits=nearby(topology,at,10*unitsPerPixel);
@@ -240,6 +254,8 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
     // Leave a click on the label for native double-click editing.
     e.currentTarget.setPointerCapture(e.pointerId);
   }
+  const [textPreview,previewText]=useState<import('../model').SiteText>();
+  const [note,setNote]=useState<import('../model').SiteText>();
   function down(e:PointerEvent<SVGSVGElement>) {
     if (e.button===1)e.preventDefault();
     if (wire.trace.length&&e.button!==1||pointer.current!==undefined||drag.current || (e.button!==0 && e.button!==1)) return;
@@ -248,6 +264,12 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
     const id=(e.target as Element).closest('[data-object]')?.getAttribute('data-object');
     axisLock.current=undefined;lastMove.current=undefined;
     const pan=space.current||tool==='Pan'||e.button===1;
+    if(!pan&&tool==='Move / turn building')return;
+    if(!pan&&tool==='Add text'){
+      const key=(e.target as Element).closest('[data-site-text]')?.getAttribute('data-site-text');
+      setNote(drawing.siteTexts?.find(t=>t.id===key)??{id:uid(),text:'',x:start.x,y:start.y});
+      return;
+    }
     if(!pan&&tool==='Place grid'&&arrays.area){
       const origin=arrays.area;
       const inside=arrays.slots.some(p=>start.x>=p.x&&start.x<=p.x+p.w&&start.y>=p.y&&start.y<=p.y+p.h);
@@ -266,6 +288,11 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
       setMeasure(prev=>[...prev.length===1?prev:[],precisionHit(start,e.altKey).point]);return;
     }
     if(!pan&&(measures.some(k=>k===tool)||kinds.some(k=>k===tool))){
+      if(tool==='Obstacle'){
+        const q=obstaclePoint(start,e.altKey,e.ctrlKey);
+        if(!base||q.x!==base.x||q.y!==base.y)addPoint(q);
+        return;
+      }
       if(edges||e.altKey||precision.page)addPoint(precisionHit(start,e.altKey).point);
       else{
         const hit=reference(drawing,start,Math.max(10,step));
@@ -413,8 +440,10 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
   const [trayPreview,previewTray]=useState<Drawing>();
   const [cabinetPreview,previewCabinet]=useState<Drawing>();
   useEffect(()=>{previewCabinet(undefined);},[drawing,electrical,tool]);
-  const scene = shortcutPreview??cabinetPreview??trayPreview??drag.current?.motion?.at(offset)??drawing;
+  const [rotation,previewRotation]=useState<Drawing>();
+  const scene = rotation??shortcutPreview??cabinetPreview??trayPreview??drag.current?.motion?.at(offset)??drawing;
   const selection=useMemo(()=>new Set(selected),[selected]);
+  const frameMap=useMemo(()=>new Map(scene.structures?.map(s=>[s.id,s])),[scene.structures]);
   const selectedFrames=useMemo(()=>new Set(scene.panels.filter(p=>selection.has(p.id)).map(p=>p.structureId)),[scene.panels,selection]);
   // Include the extra area visible around the viewBox on wide or tall screens.
   const radiusX=Math.max(camera.width,camera.height*aspect)*.5;
@@ -430,7 +459,10 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
     drawing.strings.forEach((s,index)=>s.panels.forEach((id,position)=>map.set(id,{index,position})));
     return map;
   },[drawing.strings]);
-  const violations=useMemo(()=>new Map(drawing.panels.map(p=>[p,placementIssue(drawing.roof,{...p,...dimensions(p)})])),[drawing.roof,drawing.panels]);
+  const violations=useMemo(()=>{
+    const roofs=new Map(drawing.structures?.map(s=>[s.id,localRoof(drawing.roof,s)]));
+    return new Map(drawing.panels.map(p=>[p,placementIssue(roofs.get(p.structureId??'')??localRoof(drawing.roof,{...p,...dimensions(p)}),{...p,...dimensions(p)})]));
+  },[drawing.roof,drawing.panels,drawing.structures]);
   const tracing=useMemo(()=>new Set(wire.trace),[wire.trace]);
   const coords=(points:Point[])=>points.map(p=>p.x+','+p.y).join(' ');
   const {boundary,exclusions=[],setback,clearance=0,width:roofW,height:roofH}=previewDrawing.roof;
@@ -464,8 +496,15 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
       const hit=precisionHit(point(e.clientX,e.clientY,e.currentTarget.getScreenCTM()!.inverse()),e.altKey);
       precision.pick(hit.point,hit.edge);
     }}
-    onPointerLeave={()=>overlay.current?.show()} onPointerDown={down} onPointerMove={e=>{
-      if(track&&pointer.current===undefined)overlay.current?.show(precisionHit(
+    onPointerLeave={()=>{overlay.current?.show();rubber.current?.setAttribute('visibility','hidden')}} onPointerDown={down} onPointerMove={e=>{
+      if(tool==='Obstacle'&&rubber.current){
+        const q=obstaclePoint(point(e.clientX,e.clientY,e.currentTarget.getScreenCTM()!.inverse()),e.altKey,e.ctrlKey);
+        rubber.current.setAttribute('visibility','visible');
+        rubber.current.setAttribute('x2',String(q.x));
+        rubber.current.setAttribute('y2',String(q.y));
+        rubber.current.setAttribute('stroke',e.ctrlKey?'#63f9cd':'#ffd37c');
+      }
+      if(track&&tool!=='Obstacle'&&pointer.current===undefined)overlay.current?.show(precisionHit(
         point(e.clientX,e.clientY,e.currentTarget.getScreenCTM()!.inverse()),e.altKey));
       if(!studio&&pointerGuide.current){
         const rect=e.currentTarget.getBoundingClientRect();
@@ -511,7 +550,7 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
     {visible('Mounting frames')&&scene.structures?.map(s=>{
       const active=selection.has(s.id)||selectedFrames.has(s.id);
       const ink=active?'#ffbf67':'#56c9b7';
-      return <g key={s.id} data-object={s.id} aria-label={s.name}>
+      return <g key={s.id} transform={svgTurn(s)||undefined} data-object={s.id} aria-label={s.name}>
         <rect x={s.x} y={s.y} width={s.w} height={s.h} fill={ink} fillOpacity=".09" stroke={ink} strokeWidth={active?6:4}/>
         {s.edge>0&&<rect x={s.x+s.edge} y={s.y+s.edge} width={Math.max(0,s.w-2*s.edge)} height={Math.max(0,s.h-2*s.edge)} fill="none" stroke={ink} strokeDasharray="8 5" strokeWidth="2"/>}
         <text x={s.x} y={s.y-9} fill={ink} fontWeight="600" fontSize="19">{s.name} · {s.plane?'One plane '+Number(s.tilt.toFixed(2))+'°':scene.panels.some(p=>p.structureId===s.id&&p.inclination)?'Row tilt':s.tilt+'° / '+s.azimuth+'°'}{s.positionLocked?' · Position locked':s.panelsLocked?' · Attached':''}</text>
@@ -520,11 +559,11 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
     {modules&&blocks.map(block=>
       <rect key={block.items[0].group} x={block.x-5} y={block.y-5} width={block.w+10} height={block.h+10}
         stroke="#238b80" strokeDasharray="7 4" strokeWidth="2" fill="none" pointerEvents="none"/>)}
-    {modules&&scene.panels.map((p,i)=>{if(!inView(p)||hidden(scene,p)&&!electrical)return null;const {w,h}=dimensions(p), index=assignments.get(p.id)?.index??-1;
+    {modules&&scene.panels.map((p,i)=>{const frame=frameMap.get(p.structureId??'')??(p.rotationDeg?{...p,...dimensions(p)}:undefined);if(!inView(world(p,frame))||hidden(scene,p)&&!electrical)return null;const {w,h}=dimensions(p), index=assignments.get(p.id)?.index??-1;
       if(compact){
         const marked=selection.has(p.id),colored=(electrical||display==='strings'||display==='mppt')&&display!=='clean'&&display!=='physical'&&index>=0;
         const issue=violations.has(p)?violations.get(p):placementIssue(scene.roof,{...p,w,h});
-        return <rect key={p.id} data-object={p.id} aria-label={'Module '+(i+1)} x={p.x} y={p.y} width={w} height={h}
+        return <rect key={p.id} transform={svgTurn(frame)||undefined} data-object={p.id} aria-label={'Module '+(i+1)} x={p.x} y={p.y} width={w} height={h}
           fill={colored?colors[(display==='mppt'?scene.strings[index].mppt-1:index)%colors.length]:marked?'#21669c':'#204269'}
           stroke={marked?'#60dfff':issue?'#cf4628':'#72b7e7'} vectorEffect="non-scaling-stroke" strokeWidth={marked?2:.8}
           onDoubleClick={()=>{if(tool==='Select'&&index>=0)inspect(scene.strings[index].id)}}/>;
@@ -537,7 +576,7 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
       const invalid=violations.has(p)?violations.get(p):placementIssue(scene.roof,{...p,w,h});
       const tag='M'+String(i+1).padStart(2,'0');
       const sequenceOnPlan=studio&&display!=='clean'&&display!=='number';
-      return <g key={p.id} onDoubleClick={()=>{if(tool==='Select'&&index>=0)inspect(scene.strings[index].id)}} data-object={p.id} aria-label={'Module '+(i+1)} transform={`translate(${p.x} ${p.y})`}>
+      return <g key={p.id} onDoubleClick={()=>{if(tool==='Select'&&index>=0)inspect(scene.strings[index].id)}} data-object={p.id} aria-label={'Module '+(i+1)} transform={svgTurn(frame)+`translate(${p.x} ${p.y})`}>
       <rect width={w} height={h} rx="2" fill={studio?(marked?'#1b5489':wireSurface(tone)):(electrical||display==='strings'||display==='mppt') && display!=='clean' && display!=='physical' && index>=0?colors[(display==='mppt'?scene.strings[index].mppt-1:index)%colors.length]:selection.has(p.id)?'#21669c':'#204269'} stroke={marked?'#ebf6ff':invalid?'#ff795f':studio?accent:'#72b7e7'} strokeWidth={marked?3:1.8}/>
       <rect x="4" y="4" width={w-8} height={h-8} fill={studio?'url(#cells'+tone+')':'url(#cells)'}/>
       {studio&&<rect width={w} height={h} rx="2" fill="url(#cell-glass)" pointerEvents="none"/>}
@@ -546,6 +585,15 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
         <text x="10" y="21" fontSize="15" fill="#e3f0fd" textLength={tag.length*10>labelWidth?labelWidth:undefined} lengthAdjust="spacingAndGlyphs">{tag}</text>
         {label&&<text x={w/2} y={h-9} fontSize="16" fontWeight="600" textAnchor="middle" fill={accent} textLength={label.length*11>labelWidth?labelWidth:undefined} lengthAdjust="spacingAndGlyphs">{label}</text>}
       </g>}{selection.has(p.id)&&<g pointerEvents="none">{[[0,0],[w,0],[0,h],[w,h],[w/2,h/2]].map(([x,y],i)=><rect key={i} x={x-4} y={y-4} width={8} height={8} fill="#2194ff" stroke="#a4e6ff"/>)}</g>}{selection.has(p.id)&&!electrical&&<text x={terminal(p,'positive').x-p.x} y={terminal(p,'positive').y-p.y+6} fontSize="22" textAnchor="middle" fill="#ffde79">+</text>}{!sequenceOnPlan&&display!=='clean'&&<text x="8" y="21" fill="white" fontSize="15" lengthAdjust="spacingAndGlyphs" textLength={label.length*10>labelWidth?labelWidth:undefined}>{label}</text>}</g>})}
+    {!electrical&&scene.structures?.map(s=>{
+      if(!s.plane||!s.tilt||!(selection.has(s.id)||selectedFrames.has(s.id)))return null;
+      const angle=s.azimuth+(scene.roof.north??0)+(s.plane==='back'?180:0);
+      return <g key={s.id} pointerEvents="none" aria-label="Panel downhill direction"
+        transform={`translate(${s.x+s.w/2} ${s.y+s.h/2}) rotate(${angle}) scale(${unitsPerPixel})`}>
+        <circle r="20" fill="#102738" stroke="#71edca"/>
+        <path d="M0 -16L10 1H3V14H-3V1H-10Z" fill="#71edca"/>
+      </g>;
+    })}
     {scene.inverters.map((inv,i)=><Inverter compact={studio} key={inv.id} d={scene} v={inv} index={i} selected={selection.has(inv.id)} wiring={electrical&&display==='wiring'&&visible('DC wiring')}/>)}
     {exclusions.map((zone,i)=><g key={i} pointerEvents="none" aria-label={'Exclusion zone '+(i+1)}>
       <polygon points={coords(zone)} stroke="#db632d" strokeOpacity=".22" strokeWidth={2*clearance} strokeLinejoin="round" fill="#ff9e4e" fillOpacity=".48"/>
@@ -553,7 +601,7 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
       <text x={zone[0].x} y={zone[0].y-9} fontSize="20" fill="#96380e">Zone {i+1}</text>
     </g>)}
     {equipment(scene).filter(p=>p.locked&&(modules||!('landscape' in p))).map(p=>
-      <g key={p.id} transform={`translate(${p.x+72} ${p.y+8})`} pointerEvents="none" aria-label="Locked">
+      <g key={p.id} transform={svgTurn('structureId' in p?frameMap.get(p.structureId??''):undefined)+`translate(${p.x+72} ${p.y+8})`} pointerEvents="none" aria-label="Locked">
         <rect width="21" height="23" rx="3" fill="#ffdfa0"/>
         <path d="M6 11V8a4.5 4.5 0 0 1 9 0v3" stroke="#294538" strokeWidth="2" fill="none"/>
         <rect x="4" y="10" width="13" height="10" fill="#294538"/>
@@ -587,6 +635,7 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
     {!action&&!electrical&&visible('Dimensions')&&visible('Mounting frames')&&(tool==='Select'||tool==='Draw structure')&&!!scene.structures?.length&&
       <FrameDimensions d={scene} selected={selected} pixel={unitsPerPixel} disabled={!resizeRoof||!!preview} preview={preview} grab={grab} change={change}/>}
     {vertices.length>0 && <g pointerEvents="none">
+      {tool==='Obstacle'&&base&&<line ref={rubber} key={vertices.length} x1={base.x} y1={base.y} visibility="hidden" strokeWidth={2*unitsPerPixel}/>}
       <polygon points={coords(vertices)} fill="#d0a435" fillOpacity=".25" stroke="#d48311" strokeWidth="4" strokeDasharray="10 5"/>
       {vertices.map((v,i)=><circle key={i} cx={v.x} cy={v.y} r="7" fill="#af6016" stroke="#fff" strokeWidth="2"/>)}
     </g>}
@@ -598,10 +647,21 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
       enabled={!cabinet.pending&&(tool==='Select'||tool==='Drag cables')} wiring={electrical&&display==='wiring'&&visible('DC wiring')}/>
     {electrical&&display==='wiring'&&visible('DC wiring')&&(drawing.cableFit?.inverter||drawing.cableTrays?.some(t=>t.sleeveRadiusMm)||drawing.wallPassages?.length||tool==='Drag cables'&&wire.passage)?
       <Suspense fallback={null}><PassageHandles d={drawing} active={tool==='Drag cables'?wire.passage:''} change={wire.commit} pixel={unitsPerPixel}/></Suspense>:null}
+    {resizeRoof&&!action&&!electrical&&!cabinet.pending&&tool==='Select'&&visible('Mounting frames')&&!preview&&
+      <RotationHandle d={drawing} selected={selected} pixel={unitsPerPixel} preview={previewRotation} change={change} message={message}/>}
     {track&&<PrecisionOverlay ref={overlay} pixel={unitsPerPixel} cad={precision} origin={base}/>}
     {drag.current?.motion&&(!!offset.x||!!offset.y)&&<TravelDimensions pixel={unitsPerPixel} a={drag.current.start}
       b={{x:drag.current.start.x+offset.x,y:drag.current.start.y+offset.y}}/>}
+    {tool==='Move / turn building'&&<BuildingHandles d={drawing} pixel={unitsPerPixel} change={change} message={message}/>}
+    {cabinet.mountPreview&&<rect aria-label={(cabinet.mountPreview.kind??'DB')+' mounting preview'} pointerEvents="none"
+      transform={`translate(${cabinet.mountPreview.x} ${cabinet.mountPreview.y}) rotate(${-cabinet.mountPreview.angle*180/Math.PI})`}
+      x={-cabinet.mountPreview.width/2} y={-cabinet.mountPreview.depth/2} width={cabinet.mountPreview.width} height={cabinet.mountPreview.depth}
+      strokeWidth={2*unitsPerPixel} stroke={cabinet.mountPreview.fits?'cyan':'tomato'} fill={cabinet.mountPreview.fits?'cyan':'tomato'} fillOpacity={.55}/>}
+    {withPreview(drawing,textPreview)?.filter(t=>!t.hidden).map(t=><text key={t.id} data-site-text={t.id} onPointerDown={e=>grabText(e,t,drawing,change,setNote,(x,y)=>point(x,y,ref.current!.getScreenCTM()!.inverse()))} x={t.x} y={t.y} textAnchor="middle" dominantBaseline="central"
+      style={{cursor:'grab',pointerEvents:tool==='Add text'?'all':'none',fill:'#fff',stroke:'#102438',strokeWidth:4*unitsPerPixel,paintOrder:'stroke',fontSize:(t.size??16)*unitsPerPixel,fontWeight:700}}>{t.text}</text>)}
     </svg>
+    {tool==='Add text'&&<TextList drawing={drawing} edit={setNote}/>}
+    {note&&<SiteTextEditor preview={previewText} drawing={drawing} item={note} change={change} close={()=>setNote(undefined)}/>}
     {cabinet.pending&&<div className="pc-prompt" role="status">Click to place {cabinet.pending.name} · Esc to cancel</div>}
     {action&&<div className={'pc-prompt'+(precision.error?' is-error':'')} role="status">
       <b>{action}</b>{precision.error||precision.prompt}
@@ -613,7 +673,7 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
         setCamera(c=>({...c,x:p.x-c.width/2,y:p.y-c.height/2}));
       }}>
       <rect width={drawing.roof.width} height={drawing.roof.height} fill="#e1e8ed"/>
-      {drawing.panels.filter(p=>modules&&(electrical||!hidden(drawing,p))).map(p=>{const size=dimensions(p);return <rect key={p.id} x={p.x} y={p.y} width={size.w} height={size.h} fill="#426789"/>;})}
+      {drawing.panels.filter(p=>modules&&(electrical||!hidden(drawing,p))).map(p=>{const size=dimensions(p);return <rect key={p.id} transform={svgTurn(frameMap.get(p.structureId??''))||undefined} x={p.x} y={p.y} width={size.w} height={size.h} fill="#426789"/>;})}
       <rect x={camera.x} y={camera.y} width={camera.width} height={camera.height} fill="#dfa11b" fillOpacity=".15" stroke="#b47f0f" strokeWidth="3" vectorEffect="non-scaling-stroke"/>
     </svg></div>}
     {wire.review&&<div className="confirm-trace" role="group" aria-label="Review new string">
@@ -630,7 +690,7 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
       </div>}
     {marquee&&<div className="live-size">{picking&&(directional?(windowing?'Window':'Crossing'):'Center')+' · '+hitsInBox(marquee.a,marquee.b).length+' objects · '}{Math.round(Math.abs(marquee.a.x-marquee.b.x)*10)} × {Math.round(Math.abs(marquee.a.y-marquee.b.y)*10)} mm</div>}
     <div className="top-hud">[−]　[Top]　[2D Wireframe]<small>Roof 01　/　{tool}</small></div>
-    {studio?<svg className="studio-compass" width="46" height="54" viewBox="0 0 46 54" aria-label="North" style={{transform:'rotate('+(drawing.roof.north??0)+'deg)'}}><circle cx="23" cy="31" r="19" fill="#152231" stroke="#4e657f"/><path fill="#b6cce1" d="M23 15l7 24-7-5-7 5z"/><path fill="#6583a0" d="M23 15v19l-7 5z"/><text x="23" y="9" textAnchor="middle" fontSize="10" fill="#cde4fc">N</text></svg>:<div className="cad-north" style={{transform:'rotate('+(drawing.roof.north??0)+'deg)'}}>N<span>TOP</span></div>}
+    <Compass degrees={drawing.roof.north??0}/>
     <div className="ucs"><i>Y</i><b>X</b>WCS</div>
     <div className="camera" style={{display:measures.some(k=>k===tool)||kinds.some(k=>k===tool)||arrays.area?"none":undefined}}><button aria-label="Zoom out" onClick={()=>zoom(1.25)}>−</button>{studio&&<span>{Math.round(100*extent.width/camera.width)}%</span>}<button onClick={()=>setCamera(extent)} aria-label="Fit drawing" title="Fit drawing">{studio?<StudioIcon name="fit" size={15}/>:<Glyph name="fit"/>}</button><button aria-label="Zoom in" onClick={()=>zoom(.8)}>+</button></div></div>;
 }

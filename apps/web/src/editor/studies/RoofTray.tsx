@@ -1,3 +1,4 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {useEffect,useMemo,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {earthIssue,earthLinks} from '../../../../api/src/drawings/passages';
@@ -18,7 +19,7 @@ export function RoofTray(p:Props){
     <summary>Roof tray to inverter</summary>
     {open&&<>
       <label>Destination inverter<select value={inverter} onChange={e=>choose(e.target.value)}>
-        {p.d.inverters.map((v,i)=><option key={v.id} value={v.id}>INV-{i+1}</option>)}
+        {p.d.inverters.map((v,i)=><option key={v.id} value={v.id}>{inverterName(p.d,i)}</option>)}
       </select></label>
       <Bundle {...p} key={inverter} inverter={inverter}/>
     </>}

@@ -55,22 +55,28 @@ export function splitRun(points:Point[],index?:number,at?:Point){
 
 type Props={d:Drawing;id?:string;disabled:boolean;active:boolean;change:(d:Drawing)=>boolean;
   focus:(id:string)=>void;message:(s:string)=>void;compact:boolean};
+export type MountPreview=NonNullable<ReturnType<typeof import('../../../../api/src/drawings/boardMount').boardAnchor>>&{kind?:'Inverter';width:number;depth:number};
 export function useCabinets(p:Props){
+  const [mountPreview,previewMount]=useState<MountPreview>();
   const [pending,set]=useState<Cabinet>(),[error,fail]=useState('');
   const selected=list(p.d).find(b=>b.id===p.id);
   function cancel(){set(undefined);fail('');}
   function pick(id:string){cancel();p.focus(id);}
-  function place(kind:'AC'|'DC'|Cabinet){
+  function place(kind:'AC'|'DC'|NonNullable<Board['role']>|Cabinet){
     if(p.disabled)return;
     if(typeof kind==='string'){
-      const all=list(p.d).filter(b=>isBoard(b)===(kind==='AC'));
+      const all=list(p.d).filter(b=>isBoard(b)===(kind!=='DC'));
       if(all.length>=50){fail('Maximum 50 units of this type per drawing.');return;}
       let n=1;
-      const tag=kind==='AC'?'ACDB-':'CB-';
+      const tag=kind==='AC'?'ACDB-':kind==='DC'?'CB-':kind+'-';
       while(all.some(b=>b.name===tag+n))n++;
       const common={id:uid(),name:tag+n,source:''};
       pick('');
-      set(kind==='AC'?{...common,ways:4,position:{x:0,y:0},inlets:[]}:{...common,inputs:4,mode:'Separate'});
+      const role=kind==='AC'||kind==='DC'?undefined:kind;
+      const wanted=role==='Main DB'?'Meter DB':role==='Meter DB'?'Solar DB':undefined;
+      const boards=p.d.engineering?.boards??[];
+      const free=boards.filter(v=>wanted&&v.role===wanted&&!boards.some(t=>t.upstream===v.id));
+      set(kind!=='DC'?{...common,role,upstream:free.length===1?free[0].id:undefined,ways:wanted?1:4,position:{x:0,y:0},inlets:[]}:{...common,inputs:4,mode:'Separate'});
     }else{pick(kind.id);set(kind);}
   }
   function apply(next:Drawing,id=p.id??''){
@@ -91,6 +97,6 @@ export function useCabinets(p:Props){
     }
     apply(reroute(p.d,feed,points));
   }
-  return {...p,selected,pending:p.active?pending:undefined,place,cancel,pick,error,fail,apply,route};
+  return {...p,mountPreview,previewMount,selected,pending:p.active?pending:undefined,place,cancel,pick,error,fail,apply,route};
 }
 export type Cabinets=ReturnType<typeof useCabinets>;

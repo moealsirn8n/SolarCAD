@@ -1,3 +1,4 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {incomingEarth} from './InverterSleeve';
 import {CableSection} from '../electrical/CableSection';
 import {candidates} from '../electrical/trays';
@@ -89,7 +90,7 @@ export function CableSettings({d,change,active,select,spacing}:{spacing:number;d
       </fieldset>
       <label>Earth route<select name="inverter" defaultValue={f.inverter??''}>
         <option value="">Off</option>
-        {d.inverters.map((v,i)=><option value={v.id} key={v.id}>All structures → INV-{i+1}</option>)}
+        {d.inverters.map((v,i)=><option value={v.id} key={v.id}>All structures → {inverterName(d,i)}</option>)}
       </select></label>
       <small>{frames.map(s=>s.name).join(' → ')||'No structures'}</small>
       <button type="submit">Apply cable settings</button>
@@ -104,7 +105,7 @@ export function CableSettings({d,change,active,select,spacing}:{spacing:number;d
           {frames.map(s=><button style={{width:'auto'}} type="button" key={s.id} disabled={sequence.includes(s.id)}
             onClick={()=>setSequence([...sequence,s.id])}>{s.name}</button>)}
         </div>
-        <p>{sequence.map(id=>frames.find(s=>s.id===id)?.name).join(' → ')} → INV-{d.inverters.findIndex(v=>v.id===f.inverter)+1}</p>
+        <p>{sequence.map(id=>frames.find(s=>s.id===id)?.name).join(' → ')} → {inverterName(d,f.inverter)}</p>
         <button type="button" disabled={!sequence.length} onClick={()=>setSequence(sequence.slice(0,-1))}>Undo last</button>
         <button type="button" disabled={sequence.length!==frames.length} onClick={()=>reorder(sequence)}>Apply order</button>
       </div>}
@@ -125,7 +126,7 @@ export function CableSettings({d,change,active,select,spacing}:{spacing:number;d
     <small>Required (+{slack}%) · {requiredLength(total,slack).toFixed(3)} m</small>
     <div aria-label="Earth section lengths" style={{maxHeight:180,overflow:'auto'}}>
       {links.map(({feed,index:i})=><div key={feed} style={{display:'flex',gap:5,alignItems:'center',padding:'4px 0',borderBottom:'1px solid #385373'}}>
-        <small style={{flex:1,overflowWrap:'anywhere'}}>{i+1}. {frames[i].name} → {frames[i+1]?.name??'INV-'+(d.inverters.findIndex(v=>v.id===f.inverter)+1)}</small>
+        <small style={{flex:1,overflowWrap:'anywhere'}}>{i+1}. {frames[i].name} → {frames[i+1]?.name??inverterName(d,f.inverter)}</small>
         <span style={{textAlign:'right',fontVariantNumeric:'tabular-nums',fontSize:12}}>
           <b>{lengths[i]?.toFixed(3)} m</b>
           <small style={{display:'block'}}>Req. {requiredLength(lengths[i],slack).toFixed(3)} m</small>
@@ -135,7 +136,7 @@ export function CableSettings({d,change,active,select,spacing}:{spacing:number;d
     </div>
     <label>Earth section<select aria-label="Earth section" value={leg?.feed??''} onChange={e=>{fail('');choosePart(0);select(e.target.value);}}>
       <option value="">Edit earth route…</option>
-      {links.map(({feed,index:i})=><option key={feed} value={feed}>{frames[i].name} → {frames[i+1]?.name??'INV-'+(d.inverters.findIndex(v=>v.id===f.inverter)+1)}</option>)}
+      {links.map(({feed,index:i})=><option key={feed} value={feed}>{frames[i].name} → {frames[i+1]?.name??inverterName(d,f.inverter)}</option>)}
     </select></label>
     {leg&&<>
       <label>Share DC tray<select aria-label="Share DC tray" value={route?.trayId??''} onChange={e=>{

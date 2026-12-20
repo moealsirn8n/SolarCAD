@@ -6979,6 +6979,47 @@
                   ]
                 }
               },
+              "boardDefaults": {
+                "type": "object",
+                "properties": {
+                  "height": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 10000
+                  },
+                  "width": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 10000
+                  },
+                  "depth": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 10000
+                  },
+                  "top": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 10000
+                  },
+                  "gap": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "flush": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "height",
+                  "width",
+                  "depth",
+                  "top",
+                  "gap",
+                  "flush"
+                ]
+              },
               "boards": {
                 "maxItems": 50,
                 "type": "array",
@@ -7014,6 +7055,78 @@
                         "y"
                       ]
                     },
+                    "locked": {
+                      "type": "boolean"
+                    },
+                    "mount": {
+                      "type": "object",
+                      "properties": {
+                        "height": {
+                          "type": "number",
+                          "minimum": 0.1,
+                          "maximum": 10000
+                        },
+                        "width": {
+                          "type": "number",
+                          "minimum": 0.1,
+                          "maximum": 10000
+                        },
+                        "depth": {
+                          "type": "number",
+                          "minimum": 0.1,
+                          "maximum": 10000
+                        },
+                        "top": {
+                          "type": "number",
+                          "minimum": 0.1,
+                          "maximum": 10000
+                        },
+                        "gap": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
+                        "flush": {
+                          "type": "boolean"
+                        },
+                        "wallId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "deck"
+                              ]
+                            }
+                          ]
+                        },
+                        "edge": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "along": {
+                          "type": "number",
+                          "minimum": 0.1,
+                          "maximum": 10000
+                        }
+                      },
+                      "required": [
+                        "height",
+                        "width",
+                        "depth",
+                        "top",
+                        "gap",
+                        "flush",
+                        "wallId",
+                        "edge",
+                        "along"
+                      ]
+                    },
                     "ways": {
                       "type": "integer",
                       "minimum": 1,
@@ -7033,6 +7146,122 @@
                       "type": "string",
                       "maxLength": 160
                     },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "Solar DB",
+                        "Meter DB",
+                        "Main DB"
+                      ]
+                    },
+                    "upstream": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "solarBreaker": {
+                      "type": "number",
+                      "minimum": 0.000001,
+                      "maximum": 1000000
+                    },
+                    "cable": {
+                      "type": "object",
+                      "properties": {
+                        "area": {
+                          "type": "number",
+                          "minimum": 0.000001,
+                          "maximum": 1000000
+                        },
+                        "entry": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "exit": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "entryDepth": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "exitDepth": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "containment": {
+                          "type": "string",
+                          "enum": [
+                            "Conduit",
+                            "Underground sleeve"
+                          ]
+                        },
+                        "diameter": {
+                          "type": "number",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 2000
+                        },
+                        "depthCm": {
+                          "type": "number",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 10000
+                        }
+                      }
+                    },
+                    "earth": {
+                      "type": "object",
+                      "properties": {
+                        "area": {
+                          "type": "number",
+                          "minimum": 0.000001,
+                          "maximum": 1000000
+                        },
+                        "entry": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "exit": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "entryDepth": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "exitDepth": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "containment": {
+                          "type": "string",
+                          "enum": [
+                            "Conduit",
+                            "Underground sleeve"
+                          ]
+                        },
+                        "diameter": {
+                          "type": "number",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 2000
+                        },
+                        "depthCm": {
+                          "type": "number",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 10000
+                        }
+                      }
+                    },
                     "inlets": {
                       "maxItems": 32,
                       "type": "array",
@@ -7048,6 +7277,104 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 32
+                          },
+                          "cable": {
+                            "type": "object",
+                            "properties": {
+                              "area": {
+                                "type": "number",
+                                "minimum": 0.000001,
+                                "maximum": 1000000
+                              },
+                              "entry": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "exit": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "entryDepth": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "exitDepth": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "containment": {
+                                "type": "string",
+                                "enum": [
+                                  "Conduit",
+                                  "Underground sleeve"
+                                ]
+                              },
+                              "diameter": {
+                                "type": "number",
+                                "minimum": 0,
+                                "exclusiveMinimum": true,
+                                "maximum": 2000
+                              },
+                              "depthCm": {
+                                "type": "number",
+                                "minimum": 0,
+                                "exclusiveMinimum": true,
+                                "maximum": 10000
+                              }
+                            }
+                          },
+                          "earth": {
+                            "type": "object",
+                            "properties": {
+                              "area": {
+                                "type": "number",
+                                "minimum": 0.000001,
+                                "maximum": 1000000
+                              },
+                              "entry": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "exit": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "entryDepth": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "exitDepth": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "containment": {
+                                "type": "string",
+                                "enum": [
+                                  "Conduit",
+                                  "Underground sleeve"
+                                ]
+                              },
+                              "diameter": {
+                                "type": "number",
+                                "minimum": 0,
+                                "exclusiveMinimum": true,
+                                "maximum": 2000
+                              },
+                              "depthCm": {
+                                "type": "number",
+                                "minimum": 0,
+                                "exclusiveMinimum": true,
+                                "maximum": 10000
+                              }
+                            }
                           }
                         },
                         "required": [
@@ -7777,6 +8104,54 @@
               "maxLength": 60
             }
           },
+          "siteTexts": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "hidden": {
+                  "type": "boolean"
+                },
+                "heightCm": {
+                  "type": "number",
+                  "minimum": -10000,
+                  "maximum": 10000
+                },
+                "size": {
+                  "type": "number",
+                  "minimum": 8,
+                  "maximum": 96
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": -10000,
+                  "maximum": 10000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -10000,
+                  "maximum": 10000
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "x",
+                "y"
+              ]
+            }
+          },
           "linework": {
             "maxItems": 300,
             "type": "array",
@@ -8436,6 +8811,11 @@
                   ]
                 }
               },
+              "loosePanelAzimuth": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 360
+              },
               "north": {
                 "type": "number",
                 "minimum": 0,
@@ -8559,6 +8939,77 @@
             "items": {
               "type": "object",
               "properties": {
+                "rotationDeg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 360
+                },
+                "postLayout": {
+                  "type": "object",
+                  "properties": {
+                    "frontCount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    },
+                    "front": {
+                      "type": "string",
+                      "enum": [
+                        "top",
+                        "right",
+                        "bottom",
+                        "left"
+                      ]
+                    },
+                    "posts": {
+                      "minItems": 2,
+                      "maxItems": 40,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "widthMm": {
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 500
+                          },
+                          "depthMm": {
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 500
+                          },
+                          "wallMm": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMinimum": true,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "widthMm",
+                          "depthMm"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "frontCount",
+                    "front",
+                    "posts"
+                  ]
+                },
                 "clearanceCm": {
                   "type": "number",
                   "minimum": 5,
@@ -8710,6 +9161,11 @@
                     "reverse"
                   ]
                 },
+                "rotationDeg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 360
+                },
                 "variant": {
                   "type": "object",
                   "properties": {
@@ -8853,6 +9309,11 @@
                 },
                 "locked": {
                   "type": "boolean"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
                 },
                 "wallMount": {
                   "type": "object",

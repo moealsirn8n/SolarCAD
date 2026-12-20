@@ -4,11 +4,12 @@ export type MountView='Solid'|'Transparent'|'Supports only'|'Panels only'|'Wirin
 export const memberColor={
   rail:'#d1dee9',clamp:'#eef3f6',post:'#93aabd',plate:'#637e93',beam:'#a2bccc',brace:'#80a6b8'
 };
-export type Member={kind:keyof typeof memberColor;a:V;b:V;width:number};
+export type Member={kind:keyof typeof memberColor;a:V;b:V;width:number;depth?:number;wall?:number};
 export const maxMembers=22;
 const mix=(a:V,b:V,t:number)=>add(a,mul(sub(b,a),t));
 
-type Bay={first:Module3D;last:Module3D;carrier:boolean;next?:Module3D;above?:Module3D;below?:Module3D};
+type Post=import('../../../../api/src/drawings/validation').PostLayout['posts'][number];
+type Bay={custom?:{post:Post;u:number;t:number}[];first:Module3D;last:Module3D;carrier:boolean;next?:Module3D;above?:Module3D;below?:Module3D};
 
 // A contiguous run on a single raised frame shares the supports under its rails.
 // Keep rows separate at changes in tilt, surface, setback gaps or elevation.
@@ -65,6 +66,28 @@ export function mountBays(model:Scene,kinds:Map<string,string>){
       }
     });
   }
+  // Attach each user post to one panel, using the unprojected array bounds.
+  // The same local basis works for gaps and for any of the four downhill edges.
+  const tables=new Map<string,Module3D[]>();
+  for(const p of model.panels)if(p.mount&&p.table?.layout){
+    if(!tables.has(p.mount))tables.set(p.mount,[]);
+    tables.get(p.mount)!.push(p);
+  }
+  for(const panels of tables.values()){
+    const cells=panels.map(p=>p.table!);
+    const left=Math.min(...cells.map(c=>c.x)),top=Math.min(...cells.map(c=>c.y));
+    const w=Math.max(...cells.map(c=>c.x+c.w))-left,h=Math.max(...cells.map(c=>c.y+c.h))-top;
+    for(const post of cells[0].layout!.posts){
+      const x=left+w*post.x,y=top+h*post.y;
+      let best=Infinity,index=0;
+      cells.forEach((c,i)=>{
+        const dist=Math.max(c.x-x,0,x-c.x-c.w)**2+Math.max(c.y-y,0,y-c.y-c.h)**2;
+        if(dist<best){best=dist;index=i;}
+      });
+      const c=cells[index],bay=bays.get(panels[index].id)!;
+      (bay.custom??=[]).push({post,u:(x-c.x)/c.w,t:(y-c.y)/c.h});
+    }
+  }
   return bays;
 }
 
@@ -120,6 +143,7 @@ export function mountGeometry(p:Module3D,kind?:string,face?:Solid,bay?:Bay){
       const start=at(p,u,.21),end=at(p,u,.79);
       member('beam',start,end,beam);
       if(bay?.below)member('beam',end,at(bay.below,u,.21),beam);
+      if(p.table.layout)continue;
       const positions=bay?.above&&bay.below?[.5]:bay?.above?[.79]:bay?.below?[.21]:[.21,.79];
       for(const t of positions){
         const top=at(p,u,t),foot=contact(top);
@@ -128,6 +152,16 @@ export function mountGeometry(p:Module3D,kind?:string,face?:Solid,bay?:Bay){
         member('post',foot,top,carport?.11:raised?.078:.046);
         if(top.z-foot.z>.48)member('brace',mix(foot,top,.78),t>.5?start:end,carport?.054:.032);
       }
+    }
+    for(const {post,u,t} of bay?.custom??[]){
+      const top=at(p,u,t),foot=contact(top);
+      const width=post.widthMm/1000,section=post.depthMm/1000;
+      const plate=Math.max(width,section)+.1;
+      member('plate',foot,add(foot,mul(up,Math.min(room*.32,.035))),plate);
+      members.push({kind:'post',a:foot,b:top,width,depth:section,wall:(post.wallMm??0)/1000});
+      const rail=at(p,u,t<.5 ? .21 : .79);
+      member('beam',top,rail,beam);
+      if(top.z-foot.z>.48)member('brace',mix(foot,top,.78),rail,carport?.054:.032);
     }
     return members;
   }

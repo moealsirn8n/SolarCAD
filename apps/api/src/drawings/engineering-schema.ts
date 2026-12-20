@@ -7,10 +7,15 @@ const text=z.string().trim().max(160);
 const name=z.string().trim().min(1).max(60);
 const rating=z.number().min(.000001).max(1000000);
 const opt=rating.optional();
+const percent=z.number().min(0).max(100).optional();
+const cable=z.object({area:opt,entry:percent,exit:percent,entryDepth:percent,exitDepth:percent,containment:z.enum(['Conduit','Underground sleeve']).optional(),diameter:z.number().positive().max(2000).optional(),depthCm:z.number().positive().max(10000).optional()}).optional();
 const count=z.int().min(1).max(32);
 const position=z.object({x:z.number().min(-10000).max(10000),y:z.number().min(-10000).max(10000)});
 const coefficient=z.number().min(-1).max(0).optional();
 export const terminal=z.object({id,input:count});
+const cm=z.number().min(.1).max(10000);
+const boardSize=z.object({height:cm,width:cm,depth:cm,top:cm,gap:z.number().min(0).max(10000),flush:z.boolean()});
+const boardMount=boardSize.extend({wallId:z.union([id,z.literal('deck')]),edge:z.int().nonnegative(),along:cm});
 export const engineering=z.object({
   schema:z.literal(1), revision:z.int().positive(), basis:text.optional(),
   acV:opt, phases:z.union([z.literal(1),z.literal(3)]).optional(), pf:z.number().min(.01).max(1).optional(),
@@ -19,8 +24,10 @@ export const engineering=z.object({
   trackers:z.array(z.object({inverter:id,mppt:z.int().min(1).max(maxTrackers),ports:count,source:text,
     maxImp:opt,maxIsc:opt,minMppt:opt,maxMppt:opt,maxV:opt})).max(100),
   // Optional for existing engineering snapshots and drawings without placed cabinets.
-  boards:z.array(z.object({id,name,position,ways:count,volts:opt,amps:opt,source:text,
-    inlets:z.array(z.object({inverter:id,way:count})).max(32)})).max(50).optional(),
+  boardDefaults:boardSize.optional(),
+  boards:z.array(z.object({id,name,position,locked:z.boolean().optional(),mount:boardMount.optional(),ways:count,volts:opt,amps:opt,source:text,
+    role:z.enum(['Solar DB','Meter DB','Main DB']).optional(),upstream:id.optional(),solarBreaker:opt,cable,earth:cable,
+    inlets:z.array(z.object({inverter:id,way:count,cable,earth:cable})).max(32)})).max(50).optional(),
   runs:z.array(z.object({feed:z.string().min(1).max(120),points:z.array(position).min(1).max(60)})).max(150).optional(),
   thermal:z.array(z.object({model:text.min(1),source:text.min(1),vocCoeff:coefficient,vmpCoeff:coefficient})
     .refine(t=>t.vocCoeff!=null||t.vmpCoeff!=null)).max(100).optional(),

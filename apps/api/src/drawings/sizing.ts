@@ -1,8 +1,9 @@
+import {inverterName} from './inverterName';
 import {inputCount} from './topology';
 import {moduleAngles} from './inclination';
 import {reference} from './ratings';
 import type {validateSave} from './validation';
-type Drawing=Pick<ReturnType<typeof validateSave>['drawing'],'ratings'|'panels'|'strings'|'inverters'|'structures'|'equipment'|'engineering'|'climate'>;
+type Drawing=Pick<ReturnType<typeof validateSave>['drawing'],'ratings'|'panels'|'strings'|'inverters'|'structures'|'equipment'|'engineering'|'climate'> & {roof?:{loosePanelAzimuth?:number;north?:number}};
 function cap(a?:number,b?:number){return a===undefined?b:b===undefined?a:Math.min(a,b);}
 function limits(d:Drawing,inverter:string|null,mppt:number){
   const r=d.ratings??reference;
@@ -67,7 +68,7 @@ export function sizing(d:Drawing) {
     findings.push({level:'Review',text:`Vmp × Imp gives ${(r.imp*r.vmp).toFixed(2)} W versus ${r.watts} W rated. Check the module data.`});
   const frames=new Map(d.structures?.map(s=>[s.id,s]));
   const orientation=new Map(d.panels.map(p=>{
-    const {tilt,azimuth}=moduleAngles(p,p.structureId?frames.get(p.structureId):undefined);
+    const {tilt,azimuth}=moduleAngles(p,p.structureId?frames.get(p.structureId):{tilt:0,azimuth:((d.roof?.loosePanelAzimuth??180)+(p.rotationDeg??0))%360});
     return [p.id,p.structureId||p.inclination?tilt+'/'+(tilt?azimuth%360:0):undefined];
   }));
   const byId=new Map(d.panels.map(p=>[p.id,p]));
@@ -88,7 +89,7 @@ export function sizing(d:Drawing) {
     const system=specs.every(m=>m.systemV)?Math.min(...specs.map(m=>m.systemV!)):undefined;
     const issues:Finding[]=[];
     function warn(text:string,level:Finding['level']='Review'){
-      issues.push({level,text:s.name+(inv>=0?' · INV-'+(inv+1)+' / MPPT '+s.mppt:'')+' · '+text,stringId:s.id});
+      issues.push({level,text:s.name+(inv>=0?' · '+inverterName(d,inv)+' / MPPT '+s.mppt:'')+' · '+text,stringId:s.id});
     }
     function check(label:string,value:number|undefined,limit:number|undefined,min=false,absolute=false) {
       if(value===undefined||limit===undefined)return;
@@ -120,7 +121,7 @@ export function sizing(d:Drawing) {
   const inverters=d.inverters.map((v,i)=>{
     const connected=rows.filter(row=>row.inv===i&&row.n);
     const power=connected.reduce((sum,row)=>sum+row.power,0);
-    const name='INV-'+(i+1);
+    const name=inverterName(d,i);
     if(!connected.length)findings.push({text:name+' · No connected strings.',level:'Review'});
     if(r.maxKw&&exceeds(power,r.maxKw))findings.push({text:`${name} · ${power.toFixed(3)} kWp above ${r.maxKw} kWp PV rating`,level:'Limit'});
     const inputs=Array.from({length:d.equipment?.trackers??2},(_,i)=>i+1).map(mppt=>{

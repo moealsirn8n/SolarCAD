@@ -38,7 +38,7 @@ export function ColumnEditor({drawing,targets,disabled,change}:Props){
           placeholder={high===''?'Mixed':undefined} defaultValue={high}/></label>
       </div>
       <button className={multi?'sun-primary':undefined} disabled={disabled}>Apply column heights</button>
-      {!multi&&<small>Sets full tilt and low edge. Intermediate posts follow the plane. Use Front or Back to swap ends.</small>}
+      {!multi&&<small>Sets full tilt and low edge. Intermediate posts follow the plane. Choose the low edge in plan view to change direction.</small>}
       {error&&<p role="alert">{error}</p>}
     </form>:<small>{sloped?'Use low-edge height on a sloped roof.':missing?'No columns measured for '+missing.frame.name+'.':
       'Choose One structure to set short and long column lengths.'}</small>}

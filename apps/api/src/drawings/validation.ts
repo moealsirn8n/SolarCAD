@@ -1,5 +1,6 @@
 import {specKeys,jacketPalette,earthIssue,passageIssue,passageOwners} from './passages';
 import {cabinetPaths} from './plan-geometry';
+import {alignBoards} from './boardMount';
 import {siteSolids,locateMount} from './solar';
 import {validMesh} from './equipment-model';
 import {attachmentBytes} from '../projects/attachments';
@@ -26,7 +27,19 @@ const polygon = z.array(z.object({ x: position, y: position })).min(3).max(60).r
 const gap=z.number().min(0).max(10000);
 const extent=z.number().positive().max(20000);
 const clearanceCm=z.number().min(minMountHeight).max(maxMountHeight).optional();
+const postLayout=z.object({
+  frontCount:z.number().int().min(1).max(20),
+  front:z.enum(['top','right','bottom','left']),
+  posts:z.array(z.object({
+    x:z.number().min(0).max(1),y:z.number().min(0).max(1),
+    widthMm:z.number().min(10).max(500),depthMm:z.number().min(10).max(500),
+    wallMm:z.number().positive().max(100).optional()
+  })).min(2).max(40)
+});
+export type PostLayout=z.infer<typeof postLayout>;
 const structure=z.object({
+  rotationDeg:z.number().min(0).max(360).optional(),
+  postLayout:postLayout.optional(),
   clearanceCm,plane:z.enum(['front','back']).optional(),showGaps:z.boolean().optional(),positionLocked:z.boolean().optional(),
   id,x:position,y:position,w:extent,h:extent,name:z.string().trim().min(1).max(60),kind:z.string().trim().min(1).max(60),
   tilt:z.number().min(0).max(90),azimuth:z.number().min(0).max(360),columns:z.number().int().min(1).max(100),
@@ -114,6 +127,7 @@ export const drawing = z.object({
     added:z.number().int().min(0).max(panelLimit),removed:z.number().int().min(0).max(panelLimit),modified:z.number().int().min(0).max(panelLimit)})).max(60).optional(),
   layers:z.array(z.object({id,name:title,hidden:z.boolean()})).max(50).optional(),
   groupNames:z.record(id,title).optional(),
+  siteTexts:z.array(z.object({id,hidden:z.boolean().optional(),heightCm:position.optional(),size:z.number().min(8).max(96).optional(),text:z.string().trim().min(1).max(100),x:position,y:position})).max(200).optional(),
   linework:z.array(z.object({id,closed:z.boolean(),points:z.array(trayPoint).min(2).max(60)})
     .refine(p=>(!p.closed||simplePolygon(p.points))&&p.points.every((v,i)=>!i||Math.hypot(v.x-p.points[i-1].x,v.y-p.points[i-1].y)>.00001))).max(300).optional(),
   dimensions:z.array(z.object({id,axis:z.enum(['x','y']).optional(),lockedCm:z.number().min(0).max(30000).optional(),kind:z.enum(['Distance','Area','Angle']),anchors:z.array(anchor).min(2).max(60)}).refine(m=>m.kind==='Distance'?m.anchors.length===2:m.kind==='Angle'?m.anchors.length===3:m.anchors.length>=3)).max(100).optional(),
@@ -127,7 +141,7 @@ export const drawing = z.object({
   climate:z.object({coldC:z.number().min(-100).max(25),hotC:z.number().min(25).max(120)}).optional(),
   roof: z.object({
     buildingHeightM:z.number().min(0).max(1000).optional(),
-    regions:z.array(region).max(60).optional(),north:z.number().min(0).max(360).optional(),
+    regions:z.array(region).max(60).optional(),loosePanelAzimuth:z.number().min(0).max(360).optional(),north:z.number().min(0).max(360).optional(),
     origin:z.object({x:position,y:position}).optional(),
     boundary: polygon.optional(),
     exclusions: z.array(polygon).max(20).optional(),
@@ -139,8 +153,8 @@ export const drawing = z.object({
   structures:z.array(structure).max(500).optional(),
   panels: z.array(drawnObject.extend({
     inclination:z.object({tilt:z.number().min(0).max(90).optional(),reverse:z.boolean()}).optional(),
-    variant:variant.optional(),layer:id.optional(),footprint,structureId:id.optional(), flipped:z.boolean().optional(), landscape: z.boolean(), group: id.optional() })).max(panelLimit),
-  inverters: z.array(drawnObject.extend({wallMount:z.object({
+    rotationDeg:z.number().min(0).max(360).optional(),variant:variant.optional(),layer:id.optional(),footprint,structureId:id.optional(), flipped:z.boolean().optional(), landscape: z.boolean(), group: id.optional() })).max(panelLimit),
+  inverters: z.array(drawnObject.extend({name:z.string().trim().min(1).max(40).optional(),wallMount:z.object({
       wallId:z.union([id,z.literal('deck')]),edge:z.int().min(0).max(59),
       alongM:z.number().min(0).max(300),heightM:z.number().min(.1).max(1000)
     }).optional()})).max(50),
@@ -201,9 +215,13 @@ export function validateSave(raw:unknown){
       if(problem)throw new BadRequestException(problem);
     }
     if(invalidDistanceLock(doc))throw new BadRequestException('Unlock the fixed dimension before changing its distance.');
-    const ids = [...doc.linework??[],...doc.cableTrays??[],...doc.layers??[],...doc.dimensions??[],...doc.roof.regions??[],...doc.structures??[], ...doc.panels, ...doc.inverters, ...doc.strings].map(obj => obj.id);
+    const ids = [...doc.siteTexts??[],...doc.linework??[],...doc.cableTrays??[],...doc.layers??[],...doc.dimensions??[],...doc.roof.regions??[],...doc.structures??[], ...doc.panels, ...doc.inverters, ...doc.strings].map(obj => obj.id);
     const e=doc.engineering;
     if(e)ids.push(...[...e.boards??[],...e.combiners,...e.conductors,...e.equipment].map(c=>c.id));
+    if(doc.engineering){
+      try{doc.engineering=alignBoards(doc.roof,doc.engineering);}
+      catch(e){throw new BadRequestException((e as Error).message);}
+    }
     const error=networkError(doc);
     if(error)throw new BadRequestException(error);
     if(doc.sheet){
@@ -216,6 +234,14 @@ export function validateSave(raw:unknown){
         throw new BadRequestException('Invalid diagram connections');
     }
     // Panel groups are a selection aid and can span multiple physical frames.
+    for(const s of doc.structures??[]){
+      if(s.postLayout){
+        const back=s.postLayout.posts.length-s.postLayout.frontCount;
+        if(back<1||back>20)throw new BadRequestException('Use 1 to 20 posts per side.');
+      }
+      if(s.postLayout?.posts.some(p=>2*(p.wallMm??0)>=Math.min(p.widthMm,p.depthMm)))
+        throw new BadRequestException('Column wall thickness must be less than half the smaller side.');
+    }
     const frameIds=new Set(doc.structures?.map(s=>s.id));
     if(doc.panels.some(p=>p.structureId&&!frameIds.has(p.structureId)))
       throw new BadRequestException('Invalid structure membership');

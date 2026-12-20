@@ -13,7 +13,7 @@ export function present(row:typeof versions.$inferSelect){
     panels:d.panels.map(p=>{
       const w=(p.footprint?.widthMm??1000)/10,h=(p.footprint?.heightMm??2000)/10;
       return {x:p.x,y:p.y,w:p.landscape?h:w,h:p.landscape?w:h};
-    }),inverters:d.inverters.map(({x,y})=>({x,y}))};
+    }),inverters:d.inverters.map(({x,y,name})=>({x,y,...(name?{name}:{})}))};
 }
 export type Presentation=ReturnType<typeof present>;
 

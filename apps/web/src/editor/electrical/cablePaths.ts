@@ -1,8 +1,20 @@
+import {world} from '../../../../api/src/drawings/rotation';
+import {dimensions,type Drawing} from '../model';
 import type {Circuit,Panel,Point} from '../model';
 import {jumper,terminal} from './wiring';
 
 function distinct(path:Point[]){
   return path.filter((p,i)=>!i||p.x!==path[i-1].x||p.y!==path[i-1].y);
+}
+
+export function planRoute(d:Drawing,s:Circuit,a:Panel,b:Panel,index:number,preview?:Point[]){
+  const path=routeFor(s,a,b,index,preview);
+  const first=d.structures?.find(f=>f.id===a.structureId)??{...a,...dimensions(a)},last=d.structures?.find(f=>f.id===b.structureId)??{...b,...dimensions(b)};
+  if(!first?.rotationDeg&&!last?.rotationDeg)return path;
+  const manual=preview||s.jumpers?.some(j=>j.from===a.id&&j.to===b.id);
+  if(first===last&&!manual)return path.map(p=>world(p,first));
+  const start=world(path[0],first),end=world(path[path.length-1],last);
+  return manual?[start,...path.slice(1,-1),end]:[start,{x:start.x,y:end.y},end];
 }
 
 export function routeFor(s:Circuit,a:Panel,b:Panel,index:number,preview?:Point[]){

@@ -1,9 +1,10 @@
+import {middle,turn} from '../../../../api/src/drawings/rotation';
 import {simplePolygon,type Region} from '../../../../api/src/drawings/geometry';
 import {measureGaps,type Gap} from '../layout/spacing';
 import {uid,type Drawing,type Point} from '../model';
 import {roofBox} from './roofGeometry';
 
-export type WallSettings={height:number;thickness:number;outside:boolean};
+export type WallSettings={join?:boolean;height:number;thickness:number;outside:boolean};
 export const wallDefaults:WallSettings={height:100,thickness:15,outside:false};
 export const isFeature=(r:Region)=>r.kind==='Parapet'||r.kind==='Obstacle';
 export const fmt=(n:number)=>+n.toFixed(4);
@@ -89,4 +90,25 @@ export function moveForGap(d:Drawing,r:Region,g:Gap,value:number){
   const gap=featureGaps(d,next).find(a=>a.target===g.target&&a.side===g.side);
   if(!gap||Math.abs(gap.distance-value)>.001)throw Error('Cannot reach this gap on the selected side.');
   return next;
+}
+
+// A skewed polygon starts with its plan bounds. A rectangle keeps its real
+// side lengths and bearing even when its plan bounds are much larger.
+export function rectangleInfo(r:Region){
+  const box=featureBox(r),origin=middle(box);
+  const [a,b,c,d]=r.points;
+  if(r.points.length===4){
+    const u={x:b.x-a.x,y:b.y-a.y},v={x:d.x-a.x,y:d.y-a.y};
+    const w=Math.hypot(u.x,u.y),h=Math.hypot(v.x,v.y);
+    if(w&&h&&Math.abs(u.x*v.x+u.y*v.y)<.0003*(w+h)&&Math.hypot(c.x-b.x-v.x,c.y-b.y-v.y)<.0004){
+      const angle=Math.atan2(u.y,u.x)*180/Math.PI;
+      return {exact:true,origin,w,h,angle};
+    }
+  }
+  return {exact:false,origin,w:box.w,h:box.h,angle:0};
+}
+export function rectangle(r:Region,w:number,h:number,angle:number,origin=middle(featureBox(r))){
+  const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>
+    turn({x:origin.x+x*w/2,y:origin.y+y*h/2},origin,angle));
+  return {...r,points};
 }

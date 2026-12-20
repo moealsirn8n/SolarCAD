@@ -1,9 +1,11 @@
+import {snapWall,joinWalls} from './wallTools';
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
 import type {Region} from '../../../../api/src/drawings/geometry';
 import type {Drawing,Point} from '../model';
 import {mm} from '../layout/spacing';
 import {hidden} from './Site';
-import {drawFeature,featureBox,featureGaps,isFeature,resizeFeature,setFeatures,type WallSettings} from './features';
+import {turn} from '../../../../api/src/drawings/rotation';
+import {rectangleInfo,rectangle,drawFeature,featureBox,featureGaps,isFeature,resizeFeature,setFeatures,type WallSettings} from './features';
 
 type Props={d:Drawing;selected:string[];select:(ids:string[])=>void;tool:string;pixel:number;step:number;
   change:(d:Drawing)=>boolean;message:(s:string)=>void;settings:WallSettings};
@@ -42,7 +44,16 @@ export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message
     if(!r){
       const origin={x:grid(a.x),y:grid(a.y)};
       next=drawFeature(origin,{x:origin.x+dx,y:origin.y+dy},tool==='Wall',settings,(d.roof.regions?.length??0)+1);
+      if(next&&tool==='Wall'&&!e.altKey)next=snapWall(next,d.roof.regions??[],Math.min(30,10*pixel));
     }else if(dx||dy){
+      const info=rectangleInfo(r);
+      if(handle&&info.exact&&r.kind==='Obstacle'&&Math.abs(Math.sin(info.angle*Math.PI/90))>1e-6){
+        const {x,y}=turn({x:dx,y:dy},{x:0,y:0},-info.angle);
+        const u=handle==='l'||handle==='r'?x:0,v=handle==='t'||handle==='b'?y:0;
+        const w=info.w+(handle==='l'?-u:u),h=info.h+(handle==='t'?-v:v);
+        const delta=turn({x:u/2,y:v/2},{x:0,y:0},info.angle);
+        if(w>=1&&h>=1)next=rectangle(r,w,h,info.angle,{x:info.origin.x+delta.x,y:info.origin.y+delta.y});
+      }else{
       const box=featureBox(r);
       if(!handle){box.x+=dx;box.y+=dy;}
       if(handle==='l'){box.x+=dx;box.w-=dx;}
@@ -50,12 +61,26 @@ export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message
       if(handle==='t'){box.y+=dy;box.h-=dy;}
       if(handle==='b')box.h+=dy;
       if(box.w>=1&&box.h>=1)next=resizeFeature(r,box);
+      }
     }
     if(!finish){show(next);return;}
     cancel();
     if(!next){if(!r)message('Drag on the plan to set the size.');return;}
     if(!r&&tool==='Wall'&&(!(settings.height>=1)||!(settings.thickness>=1&&settings.thickness<=1000))){message('Check wall thickness and height.');return;}
-    try{if(change(setFeatures(d,[next]))){message('');select([next.id]);}}
+    try{
+      const drawing=setFeatures(d,[next]);
+      if(!r&&tool==='Wall'&&settings.join&&!e.altKey){
+        const run=next;
+        const distance=(v:Region)=>Math.min(...v.points.flatMap(p=>run.points.map(q=>Math.hypot(q.x-p.x,q.y-p.y))));
+        const near=d.roof.regions?.filter(v=>v.kind==='Parapet'&&!hidden(d,v)&&distance(v)<=Math.max(30,settings.thickness))
+          .sort((a,b)=>distance(a)-distance(b))[0];
+        if(near){
+          if(change(joinWalls(drawing,near,run))){message('Joined to '+near.name);select([near.id]);}
+          return;
+        }
+      }
+      if(change(drawing)){message('');select([next.id]);}
+    }
     catch(e){message((e as Error).message);}
   }
   const features=d.roof.regions?.filter(r=>isFeature(r)&&!hidden(d,r))??[];
@@ -64,7 +89,14 @@ export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message
   const ink='#6ce4e2';
   // Keep the live size label clear of the roof dimension and structure names.
   const labelY=box&&Math.abs(box.y)<16*pixel?-52*pixel:(box?.y??0)-31*pixel;
+  const info=r&&r.kind==='Obstacle'?rectangleInfo(r):undefined;
+  const angled=info?.exact&&Math.abs(Math.sin(info.angle*Math.PI/90))>1e-6;
   const grips=box?{l:[box.x,box.y+box.h/2],r:[box.x+box.w,box.y+box.h/2],t:[box.x+box.w/2,box.y],b:[box.x+box.w/2,box.y+box.h]}:{};
+  if(angled&&info)for(const [k,pt] of Object.entries(grips)){
+    const {origin,w,h,angle}=info;
+    const p=turn({x:origin.x+(k==='l'?-w:k==='r'?w:0)/2,y:origin.y+(k==='t'?-h:k==='b'?h:0)/2},origin,angle);
+    if(pt){pt[0]=p.x;pt[1]=p.y;}
+  }
   return <g onPointerMove={e=>update(e)} onPointerUp={e=>update(e,true)} onPointerCancel={cancel} onLostPointerCapture={cancel}>
     {creating?<rect x="-20000" y="-20000" width="40000" height="40000" fill="transparent" cursor="crosshair" onPointerDown={e=>start(e)}/>:
       features.map(f=><polygon data-object={f.id} key={f.id} aria-label={'Edit '+f.name} points={coords(f)} fill="transparent"
@@ -72,7 +104,7 @@ export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message
     {r&&box&&<g pointerEvents="none">
       <polygon fill={ink} fillOpacity=".15" stroke={ink} strokeWidth={2*pixel} points={coords(r)}/>
       <text x={box.x+box.w/2} y={labelY} fontSize={pixel*12} textAnchor="middle" paintOrder="stroke" stroke="#122133" strokeWidth={pixel*4} fill="white">
-        {mm(box.w)} × {mm(box.h)} mm · H {mm(r.height)} mm</text>
+        {mm(angled?info.w:box.w)} × {mm(angled?info.h:box.h)} mm · H {mm(r.height)} mm</text>
       {featureGaps(d,r).map(g=>{
         const x=(g.from.x+g.to.x)/2,y=(g.from.y+g.to.y)/2;
         return <g key={g.target+g.side} aria-label={g.name+' '+g.side+' clearance'}>

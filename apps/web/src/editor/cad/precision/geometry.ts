@@ -1,3 +1,4 @@
+import {world} from '../../../../../api/src/drawings/rotation';
 import {resolve} from '../../../../../api/src/drawings/plan-geometry';
 import {simplePolygon} from '../../../../../api/src/drawings/geometry';
 import {dimensions,uid,type Anchor,type Drawing,type Point,type SketchLine} from '../../model';
@@ -39,10 +40,11 @@ export function shapes(d:Drawing,hidden:string[]=[]){
   for(const r of d.roof.regions??[])if(!r.layer||!off.has(r.layer))
     result.push({kind:'region',id:r.id,points:r.points,closed:true});
   if(!hidden.includes('Mounting frames'))for(const s of d.structures??[])
-    result.push({kind:'equipment',id:s.id,points:rectangle(s.x,s.y,s.w,s.h),closed:true});
+    result.push({kind:'equipment',id:s.id,points:rectangle(s.x,s.y,s.w,s.h).map(q=>world(q,s)),closed:true});
+  const frames=new Map(d.structures?.map(s=>[s.id,s]));
   if(!hidden.includes('PV modules'))for(const p of d.panels)if(!p.layer||!off.has(p.layer)){
     const {w,h}=dimensions(p);
-    result.push({kind:'equipment',id:p.id,points:rectangle(p.x,p.y,w,h),closed:true});
+    result.push({kind:'equipment',id:p.id,points:rectangle(p.x,p.y,w,h).map(q=>world(q,frames.get(p.structureId??''))),closed:true});
   }
   for(const path of d.linework??[])result.push({...path,kind:'line'});
   return result;

@@ -5,7 +5,7 @@ import './learn.css';
 
 type Guide=typeof guides[number];
 const groups=['Workspace','Projects & sites','Drawings & CAD','Roofs & buildings','Electrical','Cable routing','3D & simulation','Equipment','Reports & reviews','Account & team','Administration'];
-const featured=['start','import','two-roofs','choose','geometry','earth'];
+const featured=['start','import','two-roofs','choose','geometry','earth','villa-gap','db-mount','db-ports'];
 const library=[...featured.map(id=>guides.find(g=>g.id===id)!),...guides.filter(g=>!featured.includes(g.id))];
 const terms=(s:string)=>s.toLowerCase().replace(/\b(?:how|to|can|i|a|the|my|do|in|an|of|for|with|is|where|want|on|and)\b/g,' ')
   .replace(/\b(?:multiple|multi)\b/g,'multi').replace(/\b(?:raise|taller)\b/g,'height').replace(/\b(?:colour|colours|colors)\b/g,'color').replace(/\b(?:heights|taller|elevate)\b/g,'height')
@@ -19,22 +19,25 @@ const storage='solarcad.help.steps.v1';
 function read():string[]{
   try{const a=JSON.parse(localStorage.getItem(storage)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch{return []}
 }
-function photo(g:Guide){return '/learn/'+g.img+'.png'}
+function photo(g:Guide,step=0){return '/learn/'+(g.screens?.[step]??g.img)+'.png'}
 function key(g:Guide,i:number){return g.id+'-'+i}
 function Lesson({g,back,done,toggle,open}:{g:Guide;back:()=>void;done:string[];toggle:(id:string)=>void;open:(g:Guide)=>void}){
   const zoom=useRef<HTMLDialogElement>(null);
   const [step,select]=useState(Math.max(0,g.steps.findIndex((_,i)=>!done.includes(key(g,i)))));
-  const related=library.filter(x=>x.category===g.category&&x!==g);
+  const sequence=guides.filter(x=>x.screens);
+  const next=sequence.indexOf(g)+1;
+  const related=g.screens?[...sequence.slice(next),...sequence.slice(0,next-1)]:library.filter(x=>x.category===g.category&&x!==g).sort((a,b)=>Number(!!b.screens)-Number(!!a.screens));
   const box=g.boxes[step];
+  const frame=<><img alt={g.screens?g.steps[step][0]:g.title} src={photo(g,step)}/>
+          {box&&<span style={{left:box[0]+'%',top:box[1]+'%',width:box[2]+'%',height:box[3]+'%'}}/>}</>;
   return <article className="lr-lesson">
     <button className="lr-back" onClick={back}>← Back to guides</button>
     <small>{g.category}</small><h2 tabIndex={-1}>{g.title}</h2>
     <p>{rich(g.intro)}</p><div className="lr-path">{g.path.split(' / ').join('  ›  ')}</div>
     <div className="lr-columns">
-      <div>
+      <div className={g.screens?"lr-walkthrough":undefined}>
         <button className="lr-picture" aria-label="Enlarge screenshot" onClick={()=>zoom.current?.showModal()}>
-          <img alt={g.title} src={photo(g)}/>
-          {box&&<span style={{left:box[0]+'%',top:box[1]+'%',width:box[2]+'%',height:box[3]+'%'}}/>}
+          {frame}
           <b>⤢ Zoom</b>
         </button>
         <p className="lr-caption">{rich(g.caption)}</p>
@@ -53,7 +56,7 @@ function Lesson({g,back,done,toggle,open}:{g:Guide;back:()=>void;done:string[];t
     </div>
     {related.length>0&&<section><h3>Related guides</h3>{related.slice(0,4).map(x=><button className="lr-link" key={x.id} onClick={()=>open(x)}>{x.title} →</button>)}</section>}
     <dialog className="lr-zoom" ref={zoom} aria-label="Screenshot" onClick={e=>{if(e.target===zoom.current)zoom.current.close()}}>
-      <button onClick={()=>zoom.current?.close()}>Close ×</button><img alt={g.title} src={photo(g)}/>
+      <button onClick={()=>zoom.current?.close()}>Close ×</button><div className="lr-picture">{frame}</div>
     </dialog>
   </article>
 }

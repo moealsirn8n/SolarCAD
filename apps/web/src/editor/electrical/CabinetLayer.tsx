@@ -43,13 +43,13 @@ export function CabinetLayer({c,scene,preview,pixel,step,enabled,wiring}:Props){
   function draw(r:CabinetRun){
     const key='feed/'+r.feed;
     const split=!r.ac&&(cableSpec(scene,key+'/positive')?.color||cableSpec(scene,key+'/negative')?.color);
-    const color=r.ac?'#bd99ff':split?cableInk(scene,key+'/positive','#ef4444'):'#44dbc7';
+    const color=r.earth?'#21d887':r.ac?'#bd99ff':split?cableInk(scene,key+'/positive','#ef4444'):'#44dbc7';
     const active=r.cabinet===c.id;
     const path=r.points.map(p=>p.x+','+p.y).join(' ');
     return <g key={r.feed} aria-label={r.label} data-cabinet-run={r.feed}>
       <title>{r.label} · {r.metres.toFixed(2)} m in plan</title>
       <polyline points={path} fill="none" stroke="#111e2a" strokeWidth={6*pixel} strokeLinejoin="round"/>
-      <polyline points={path} fill="none" stroke={color} strokeWidth={(active?3:2)*pixel} strokeLinejoin="round"/>
+      <polyline points={path} fill="none" stroke={color} strokeDasharray={r.spec?.containment==='Underground sleeve'?'10 5':undefined} strokeWidth={(active?3:2)*pixel} strokeLinejoin="round"/>
       {split&&<polyline points={path} fill="none" stroke={cableInk(scene,key+'/negative','#101113')} strokeDasharray="7 7" strokeWidth={(active?3:2)*pixel}/>}
       {r.points.slice(1).map((b,i)=>{
         const a=r.points[i];
@@ -70,15 +70,28 @@ export function CabinetLayer({c,scene,preview,pixel,step,enabled,wiring}:Props){
     {cabinets(scene).map(b=>{
       const item=list(c.d).find(v=>v.id===b.id)!;
       const color=b.ac?'#c7acff':'#5ce6ce';
-      const used=b.ac?scene.engineering?.boards?.find(v=>v.id===b.id)?.inlets.map(a=>a.way)??[]:
+      const board=scene.engineering?.boards?.find(t=>t.id===b.id);
+      if(b.anchor&&board?.mount){
+        const a=b.anchor;
+        return <g key={b.id} aria-label={b.name} data-cabinet={b.id} transform={'translate('+a.x+' '+a.y+')'} cursor="pointer"
+          onPointerDown={e=>{e.stopPropagation();c.pick(b.id);}}>
+          <title>{b.name} · {board.mount.top} cm above ground</title>
+          <g transform={'rotate('+(-a.angle*180/Math.PI)+')'}>
+            <rect x={-b.w/2} y={-b.h/2} width={b.w} height={b.h} fill="#38315c" stroke={c.id===b.id?'#ffca66':color} strokeWidth={2*pixel}/>
+            <path d={'M'+(-b.w/2)+' '+b.h/2+'h'+b.w} stroke="#5ce6ce" strokeWidth={3*pixel}/>
+          </g>
+          <text y={-Math.hypot(b.h,b.w)/2-3*pixel} textAnchor="middle" fill="#f3faff" stroke="#112333" strokeWidth={3*pixel} paintOrder="stroke" fontSize={12*pixel}>{b.name}</text>
+        </g>;
+      }
+      const used=board?.upstream?[1]:b.ac?scene.engineering?.boards?.find(v=>v.id===b.id)?.inlets.map(a=>a.way)??[]:
         scene.strings.filter(s=>s.combiner?.id===b.id).map(s=>s.combiner!.input);
       return <g key={b.id} aria-label={b.name} data-cabinet={b.id} transform={'translate('+b.x+' '+b.y+')'}
         cursor={c.disabled?'pointer':'move'} onPointerDown={e=>begin(e,b.id,by=>put(c.d,{...item,position:{x:b.x+by.x,y:b.y+by.y}}))}>
         <title>{b.name} · {b.ac?'AC distribution board':'DC combiner box'} · {used.length} of {b.ways}</title>
         <rect width={b.w} height={b.h} rx="9" fill="#142537" stroke={c.id===b.id?'#ffca66':color} strokeWidth="2.8"/>
         <rect width={b.w-14} x="7" y="6" height="30" rx="4" fill={b.ac?'#3b3356':'#18403e'}/>
-        <text x="14" y="27" fill="#f3faff" fontSize="17" fontWeight="700">{b.name.length>12?b.name.slice(0,11)+'…':b.name}</text>
-        <text x="19" y="57" fill={color} fontSize="14">{b.ac?'AC BOARD':'DC COMBINER'}</text>
+        <text textLength={b.name.length>12?b.w-28:undefined} lengthAdjust="spacingAndGlyphs" x="14" y="27" fill="#f3faff" fontSize="17" fontWeight="700">{b.name}</text>
+        <text x="19" y="57" fill={color} fontSize="14">{b.ac?board?.role??'AC BOARD':'DC COMBINER'}</text>
         <text x="19" y="78" fill="#d0e1f4" fontSize="14">{used.length} / {b.ways} {b.ac?'ways':'inputs'}</text>
         {Array.from({length:b.ways},(_,i)=>{
           const y=cabinetPort({x:0,y:0},b.ways,i+1).y;

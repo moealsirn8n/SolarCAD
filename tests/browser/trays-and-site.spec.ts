@@ -1,11 +1,11 @@
 import {randomUUID} from 'node:crypto';
 import {test,expect,type Page} from './authenticated';
 
-async function studio(page:Page,mounted=false){
+async function studio(page:Page,mounted=false,positionLocked=true){
   await page.setViewportSize({width:1600,height:960});
   const path='/api/v1/drawings/'+randomUUID();
   const structures=[80,600].map((x,i)=>({id:randomUUID(),name:'Frame '+(i+1),x,y:80,w:210,h:200,kind:'Roof mount',
-    tilt:0,azimuth:180,clearanceCm:75,columns:2,edge:0,gapX:10,gapY:10,landscape:false,panelsLocked:true,positionLocked:true}));
+    tilt:0,azimuth:180,clearanceCm:75,columns:2,edge:0,gapX:10,gapY:10,landscape:false,panelsLocked:true,positionLocked}));
   const panels=structures.flatMap(s=>[0,110].map(dx=>({id:randomUUID(),x:s.x+dx,y:s.y,landscape:false,structureId:s.id})));
   const inv={id:randomUUID(),...mounted?{x:973.5,y:352,wallMount:{wallId:'deck',edge:1,alongM:4,heightM:1.4}}:{x:820,y:565}};
   const strings=structures.map((s,i)=>({id:randomUUID(),name:'String '+(i+1),panels:panels.filter(p=>p.structureId===s.id).map(p=>p.id),
@@ -573,4 +573,69 @@ test('drag a shared tray bypass in 3D, split repeatedly on plan and keep both ca
   expect(final.cableTrays[0].a.x).toBeCloseTo(t.a.x+25,0);
   expect(final.cableTrays[0].bends[4].y).toBeCloseTo(level+75,0);
   expect(errors).toEqual([]);
+});
+
+test('Ctrl constrains obstacle edges and an irregular outline becomes an exact rotated rectangle',async({page})=>{
+  const {field,button,xy,save}=await studio(page);
+  await button('All tools').click();
+  await button('Site').click();
+  await button('Obstacle').click();
+  await page.mouse.click(...await xy(300,450));
+  await page.keyboard.down('Control');
+  await page.mouse.click(...await xy(660,475));
+  await page.mouse.click(...await xy(620,620));
+  await page.keyboard.up('Control');
+  await page.mouse.click(...await xy(310,590));
+  await button('Finish polygon').click();
+  const raw=(await save()).roof.regions[0].points;
+  expect(raw[1].y).toBe(raw[0].y);
+  expect(raw[2].x).toBe(raw[1].x);
+  expect(raw[3].y).not.toBe(raw[2].y);
+  await field('Length (cm)').fill('325');
+  await field('Side width (cm)').fill('150');
+  await field('Rectangle angle (°)').fill('23');
+  await button('Make rectangle').click();
+  await expect(button('Apply rectangle')).toBeVisible();
+  await field('Length (cm)').fill('270');
+  await button('Apply rectangle').click();
+  const [a,b,,c]=(await save(3)).roof.regions[0].points;
+  expect(Math.hypot(b.x-a.x,b.y-a.y)).toBeCloseTo(270,4);
+  expect(Math.hypot(c.x-a.x,c.y-a.y)).toBeCloseTo(150,4);
+  expect((b.x-a.x)*(c.x-a.x)+(b.y-a.y)*(c.y-a.y)).toBeCloseTo(0,5);
+});
+
+test('move the roof with inverter wall anchors, cables and a shared tray',async({page})=>{
+  const {button,field,save,xy}=await studio(page,true,false);
+  await button('Electrical Design').click();
+  await button('String 1').click();
+  await button('Edit cable').click();
+  await page.getByText('Roof tray to inverter',{exact:true}).click();
+  await field('Include final earth cable').check();
+  await field('Round sleeve to inverter').check();
+  await button('Draw roof points').click();
+  for(const x of [220,540])await page.mouse.click(...await xy(x,590));
+  await page.keyboard.press('Enter');
+  await button('Create inverter tray').click();
+  const a=await save();
+  await button('2D Layout').last().click();
+  await button('Move / turn building').click();
+  const start=await xy(430,360),end=await xy(550,410);
+  await page.mouse.move(...start);
+  await page.mouse.down();
+  await page.mouse.move(...end,{steps:6});
+  await page.mouse.up();
+  const b=await save(3);
+  const dx=b.roof.boundary[0].x,dy=b.roof.boundary[0].y;
+  expect(dx).toBeCloseTo(120,0);expect(dy).toBeCloseTo(50,0);
+  for(const k of ['structures','panels','inverters'])for(const [i,p] of a[k].entries()){
+    expect(b[k][i].x).toBeCloseTo(p.x+dx);
+    expect(b[k][i].y).toBeCloseTo(p.y+dy);
+  }
+  expect(b.inverters[0].wallMount).toEqual(a.inverters[0].wallMount);
+  expect(b.cableTrays[0].a.x).toBeCloseTo(a.cableTrays[0].a.x+dx);
+  expect(b.cableFit.routes[0].trayId).toBe(a.cableTrays[0].id);
+  for(const [i,s] of a.strings.entries())for(const [j,p] of s.positive.entries()){
+    expect(b.strings[i].positive[j].x).toBeCloseTo(p.x+dx);
+    expect(b.strings[i].positive[j].y).toBeCloseTo(p.y+dy);
+  }
 });

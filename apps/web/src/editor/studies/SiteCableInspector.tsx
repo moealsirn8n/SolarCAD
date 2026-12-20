@@ -1,3 +1,4 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {useMemo} from 'react';
 import {longestSection} from '../electrical/cablePaths';
 import {TrayEditor} from '../electrical/TrayEditor';
@@ -43,7 +44,7 @@ export default function SiteCableInspector({drawing:d,model,circuit,choice,pick,
     <PassageControls spacing={spacing.cm} spatial d={d} active={passage} select={editPassage} current={choice} only={circuit} change={change}/>
     {run&&choice&&!passage.startsWith('earth/')&&<>
       <label className="sun-check"><input type="checkbox" checked={!!choice.pinned} onChange={e=>pick({...choice,pinned:e.target.checked})}/>Only pick this cable</label>
-      {connection&&<small>{connection.inverter?'INV-'+(1+d.inverters.findIndex(v=>v.id===connection.inverter))+' · MPPT '+connection.mppt+' · Port '+(connection.port??1):'Unassigned string'}</small>}
+      {connection&&<small>{connection.inverter?inverterName(d,connection.inverter)+' · MPPT '+connection.mppt+' · Port '+(connection.port??1):'Unassigned string'}</small>}
       <small>{run.link?(run.tray?'Cable tray · Between structures':'Panel link · Under modules'):run.tray?'Cable tray · To inverter':'Direct inverter lead'}</small>
       <RouteLengths slack={d.installationSlack?.dc} run={run} runs={all} index={index}/>
       {run.tray&&<TrayEditor d={d} run={{stringId:run.id,pole:run.pole,...run.link}} path={span(run)} sourcePath={editPath(run,index)} index={index} change={change}

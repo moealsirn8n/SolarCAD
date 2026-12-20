@@ -15,9 +15,16 @@ export function outputId(s:Connection,e?:Engineering){
   if(b)return b.id+'/'+(b.mode==='Combined'?'bus':s.combiner.input)+'/'+target(s);
 }
 export const acFeed=(board:string,inverter:string)=>'ac/'+board+'/'+inverter;
+export const earthFeed=(board:string,inverter:string)=>'ac/pe/'+board+'/'+inverter;
 export function cabinetFeeds(d:Network){
   const ids=new Set<string>();
-  for(const b of d.engineering?.boards??[])for(const a of b.inlets)ids.add(acFeed(b.id,a.inverter));
+  for(const b of d.engineering?.boards??[]){
+    if(b.upstream){ids.add(acFeed(b.id,b.upstream));ids.add(earthFeed(b.id,b.upstream));}
+    for(const a of b.inlets){
+      ids.add(acFeed(b.id,a.inverter));
+      if(b.role==='Solar DB')ids.add(earthFeed(b.id,a.inverter));
+    }
+  }
   for(const s of d.strings)if(s.combiner&&d.engineering?.combiners.find(b=>b.id===s.combiner?.id)?.position){
     const id=outputId(s,d.engineering);
     if(id)ids.add(id);
@@ -41,7 +48,13 @@ export function networkError(d:Network){
   const e=d.engineering,hosts=new Set(d.inverters.map(i=>i.id)),n=d.equipment?.trackers??2;
   const slots=new Set<string>(),inputs=new Set<string>(),outputs=new Map<string,string>(),used=new Map<string,string>();
   const ac=new Set<string>();
+  const linked=e?.boards?.flatMap(b=>b.upstream?[b.upstream]:[])??[];
+  if(new Set(linked).size!==linked.length)return 'That board already has an outgoing feeder.';
   for(const b of e?.boards??[]){
+    const wanted=b.role==='Meter DB'?'Solar DB':b.role==='Main DB'?'Meter DB':undefined;
+    if(wanted&&b.inlets.length)return 'Connect inverter outputs to a Solar DB.';
+    if(b.upstream&&(!wanted||!e?.boards?.some(v=>v.id===b.upstream&&v.role===wanted)))return 'Choose a valid upstream board.';
+    if(b.solarBreaker&&b.role!=='Solar DB'&&b.role!=='Main DB')return 'Solar breakers belong on Solar DB or Main DB.';
     const ways=new Set<number>();
     for(const a of b.inlets){
       if(!hosts.has(a.inverter))return 'Choose an existing inverter for each AC circuit.';
@@ -95,7 +108,7 @@ export function pruneNetwork<T extends Network>(doc:T):T {
   const e=doc.engineering;
   if(!e)return doc;
   const edges=feeds(doc);
-  const boards=e.boards?.map(b=>({...b,inlets:b.inlets.filter(a=>doc.inverters.some(v=>v.id===a.inverter))}));
+  const boards=e.boards?.map(b=>({...b,upstream:e.boards?.some(v=>v.id===b.upstream)?b.upstream:undefined,inlets:b.inlets.filter(a=>doc.inverters.some(v=>v.id===a.inverter))}));
   const valid=cabinetFeeds({...doc,strings,engineering:{...e,boards}});
   return {...doc,strings,engineering:{...e,boards,runs:e.runs?.filter(r=>valid.has(r.feed)),
     routes:e.routes.filter(r=>edges.has(r.feed)),

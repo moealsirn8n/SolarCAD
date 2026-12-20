@@ -16,3 +16,7 @@
 .editor.workbench .ed-side .cab-panel .cab-primary{background:var(--ui-tint);color:var(--ui-accent);border-color:var(--ui-accent)}
 .cab-panel [role=alert]{color:#da7a33}
 .cab-panel fieldset>strong{margin-top:8px;border-top:1px solid var(--ui-line);padding-top:10px}
+
+.editor.workbench aside .cab-panel{padding:10px;color:var(--ui-ink);font-size:12px}
+.editor.workbench aside .cab-panel :is(label,form,.cab-route){display:grid;gap:6px;min-width:0;margin:6px 0}
+.editor.workbench aside .cab-panel :is(input,button,select){width:100%;min-width:0;white-space:normal}

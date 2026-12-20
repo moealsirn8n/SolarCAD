@@ -1,3 +1,4 @@
+import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {PlanRoute} from '../electrical/PlanRoute';
 import {CableSpacing} from '../electrical/CableSpacing';
 import {StudioIcon,type StudioSymbol} from './StudioIcon';
@@ -104,7 +105,7 @@ export function StudioInspector({drawing:d,wire:w,tool,free,readOnly,quick,place
       </>}
       <div className="studio-fact">Modules <b>{current.panels.length}</b></div>
       <div className="studio-fact">DC capacity <b>{kw(current.panels,d).toFixed(2)} kWp</b></div>
-      <div className="studio-fact">Connected to <b>{current.inverter?'INV-'+(1+d.inverters.findIndex(v=>v.id===current.inverter))+' · MPPT '+current.mppt+(current.port?' / P'+current.port:''):'Unassigned'}</b></div>
+      <div className="studio-fact">Connected to <b>{current.inverter?inverterName(d,current.inverter)+' · MPPT '+current.mppt+(current.port?' / P'+current.port:''):'Unassigned'}</b></div>
       {!readOnly&&available&&<button className="studio-action" onClick={()=>w.assign(available.id,available.mppt,undefined,current,available.slot)}><StudioIcon name="bolt"/>Connect to free MPPT</button>}
       {!readOnly&&cable&&!w.tray&&<button disabled={resetDisabled}
         onClick={()=>{w.pickLink('');w.patch(current,part==='all'?{positive:undefined,negative:undefined,jumpers:undefined}:{[part]:undefined})}}>
