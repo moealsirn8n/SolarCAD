@@ -46,9 +46,14 @@ body:has(.lr-dialog[open],.lr-zoom[open]){overflow:hidden}
 .lr .lr-columns{grid-template-columns:minmax(0,1.6fr) minmax(310px,1fr)}
 .lr .lr-picture{display:block;width:100%;position:relative;overflow:hidden;cursor:zoom-in}
 .lr-picture img,.lr video{display:block;width:100%}
-.lr video{margin:16px 0;border-radius:9px}
+.lr video{margin:8px 0 16px;border-radius:9px}
+.lr-resources h3{margin:20px 0 0;font-size:16px}
 .lr-picture span{position:absolute;border:2px solid #ffcd49;box-shadow:0 0 0 1px #172323;pointer-events:none}
-.lr-picture b{position:absolute;bottom:10px;right:10px;border-radius:6px;background:#091b29da;padding:5px 10px;color:white;font-size:13px}
+.lr-progress{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 8px;font-size:14px}
+.lr-progress span{color:var(--ui-accent);white-space:nowrap}
+.lr .lr-caption{font-size:14px;margin:8px 0}
+.lr .lr-picture{border-radius:5px}
+.lr-resources:empty{display:none}
 .lr-columns a,.lr .lr-link{display:inline-block;margin:5px 14px 5px 0}
 .lr-step{border:1px solid var(--ui-line);border-radius:10px;background:var(--ui-surface);margin-bottom:12px}
 .lr .lr-step button{width:100%;font-size:16px}
@@ -59,11 +64,16 @@ body:has(.lr-dialog[open],.lr-zoom[open]){overflow:hidden}
 .lr .lr-note{padding:16px;border-radius:10px}
 .lr .lr-zoom{width:96vw;max-height:94dvh}
 .lr .lr-zoom .lr-picture{width:max(100%,1100px);cursor:default}
-@container (min-width:751px){.lr-walkthrough{position:sticky;top:64px}}
+@container (min-width:751px){.lr-walkthrough:has(.lr-resources:empty){position:sticky;top:64px}}
 .lr .lr-zoom button{position:sticky;z-index:1;top:6px;left:6px;margin:6px}
 @container (max-width:970px){.lr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:750px){
   .lr .lr-layout,.lr .lr-columns{grid-template-columns:minmax(0,1fr);gap:18px}
+  .lr-walkthrough,.lr-steps{display:contents}
+  .lr-steps .lr-note{order:100}
+  .lr-resources{order:101}
+  .lr-columns .lr-step{margin-bottom:0;scroll-margin-top:70px}
+  .lr-current{min-width:0}
   .lr .lr-layout nav{display:flex;overflow-x:auto;position:static;padding:4px}
   .lr .lr-layout nav button{flex:none;white-space:nowrap}
   .lr .lr-head{gap:12px}

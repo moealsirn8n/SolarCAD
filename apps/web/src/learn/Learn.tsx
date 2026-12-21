@@ -5,7 +5,7 @@ import './learn.css';
 
 type Guide=typeof guides[number];
 const groups=['Workspace','Projects & sites','Drawings & CAD','Roofs & buildings','Electrical','Cable routing','3D & simulation','Equipment','Reports & reviews','Account & team','Administration'];
-const featured=['start','import','two-roofs','choose','geometry','earth','villa-gap','db-mount','db-ports'];
+const featured=['start','advanced','separate','import','two-roofs','choose','villa-gap','db-mount','db-ports','rotation','elevation','sun-film'];
 const library=[...featured.map(id=>guides.find(g=>g.id===id)!),...guides.filter(g=>!featured.includes(g.id))];
 const terms=(s:string)=>s.toLowerCase().replace(/\b(?:how|to|can|i|a|the|my|do|in|an|of|for|with|is|where|want|on|and)\b/g,' ')
   .replace(/\b(?:multiple|multi)\b/g,'multi').replace(/\b(?:raise|taller)\b/g,'height').replace(/\b(?:colour|colours|colors)\b/g,'color').replace(/\b(?:heights|taller|elevate)\b/g,'height')
@@ -19,34 +19,70 @@ const storage='solarcad.help.steps.v1';
 function read():string[]{
   try{const a=JSON.parse(localStorage.getItem(storage)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch{return []}
 }
-function photo(g:Guide,step=0){return '/learn/'+(g.screens?.[step]??g.img)+'.png'}
+function photo(g:Guide,step=0){return '/learn/'+g.screens[step]+'.png'}
+const series=[
+  ['advanced','explore','viewsave','elevation','separate','drag','position','group'],
+  ['villa-gap','wall-join','wall-repair','building','bearing','obstacle'],
+  ['db-chain','db-mount','db-gap','db-ports','db-bends','db-sld','board','combiner'],
+  ['inv-name','inverter-wall','position','drag','separate','elevation'],
+  ['plan-text','text-edit'],['rotation','direction','columns','tilt','spacing'],
+  ['sun-film','tour','zone','sun','weather'],['two-roofs','import','height','level','arrays'],
+  ['revision','reviews','reserve','share','sheets','archive'],
+  ['invite','team','login','account']
+];
+function relatedGuides(g:Guide){
+  const ids=series.find(list=>list.includes(g.id))??[];
+  const next=ids.indexOf(g.id)+1;
+  const order=[...ids.slice(next),...ids.slice(0,next),...library.filter(x=>x.category===g.category).map(x=>x.id)];
+  return [...new Set(order)].filter(id=>id!==g.id).slice(0,4).map(id=>guides.find(x=>x.id===id)!);
+}
 function key(g:Guide,i:number){return g.id+'-'+i}
 function Lesson({g,back,done,toggle,open}:{g:Guide;back:()=>void;done:string[];toggle:(id:string)=>void;open:(g:Guide)=>void}){
   const zoom=useRef<HTMLDialogElement>(null);
-  const [step,select]=useState(Math.max(0,g.steps.findIndex((_,i)=>!done.includes(key(g,i)))));
-  const sequence=guides.filter(x=>x.screens);
-  const next=sequence.indexOf(g)+1;
-  const related=g.screens?[...sequence.slice(next),...sequence.slice(0,next-1)]:library.filter(x=>x.category===g.category&&x!==g).sort((a,b)=>Number(!!b.screens)-Number(!!a.screens));
+  const steps=useRef<HTMLDivElement>(null);
+  const [step,setStep]=useState(Math.max(0,g.steps.findIndex((_,i)=>!done.includes(key(g,i)))));
+  function select(next:number){
+    setStep(next);
+    // On a phone the previous photo collapses above the newly selected step.
+    if(steps.current&&getComputedStyle(steps.current).display==='contents'){
+      requestAnimationFrame(()=>steps.current?.children[next]?.scrollIntoView({block:'start'}));
+    }
+  }
+  const related=relatedGuides(g);
+  const film=['separate','drag','elevation'].includes(g.id)
+    ?{file:'Wall-equipment',label:'Follow equipment across villa walls',poster:'separate'}
+    :['sun-film','zone','sun'].includes(g.id)
+    ?{file:'Fixed-camera',label:'Fixed camera from sunrise to sunset',poster:'sun-film'}
+    :['tour','two-roofs','height','level'].includes(g.id)
+    ?{file:'Two-level-roof',label:'Two-level roof video',poster:'tour'}:undefined;
   const box=g.boxes[step];
-  const frame=<><img alt={g.screens?g.steps[step][0]:g.title} src={photo(g,step)}/>
+  const frame=<><img key={photo(g,step)} alt={g.steps[step][0]} src={photo(g,step)}/>
           {box&&<span style={{left:box[0]+'%',top:box[1]+'%',width:box[2]+'%',height:box[3]+'%'}}/>}</>;
   return <article className="lr-lesson">
     <button className="lr-back" onClick={back}>← Back to guides</button>
     <small>{g.category}</small><h2 tabIndex={-1}>{g.title}</h2>
     <p>{rich(g.intro)}</p><div className="lr-path">{g.path.split(' / ').join('  ›  ')}</div>
     <div className="lr-columns">
-      <div className={g.screens?"lr-walkthrough":undefined}>
-        <button className="lr-picture" aria-label="Enlarge screenshot" onClick={()=>zoom.current?.showModal()}>
-          {frame}
-          <b>⤢ Zoom</b>
-        </button>
-        <p className="lr-caption">{rich(g.caption)}</p>
-        {['tour','two-roofs','height','level'].includes(g.id)&&<video controls preload="none" poster={photo(g)} aria-label="Two-level roof video" src="/learn/Two-level-roof.webm"/>}
-        {['import','two-roofs','height','level','arrays','tour'].includes(g.id)&&<a download href="/learn/Two-level-roof.dxf">↓ Practice roof drawing · DXF</a>}
-        {['slack','schedule','colours'].includes(g.id)&&['xlsx','pdf'].map(ext=><a key={ext} download href={'/learn/'+(g.id==='slack'?'cable-schedule':'individual-cables')+'.'+ext}>↓ Sample schedule · {ext.toUpperCase()}</a>)}
+      <div className="lr-walkthrough">
+        <div className="lr-current" style={{order:2*step+1}}>
+          <div className="lr-progress" aria-live="polite"><strong>Step {step+1} of {g.steps.length} · {g.steps[step][0]}</strong><span>Click to zoom</span></div>
+          <button className="lr-picture" aria-label="Enlarge screenshot" onClick={()=>zoom.current?.showModal()}>
+            {frame}
+          </button>
+          {g.caption&&<p className="lr-caption">{rich(g.caption)}</p>}
+        </div>
+        <div className="lr-resources">
+          {film&&<>
+            <h3>{film.label}</h3>
+            <video controls preload="none" playsInline poster={photo(guides.find(x=>x.id===film.poster)!)}
+              aria-label={film.label} src={'/learn/'+film.file+'.webm'}/>
+          </>}
+          {['import','two-roofs','height','level','arrays','tour'].includes(g.id)&&<a download href="/learn/Two-level-roof.dxf">↓ Practice roof drawing · DXF</a>}
+          {['slack','schedule','colours'].includes(g.id)&&['xlsx','pdf'].map(ext=><a key={ext} download href={'/learn/'+(g.id==='slack'?'cable-schedule':'individual-cables')+'.'+ext}>↓ Sample schedule · {ext.toUpperCase()}</a>)}
+        </div>
       </div>
-      <div>
-        {g.steps.map(([title,body],i)=><div className="lr-step" key={i}>
+      <div className="lr-steps" ref={steps}>
+        {g.steps.map(([title,body],i)=><div className="lr-step" key={i} style={{order:2*i}}>
           <button aria-expanded={step===i} onClick={()=>select(i)}><b>{done.includes(key(g,i))?'✓':i+1}</b>{title}</button>
           {step===i&&<><p>{rich(body)}</p>
           <label><input type="checkbox" checked={done.includes(key(g,i))} onChange={e=>{toggle(key(g,i));if(e.target.checked&&i+1<g.steps.length)select(i+1)}}/> Step complete</label></>}
@@ -109,17 +145,25 @@ export default function Learn({embedded=false,context='',onGuide}:{embedded?:boo
       <nav aria-label="Guide categories">{['',...groups].map(c=><button key={c} aria-pressed={category===c} onClick={()=>filter(c)}>{c||'All guides'}<span>{matches.filter(x=>!c||c===x.g.category).length}</span></button>)}</nav>
       <div>
         <h2 role="status">{query?results.length+' matching guides':category||'Explore guides'}</h2>
-        {query&&quick.length>0&&<Quick items={quick}/>}
+        {query&&quick.length>0&&<Quick items={quick} open={open}/>}
         {!results.length&&<div><p>No illustrated guides match. Try a shorter phrase or another category.</p><button className="lr-link" onClick={()=>{search('');filter('')}}>Show all guides</button></div>}
         <div className="lr-grid">{results.map(({g})=><button key={g.id} className="lr-card" onClick={()=>open(g)}>
           <img loading="lazy" alt="" src={photo(g)}/><small>{g.category}</small><strong>{g.title}</strong><span>{count(g)===g.steps.length?'✓ Completed':count(g)?count(g)+' of '+g.steps.length+' steps complete':g.steps.length+' steps'} →</span>
         </button>)}</div>
-        {!query&&quick.length>0&&<Quick items={quick}/>}
+        {!query&&quick.length>0&&<Quick items={quick} open={open}/>}
         <p>Still stuck? <a target="_blank" rel="noreferrer" href="/feedback">Report a problem ↗</a></p>
       </div>
     </div></>}
   </div>
 }
-function Quick({items}:{items:string[][]}){
- return <section className="lr-quick"><h3>Quick answers</h3>{items.map(([title,copy,label,href])=><details open={items.length<=3} key={title}><summary>{title}</summary><p>{copy}</p><a target="_blank" rel="noreferrer" href={href}>{label} ↗</a></details>)}</section>
+function Quick({items,open}:{items:string[][];open:(g:Guide)=>void}){
+  return <section className="lr-quick"><h3>Quick answers</h3>
+    {items.map(([title,copy,label,href])=>{
+      const guide=guides.find(g=>href==='/help#'+g.id);
+      return <details open={items.length<=3} key={title}><summary>{title}</summary><p>{copy}</p>
+        {guide?<button className="lr-link" onClick={()=>open(guide)}>{label} →</button>
+          :<a target="_blank" rel="noreferrer" href={href}>{label} ↗</a>}
+      </details>;
+    })}
+  </section>
 }

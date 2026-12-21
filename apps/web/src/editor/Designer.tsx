@@ -25,6 +25,9 @@ import {specKeys,earthLinks,earthIssue,passageIssue,passageOwners} from '../../.
 import {siteSolids} from '../../../api/src/drawings/solar';
 import {cabinetPaths as passageFeeds} from '../../../api/src/drawings/plan-geometry';
 import {buildingIssue} from '../../../api/src/drawings/geometry';
+import {mountIssue} from './installation/geometry';
+import {SpacingTools} from './installation/SpacingTools';
+import './installation/advanced.css';
 import {WallMountEditor,anchoredDrawing} from './studies/WallMount';
 import {PlanSun,SolarStudy} from './studies/SolarStudy';
 import { SingleLine } from './sld/SingleLine';
@@ -88,6 +91,8 @@ import './workspace/workspace.css';
 import './workspace/compact.css';
 import './workspace/density.css';
 import './workspace/interface.css';
+const WallElevation=lazy(()=>import('./installation/Elevation').then(m=>({default:m.Elevation})));
+const noHidden=new Set<string>();
 const RoofPlanImport=lazy(()=>import('./cad/RoofPlanImport'));
 const modes = ['2D Layout','Electrical Design','Single-line Diagram','Validation','3D','Analysis','Revisions','Exports'] as const;
 type Mode = typeof modes[number];
@@ -132,6 +137,14 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const [loading,setLoading]=useState(!!existing),[blocked,setBlocked]=useState(false),[saving,setSaving]=useState(false);
   const [message,setMessage]=useState(''),[conflict,setConflict]=useState(false);
   const [snapshot,setSnapshot]=useState(false);
+  const [advanced,setAdvanced]=useState(false);
+  const [planElevation,setElevation]=useState(false),[largeElevation,maximise]=useState(false);
+  const [elevationDraft,previewElevation]=useState<import('./installation/geometry').Draft>();
+  function workspace(value:boolean){
+    if(wire.trace.length||sketching||cabinet.pending){setMessage('Finish drawing, placement or wiring first.');return;}
+    setAdvanced(value);
+    if(value&&mode!=='3D')switchMode('3D');
+  }
   const [mode,setMode]=useState<Mode>(()=>/\/3d\/?$/.test(location.pathname)?'3D':/\/analysis\/?$/.test(location.pathname)?'Analysis':/\/revisions\/?$/.test(location.pathname)?'Revisions':/\/exports\/?$/.test(location.pathname)?'Exports':'2D Layout'),[tool,setTool]=useState<Tool>('Select'),[snap,setSnap]=useState(true);
   const [exportVersion,requestExport]=useState<number>();
   const [selected,select]=useState<string[]>([]),[active,setActive]=useState(''),[query,setQuery]=useState('');
@@ -285,6 +298,10 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       const issue=buildingIssue(next.roof);
       if(issue){setMessage(issue);return false;}
       try{next=anchoredDrawing(drawing,next);}catch(e){setMessage((e as Error).message);return false;}
+    }
+    if(!restoring){
+      const issue=mountIssue(drawing,next);
+      if(issue){setMessage(issue);return false;}
     }
     if(!restoring&&movesFixedFrame(drawing,next)){setMessage('Unlock the structure position before moving it.');return false;}
     if(editing.other&&!dirty&&!restoring){setMessage(editing.other+' is editing. Save as a copy to work independently.');return false;}
@@ -616,6 +633,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const palette:[string,()=>void][]=[
     ...modes.map((m):[string,()=>void]=>[m,()=>switchMode(m)]),
     ...(canvasMode?tools.map((t):[string,()=>void]=>[t,()=>{chooseTool(t);focusCanvas();}]):[]),
+    [advanced?'Switch to Classic workspace':'Open Advanced workspace',()=>workspace(!advanced)],
     ['Toggle Explorer',()=>showLeft(!left)],['Toggle inspector',()=>showRight(!right)]
   ];
   if(mode==='2D Layout'&&!equipmentDisabled){
@@ -854,7 +872,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const assigned=drawing.strings.reduce((n,s)=>n+s.panels.length,0);
   return <div className={'editor studio workbench'+(compact?' studio-compact':'')+(only?' canvas-only':'')+(canvasMode||solar||mode==='Revisions'||mode==='Exports'?' in-plan':'')} style={{'--left':localStorage.getItem('sc.panel.left')??(compact?'clamp(204px,16vw,265px)':'222px'),'--right':localStorage.getItem('sc.panel.right')??(compact?'clamp(270px,19.5vw,352px)':'262px')} as React.CSSProperties}>
     {bindings.dialog}{prompt&&<Exact prompt={prompt} paint={paint} close={()=>{ask(undefined);paint(undefined);focusCanvas()}}/>}
-    <DesignBar compact={compact} expand={toggleRibbon} editing={editing} revisions={()=>switchMode('Revisions')} drawing={drawing} id={documentId} version={version} readOnly={!membership(user).write} archived={archived}
+    <DesignBar advanced={advanced} workspace={workspace} compact={compact} expand={toggleRibbon} editing={editing} revisions={()=>switchMode('Revisions')} drawing={drawing} id={documentId} version={version} readOnly={!membership(user).write} archived={archived}
       dirty={dirty} loading={loading} disableSave={disabled} onSave={copy=>void save(copy)}
       undo={undo} redo={redo}
       validate={()=>switchMode('Validation')} canvas={canvasMode} only={only} toggle={()=>setOnly(!only)}
@@ -906,7 +924,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       restore={(next,v)=>{
         setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);
         past.current=[];future.current=[];recovery.discard();setMessage('Restored as draft v'+v+'. Earlier revisions are preserved.');
-      }}/>:solar?<SolarStudy {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
+      }}/>:solar?<SolarStudy locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
       id={documentId} version={version} dirty={dirty} d={drawing} selected={selected} select={select}
       readOnly={readOnly||!!recovery.pending||conflict} change={change} save={()=>void save()} saving={saving}/>:
     mode==='Single-line Diagram'?<>
@@ -1003,6 +1021,21 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       <small>{drawing.panels.length} modules · {drawing.panels.some(p=>p.variant)?'Mixed equipment':report.r.watts+' W each'}</small></div>}</aside>}
     {left&&canvasMode&&<Resize side="left"/>}
     <section className="ed-center">
+    {advanced&&canvasMode&&!only&&<div className="advanced-plan">
+      <button aria-pressed={planElevation} onClick={()=>setElevation(!planElevation)}>Wall elevation</button>
+      <select aria-label="Find mounted equipment" value={selected[0]??''} onChange={e=>{
+        if(!e.target.value)return;
+        const id=e.target.value;
+        if(drawing.inverters.some(i=>i.id===id)){chooseTool('Select');select([id]);showRight(true);}
+        else cabinet.pick(id);
+        setElevation(true);
+      }}>
+        <option value="">Find mounted equipment…</option>
+        {drawing.inverters.map((i,n)=>i.wallMount&&<option key={i.id} value={i.id}>{inverterName(drawing,n)}</option>)}
+        {drawing.engineering?.boards?.map(b=>b.mount&&<option key={b.id} value={b.id}>{b.name}</option>)}
+      </select>
+      <button onClick={()=>switchMode('3D')}>3D view</button>
+    </div>}
     {compact&&!only&&<div className="studio-views">
       {modes.slice(0,2).map((m,i)=><button key={m} aria-label={m} aria-pressed={mode===m} onClick={()=>switchMode(m)}>
         <StudioIcon name={i?'bolt':'roof'} size={15}/>{i?'Electrical':m}</button>)}
@@ -1023,7 +1056,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
           if(change({...drawing,strings}))inspectString(strings[drawing.strings.length].id);
         }}>Confirm row strings</button><button onClick={()=>review(undefined)}>Cancel rows</button>
       </div>}
-    {(mode===modes[0]||mode===modes[1])?<Plan shortcutPreview={ghost?.drawing} cabinet={cabinet} precision={precision} wallSettings={wallSettings} resizeRoof={!disabled&&!conflict&&!recovery.pending} message={setMessage} compact={compact} directional={directional} tracking={tracking} grid={grid} layers={layers} ortho={ortho} polar={polar} coords={coords} context={context} quick={quick} inspect={inspectString} arrays={arrays} weight={weight} labels={labels} ends={ends} map={map} step={step} display={display} edges={edges} sequence={sequence} wire={wire} controls={controls} vertices={vertices} addPoint={point=>{
+    {(mode===modes[0]||mode===modes[1])?<Plan previewEquipment={advanced&&planElevation?previewElevation:undefined} shortcutPreview={ghost?.drawing??elevationDraft?.drawing} cabinet={cabinet} precision={precision} wallSettings={wallSettings} resizeRoof={!disabled&&!conflict&&!recovery.pending} message={setMessage} compact={compact} directional={directional} tracking={tracking} grid={grid} layers={layers} ortho={ortho} polar={polar} coords={coords} context={context} quick={quick} inspect={inspectString} arrays={arrays} weight={weight} labels={labels} ends={ends} map={map} step={step} display={display} edges={edges} sequence={sequence} wire={wire} controls={controls} vertices={vertices} addPoint={point=>{
       if(vertices.length>=(measuring&&tool!=='Area'?required:60) || Math.abs(point.x)>10000 || Math.abs(point.y)>10000){
         setMessage('Use up to 60 corners within 100 m of the origin.');return;
       }
@@ -1031,6 +1064,14 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     }} drawing={drawing} selected={selected} select={ids=>{if(tool==='Wall'||tool==='Box obstacle'){chooseTool('Select');inspectFeature(ids);return;}if(drawing.roof.regions?.some(r=>isFeature(r)&&r.id===ids[0])){inspectFeature(ids);return;}select(ids);setActive('');if(tool==='Draw structure'){chooseTool('Select');showRight(true);}}} change={edit} tool={tool} snap={snap} electrical={mode===modes[1]}/>:
     <Validation engineering={openEngineering} drawing={drawing} change={change} message={setMessage} layout={issues} report={report}
       open={id=>{inspectString(id);requestAnimationFrame(()=>controls.current?.locate());}} showRatings={()=>{showRight(true);requestAnimationFrame(()=>document.querySelector('.ratings input')?.scrollIntoView({block:'nearest'}));}}/>}
+    {canvasMode&&advanced&&planElevation&&!only&&<div className="plan-elevation" data-large={largeElevation}>
+      <Suspense fallback={null}><WallElevation drawing={drawing} selected={selected} select={ids=>{
+        if(ids.length===1&&drawing.engineering?.boards?.some(b=>b.id===ids[0]))cabinet.pick(ids[0]);
+        else{select(ids);showRight(true);}
+      }} disabled={!!equipmentDisabled||!!cabinet.pending||tool!=='Select'} change={change} message={setMessage}
+        draft={elevationDraft} preview={previewElevation} hidden={noHidden} wiring={!layers.includes('DC wiring')}
+        cables={()=>switchMode('Electrical Design')} large={largeElevation} expand={()=>maximise(!largeElevation)}/>
+      </Suspense></div>}
     {canvasMode&&(!compact||commandLine)&&<CommandLine items={palette} tool={tool} commands={()=>setCommands(true)} message={setMessage}/>}
     {menu&&canAct&&<ContextMenu at={menu} close={()=>setMenu(undefined)} items={actions}/>}
     {canvasMode&&<div className="hint">{compact&&<><StudioIcon name={arrays.area?'array':tool==='Quick connect'?'string':tool==='Pan'?'pan':tool==='Brush select'?'brush':tool==='Drag cables'?'cable':'select'}/><b>{tool==='Quick connect'?'Fast string':tool==='Place grid'?'Panel array':tool==='Drag cables'?'Edit cable':tool}</b></>}<span>{arrays.area?'Enter to place panels · Escape to cancel':tool==='Brush select'?'Sweep to select panels · Shift adds · Ctrl removes · Make string to review':tool==='Move / turn building'?'Drag a roof to move · Circular arrow to rotate':tool==='Add text'?'Click to add or edit text · Drag a label to move':tool==='Ruler'?'Click two points to measure · Escape to finish':compact&&tool==='Drag cables'?(wire.tray?'Double-click to split · Drag a section · Shift-drag the whole tray · Esc cancels':wire.insertBend?'Drag a line to add a bend · Double-click a square to remove it':'Drag near a cable to snap parallel · Hold Alt while moving to bypass · Alt-drag to add a bend'):wire.enabled?wireHint(wire):mode==='Electrical Design'&&tool==='Select'?'Click an MPPT to connect the active string · Drag a terminal to connect or drag any cable to bend it':tool==='Wall'?'Drag a wall or apply roof walls in Properties':tool==='Box obstacle'?'Drag opposite corners to draw an obstacle':tool==='Draw structure'?'Drag opposite corners to draw a mounting structure.':sketching?'Finish polygon closes the last edge · Escape cancels':tool==='Module'||tool==='Inverter'?'Click the plan to place equipment.':tool==='Pan'?'Drag to pan the drawing.':'Drag empty space to box select · Shift adds · Ctrl toggles · Scroll to zoom'}</span></div>}</section>
@@ -1038,6 +1079,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {right&&<aside ref={inspector} className="ed-side props">{mode==='Validation'?<RatingEditor drawing={drawing} change={change} message={setMessage}/>:<><div className="dark-panel"><h2>{compact?<><StudioIcon name="adjust"/>Properties</>:'Properties Inspector'} <button aria-label="Collapse inspector" onClick={()=>showRight(false)}>»</button></h2>
     <div className="selection-box"><small>{selected.length?'SELECTION':'DRAWING'}</small><b>{drawing.name}</b></div>
     <div className="summary-grid">Panels<b>{drawing.panels.length}</b>Structures<b>{drawing.structures?.length??0}</b>DC capacity<b>{dcCapacity.toFixed(3)} kWp</b></div></div>
+    {canvasMode&&<SpacingTools d={drawing} ids={selected} disabled={readOnly||saving} change={change} message={setMessage}/>}
     {mode==='Electrical Design'&&<CabinetInspector c={cabinet} report={screening}/>}
     {mode==='2D Layout'&&!arrays.area&&<>
       {mode==='2D Layout'&&precision.page&&!readOnly&&<PrecisionPanel cad={precision} d={drawing} selection={selected} edges={edges} toggle={setEdges}/>}

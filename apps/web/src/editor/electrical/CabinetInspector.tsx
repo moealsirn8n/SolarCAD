@@ -60,7 +60,7 @@ function Connections({c,b}:{c:Cabinets;b:Cabinet}){
   </>;
 }
 
-function CabinetRoutes({c,b}:{c:Cabinets;b:Cabinet}){
+export function CabinetRoutes({c,b}:{c:Cabinets;b:Cabinet}){
   const ac=isBoard(b);
   const paths=routes(c.d,c.compact).filter(r=>r.cabinet===b.id);
   return <>
@@ -127,7 +127,7 @@ export function DBRoutes({d,change,message}:{d:Cabinets['d'];change:Cabinets['ch
   </details>;
 }
 
-function Properties({c,b,report}:{c:Cabinets;b:Cabinet;report:ElectricalReport}){
+function Properties({c,b,report,general}:{c:Cabinets;b:Cabinet;report:ElectricalReport;general?:boolean}){
   const ac=isBoard(b),pin=!ac&&!!b.catalog;
   const [deleting,confirm]=useState(false);
 
@@ -138,7 +138,7 @@ function Properties({c,b,report}:{c:Cabinets;b:Cabinet;report:ElectricalReport})
     {board&&<small>{board.kw.toFixed(2)} kW AC · {board.current==null?'Set AC inputs in Engineering':board.current.toFixed(2)+' A'}</small>}
     {box&&<small>Output Isc {box.isc.toFixed(2)} A · {box.cold==null?'Cold Voc unavailable':'Cold Voc '+box.cold.toFixed(2)+' V'}</small>}
     {report.findings.filter(f=>f.level==='Limit'&&f.text.startsWith(b.name+' · ')).map(f=><p role="alert" key={f.text}>{f.text}</p>)}
-    {ac&&<BoardMount key={JSON.stringify(b.mount)} b={b} c={c}/>}
+    {ac&&!general&&<BoardMount key={JSON.stringify(b.mount)} b={b} c={c}/>}
     <form key={JSON.stringify(b)} onSubmit={event=>{
       event.preventDefault();
       const f=new FormData(event.currentTarget);
@@ -175,14 +175,14 @@ function Properties({c,b,report}:{c:Cabinets;b:Cabinet;report:ElectricalReport})
       <button className="cab-primary">{ac?'Update board':'Update box'}</button>
     </form>
     {!wanted&&<Connections c={c} b={b}/>}
-    <CabinetRoutes c={c} b={b}/>
+    {!general&&<CabinetRoutes c={c} b={b}/>}
     {deleting?<><small>Remove {b.name}, its connections and cable routes? The strings and inverters will remain.</small>
       <div className="cab-pair"><button onClick={()=>confirm(false)}>Cancel</button>
         <button onClick={()=>c.apply(removeCabinet(c.d,b),'')}>Confirm delete</button></div></>:
       <button onClick={()=>confirm(true)}>{ac?'Delete board':'Delete box'}</button>}
   </>;
 }
-export function CabinetInspector({c,report}:{c:Cabinets;report:ElectricalReport}){
+export function CabinetInspector({c,report,general}:{c:Cabinets;report:ElectricalReport;general?:boolean}){
   const entries=list(c.d);
   const b=c.selected;
   return <section className="cab-panel" aria-label="Boards and combiners">
@@ -201,6 +201,6 @@ export function CabinetInspector({c,report}:{c:Cabinets;report:ElectricalReport}
     </select></label>}
     {c.error&&<p role="alert">{c.error}</p>}
     {c.pending?<><small>Click on the drawing to place {c.pending.name}.</small><button onClick={c.cancel}>Cancel placement</button></>:
-      b&&<fieldset disabled={c.disabled} key={b.id}><Properties c={c} b={b} report={report}/></fieldset>}
+      b&&<fieldset disabled={c.disabled} key={b.id}><Properties general={general} c={c} b={b} report={report}/></fieldset>}
   </section>;
 }

@@ -16,33 +16,38 @@
         "Use the existing upper roof from the DXF, or add a new level. Enter **3** in **Low edge above deck (m)**."
       ],
       [
-        "Check the result",
-        "Select **Upper roof** in the list. Its low edge should read **9 m** above ground. Save the drawing."
+        "Check the elevation",
+        "Check the **Roof level** list for a low edge of **9 m**. Open **Views → South elevation** to inspect the step between levels. Save the drawing."
       ]
     ],
     "note": "For the practice file, open **Import the two-level DXF** first.",
     "caption": "The example uses two independent arrays, a wall and an AC unit. The module count is illustrative.",
     "boxes": [
       [
-        83,
-        20.3,
-        16.3,
-        9.4
+        74.65,
+        46.55,
+        24.34,
+        6.73
       ],
       [
-        83,
-        51.1,
-        16.3,
-        6.7
+        74.65,
+        46.64,
+        24.34,
+        6.73
       ],
       [
-        83,
-        38.2,
-        16.3,
-        6.2
+        86.87,
+        37.45,
+        12.12,
+        6.73
       ]
     ],
-    "tags": "multi roof different levels floor"
+    "tags": "multi roof different levels floor",
+    "screens": [
+      "two-roofs",
+      "two-roofs-2",
+      "two-roofs-3"
+    ]
   },
   {
     "id": "height",
@@ -69,25 +74,30 @@
     "caption": "Building height controls the walls below the deck. Structure controls change the posts supporting the modules.",
     "boxes": [
       [
-        0.45,
-        4.1,
-        5.6,
-        3.8
+        0.61,
+        7.27,
+        8.24,
+        6.73
       ],
       [
-        82.9,
-        20.8,
-        16.5,
-        10.2
+        74.65,
+        46.55,
+        24.34,
+        6.73
       ],
       [
-        82.9,
-        31.8,
-        16.4,
-        6.5
+        74.65,
+        44,
+        24.34,
+        12.09
       ]
     ],
-    "tags": "raise increase building storey"
+    "tags": "raise increase building storey",
+    "screens": [
+      "height",
+      "height-2",
+      "height-3"
+    ]
   },
   {
     "id": "level",
@@ -114,25 +124,30 @@
     "caption": "The left side of the 10 m wide deck will become the upper roof. Skip Add level if the DXF already created that face.",
     "boxes": [
       [
-        83,
-        40,
-        16.3,
-        13.2
+        74.65,
+        46.64,
+        24.34,
+        6.73
       ],
       [
-        83,
-        54.2,
-        16.3,
-        18.9
+        74.65,
+        46.64,
+        12.12,
+        6.73
       ],
       [
-        83,
-        74,
-        16.3,
-        9.8
+        74.65,
+        64.27,
+        8.22,
+        6.73
       ]
     ],
-    "tags": "multi roof floor elevation"
+    "tags": "multi roof floor elevation",
+    "screens": [
+      "level",
+      "level-2",
+      "level-3"
+    ]
   },
   {
     "id": "dashboard",
@@ -159,25 +174,30 @@
     "caption": "Four example projects share one month. Chart results depend on the projects in your workspace.",
     "boxes": [
       [
-        8.4,
-        31.3,
-        50.2,
-        30.3
+        44.05,
+        40.41,
+        11.99,
+        34.18
       ],
       [
-        60.1,
-        31.3,
-        31.4,
-        30.3
+        64.91,
+        45.77,
+        25.95,
+        8.36
       ],
       [
-        80.3,
-        1,
-        7.5,
-        5.3
+        65.39,
+        1.82,
+        14.33,
+        8.36
       ]
     ],
-    "tags": "theme light dark charts"
+    "tags": "theme light dark charts",
+    "screens": [
+      "dashboard",
+      "dashboard-2",
+      "dashboard-3"
+    ]
   },
   {
     "id": "controls",
@@ -201,28 +221,33 @@
       ]
     ],
     "note": "In 3D, switch to **Orbit** to see the selection toolbar. In the single-line diagram, select a symbol or connection to see its available actions.",
-    "caption": "The yellow outline shows the selected structure. The floating toolbar stays close to it.",
+    "caption": "Right-click the selected item or open its three-dot menu to see the available commands.",
     "boxes": [
       [
-        0.55,
-        7.3,
-        12.5,
-        4.3
+        85.51,
+        81.05,
+        13.07,
+        7.64
       ],
       [
-        11.3,
-        44,
-        11,
-        39
+        12.73,
+        46.18,
+        19.18,
+        7.64
       ],
       [
-        28.3,
-        57.4,
-        13.7,
-        7
+        73.35,
+        46.53,
+        24.52,
+        6.91
       ]
     ],
-    "tags": "resize sidebar tablet context menu"
+    "tags": "resize sidebar tablet context menu",
+    "screens": [
+      "controls",
+      "controls-2",
+      "controls-3"
+    ]
   },
   {
     "id": "scale",
@@ -249,25 +274,30 @@
     "caption": "Scale review highlights A–B and C–D. Check printed dimensions flagged as inconsistent before confirming.",
     "boxes": [
       [
-        79.4,
-        31.8,
-        19.3,
-        21
+        69.6,
+        46.18,
+        16.87,
+        7.64
       ],
       [
-        79.4,
-        53,
-        19.3,
-        19.4
+        86.26,
+        46.18,
+        8.28,
+        7.64
       ],
       [
-        77.2,
-        94.2,
-        13.1,
-        5.1
+        66.22,
+        83.45,
+        16.8,
+        7.64
       ]
     ],
-    "tags": "upload pdf image scan rotation dimensions"
+    "tags": "upload pdf image scan rotation dimensions",
+    "screens": [
+      "scale",
+      "scale-2",
+      "scale-3"
+    ]
   },
   {
     "id": "import",
@@ -294,37 +324,42 @@
     "caption": "Visible closed roof paths can become separate roof faces. This review is also available for supported DWG files.",
     "boxes": [
       [
-        79.4,
-        7.2,
-        19.3,
-        6.8
+        68.06,
+        46.13,
+        27.37,
+        7.64
       ],
       [
-        79.4,
-        38.3,
-        19.3,
-        16.1
+        68.06,
+        46.2,
+        27.37,
+        7.64
       ],
       [
-        79.4,
-        86.6,
-        19.3,
-        12.9
+        79.83,
+        83.31,
+        15.8,
+        7.64
       ]
     ],
-    "tags": "dwg layers upload scale"
+    "tags": "dwg layers upload scale",
+    "screens": [
+      "import",
+      "import-2",
+      "import-3"
+    ]
   },
   {
     "id": "trace",
     "category": "Roofs & buildings",
     "title": "Trace an irregular roof or a second wing",
     "img": "trace",
-    "path": "2D Layout / Explorer / More tools / Site & dimensions",
+    "path": "2D Layout / Site / Roof face",
     "intro": "For an L-shaped roof, draw its outline on the plan. For a PDF or image, one active footprint is applied per import. Add the other levels as roof faces.",
     "steps": [
       [
         "Choose the tool",
-        "Expand **More tools** and **Site & dimensions** in Explorer. In **Site feature**, choose **Roof face** and click **Draw roof face**."
+        "Open **All tools → Site** and choose **Roof face**. Start on the plan where the new face should begin."
       ],
       [
         "Mark the corners",
@@ -339,19 +374,30 @@
     "caption": "An L-shaped outline needs six corners. Esc cancels an unfinished outline.",
     "boxes": [
       [
-        0.45,
-        52,
-        13.8,
-        9
+        18.18,
+        11.82,
+        12.24,
+        5.09
       ],
       [
-        19.7,
-        12.7,
-        6.9,
-        3.6
+        29.41,
+        28.18,
+        10.44,
+        6.55
+      ],
+      [
+        74.65,
+        48.45,
+        10.07,
+        6.73
       ]
     ],
-    "tags": "polygon irregular boundary"
+    "tags": "polygon irregular boundary",
+    "screens": [
+      "trace",
+      "trace-2",
+      "trace-3"
+    ]
   },
   {
     "id": "layers",
@@ -363,7 +409,7 @@
     "steps": [
       [
         "Check detected objects",
-        "In a PDF or image preview, select a wall or obstacle. Drag its body or handles. Check height, width or thickness and clearances before **Review → Confirm roof**."
+        "Select a detected item in the PDF or image preview. Move or resize its outline and verify the clearance. Check its type and height before confirming."
       ],
       [
         "Control the background",
@@ -378,25 +424,30 @@
     "caption": "Recognition can suggest tanks, AC units, skylights and stairs. Verify the type and height on the original plan.",
     "boxes": [
       [
-        51.4,
-        40.9,
-        18.2,
-        37.8
+        38.99,
+        38.55,
+        14.7,
+        22.82
       ],
       [
-        80.9,
-        55,
-        18.8,
-        16
+        74.14,
+        46.66,
+        7.77,
+        6.55
       ],
       [
-        80.9,
-        50.4,
-        8.4,
-        3.7
+        22.34,
+        83.09,
+        16.02,
+        7.64
       ]
     ],
-    "tags": "obstacles walls replacement transparency"
+    "tags": "obstacles walls replacement transparency",
+    "screens": [
+      "layers",
+      "layers-2",
+      "layers-3"
+    ]
   },
   {
     "id": "geometry",
@@ -423,25 +474,30 @@
     "caption": "Here the vertical line is the cutting edge. Click to its left on the blue line to remove the left portion.",
     "boxes": [
       [
-        22.2,
-        7.1,
-        6.2,
-        4.8
+        68.51,
+        46.73,
+        15.39,
+        6.55
       ],
       [
-        38.8,
-        30.2,
-        2.2,
-        39.7
+        68.51,
+        46.73,
+        15.39,
+        6.55
       ],
       [
-        81,
-        39.7,
-        18.3,
-        11.9
+        68.51,
+        46.73,
+        15.39,
+        6.55
       ]
     ],
-    "tags": "trim extend fillet offset snap"
+    "tags": "trim extend fillet offset snap",
+    "screens": [
+      "geometry",
+      "geometry-2",
+      "geometry-3"
+    ]
   },
   {
     "id": "spacing",
@@ -465,9 +521,33 @@
       ]
     ],
     "note": "Use **Shortcuts** to choose a command and assign a key. Saved blocks and shortcuts belong to your current browser and workspace. Reconnect copied electrical components separately.",
-    "caption": "The green gap labels between the selected structures show equal spacing. Use Unlock gap to separate the pair again.",
-    "boxes": [],
-    "tags": "copy distribute shortcuts gap"
+    "caption": "Use **Lock gap** to preserve spacing and **Unlock gap** to release it.",
+    "boxes": [
+      [
+        83.6,
+        46.73,
+        15.39,
+        6.55
+      ],
+      [
+        69.12,
+        81.75,
+        14.38,
+        6.91
+      ],
+      [
+        68.51,
+        46.76,
+        15.39,
+        6.55
+      ]
+    ],
+    "tags": "copy distribute shortcuts gap",
+    "screens": [
+      "spacing",
+      "spacing-2",
+      "spacing-3"
+    ]
   },
   {
     "id": "board",
@@ -479,40 +559,45 @@
     "steps": [
       [
         "Place the board",
-        "For a solar connection, click **+ Solar DB**, then click the plan. For a generic board use **+ AC board**. In **3D**, click **DBs**, choose a board type and click its position on the site. Select the label or cabinet to edit it. Open **DB wall mounting**, choose the wall and face, select outside or flush and enter height, width, depth and top above ground. Enter a centre distance or use **Place beside** on the same face with a clear gap. Click **Attach DB to wall**. Use **Save as drawing defaults** for future mounts. Check wall thickness and actual mounting requirements. To reuse a scheduled board, choose **Placed & scheduled → Place on plan**."
+        "Click **+ AC board** and click its position on the plan. For a Solar DB with separate AC and earth runs, follow the Solar DB chain guide."
       ],
       [
         "Edit the board",
         "Enter its equipment tag, board ways and rating from your design. Click **Update board**. Choose a free way and the intended inverter."
       ],
       [
-        "Connect and check",
-        "Click **Connect inverter** on Solar DB for separate AC and earth routes. Place **+ Meter DB**, then **+ Main DB**. Each connects to the only available upstream board. Check **Feed from** and click **Update board** after changes. Set the Solar DB breaker and the dedicated Main DB solar breaker separately. Each link has independent AC and earth routes. Select the receiving board in Electrical Design or open **3D → Edit cables → DB cables**. Use 50% width and 50% depth for the centre of the underside. Set the outgoing and incoming points independently and use **Edit bends** for exact coordinates. Select the receiving board to enter each cable size, conduit or underground sleeve, diameter and optional underground depth. Click **Update cable**. Double-click a section to add a bend, drag to move it or double-click the bend to remove it. Check names and connections in **Single-line Diagram**."
+        "Connect the inverter",
+        "Choose a free way and click **Connect inverter**. Check the route on the plan and the board connection in **Single-line Diagram**."
       ]
     ],
-    "note": "Engineering uses the configured phase count, AC voltage and power factor. Cabinet routes show plan length. Risers and installation allowance are separate sizing inputs.",
-    "caption": "The violet path runs from the inverter to Main AC. Values here belong to an illustrative drawing.",
+    "note": "For a Solar DB, Meter DB or Main DB, the DB guides cover mounting, breakers, earth cable sizes, sleeves and bends.",
+    "caption": "Use a free board way for the selected inverter.",
     "boxes": [
       [
-        80.3,
-        20.8,
-        18.9,
-        4.3
+        69.1,
+        37.23,
+        15.04,
+        6.91
       ],
       [
-        80.3,
-        34.1,
-        18.9,
-        35.9
+        69.1,
+        73.68,
+        29.89,
+        6.91
       ],
       [
-        80.3,
-        71.3,
-        18.9,
-        20.4
+        83.94,
+        81.82,
+        15.05,
+        6.91
       ]
     ],
-    "tags": "ac distribution board"
+    "tags": "ac distribution board",
+    "screens": [
+      "board",
+      "board-2",
+      "board-3"
+    ]
   },
   {
     "id": "combiner",
@@ -539,25 +624,30 @@
     "caption": "This example shows two string inputs. The example arrangement is illustrative and does not establish equipment compatibility.",
     "boxes": [
       [
-        54.2,
-        34.7,
-        7.9,
-        10
+        69.1,
+        46.11,
+        29.89,
+        7.64
       ],
       [
-        80.6,
-        30.3,
-        18.7,
-        34.2
+        83.94,
+        81.84,
+        15.05,
+        6.91
       ],
       [
-        17,
-        96.6,
-        2.9,
-        3
+        3.06,
+        18.14,
+        93.87,
+        63.63
       ]
     ],
-    "tags": "dc combiner strings"
+    "tags": "dc combiner strings",
+    "screens": [
+      "combiner",
+      "combiner-2",
+      "combiner-3"
+    ]
   },
   {
     "id": "arrays",
@@ -581,28 +671,33 @@
       ]
     ],
     "note": "Each panel follows the highest roof face under its centre. Keep each array fully inside its own face and use a separate structure on each side of a height change.",
-    "caption": "The second grid is still a preview. The sample uses reference dimensions. Other module sizes change how many panels fit.",
+    "caption": "Check each array before you apply it. Module size and spacing determine how many panels fit.",
     "boxes": [
       [
-        24.1,
-        26,
-        23.7,
-        33
+        71.57,
+        46.12,
+        27.11,
+        7.82
       ],
       [
-        56.2,
-        61.4,
-        17.9,
-        18.5
+        85.13,
+        46.38,
+        13.56,
+        7.27
       ],
       [
-        81,
-        65.1,
-        18.3,
-        4.2
+        33.03,
+        93.82,
+        3.87,
+        6
       ]
     ],
-    "tags": "modules panel layout"
+    "tags": "modules panel layout",
+    "screens": [
+      "arrays",
+      "arrays-2",
+      "arrays-3"
+    ]
   },
   {
     "id": "views",
@@ -629,19 +724,30 @@
     "caption": "The left side rises to 9 m. The main deck at the right is 6 m above ground.",
     "boxes": [
       [
-        83,
-        16,
-        16.5,
-        10.7
+        80.28,
+        16.18,
+        6.84,
+        6.91
       ],
       [
-        83,
-        27.5,
-        16.5,
-        9.2
+        74.85,
+        46.55,
+        23.94,
+        6.73
+      ],
+      [
+        74.65,
+        77.45,
+        24.34,
+        6.73
       ]
     ],
-    "tags": "section cut"
+    "tags": "section cut",
+    "screens": [
+      "views",
+      "views-2",
+      "views-3"
+    ]
   },
   {
     "id": "sun",
@@ -665,28 +771,33 @@
       ]
     ],
     "note": "The annual maps use representative days. DC production is an estimate before string and inverter effects. Compare values using the same weather and assumptions.",
-    "caption": "This separate 24-module example shows the output contrast between the two roof heights.",
+    "caption": "The sun controls show conditions for a selected time. Annual maps summarise results across the year.",
     "boxes": [
       [
-        0.5,
-        88.8,
-        81.2,
-        4.6
+        15.15,
+        75.45,
+        7.62,
+        6.73
       ],
       [
-        83.1,
-        27,
-        16.4,
-        3.6
+        74.65,
+        46.55,
+        24.34,
+        6.73
       ],
       [
-        83.1,
-        30.6,
-        16.4,
-        3.7
+        74.65,
+        46.55,
+        24.34,
+        6.73
       ]
     ],
-    "tags": "shading shadows heatmap production"
+    "tags": "shading shadows heatmap production",
+    "screens": [
+      "sun",
+      "sun-2",
+      "sun-3"
+    ]
   },
   {
     "id": "weather",
@@ -711,8 +822,32 @@
     ],
     "note": "**Run pvlib comparison** checks a single built-in, unshaded Dubai case. A successful result there does not verify the current project.",
     "caption": "The pictured simulation uses example inputs. Match site, time period, equipment and losses before comparing two results.",
-    "boxes": [],
-    "tags": "reference historical nasa"
+    "boxes": [
+      [
+        1.01,
+        77.45,
+        10.65,
+        6.73
+      ],
+      [
+        88.59,
+        7.09,
+        10.81,
+        6.73
+      ],
+      [
+        34.34,
+        77.52,
+        14.05,
+        6.73
+      ]
+    ],
+    "tags": "reference historical nasa",
+    "screens": [
+      "weather",
+      "weather-2",
+      "weather-3"
+    ]
   },
   {
     "id": "tour",
@@ -727,12 +862,12 @@
         "Select **Iso**, then **Fit site**. Orbit or zoom as needed. Clear a section cut or annual map if you want a plain model view."
       ],
       [
-        "Orient and label the building",
-        "For separated perimeter walls choose **Realign walls**. Check the orange originals and green proposals. Choose a building edge for unmatched walls, or leave them in place. Click **Apply wall repair**. For a single building choose **Move / turn building** on the 3D toolbar or in **Site** in 2D. Drag anywhere on the highlighted roof or its four-way handle to move the building. Drag the round arrow to rotate. Release to apply or press Esc to cancel. Panels, frames, walls, obstacles, labels and cables follow the building. Use the N, E, S and W compass for direction. For all buildings choose **Rotate whole site** in 3D or **Site & dimensions** in 2D. Drag the north-up preview or enter a bearing, then apply. This turns the whole site. Use **Top** in 3D to check it. In 2D choose **Annotate → Add text** or in 3D choose **Add text**. Click a surface, type DEWA Transformer and apply. With **Add text** active, drag an existing label to move it. Click it to change **Text size (px)**, wording, or coordinates, or choose **Delete text**. Labels appear in videos and PNGs."
+        "Check the site orientation",
+        "If the site needs turning, choose **Rotate whole site**, verify the bearing and click **Apply rotation**. Check the compass and any labels before recording."
       ],
       [
-        "Choose the output",
-        "Use the PNG buttons for a still image up to 3,840 pixels wide. For a fixed camera choose **Current view · sun simulation**. Set local **Start time** and **End time**, or choose **Sunrise to sunset**. Turn on **Sun path** for the moving sun. Choose **Duration** for the length of the saved video and **Video size** for resolution. Both sun sequences show the changing site time. Choose **Video format → MP4 (H.264)** for WhatsApp or WebM if MP4 is unavailable."
+        "Choose a moving camera",
+        "In **3D Studio → Present**, select **Orbit · sunrise to sunset** to show the changing local time during an orbit. Pick the duration, video size and format. For a still camera see the fixed-camera guide."
       ],
       [
         "Record and check",
@@ -741,8 +876,39 @@
     ],
     "note": "The browser records WebM or MP4 depending on encoder support. The included example plays locally in a compatible browser.",
     "caption": "The two roofs and the wall in this view come from the supplied DXF. The panels were added in SolarCAD.",
-    "boxes": [],
-    "tags": "save video presentation png"
+    "boxes": [
+      [
+        47.78,
+        7.27,
+        4.38,
+        6.73
+      ],
+      [
+        44.74,
+        60.82,
+        10.51,
+        6.73
+      ],
+      [
+        74.65,
+        46.36,
+        24.34,
+        7.09
+      ],
+      [
+        86.87,
+        53.95,
+        12.12,
+        6.73
+      ]
+    ],
+    "tags": "save video presentation png",
+    "screens": [
+      "tour",
+      "tour-2",
+      "tour-3",
+      "tour-4"
+    ]
   },
   {
     "id": "equipment",
@@ -757,31 +923,42 @@
         "Use **Hybrid inverter** to record battery voltage limits and maximum charge and discharge currents. Choose **Non-hybrid inverter** for a model without those fields."
       ],
       [
-        "Enter the physical inputs",
-        "Set the MPPT tracker count and enter the number of physical string inputs for each tracker. Verify the current and voltage limits separately."
+        "Check the physical inputs",
+        "In **Hybrid inverter**, enter the battery voltage range and current limits from the chosen model. Verify tracker count and string inputs independently."
       ],
       [
-        "Manage the library",
-        "Use the matching category for batteries, optimizers, breakers, fuses, isolators or SPDs. Choose **Conductor** to record cable material, area, cores, insulation and resistance."
+        "Check the filtered library",
+        "Publish the model, then use **Filter by type** to find it. Check the selected revision before opening the designer."
       ]
     ],
     "note": "For a duplicate, publish a revision or restore the deleted model. Older unclassified inverters remain selectable. A hybrid rating alone does not simulate battery dispatch.",
     "caption": "Private models belong to the organization. Platform operators publish shared records from Administration → Equipment → Add equipment.",
     "boxes": [
       [
-        66.4,
-        15.9,
-        30.7,
-        7.5
+        50.4,
+        32.82,
+        44.24,
+        8.91
       ],
       [
-        66.4,
-        62.8,
-        30.7,
-        10.9
+        72.76,
+        80.33,
+        21.88,
+        8.65
+      ],
+      [
+        40.53,
+        45.55,
+        18.87,
+        8.91
       ]
     ],
-    "tags": "battery hybrid inverter mppt conductor"
+    "tags": "battery hybrid inverter mppt conductor",
+    "screens": [
+      "equipment",
+      "equipment-2",
+      "equipment-3"
+    ]
   },
   {
     "id": "extract",
@@ -808,25 +985,30 @@
     "caption": "The pictured PDF is a two-model test sheet. Checking an image for the card does not publish the equipment.",
     "boxes": [
       [
-        58,
-        10.2,
-        33.2,
-        9.1
+        40.91,
+        25.83,
+        46.46,
+        7.82
       ],
       [
-        58,
-        23.3,
-        33.2,
-        22.2
+        72.7,
+        18.55,
+        14.67,
+        7.67
       ],
       [
-        82.4,
-        90.7,
-        9.7,
-        5.9
+        51.9,
+        92.37,
+        43.56,
+        7.45
       ]
     ],
-    "tags": "pdf manufacturer import"
+    "tags": "pdf manufacturer import",
+    "screens": [
+      "extract",
+      "extract-2",
+      "extract-3"
+    ]
   },
   {
     "id": "detached",
@@ -851,8 +1033,32 @@
     ],
     "note": "**Check** Save and reopen. Look for a 4 m clear gap and modules resting on the second building.",
     "caption": "The empty strip between footprints is ground. A raised roof face would share the main building.",
-    "boxes": [],
-    "tags": "multi roof separate buildings"
+    "boxes": [
+      [
+        74.65,
+        73.67,
+        10.34,
+        6.73
+      ],
+      [
+        74.65,
+        73.67,
+        12.2,
+        6.73
+      ],
+      [
+        71.37,
+        46.2,
+        27.31,
+        7.64
+      ]
+    ],
+    "tags": "multi roof separate buildings",
+    "screens": [
+      "detached",
+      "detached-2",
+      "detached-3"
+    ]
   },
   {
     "id": "mount",
@@ -877,8 +1083,32 @@
     ],
     "note": "**Check** The inverter stays supported. The route changes elevation at the wall, with no diagonal span through open air.",
     "caption": "Follow a lead from a raised roof to the lower roof and down to the inverter. Same-frame module jumpers keep their original routing.",
-    "boxes": [],
-    "tags": "inverter wall height"
+    "boxes": [
+      [
+        74.65,
+        77.02,
+        24.34,
+        7.09
+      ],
+      [
+        74.65,
+        77.38,
+        24.34,
+        6.73
+      ],
+      [
+        92.36,
+        7.27,
+        7.53,
+        6.73
+      ]
+    ],
+    "tags": "inverter wall height",
+    "screens": [
+      "mount",
+      "mount-2",
+      "mount-3"
+    ]
   },
   {
     "id": "wall",
@@ -890,7 +1120,7 @@
     "steps": [
       [
         "Draw the wall",
-        "Choose **Wall**, set **Height (cm)** to **270**, then drag from the first endpoint to the second and release. Draw near another wall to snap, or hold Alt to bypass. In **Wall properties** choose **Measure from**, enter **Wall gap (cm)** and click **Set wall gap**. For a continuous outline select **Join with** and click **Join walls**."
+        "Choose **Wall**, set **Height (cm)** to **270**, then drag from one endpoint to the other and release. Leave **Alt** released to snap to existing ends."
       ],
       [
         "Test the fit",
@@ -903,8 +1133,32 @@
     ],
     "note": "**Check** An over-height mount is rejected. A valid mount follows the chosen side of the wall.",
     "caption": "The wall height is entered in centimetres. Inverter bottom height is entered in metres.",
-    "boxes": [],
-    "tags": "house wall"
+    "boxes": [
+      [
+        84.39,
+        41.56,
+        13.89,
+        7.27
+      ],
+      [
+        74.65,
+        77.38,
+        24.34,
+        6.73
+      ],
+      [
+        74.65,
+        46.59,
+        24.34,
+        6.73
+      ]
+    ],
+    "tags": "house wall",
+    "screens": [
+      "wall",
+      "wall-2",
+      "wall-3"
+    ]
   },
   {
     "id": "crossing",
@@ -929,8 +1183,32 @@
     ],
     "note": "**Check** The route follows both points. **Reset crossing** restores automatic placement.",
     "caption": "Plan view shows the locations on each face. A height change can be easier to see in the side view.",
-    "boxes": [],
-    "tags": "entry exit penetration"
+    "boxes": [
+      [
+        71.59,
+        81.16,
+        26.29,
+        7.64
+      ],
+      [
+        86.67,
+        46.57,
+        10.91,
+        6.73
+      ],
+      [
+        75.45,
+        51.65,
+        22.73,
+        6.73
+      ]
+    ],
+    "tags": "entry exit penetration",
+    "screens": [
+      "crossing",
+      "crossing-2",
+      "crossing-3"
+    ]
   },
   {
     "id": "sleeve",
@@ -954,9 +1232,33 @@
       ]
     ],
     "note": "**Check** The smaller hole fails. All attached cables follow the opening. Resetting the entire opening affects the group.",
-    "caption": "Example of a shared penetration. The original crossing view predates the automatic sizing controls.",
-    "boxes": [],
-    "tags": "hole multiple cables"
+    "caption": "A shared opening lets multiple compatible runs use the same crossing.",
+    "boxes": [
+      [
+        71.59,
+        47.05,
+        2.12,
+        6
+      ],
+      [
+        72.2,
+        21.01,
+        12.69,
+        7.27
+      ],
+      [
+        75.45,
+        77.52,
+        22.73,
+        6.73
+      ]
+    ],
+    "tags": "hole multiple cables",
+    "screens": [
+      "sleeve",
+      "sleeve-2",
+      "sleeve-3"
+    ]
   },
   {
     "id": "sizing",
@@ -981,8 +1283,32 @@
     ],
     "note": "**Check** For these inputs expect **21 mm** sleeve OD and **27 mm** hole. A smaller fill target needs more space.",
     "caption": "The plan shows the shared route. The calculation is a geometric estimate using the entered diameters and allowances.",
-    "boxes": [],
-    "tags": "diameter fill"
+    "boxes": [
+      [
+        72.2,
+        47.69,
+        25.08,
+        4.68
+      ],
+      [
+        84.58,
+        21.05,
+        12.69,
+        7.27
+      ],
+      [
+        72.2,
+        80.84,
+        25.08,
+        7.82
+      ]
+    ],
+    "tags": "diameter fill",
+    "screens": [
+      "sizing",
+      "sizing-2",
+      "sizing-3"
+    ]
   },
   {
     "id": "earth",
@@ -1007,8 +1333,32 @@
     ],
     "note": "**Check** With two frames the new chain runs Frame 2 → Frame 1 → INV-1. Both frames stay separate.",
     "caption": "This test drawing contains two independent DC strings and a single earth chain.",
-    "boxes": [],
-    "tags": "grounding earthing"
+    "boxes": [
+      [
+        70.61,
+        81.17,
+        27.27,
+        7.64
+      ],
+      [
+        90.3,
+        52.86,
+        4.04,
+        7.82
+      ],
+      [
+        48.69,
+        47.66,
+        2.63,
+        4.73
+      ]
+    ],
+    "tags": "grounding earthing",
+    "screens": [
+      "earth",
+      "earth-2",
+      "earth-3"
+    ]
   },
   {
     "id": "tray",
@@ -1024,7 +1374,7 @@
       ],
       [
         "Collect cables at a roof point",
-        "Open **Edit cables** → **Roof tray to inverter**. Choose the inverter and **Draw roof points**. Click the collection point, any corners, then the roof near the desired wall drop. Press Enter. Use **Select near first point** with the pick radius or **All leads to inverter**."
+        "In **Electrical Design**, select a string and click **Edit cable**. Expand **Roof tray to inverter** and choose **Draw roof points**. Click the collection point, corners and the end near the drop. Press **Enter**."
       ],
       [
         "Share the drop",
@@ -1047,14 +1397,73 @@
         "Choose **Earth section**, then select the tray under **Share DC tray**. Check the direction and reverse it if necessary."
       ],
       [
-        "Edit the path",
-        "Move the tray section in 3D and check in plan. For a free earth run, choose a segment and **Break earth section**, use **Break twice** to make a bypass, set the X or Y position or drag a green midpoint to add a bend or a yellow handle to move it."
+        "Edit a shared path",
+        "Drag a selected section in 3D. Check the number of cables moving with the tray and verify their positions in plan. Press **Esc** to cancel."
       ]
     ],
     "note": "**Check** All assigned runs move together. Double-click a free bend to remove it. Esc cancels a drag.",
     "caption": "The earth section selector identifies the two ends. Inspect the direction before joining an existing tray.",
-    "boxes": [],
-    "tags": "bends tray earth"
+    "boxes": [
+      [
+        64.8,
+        7.27,
+        8.98,
+        6.73
+      ],
+      [
+        71.62,
+        21,
+        25.25,
+        7.82
+      ],
+      [
+        71.62,
+        59.72,
+        25.25,
+        7.82
+      ],
+      [
+        71.62,
+        46.99,
+        25.25,
+        6
+      ],
+      [
+        75.66,
+        70.09,
+        22.32,
+        6.73
+      ],
+      [
+        74.65,
+        48.47,
+        24.34,
+        6.73
+      ],
+      [
+        75.45,
+        59.98,
+        22.73,
+        7.09
+      ],
+      [
+        37.94,
+        30.08,
+        24.12,
+        7.05
+      ]
+    ],
+    "tags": "bends tray earth",
+    "screens": [
+      "tray",
+      "tray-2",
+      "tray-3",
+      "tray-4",
+      "tray-5",
+      "tray-6",
+      "tray-7",
+      "tray-8"
+    ]
   },
   {
     "id": "contacts",
@@ -1079,8 +1488,32 @@
     ],
     "note": "**Check** The contact stays on its frame. Moving an intermediate point updates the routes on both sides.",
     "caption": "Use the individual section readings to identify which leg changed. A terminal frame may have only one neighbouring leg.",
-    "boxes": [],
-    "tags": "earth length"
+    "boxes": [
+      [
+        70.61,
+        46.05,
+        27.27,
+        7.82
+      ],
+      [
+        48.19,
+        46.82,
+        3.64,
+        6.55
+      ],
+      [
+        75.45,
+        47.66,
+        22.73,
+        4.76
+      ]
+    ],
+    "tags": "earth length",
+    "screens": [
+      "contacts",
+      "contacts-2",
+      "contacts-3"
+    ]
   },
   {
     "id": "slack",
@@ -1105,8 +1538,32 @@
     ],
     "note": "**Check** Changing slack leaves the modelled path unchanged. This sample totals **61.513 m** actual and **68.155 m** required.",
     "caption": "The slack example uses the original conductor settings. The separate colour example starts at zero slack.",
-    "boxes": [],
-    "tags": "percentage length"
+    "boxes": [
+      [
+        70.61,
+        79.39,
+        27.27,
+        9.35
+      ],
+      [
+        84.09,
+        46.42,
+        13.18,
+        7.27
+      ],
+      [
+        70.61,
+        79.33,
+        27.27,
+        9.35
+      ]
+    ],
+    "tags": "percentage length",
+    "screens": [
+      "slack",
+      "slack-2",
+      "slack-3"
+    ]
   },
   {
     "id": "colours",
@@ -1131,8 +1588,32 @@
     ],
     "note": "**Check** Export before using **Reset cable settings** to return an individual lead to its default.",
     "caption": "These colours and sizes are test data. The schedule records the selections without certifying their suitability.",
-    "boxes": [],
-    "tags": "color cable size wire"
+    "boxes": [
+      [
+        70.61,
+        46.23,
+        27.27,
+        7.64
+      ],
+      [
+        70.61,
+        46.27,
+        27.27,
+        7.64
+      ],
+      [
+        86.67,
+        46.68,
+        10.91,
+        6.73
+      ]
+    ],
+    "tags": "color cable size wire",
+    "screens": [
+      "colours",
+      "colours-2",
+      "colours-3"
+    ]
   },
   {
     "id": "schedule",
@@ -1157,8 +1638,32 @@
     ],
     "note": "**Check** The two exports agree. Your own values depend on cable bends, elevations, earth contacts and installation slack.",
     "caption": "Sample exports are supplied separately. Compare like-for-like drawings and allow for rounding of displayed rows.",
-    "boxes": [],
-    "tags": "excel pdf export"
+    "boxes": [
+      [
+        75.45,
+        46.64,
+        9.78,
+        6.73
+      ],
+      [
+        75.45,
+        46.95,
+        22.73,
+        6.25
+      ],
+      [
+        85.03,
+        46.64,
+        9.2,
+        6.73
+      ]
+    ],
+    "tags": "excel pdf export",
+    "screens": [
+      "schedule",
+      "schedule-2",
+      "schedule-3"
+    ]
   },
   {
     "id": "start",
@@ -1169,48 +1674,96 @@
     "intro": "Try SolarCAD with a fictional rooftop and a draft project. This uses one project slot.",
     "steps": [
       [
-        "Choose a workspace",
-        "Check the workspace selector in the header. You need permission to create projects."
+        "Open Get started",
+        "Check the active workspace, then choose **Create practice project**. You need permission to create projects."
       ],
       [
-        "Create a sample",
-        "Choose **Create practice project**. Name it Training roof."
+        "Name the project",
+        "Enter a name you will recognise, such as **Pilot roof**."
       ],
       [
         "Continue",
         "Click **Save and choose equipment**. Open the project to see its sample site."
       ]
     ],
-    "note": "Look for Training roof in **Projects**. Archive it from its overview when you finish.",
-    "caption": "Workspace / Get started · Sample workspace",
-    "boxes": [],
-    "tags": "onboarding beginner start tutorial"
+    "note": "Find the practice project in **Projects** and archive it from its overview when you finish.",
+    "caption": "",
+    "boxes": [
+      [
+        29.8,
+        42.77,
+        19.77,
+        9.14
+      ],
+      [
+        23.23,
+        45.65,
+        53.54,
+        8.65
+      ],
+      [
+        38.17,
+        45.39,
+        23.61,
+        9.14
+      ]
+    ],
+    "tags": "onboarding beginner start tutorial",
+    "screens": [
+      "start",
+      "start-2",
+      "start-3"
+    ]
   },
   {
     "id": "overview",
     "category": "Workspace",
     "title": "Explore a sample without editing",
     "img": "overview",
-    "path": "Get started / Explore a sample",
-    "intro": "Compare the rooftop plan with its electrical diagram.",
+    "path": "Product / Reference rooftop",
+    "intro": "Use the public sample to compare module placement with its string wiring.",
     "steps": [
       [
-        "Open the sample",
-        "Choose **View roof plan and single-line diagram**."
+        "Open the layout",
+        "On the product page, select **Layout** above the reference rooftop."
       ],
       [
-        "Switch sheets",
-        "Use the tabs above the drawing to switch between the layout and single-line diagram."
+        "Show the wiring",
+        "Choose **Wiring** on the same sample."
       ],
       [
-        "Check the figures",
-        "Compare the module and string counts in Drawing details. Use **Open sheet** for a larger view."
+        "Check the routes",
+        "Follow the two strings to the inverter. Compare the displayed module count and DC capacity with the layout."
       ]
     ],
     "note": "The example is read-only. Use a practice project to edit a drawing.",
-    "caption": "Get started / Explore a sample · Sample workspace",
-    "boxes": [],
-    "tags": "tour demo sld"
+    "caption": "",
+    "boxes": [
+      [
+        79.09,
+        33.67,
+        6.61,
+        7.45
+      ],
+      [
+        84.89,
+        33.67,
+        6.63,
+        7.45
+      ],
+      [
+        28.81,
+        12.58,
+        64.73,
+        75.01
+      ]
+    ],
+    "tags": "tour demo sld",
+    "screens": [
+      "overview",
+      "overview-2",
+      "overview-3"
+    ]
   },
   {
     "id": "search",
@@ -1234,9 +1787,33 @@
       ]
     ],
     "note": "Search results reflect your access in the selected workspace.",
-    "caption": "Workspace / Search · Sample workspace",
-    "boxes": [],
-    "tags": "find switch organization"
+    "caption": "",
+    "boxes": [
+      [
+        3.67,
+        91.99,
+        92.73,
+        7.82
+      ],
+      [
+        3.67,
+        91.99,
+        92.73,
+        7.82
+      ],
+      [
+        3.33,
+        92.16,
+        93.44,
+        7.66
+      ]
+    ],
+    "tags": "find switch organization",
+    "screens": [
+      "search",
+      "search-2",
+      "search-3"
+    ]
   },
   {
     "id": "feedback",
@@ -1260,9 +1837,33 @@
       ]
     ],
     "note": "Your workspace can see feedback. Keep private links and credentials out of reports.",
-    "caption": "Workspace / Beta feedback · Sample workspace",
-    "boxes": [],
-    "tags": "bug issue support help"
+    "caption": "",
+    "boxes": [
+      [
+        18.45,
+        45.57,
+        63.1,
+        8.91
+      ],
+      [
+        18.45,
+        58.37,
+        63.1,
+        15.27
+      ],
+      [
+        43.24,
+        92.33,
+        13.58,
+        7.49
+      ]
+    ],
+    "tags": "bug issue support help",
+    "screens": [
+      "feedback",
+      "feedback-2",
+      "feedback-3"
+    ]
   },
   {
     "id": "projects",
@@ -1286,9 +1887,33 @@
       ]
     ],
     "note": "Reopen the project and verify the revised target.",
-    "caption": "Projects / New project · Sample workspace",
-    "boxes": [],
-    "tags": "add new manage"
+    "caption": "",
+    "boxes": [
+      [
+        45.21,
+        23.34,
+        13.07,
+        7.64
+      ],
+      [
+        41.79,
+        89.23,
+        16.4,
+        9.14
+      ],
+      [
+        43.81,
+        92.32,
+        12.49,
+        7.49
+      ]
+    ],
+    "tags": "add new manage",
+    "screens": [
+      "projects",
+      "projects-2",
+      "projects-3"
+    ]
   },
   {
     "id": "locations",
@@ -1312,9 +1937,33 @@
       ]
     ],
     "note": "Use **Edit site** to correct the coordinates. Check latitude and longitude order.",
-    "caption": "Projects / Sites / Add site · Sample workspace",
-    "boxes": [],
-    "tags": "gps map location address"
+    "caption": "",
+    "boxes": [
+      [
+        45.12,
+        68.52,
+        9.85,
+        8.36
+      ],
+      [
+        25.95,
+        53.3,
+        69.52,
+        8.36
+      ],
+      [
+        10.71,
+        62.52,
+        81.9,
+        9.09
+      ]
+    ],
+    "tags": "gps map location address",
+    "screens": [
+      "locations",
+      "locations-2",
+      "locations-3"
+    ]
   },
   {
     "id": "clients",
@@ -1338,9 +1987,33 @@
       ]
     ],
     "note": "Use fictional customer details for practice.",
-    "caption": "Workspace / Clients · Sample workspace",
-    "boxes": [],
-    "tags": "customer contact"
+    "caption": "",
+    "boxes": [
+      [
+        35.12,
+        47.69,
+        13.14,
+        4.55
+      ],
+      [
+        61.07,
+        46.8,
+        34.4,
+        9.09
+      ],
+      [
+        41.79,
+        89.23,
+        16.4,
+        9.14
+      ]
+    ],
+    "tags": "customer contact",
+    "screens": [
+      "clients",
+      "clients-2",
+      "clients-3"
+    ]
   },
   {
     "id": "duplicate",
@@ -1364,9 +2037,33 @@
       ]
     ],
     "note": "For a variation inside the same project, create a design alternative instead.",
-    "caption": "Project / Overview / Duplicate project · Sample workspace",
-    "boxes": [],
-    "tags": "clone copy"
+    "caption": "",
+    "boxes": [
+      [
+        28.57,
+        41.67,
+        42.74,
+        13.43
+      ],
+      [
+        79.52,
+        61.65,
+        2.86,
+        4.36
+      ],
+      [
+        33.57,
+        29.58,
+        29.72,
+        8.82
+      ]
+    ],
+    "tags": "clone copy",
+    "screens": [
+      "duplicate",
+      "duplicate-2",
+      "duplicate-3"
+    ]
   },
   {
     "id": "alternatives",
@@ -1390,9 +2087,33 @@
       ]
     ],
     "note": "The original drawing remains available.",
-    "caption": "Project / Design alternatives · Sample workspace",
-    "boxes": [],
-    "tags": "compare designs clone variant"
+    "caption": "",
+    "boxes": [
+      [
+        72.98,
+        58.56,
+        14.76,
+        7.64
+      ],
+      [
+        8.69,
+        78.17,
+        85.95,
+        8.65
+      ],
+      [
+        48.45,
+        73.29,
+        3.1,
+        4.73
+      ]
+    ],
+    "tags": "compare designs clone variant",
+    "screens": [
+      "alternatives",
+      "alternatives-2",
+      "alternatives-3"
+    ]
   },
   {
     "id": "choose",
@@ -1403,8 +2124,8 @@
     "intro": "Set the working equipment before placing the first array.",
     "steps": [
       [
-        "Choose the site",
-        "Open a project site and name the new drawing."
+        "Choose a site",
+        "In **Sites**, open the intended site by its name. Enter the drawing name under **New drawing**."
       ],
       [
         "Select equipment",
@@ -1416,9 +2137,33 @@
       ]
     ],
     "note": "Confirm the new wattage under Panel layout. Review existing strings after any equipment change.",
-    "caption": "Project / Visual Designer · Sample workspace",
-    "boxes": [],
-    "tags": "change panel model jinko"
+    "caption": "",
+    "boxes": [
+      [
+        54.29,
+        50.17,
+        6.51,
+        5.45
+      ],
+      [
+        8.69,
+        92.43,
+        85.95,
+        7.38
+      ],
+      [
+        5.96,
+        37.34,
+        18.38,
+        10.09
+      ]
+    ],
+    "tags": "change panel model jinko",
+    "screens": [
+      "choose",
+      "choose-2",
+      "choose-3"
+    ]
   },
   {
     "id": "drawings",
@@ -1442,9 +2187,33 @@
       ]
     ],
     "note": "Verify the restored drawing returns to the active list.",
-    "caption": "Workspace / Drawings · Sample workspace",
-    "boxes": [],
-    "tags": "archive bulk remove multiple"
+    "caption": "",
+    "boxes": [
+      [
+        33.69,
+        47.68,
+        2.98,
+        4.55
+      ],
+      [
+        41.22,
+        47.1,
+        17.47,
+        8.15
+      ],
+      [
+        45.23,
+        44.11,
+        9.57,
+        8.42
+      ]
+    ],
+    "tags": "archive bulk remove multiple",
+    "screens": [
+      "drawings",
+      "drawings-2",
+      "drawings-3"
+    ]
   },
   {
     "id": "catalog",
@@ -1468,9 +2237,33 @@
       ]
     ],
     "note": "Leave unavailable coefficients blank. Isc and Pmax coefficients cannot substitute for Vmp.",
-    "caption": "Equipment / PV module · Sample workspace",
-    "boxes": [],
-    "tags": "missing hot cold voltage"
+    "caption": "",
+    "boxes": [
+      [
+        72.76,
+        0.18,
+        21.88,
+        7.69
+      ],
+      [
+        72.76,
+        92.07,
+        21.88,
+        7.74
+      ],
+      [
+        28.59,
+        12,
+        8.48,
+        12.73
+      ]
+    ],
+    "tags": "missing hot cold voltage",
+    "screens": [
+      "catalog",
+      "catalog-2",
+      "catalog-3"
+    ]
   },
   {
     "id": "reports",
@@ -1494,9 +2287,33 @@
       ]
     ],
     "note": "Check the revision in the exported file before sharing it.",
-    "caption": "Workspace / Reports · Sample workspace",
-    "boxes": [],
-    "tags": "print excel customer presentation"
+    "caption": "",
+    "boxes": [
+      [
+        39.17,
+        36.29,
+        21.57,
+        8.36
+      ],
+      [
+        28.79,
+        45.35,
+        16.29,
+        9.14
+      ],
+      [
+        35.43,
+        45.9,
+        13.05,
+        8.36
+      ]
+    ],
+    "tags": "print excel customer presentation",
+    "screens": [
+      "reports",
+      "reports-2",
+      "reports-3"
+    ]
   },
   {
     "id": "reviews",
@@ -1520,9 +2337,33 @@
       ]
     ],
     "note": "If editing is locked, check the current editor before reopening the latest revision.",
-    "caption": "Designer / Revisions / Reviews · Sample workspace",
-    "boxes": [],
-    "tags": "approval collaboration lock"
+    "caption": "",
+    "boxes": [
+      [
+        66.26,
+        45.26,
+        15.58,
+        7.67
+      ],
+      [
+        38.74,
+        35.34,
+        22.43,
+        11.34
+      ],
+      [
+        66.26,
+        46.13,
+        15.09,
+        7.67
+      ]
+    ],
+    "tags": "approval collaboration lock",
+    "screens": [
+      "reviews",
+      "reviews-2",
+      "reviews-3"
+    ]
   },
   {
     "id": "login",
@@ -1537,8 +2378,8 @@
         "Use the password recovery action on the sign-in screen and enter your account email."
       ],
       [
-        "Check email",
-        "Look in spam if needed. Use the latest link within 30 minutes."
+        "Check your inbox",
+        "Use the latest link within 30 minutes. Check spam before requesting a replacement."
       ],
       [
         "Return to SolarCAD",
@@ -1546,9 +2387,33 @@
       ]
     ],
     "note": "For an invitation, use the invited email address. Ask the manager to resend an expired invitation.",
-    "caption": "Sign in / Account recovery · Sample workspace",
-    "boxes": [],
-    "tags": "forgot login verification"
+    "caption": "",
+    "boxes": [
+      [
+        11.03,
+        45.1,
+        77.95,
+        9.64
+      ],
+      [
+        11.03,
+        45.1,
+        77.95,
+        9.64
+      ],
+      [
+        11.03,
+        45.1,
+        77.95,
+        9.64
+      ]
+    ],
+    "tags": "forgot login verification",
+    "screens": [
+      "login",
+      "login-2",
+      "login-3"
+    ]
   },
   {
     "id": "account",
@@ -1567,14 +2432,38 @@
         "Use the workspace selector in the header to choose another membership."
       ],
       [
-        "Check your access",
-        "Verify the workspace name and role before opening a project."
+        "Check the workspace",
+        "Verify the active organization and workspace in the header. Open **Team** to check the permissions assigned to your role."
       ]
     ],
     "note": "Available actions can change with your role.",
-    "caption": "Workspace / Profile · Sample workspace",
-    "boxes": [],
-    "tags": "organization settings switch"
+    "caption": "",
+    "boxes": [
+      [
+        79.48,
+        0.73,
+        6.9,
+        10.55
+      ],
+      [
+        37.31,
+        1.82,
+        25.33,
+        8.36
+      ],
+      [
+        37.31,
+        1.82,
+        25.33,
+        8.36
+      ]
+    ],
+    "tags": "organization settings switch",
+    "screens": [
+      "account",
+      "account-2",
+      "account-3"
+    ]
   },
   {
     "id": "team",
@@ -1598,9 +2487,33 @@
       ]
     ],
     "note": "The recipient must use the newest invitation. Invitations last seven days.",
-    "caption": "Workspace / Team · Sample workspace",
-    "boxes": [],
-    "tags": "user permissions add member staff"
+    "caption": "",
+    "boxes": [
+      [
+        3.4,
+        47.23,
+        93.19,
+        5.41
+      ],
+      [
+        23.45,
+        12.54,
+        52.98,
+        9.27
+      ],
+      [
+        41.67,
+        10.88,
+        52.98,
+        12.09
+      ]
+    ],
+    "tags": "user permissions add member staff",
+    "screens": [
+      "team",
+      "team-2",
+      "team-3"
+    ]
   },
   {
     "id": "billing",
@@ -1624,9 +2537,33 @@
       ]
     ],
     "note": "The example shows sandbox billing. No actual payment is made by viewing this screen.",
-    "caption": "Workspace / Billing · Sample workspace",
-    "boxes": [],
-    "tags": "subscription pricing quota"
+    "caption": "",
+    "boxes": [
+      [
+        28.28,
+        46.01,
+        27.37,
+        8.03
+      ],
+      [
+        47.47,
+        47.63,
+        23.43,
+        4.73
+      ],
+      [
+        78.54,
+        92.68,
+        17.01,
+        7.14
+      ]
+    ],
+    "tags": "subscription pricing quota",
+    "screens": [
+      "billing",
+      "billing-2",
+      "billing-3"
+    ]
   },
   {
     "id": "admin",
@@ -1650,15 +2587,39 @@
       ]
     ],
     "note": "A published shared model is available across organizations. Use workspace equipment for private models.",
-    "caption": "Administration / Access · Sample workspace",
-    "boxes": [],
-    "tags": "admin global library shared permissions"
+    "caption": "",
+    "boxes": [
+      [
+        1.31,
+        81.47,
+        25.83,
+        8.55
+      ],
+      [
+        2.42,
+        33.07,
+        7.08,
+        5.14
+      ],
+      [
+        83.41,
+        18.82,
+        12.95,
+        8.03
+      ]
+    ],
+    "tags": "admin global library shared permissions",
+    "screens": [
+      "admin",
+      "admin-2",
+      "admin-3"
+    ]
   },
   {
     "id": "tilt",
     "category": "Drawings & CAD",
     "title": "Tilt several structures without merging them",
-    "img": "spacing",
+    "img": "tilt",
     "path": "3D / Box select / Structure layout",
     "intro": "Use a separate continuous plane for each frame.",
     "steps": [
@@ -1676,41 +2637,89 @@
       ]
     ],
     "note": "Inspect a side view. Each structure should slope independently and keep its own footprint.",
-    "caption": "3D / Box select / Structure layout · Sample workspace",
-    "boxes": [],
-    "tags": "mounting angle reverse frames group row"
+    "caption": "",
+    "boxes": [
+      [
+        2.73,
+        46.25,
+        21.23,
+        7.45
+      ],
+      [
+        71.78,
+        46.47,
+        12.88,
+        6.91
+      ],
+      [
+        92.47,
+        46.32,
+        5.41,
+        7.45
+      ]
+    ],
+    "tags": "mounting angle reverse frames group row",
+    "screens": [
+      "tilt",
+      "tilt-2",
+      "tilt-3"
+    ]
   },
   {
     "id": "columns",
     "category": "Drawings & CAD",
     "title": "Set short and long mounting columns",
-    "img": "views",
+    "img": "columns",
     "path": "3D / Structure layout / Columns",
-    "intro": "Choose the low edge and adjust support columns in 2D or 3D. Unlock the position and drag the circular arrow in 2D or 3D. Read the angle and release when the wall turns green. The long side snaps parallel within 4°. Hold **Alt** for free rotation or press **Esc** to cancel. For an exact value enter **Structure rotation** and press **Rotate frame**. The four low edges turn with the structure. Compare panel facing and sun azimuth in 3D at the site date and time.",
+    "intro": "Use two measured post lengths to set the slope of a complete frame.",
     "steps": [
       [
-        "Choose frames",
-        "Select your frame and choose **One structure**. In **Low edge**, pick A (top), B (right), C (bottom) or D (left). For a carport sloping down to a wall, pick the edge by that wall. Check the true bearing against the site north setting."
+        "Choose the structure",
+        "In **3D**, choose the whole frame in **Structure**. Select **One structure** and set the low edge toward the intended side."
       ],
       [
-        "Set the lengths",
-        "Open **Support columns**. Set the front row to the wall edge and enter 4 front and 4 back posts. Enter 80 mm for width and depth. Wall thickness is a separate optional measurement. Choose **Apply post layout**. Drag dots in the diagram or select a post, edit offsets and choose **Update post**."
+        "Enter both lengths",
+        "Open the column count below the low-edge height. Enter the short and long lengths in centimetres, then click **Apply column heights**. This example uses 55 cm and 110 cm."
       ],
       [
-        "Check the slope",
-        "On a flat deck, enter **270 cm** short and **300 cm** long and choose **Apply column heights**. Or enter **Full tilt** in degrees. Check the slope in 3D using **Supports only**. Changing direction keeps the angle, so reapply lengths if the span changes."
+        "Verify the slope",
+        "Check the updated column range and inspect the frame in 3D. If you change the direction and the span changes, apply the lengths again."
       ]
     ],
-    "note": "The orange line marks the low edge, teal dots the front row. Restore automatic posts to undo custom spacing. Use low-edge height on a sloped roof. The view illustrates placement only.",
-    "caption": "3D / Structure layout / Columns · Sample workspace",
-    "boxes": [],
-    "tags": "mounting post clearance leg height rotate structure azimuth orientation tilt sun bearing"
+    "note": "For four front and four back posts with an 80 × 80 mm profile, open the carport columns guide.",
+    "caption": "",
+    "boxes": [
+      [
+        75.76,
+        22.55,
+        22.12,
+        7.09
+      ],
+      [
+        75.76,
+        77.52,
+        15.47,
+        6.73
+      ],
+      [
+        75.76,
+        63.01,
+        22.12,
+        4.51
+      ]
+    ],
+    "tags": "mounting post clearance leg height rotate structure azimuth orientation tilt sun bearing",
+    "screens": [
+      "columns",
+      "columns-2",
+      "columns-3"
+    ]
   },
   {
     "id": "stringing",
     "category": "Electrical",
     "title": "Make a fast string and connect an MPPT",
-    "img": "board",
+    "img": "stringing",
     "path": "Electrical Design / Fast string",
     "intro": "Start with unassigned panels and an inverter with a free input.",
     "steps": [
@@ -1728,15 +2737,39 @@
       ]
     ],
     "note": "Check the start and end labels, module count and validation messages before saving.",
-    "caption": "Electrical Design / Fast string · Sample workspace",
-    "boxes": [],
-    "tags": "connect dc wiring panel inverter drag release"
+    "caption": "",
+    "boxes": [
+      [
+        35.27,
+        10.64,
+        11.67,
+        8.36
+      ],
+      [
+        40.58,
+        77.91,
+        18.86,
+        6.76
+      ],
+      [
+        3.21,
+        55.53,
+        20.45,
+        7.45
+      ]
+    ],
+    "tags": "connect dc wiring panel inverter drag release",
+    "screens": [
+      "stringing",
+      "stringing-2",
+      "stringing-3"
+    ]
   },
   {
     "id": "grid",
     "category": "Drawings & CAD",
     "title": "Resize a roof and place a panel grid",
-    "img": "arrays",
+    "img": "grid",
     "path": "2D Layout / Panel layout",
     "intro": "Adjust the plan dimensions before placing a grid.",
     "steps": [
@@ -1745,8 +2778,8 @@
         "Drag a side or corner, or double-click a dimension to enter an exact value. Confirm the units."
       ],
       [
-        "Place a grid",
-        "Try 2 rows and 4 columns. Choose portrait or landscape, set gaps and generate the grid."
+        "Generate a grid",
+        "Choose the row and column counts and set the orientation and gaps. This example uses **6 rows**, **2 columns** and **Landscape**. Click **Generate grid**."
       ],
       [
         "Confirm",
@@ -1754,9 +2787,33 @@
       ]
     ],
     "note": "Check the installed count. Only accept a roof expansion that matches the measured building.",
-    "caption": "2D Layout / Panel layout · Sample workspace",
-    "boxes": [],
-    "tags": "roof dimensions resize rows columns panels layout"
+    "caption": "",
+    "boxes": [
+      [
+        45.83,
+        27.38,
+        8.35,
+        6.73
+      ],
+      [
+        0.81,
+        60.3,
+        20.81,
+        6.55
+      ],
+      [
+        50.21,
+        28.18,
+        9.78,
+        7.2
+      ]
+    ],
+    "tags": "roof dimensions resize rows columns panels layout",
+    "screens": [
+      "grid",
+      "grid-2",
+      "grid-3"
+    ]
   },
   {
     "id": "sleeve-route",
@@ -1785,8 +2842,39 @@
     ],
     "note": "If the list is missing, first create a round sleeve for a wall-mounted inverter. Use **Wiring only** for a clearer view.",
     "caption": "The gold points mark bends in the roof route and the wall descent.",
-    "boxes": [],
-    "tags": "multiple bends pipe conduit rounded sleeve move drag release turn corner wall drop roof reroute earth DC"
+    "boxes": [
+      [
+        70.61,
+        21.14,
+        27.27,
+        7.64
+      ],
+      [
+        48.65,
+        47.65,
+        2.63,
+        4.73
+      ],
+      [
+        48.74,
+        47.58,
+        2.63,
+        4.73
+      ],
+      [
+        75.66,
+        77.37,
+        22.32,
+        6.73
+      ]
+    ],
+    "tags": "multiple bends pipe conduit rounded sleeve move drag release turn corner wall drop roof reroute earth DC",
+    "screens": [
+      "sleeve-route",
+      "sleeve-route-2",
+      "sleeve-route-3",
+      "sleeve-route-4"
+    ]
   },
   {
     "id": "round-sleeve",
@@ -1815,8 +2903,39 @@
     ],
     "note": "The shared run replaces downstream bends. Wall hole and entry settings are separate.",
     "caption": "The radius controls show a 32 mm outside radius and the estimated fill.",
-    "boxes": [],
-    "tags": "conduit pipe radius diameter fit fill wall down inverter compact cable tray 25 32"
+    "boxes": [
+      [
+        71.62,
+        46.99,
+        25.25,
+        6
+      ],
+      [
+        71.62,
+        46.92,
+        25.25,
+        6
+      ],
+      [
+        84.14,
+        67.35,
+        12.73,
+        7.82
+      ],
+      [
+        71.62,
+        80.91,
+        25.25,
+        7.82
+      ]
+    ],
+    "tags": "conduit pipe radius diameter fit fill wall down inverter compact cable tray 25 32",
+    "screens": [
+      "round-sleeve",
+      "round-sleeve-2",
+      "round-sleeve-3",
+      "round-sleeve-4"
+    ]
   },
   {
     "id": "earth-edit",
@@ -1844,9 +2963,40 @@
       ]
     ],
     "note": "Check each section length and the total after reordering. **Edit earth points** changes the attachment on the steel.",
-    "caption": "Break controls for the selected earth section.",
-    "boxes": [],
-    "tags": "earth cable order sequence grounding break twice align parallel spacing earth wire"
+    "caption": "Follow the earth route between structures and the inverter. Check the selected section before moving it.",
+    "boxes": [
+      [
+        70.61,
+        81.17,
+        27.27,
+        7.64
+      ],
+      [
+        70.61,
+        46.4,
+        27.27,
+        7.1
+      ],
+      [
+        48.93,
+        48.09,
+        2.22,
+        4
+      ],
+      [
+        75.45,
+        59.98,
+        22.73,
+        7.09
+      ]
+    ],
+    "tags": "earth cable order sequence grounding break twice align parallel spacing earth wire",
+    "screens": [
+      "earth-edit",
+      "earth-edit-2",
+      "earth-edit-3",
+      "earth-edit-4"
+    ]
   },
   {
     "id": "shortcuts",
@@ -1875,8 +3025,39 @@
     ],
     "note": "Bindings are saved for this account in this browser. Press Esc to cancel key recording.",
     "caption": "The Panels context lists the keys for flip, rotate and other selection actions.",
-    "boxes": [],
-    "tags": "hotkeys remap keyboard shortcut bar context keybindings customize F flip polarity"
+    "boxes": [
+      [
+        48.01,
+        1.73,
+        3.98,
+        8
+      ],
+      [
+        42.32,
+        43.82,
+        15.25,
+        7.82
+      ],
+      [
+        48.18,
+        46,
+        3.72,
+        7.82
+      ],
+      [
+        43.03,
+        62.36,
+        14.02,
+        7.82
+      ]
+    ],
+    "tags": "hotkeys remap keyboard shortcut bar context keybindings customize F flip polarity",
+    "screens": [
+      "shortcuts",
+      "shortcuts-2",
+      "shortcuts-3",
+      "shortcuts-4"
+    ]
   },
   {
     "id": "replace-module",
@@ -1905,8 +3086,39 @@
     ],
     "note": "Use Undo to reverse the swap. Auto-arrange can move panels and requires affected structure positions to be unlocked.",
     "caption": "The larger module keeps its original panel positions and shows a frame warning.",
-    "boxes": [],
-    "tags": "swap replace change module panel keep current arrangement locked structure overhang inverter layout Jinko"
+    "boxes": [
+      [
+        36.46,
+        42.56,
+        26.97,
+        14.78
+      ],
+      [
+        48.79,
+        47.82,
+        2.32,
+        4.18
+      ],
+      [
+        19.09,
+        46.04,
+        61.72,
+        7.78
+      ],
+      [
+        5.96,
+        40.26,
+        18.38,
+        4.25
+      ]
+    ],
+    "tags": "swap replace change module panel keep current arrangement locked structure overhang inverter layout Jinko",
+    "screens": [
+      "replace-module",
+      "replace-module-2",
+      "replace-module-3",
+      "replace-module-4"
+    ]
   },
   {
     "id": "wire-view",
@@ -1931,14 +3143,38 @@
     ],
     "note": "For a partial view, select panels and press **Shift+H**. Use **Alt+H** to restore hidden panels. These are default bindings.",
     "caption": "Wiring only hides the panels and supports while keeping the site visible.",
-    "boxes": [],
-    "tags": "wires only hide panels supports show hidden polarity flip reverse positive negative 3D"
+    "boxes": [
+      [
+        64.8,
+        7.27,
+        8.98,
+        6.73
+      ],
+      [
+        86.47,
+        7.09,
+        13.43,
+        7.09
+      ],
+      [
+        46.37,
+        46.09,
+        7.35,
+        7.64
+      ]
+    ],
+    "tags": "wires only hide panels supports show hidden polarity flip reverse positive negative 3D",
+    "screens": [
+      "wire-view",
+      "wire-view-2",
+      "wire-view-3"
+    ]
   },
   {
     "id": "tray-bends",
     "category": "Cable routing",
     "title": "Split, move and resize a shared tray",
-    "img": "tray",
+    "img": "tray-bends",
     "path": "Edit cables / Shared cable tray",
     "intro": "Change the tray around an obstacle and keep its member cables together.",
     "steps": [
@@ -1961,14 +3197,45 @@
     ],
     "note": "For a round sleeve after the tray, use **Edit sleeve route**. The sleeve and tray have separate bend controls.",
     "caption": "Example of a shared run in the cable editor.",
-    "boxes": [],
-    "tags": "tray bypass multiple bends drag move width height base split release"
+    "boxes": [
+      [
+        75.66,
+        57.53,
+        22.32,
+        7.09
+      ],
+      [
+        86.72,
+        64.43,
+        11.26,
+        6.73
+      ],
+      [
+        44.94,
+        48.73,
+        10.06,
+        2.36
+      ],
+      [
+        70.81,
+        80.82,
+        26.87,
+        7.82
+      ]
+    ],
+    "tags": "tray bypass multiple bends drag move width height base split release",
+    "screens": [
+      "tray-bends",
+      "tray-bends-2",
+      "tray-bends-3",
+      "tray-bends-4"
+    ]
   },
   {
     "id": "cable-adjust",
     "category": "Cable routing",
     "title": "Break and align DC cable sections",
-    "img": "tray",
+    "img": "cable-adjust",
     "path": "Electrical Design / Edit cable",
     "intro": "Move a cable away from a crowded parallel run without changing the string.",
     "steps": [
@@ -1987,14 +3254,38 @@
     ],
     "note": "A member of a shared tray moves with the tray. Release it from the tray first for independent routing.",
     "caption": "Cable inspector and routing example.",
-    "boxes": [],
-    "tags": "positive negative DC align spacing overlap snap horizontal vertical bypass break point jumper"
+    "boxes": [
+      [
+        70.12,
+        20.36,
+        28.69,
+        7.09
+      ],
+      [
+        69.17,
+        80.84,
+        14.94,
+        7.82
+      ],
+      [
+        88.27,
+        80.86,
+        10.42,
+        7.82
+      ]
+    ],
+    "tags": "positive negative DC align spacing overlap snap horizontal vertical bypass break point jumper",
+    "screens": [
+      "cable-adjust",
+      "cable-adjust-2",
+      "cable-adjust-3"
+    ]
   },
   {
     "id": "array-keys",
     "category": "Drawings & CAD",
     "title": "Place panel arrays and confirm strings with Enter",
-    "img": "arrays",
+    "img": "array-keys",
     "path": "Designer / Panel array / Fast string",
     "intro": "Complete a placement or a string without leaving the canvas.",
     "steps": [
@@ -2013,8 +3304,32 @@
     ],
     "note": "Shortcuts apply on the canvas. Finish typing in a numeric field before using a tool shortcut.",
     "caption": "The preview shows the proposed array before placement.",
-    "boxes": [],
-    "tags": "enter escape cancel place panels fast string keyboard drag release grid"
+    "boxes": [
+      [
+        71.77,
+        46.38,
+        13.46,
+        7.27
+      ],
+      [
+        71.77,
+        52.67,
+        26.92,
+        7.82
+      ],
+      [
+        40.58,
+        77.91,
+        18.86,
+        6.76
+      ]
+    ],
+    "tags": "enter escape cancel place panels fast string keyboard drag release grid",
+    "screens": [
+      "array-keys",
+      "array-keys-2",
+      "array-keys-3"
+    ]
   },
   {
     "id": "villa-gap",
@@ -2051,10 +3366,10 @@
     "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
     "boxes": [
       [
-        35.5,
-        47.9,
-        5.8,
-        8.8
+        53.21,
+        47.18,
+        43.89,
+        5.85
       ],
       [
         53.21,
@@ -2327,7 +3642,7 @@
         "Select **Outside · surface mounted** to project out from the face or **Flush into wall** to recess the board. A 20 cm box is 5 cm deeper than a 15 cm wall. Check the opposite side. Continue with the size and spacing guide. The preview moves as you change the wall, face or installation. Cyan shows the proposed location. Red means you should check the wall ends or height."
       ]
     ],
-    "note": "Face directions follow the plan. Orbit around the wall after attaching to check the side and depth.",
+    "note": "Face directions follow the plan. Orbit around the wall after attaching to check the side and depth. In **Advanced**, select the DB under **Equipment**. Use **Mounting → Position relative to** for a same-face gap or click the gold gap in **Wall elevation**. Use **Other faces** for connected devices around a corner.",
     "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
     "boxes": [
       [
@@ -2571,7 +3886,7 @@
         "Scroll to the matching earth route. Set **Earth (mm²)**, ports and containment, then click its own **Update cable**. Repeat for all three receiving boards."
       ]
     ],
-    "note": "Use the project cable schedule for sizes and depth. The example settings illustrate the controls.",
+    "note": "Use the project cable schedule for sizes and depth. The example settings illustrate the controls. In **Advanced**, select the receiving DB and open **Cables**. Under **Wall elevation**, click a destination in **Other faces** to inspect its AC and earth runs.",
     "caption": "Follow the gold outline in each step. Click the screenshot to zoom in.",
     "boxes": [
       [
@@ -3016,7 +4331,7 @@
         "Click **Update wall mount**, then save the drawing. To remove the wall attachment use **Detach to stand**."
       ]
     ],
-    "note": "The inverter centre must be at least 0.45 m from either end. Check the wall height if the mount button stays disabled.",
+    "note": "The inverter centre must be at least 0.45 m from either end. Check the wall height if the mount button stays disabled. After mounting, drag the inverter directly along the wall in 2D or 3D. Choose **Advanced → Wall elevation** to drag vertically. Use **Face device in 3D** for a closer look.",
     "caption": "Follow the gold outline. Click the screenshot to zoom in.",
     "boxes": [
       [
@@ -3093,5 +4408,1546 @@
       ]
     ],
     "tags": "inverter wall mounting surface position live preview slide side height 2D 3D"
+  },
+  {
+    "id": "advanced",
+    "category": "Workspace",
+    "title": "Switch between Classic and Advanced",
+    "img": "advanced",
+    "path": "Designer / Workspace selector",
+    "intro": "Use the same drawing in either layout. Classic is the default.",
+    "steps": [
+      [
+        "Choose Advanced",
+        "Open the **Classic** menu beside SolarCAD. Choose **Advanced** to see the 3D site, Project explorer, Properties and the wall elevation."
+      ],
+      [
+        "Find a device",
+        "Type part of its name in **Find in project**. Try **meter**. Click the result to select the device and show its wall."
+      ],
+      [
+        "Choose the controls",
+        "Use **General** for equipment details, **Mounting** for wall position or **Cables** to inspect routes. Drag a panel divider to give the drawing more room."
+      ],
+      [
+        "Return to Classic",
+        "Open the same menu and choose **Classic**. You can switch back while working on the drawing."
+      ]
+    ],
+    "note": "Changing the workspace keeps your current edits. Use **Save drawing** to store them.",
+    "caption": "",
+    "boxes": [
+      [
+        44.12,
+        2.36,
+        11.72,
+        6.73
+      ],
+      [
+        0.81,
+        23.45,
+        17.68,
+        6.73
+      ],
+      [
+        76.07,
+        30.36,
+        11.97,
+        6.73
+      ],
+      [
+        13.57,
+        0.18,
+        11.72,
+        6.45
+      ]
+    ],
+    "tags": "workspace switch classic advanced tabs designer properties 2D 3D",
+    "screens": [
+      "advanced",
+      "advanced-2",
+      "advanced-3",
+      "advanced-4"
+    ]
+  },
+  {
+    "id": "separate",
+    "category": "Electrical",
+    "title": "Find connected DBs on different walls",
+    "img": "separate",
+    "path": "Advanced / 3D / Wall elevation",
+    "intro": "Follow the villa example. The inverter is on the building, Solar DB and Meter DB share a side wall, and Main DB is around the corner on the front wall.",
+    "steps": [
+      [
+        "Select Meter DB",
+        "In **Project explorer → Equipment**, click **Meter DB**. The elevation shows the two cabinets on the side wall."
+      ],
+      [
+        "Follow the link to Main DB",
+        "Below the elevation, find **Other faces**. Read the AC and earth lengths beside **Main DB-1**. Click that link."
+      ],
+      [
+        "Check the new wall",
+        "The wall selector now reads **Front wall**. Only the equipment on this face appears. Switching faces leaves every device in place."
+      ],
+      [
+        "Look straight at the cabinet",
+        "Click **Face device in 3D**. Inspect the mounting and where the cables enter the cabinet."
+      ],
+      [
+        "Follow the route back to the villa",
+        "Select **Solar DB-1** in the explorer, then click **Inverter** under **Other faces** to open the main building wall."
+      ]
+    ],
+    "note": "Keep cable routes visible. Lengths follow the drawn route in 3D before slack. Gap and alignment controls require two devices on the same face.",
+    "caption": "",
+    "boxes": [
+      [
+        3.13,
+        46.65,
+        17.49,
+        6.73
+      ],
+      [
+        32.46,
+        69.45,
+        35.1,
+        5.82
+      ],
+      [
+        36.65,
+        46.97,
+        11.92,
+        6.18
+      ],
+      [
+        64.91,
+        23.45,
+        34.28,
+        6.73
+      ],
+      [
+        32.11,
+        69.45,
+        35.69,
+        5.82
+      ]
+    ],
+    "tags": "other faces separate different far apart not near each other villa compound main db cable lengths AC earth underground sleeve",
+    "screens": [
+      "separate",
+      "separate-2",
+      "separate-3",
+      "separate-4",
+      "separate-5"
+    ]
+  },
+  {
+    "id": "drag",
+    "category": "Electrical",
+    "title": "Drag an inverter or DB along a wall in 2D and 3D",
+    "img": "drag",
+    "path": "Electrical Design / Wall-mounted equipment",
+    "intro": "Start with a mounted device. Moving it changes the cable endpoints while keeping manual bends in place.",
+    "steps": [
+      [
+        "Slide a DB in plan",
+        "Open **Electrical Design** and leave cable editing. Drag the cabinet itself along the wall, then release. Hold **Alt** to bypass snapping."
+      ],
+      [
+        "Move the inverter",
+        "Drag the inverter card along its own wall. Check the connected cables. To change walls, use its mounting properties."
+      ],
+      [
+        "Find the 3D handle",
+        "In **3D**, select the device. Use **Face device in 3D** in Advanced if the cabinet is hard to see. Grab the round **↔** handle or the case."
+      ],
+      [
+        "Check the preview",
+        "Watch the distance as you drag. Release to apply or press **Esc** to cancel. Review the route to the first bend after moving."
+      ],
+      [
+        "Protect the position",
+        "Click **Lock position** once the placement is correct. Use **Unlock position** before moving it again."
+      ]
+    ],
+    "note": "Inverters are surface mounted. DBs can be surface mounted or flush. Use the wall elevation to adjust height.",
+    "caption": "",
+    "boxes": [
+      [
+        49.24,
+        47.57,
+        1.56,
+        4.81
+      ],
+      [
+        48.44,
+        44.96,
+        3.08,
+        2.73
+      ],
+      [
+        48.2,
+        46.73,
+        3.64,
+        6.55
+      ],
+      [
+        38.42,
+        45.48,
+        23.17,
+        7.45
+      ],
+      [
+        87.65,
+        34.36,
+        10.23,
+        6.91
+      ]
+    ],
+    "tags": "drag release slide inverter DB reroute terminal wire cables 2D 3D lock unlock move",
+    "screens": [
+      "drag",
+      "drag-2",
+      "drag-3",
+      "drag-4",
+      "drag-5"
+    ]
+  },
+  {
+    "id": "position",
+    "category": "Electrical",
+    "title": "Set the gap between an inverter and Solar DB",
+    "img": "position",
+    "path": "Advanced / Properties / Mounting",
+    "intro": "Place a device on either side of a neighbour, or line up the tops of two cabinets. Both devices must be mounted on the same wall face.",
+    "steps": [
+      [
+        "Select the fixed neighbour",
+        "Select the device you want to move, here **INV-1**. In **Position relative to**, choose **Solar DB-1**."
+      ],
+      [
+        "Enter the clear gap",
+        "Enter the distance between the two nearest edges in **Clear gap (cm)**. The example changes 60 cm to 110 cm."
+      ],
+      [
+        "Place the inverter",
+        "Click **Place left** or **Place right** as you look at the wall. Check the current horizontal gap after placement."
+      ],
+      [
+        "Align heights",
+        "Choose **Bottom**, **Centre** or **Top** to match the corresponding point on the reference cabinet. Check both the top and bottom heights."
+      ]
+    ],
+    "note": "If the neighbour is missing, compare both wall names and face numbers. For different walls, follow the connections under **Other faces**.",
+    "caption": "",
+    "boxes": [
+      [
+        66.02,
+        46.62,
+        32.06,
+        6.91
+      ],
+      [
+        66.02,
+        46.58,
+        32.06,
+        6.73
+      ],
+      [
+        81.95,
+        46.58,
+        16.13,
+        6.73
+      ],
+      [
+        87.26,
+        46.72,
+        10.82,
+        6.73
+      ]
+    ],
+    "tags": "spacing align height adjacent inverter solar db clear gap relative same wall vertical horizontal distance",
+    "screens": [
+      "position",
+      "position-2",
+      "position-3",
+      "position-4"
+    ]
+  },
+  {
+    "id": "group",
+    "category": "Electrical",
+    "title": "Group, space and lock wall equipment",
+    "img": "group",
+    "path": "Advanced / Wall elevation / Mounting",
+    "intro": "Move units together and distribute three or more devices across one wall face.",
+    "steps": [
+      [
+        "Pick the first cabinet",
+        "Click a mounted cabinet in the elevation or its name in **Project explorer**."
+      ],
+      [
+        "Add more devices",
+        "Hold **Shift** and click each additional device on the same face. Drag the selection along the wall to move it together."
+      ],
+      [
+        "Make the gaps equal",
+        "With at least three units selected, choose **Equal gaps**. The outer devices stay in place and the interior units move."
+      ],
+      [
+        "Lock the selection",
+        "Check the selected count and choose **Lock position**. Unlock before editing the group again."
+      ]
+    ],
+    "note": "If the move is blocked, check locked devices, available wall length and overlap with other equipment.",
+    "caption": "",
+    "boxes": [
+      [
+        45.88,
+        36.9,
+        8.14,
+        26.36
+      ],
+      [
+        45.91,
+        36.78,
+        8.14,
+        26.36
+      ],
+      [
+        66.02,
+        46.72,
+        32.06,
+        6.73
+      ],
+      [
+        88.95,
+        39.45,
+        9.13,
+        6.73
+      ]
+    ],
+    "tags": "group shift multi select equal gaps even spacing locks devices overlap",
+    "screens": [
+      "group",
+      "group-2",
+      "group-3",
+      "group-4"
+    ]
+  },
+  {
+    "id": "elevation",
+    "category": "Electrical",
+    "title": "Edit dimensions and export a wall elevation",
+    "img": "elevation",
+    "path": "Advanced / Wall elevation",
+    "intro": "Use a front view to position devices without changing the 3D camera. Dimensions in this view are in centimetres.",
+    "steps": [
+      [
+        "Open Wall elevation",
+        "Switch to **Advanced**. In **2D Layout** or **Electrical Design**, click **Wall elevation**. In 3D the elevation appears below the site."
+      ],
+      [
+        "Jump to a mounted device",
+        "Choose a unit in **Find mounted equipment**. Its wall and face open in the elevation."
+      ],
+      [
+        "Choose a face manually",
+        "Pick a wall, then choose **Elevation face**. Look for the face that holds the equipment you want to edit."
+      ],
+      [
+        "Choose a useful scale",
+        "Select a unit and click **Focus device** for a close view. Use **Full wall** for the whole face or **Enlarge** for more room."
+      ],
+      [
+        "Move the case",
+        "Drag a case sideways or vertically and release. Check the top height and clear gaps."
+      ],
+      [
+        "Edit a dimension",
+        "Click a gold vertical measurement for the cabinet top or a horizontal one for the gap. A gap edit moves the unit on the right."
+      ],
+      [
+        "Apply the measurement",
+        "Enter the value in centimetres. Click **Apply** and check the result. Use **Cancel** to leave it unchanged."
+      ],
+      [
+        "Download the elevation",
+        "Choose the framing you need, then click **Export SVG**. Open the downloaded drawing to check the faces and labels."
+      ]
+    ],
+    "note": "The elevation shows a single wall face. Use **Other faces** for connected equipment around a corner.",
+    "caption": "",
+    "boxes": [
+      [
+        27.19,
+        22,
+        10.37,
+        6.18
+      ],
+      [
+        37.36,
+        22,
+        19.7,
+        6.18
+      ],
+      [
+        44.43,
+        46.97,
+        11.11,
+        6.18
+      ],
+      [
+        45.4,
+        46.97,
+        9.23,
+        6.18
+      ],
+      [
+        46.1,
+        37.36,
+        7.83,
+        25.43
+      ],
+      [
+        48.32,
+        33.08,
+        3.43,
+        38.55
+      ],
+      [
+        49.45,
+        63.27,
+        6.17,
+        6.73
+      ],
+      [
+        48.81,
+        46.97,
+        8.38,
+        6.18
+      ]
+    ],
+    "tags": "wall elevation panel 2D 3D focus fit equipment top height gap export SVG enlarge",
+    "screens": [
+      "elevation",
+      "elevation-2",
+      "elevation-3",
+      "elevation-4",
+      "elevation-5",
+      "elevation-6",
+      "elevation-7",
+      "elevation-8"
+    ]
+  },
+  {
+    "id": "explore",
+    "category": "Workspace",
+    "title": "Isolate equipment and manage visibility",
+    "img": "explore",
+    "path": "Advanced / Project explorer",
+    "intro": "Temporarily hide other equipment to see the mounting face or cable path.",
+    "steps": [
+      [
+        "Hide one item",
+        "Click the eye beside an item to hide it. Click again to show it."
+      ],
+      [
+        "Isolate the selection",
+        "Select the equipment you need. Click **Isolate** to hide other items."
+      ],
+      [
+        "Restore the site",
+        "Click **Show all** to make hidden items visible again."
+      ],
+      [
+        "Inspect wiring",
+        "Click **Cable routes** to inspect runs. The adjacent visibility button shows or hides the wiring."
+      ],
+      [
+        "Keep a favourite",
+        "Click the icon on the left of a name to add it to **Favourites**. Click the star to remove it."
+      ]
+    ],
+    "note": "Visibility changes leave the equipment in the drawing.",
+    "caption": "",
+    "boxes": [
+      [
+        19.82,
+        46.61,
+        3.13,
+        6.73
+      ],
+      [
+        0.81,
+        30.18,
+        12.33,
+        6.73
+      ],
+      [
+        12.94,
+        30.18,
+        12.33,
+        6.73
+      ],
+      [
+        0.81,
+        46.61,
+        12.33,
+        6.73
+      ],
+      [
+        0.81,
+        43.49,
+        3.13,
+        6.73
+      ]
+    ],
+    "tags": "isolate show all visible hidden lock eye favourite favorite project explorer cables",
+    "screens": [
+      "explore",
+      "explore-2",
+      "explore-3",
+      "explore-4",
+      "explore-5"
+    ]
+  },
+  {
+    "id": "viewsave",
+    "category": "3D & simulation",
+    "title": "Save and recall a 3D camera view",
+    "img": "viewsave",
+    "path": "Advanced / Project explorer / Saved views",
+    "intro": "Keep useful camera angles while you compare equipment positions.",
+    "steps": [
+      [
+        "Frame the view",
+        "Orbit, pan and zoom to the desired angle. Click **+ Save view**."
+      ],
+      [
+        "Recall the angle",
+        "Move the camera, then select **View 1** to return to the saved angle."
+      ],
+      [
+        "Remove a view",
+        "Click the **×** beside a saved view to remove it from the list."
+      ]
+    ],
+    "note": "Saved views last for this 3D session. Use a rendered image or a video for a permanent copy.",
+    "caption": "",
+    "boxes": [
+      [
+        0.81,
+        46.65,
+        8.57,
+        6.73
+      ],
+      [
+        0.81,
+        46.65,
+        12.33,
+        6.73
+      ],
+      [
+        12.94,
+        46.65,
+        12.33,
+        6.73
+      ]
+    ],
+    "tags": "camera save view session restore bookmark favourite",
+    "screens": [
+      "viewsave",
+      "viewsave-2",
+      "viewsave-3"
+    ]
+  },
+  {
+    "id": "rotation",
+    "category": "Drawings & CAD",
+    "title": "Rotate a structure parallel to the DEWA wall",
+    "img": "rotation",
+    "path": "2D Layout or 3D / Structure",
+    "intro": "Select a complete frame before turning it. The local low edge stays on the same side of that frame.",
+    "steps": [
+      [
+        "Select the full frame",
+        "In **2D Layout**, click the structure name under **Structures**. In 3D, choose its name in the **Structure** list. Unlock its position if needed."
+      ],
+      [
+        "Find the round arrow",
+        "Look just outside the selected frame for **↻**. Drag this handle around the centre. Release to keep the rotation or press **Esc** to cancel."
+      ],
+      [
+        "Enter a precise angle",
+        "For a known angle, enter degrees under **Structure rotation** and click **Rotate frame**. Use **Align long side to** to pick a specific wall or obstacle edge."
+      ],
+      [
+        "Turn the same frame in 3D",
+        "Switch to **3D**, choose the structure and use **Top**. Drag the highlighted round handle."
+      ],
+      [
+        "Snap to a wall",
+        "Watch the angle as you turn. Within 4° of parallel, look for **∥** and the wall name. Release to accept or hold **Alt** to rotate freely."
+      ],
+      [
+        "Verify the bearing",
+        "Read **Panel facing** in Properties. This bearing is relative to true north. The rotation input measures the frame’s angle in the drawing."
+      ]
+    ],
+    "note": "Use **Move / turn building** to turn one building and its contents together.",
+    "caption": "",
+    "boxes": [
+      [
+        2.73,
+        46.25,
+        21.23,
+        7.45
+      ],
+      [
+        47.97,
+        43.1,
+        4.04,
+        7.27
+      ],
+      [
+        87.86,
+        46.51,
+        10.02,
+        6.91
+      ],
+      [
+        47.95,
+        43.28,
+        4.04,
+        7.27
+      ],
+      [
+        43.21,
+        47.7,
+        13.62,
+        4.55
+      ],
+      [
+        75.76,
+        47.81,
+        22.12,
+        4.51
+      ]
+    ],
+    "tags": "structure rotation drag release snap align handle angle parallel wall DEWA compass direction 2D 3D select whole frame",
+    "screens": [
+      "rotation",
+      "rotation-2",
+      "rotation-3",
+      "rotation-4",
+      "rotation-5",
+      "rotation-6"
+    ]
+  },
+  {
+    "id": "direction",
+    "category": "Drawings & CAD",
+    "title": "Tilt toward any side and set eight carport columns",
+    "img": "direction",
+    "path": "Structure / One structure / Support columns",
+    "intro": "For a slope down toward the DEWA wall, identify which edge of the selected frame is next to that wall.",
+    "steps": [
+      [
+        "Choose the downhill edge",
+        "Select the frame, choose **One structure** and enter **Full tilt (°)**. Under **Low edge**, choose A, B, C or D. The opposite side becomes the high edge."
+      ],
+      [
+        "Define the front",
+        "Expand **Support columns**. Under **Front row on plan**, choose the edge by the wall. Use the same edge as the low edge for a back-to-front fall."
+      ],
+      [
+        "Set the counts and profile",
+        "Enter **4** front posts and **4** back posts. For an 80 × 80 mm profile set **Width** and **Depth** to **80**. **Wall (mm)** is optional material thickness. Click **Apply post layout**."
+      ],
+      [
+        "Adjust a single post",
+        "Drag a point in the post plan, or select it, edit the offsets and click **Update post**."
+      ],
+      [
+        "Check the result in 3D",
+        "Choose the same structure in 3D. Check the eight posts, the panel facing and the low and high edges. Use **Apply column heights** for known short and long post lengths."
+      ]
+    ],
+    "note": "A, B, C and D rotate with the frame. The illustrated profile and post count are examples for drawing the layout.",
+    "caption": "",
+    "boxes": [
+      [
+        71.78,
+        46.5,
+        26.1,
+        6.91
+      ],
+      [
+        71.78,
+        75.56,
+        26.5,
+        7.05
+      ],
+      [
+        71.78,
+        81.84,
+        26.1,
+        6.91
+      ],
+      [
+        73.6,
+        47.89,
+        2.31,
+        4.15
+      ],
+      [
+        75.76,
+        22.55,
+        22.12,
+        7.09
+      ]
+    ],
+    "tags": "four 4 sides front back low high edge plane 8 4 posts 80x80 thickness direction DEWA column size",
+    "screens": [
+      "direction",
+      "direction-2",
+      "direction-3",
+      "direction-4",
+      "direction-5"
+    ]
+  },
+  {
+    "id": "building",
+    "category": "Roofs & buildings",
+    "title": "Move or turn one building with its equipment",
+    "img": "building",
+    "path": "Site / Move or turn building",
+    "intro": "Work on one building while keeping its neighbours fixed. Use a drawing with two buildings to see the effect.",
+    "steps": [
+      [
+        "Enter building mode",
+        "In **2D Layout**, choose **Move / turn building**. In the full ribbon use the **Site** tab. Fit the drawing if you cannot see the handles."
+      ],
+      [
+        "Drag the building",
+        "Drag the four-way handle on the building to move it. Check the name and highlighted outline before releasing."
+      ],
+      [
+        "Turn one footprint",
+        "Use the circular arrow for the intended building, here **Building 2**. Release at the required angle or press **Esc** to cancel."
+      ],
+      [
+        "Open the tool in 3D",
+        "Select **3D → Top**. Choose **Move / turn building** on the toolbar."
+      ],
+      [
+        "Rotate with the round handle",
+        "Check the building name beside the arrow. Drag it to rotate that building and the attached layout."
+      ],
+      [
+        "Move and check the result",
+        "Drag the four-way handle to translate the building. Check its walls, obstacles, labels, modules, structures, equipment and cable routes. Verify the other footprint is unchanged."
+      ]
+    ],
+    "note": "If perimeter walls were already separated, open **Realign walls** and review the proposed attachments first.",
+    "caption": "",
+    "boxes": [
+      [
+        45.43,
+        12.45,
+        15.69,
+        8.36
+      ],
+      [
+        44.4,
+        46.19,
+        4.24,
+        7.64
+      ],
+      [
+        47.67,
+        45.73,
+        4.65,
+        8.36
+      ],
+      [
+        36.82,
+        7.27,
+        13.91,
+        6.73
+      ],
+      [
+        34.28,
+        45.79,
+        4.65,
+        8.36
+      ],
+      [
+        47.85,
+        46.11,
+        4.24,
+        7.64
+      ]
+    ],
+    "tags": "rotate move building drag release walls attached cables panels structures labels obstacle individual 2D 3D",
+    "screens": [
+      "building",
+      "building-2",
+      "building-3",
+      "building-4",
+      "building-5",
+      "building-6"
+    ]
+  },
+  {
+    "id": "bearing",
+    "category": "Roofs & buildings",
+    "title": "Set the bearing of the whole site",
+    "img": "bearing",
+    "path": "3D / Rotate whole site",
+    "intro": "Match the site orientation to a north-up plan while keeping the buildings in the same arrangement.",
+    "steps": [
+      [
+        "Open the orientation preview",
+        "Switch to **3D → Top** and click **Rotate whole site**."
+      ],
+      [
+        "Set the bearing",
+        "Drag the preview or enter a value in **Building bearing (°)**. For example, enter **20** for a bearing of 20°. Choose **Apply rotation**."
+      ],
+      [
+        "Check the compass",
+        "Use **N**, **E**, **S** and **W** to check direction. Compare the panel bearing with the sun azimuth at your selected time."
+      ]
+    ],
+    "note": "The whole-site bearing changes orientation relative to north. Use the individual building tool to change the position of just one footprint.",
+    "caption": "",
+    "boxes": [
+      [
+        43.96,
+        7.27,
+        12.02,
+        6.73
+      ],
+      [
+        30.51,
+        46.59,
+        38.99,
+        6.73
+      ],
+      [
+        63.64,
+        16.18,
+        9.09,
+        16.36
+      ]
+    ],
+    "tags": "north east south west site orientation compass rotation true bearing angle azimuth sun panel 20",
+    "screens": [
+      "bearing",
+      "bearing-2",
+      "bearing-3"
+    ]
+  },
+  {
+    "id": "wall-repair",
+    "category": "Roofs & buildings",
+    "title": "Realign separated perimeter walls",
+    "img": "wall-repair",
+    "path": "3D / Realign walls",
+    "intro": "Review a proposed attachment before repairing walls that were left behind after a move.",
+    "steps": [
+      [
+        "Open the repair preview",
+        "Choose **Realign walls** in 3D. Compare the original wall positions with the proposed positions."
+      ],
+      [
+        "Check the building edge",
+        "For each unmatched wall, pick its intended building and edge. Leave unrelated boundary walls in place."
+      ],
+      [
+        "Apply the repair",
+        "Click **Apply wall repair**. Check the corners and mounted devices in 3D. Use **Undo** if a wall belongs to another edge."
+      ]
+    ],
+    "note": "Check the preview before saving, especially when two buildings have edges of similar length.",
+    "caption": "",
+    "boxes": [
+      [
+        45.17,
+        7.27,
+        9.68,
+        6.73
+      ],
+      [
+        32.46,
+        46.41,
+        35.02,
+        7.09
+      ],
+      [
+        44.1,
+        46.59,
+        11.76,
+        6.73
+      ]
+    ],
+    "tags": "repair realign detached walls restore reconnect separated villa existing layout",
+    "screens": [
+      "wall-repair",
+      "wall-repair-2",
+      "wall-repair-3"
+    ]
+  },
+  {
+    "id": "obstacle",
+    "category": "Roofs & buildings",
+    "title": "Draw straight edges and fix an irregular obstacle",
+    "img": "obstacle",
+    "path": "2D Layout / Site / Obstacle",
+    "intro": "Choose **Box obstacle** for a new rectangle. Use these steps for a traced or existing obstacle.",
+    "steps": [
+      [
+        "Start the outline",
+        "Under **Site**, choose **Obstacle** and click the first corner. For an existing outline, select it and skip to step 3."
+      ],
+      [
+        "Constrain and finish",
+        "Hold **Ctrl** while placing each straight horizontal or vertical edge. Release it for free angles. Click **Finish polygon**."
+      ],
+      [
+        "Make a rectangle",
+        "Open the selected obstacle’s properties. Set **Length (cm)**, **Side width (cm)** and **Rectangle angle (°)**. Click **Make rectangle**."
+      ],
+      [
+        "Revise the size",
+        "Edit any of the three values and click **Apply rectangle**. Check its footprint and nearby clearances."
+      ]
+    ],
+    "note": "Making a rectangle replaces the original outline. Undo restores the previous shape.",
+    "caption": "",
+    "boxes": [
+      [
+        45.47,
+        11.82,
+        9.02,
+        5.09
+      ],
+      [
+        44.8,
+        28.18,
+        10.44,
+        6.55
+      ],
+      [
+        75.25,
+        46.7,
+        23.03,
+        6.73
+      ],
+      [
+        75.25,
+        46.7,
+        23.03,
+        6.73
+      ]
+    ],
+    "tags": "rectangle rectangular side width obstacle box length angle ctrl straight resize corners transformer",
+    "screens": [
+      "obstacle",
+      "obstacle-2",
+      "obstacle-3",
+      "obstacle-4"
+    ]
+  },
+  {
+    "id": "plan-text",
+    "category": "Drawings & CAD",
+    "title": "Place a label in plan and check it in 3D",
+    "img": "plan-text",
+    "path": "2D Layout / Add text",
+    "intro": "Name a building or identify equipment, for example DEWA Transformer.",
+    "steps": [
+      [
+        "Place the label",
+        "Choose **Add text** in the toolbar or **Annotate** tab. Click the intended point on the plan."
+      ],
+      [
+        "Enter the wording",
+        "Type in **Label text**, then click **Apply text**. With Add text active, drag the label to reposition it."
+      ],
+      [
+        "Edit the size",
+        "Click the label to reopen its editor. Update the wording and **Text size (px)**. Use **Apply text** to keep the changes."
+      ],
+      [
+        "Verify it in 3D",
+        "Switch to **3D → Add text**. Click the label or use **Manage text**. Set a height beside equipment or clear it to use the surface below. Preview before applying."
+      ]
+    ],
+    "note": "The same label appears in both views. The text editor also lets you hide or delete it.",
+    "caption": "",
+    "boxes": [
+      [
+        60.64,
+        11.82,
+        8.97,
+        8.36
+      ],
+      [
+        31.41,
+        46.34,
+        37.17,
+        7.2
+      ],
+      [
+        45.78,
+        46.45,
+        8.38,
+        7.2
+      ],
+      [
+        24.95,
+        7.27,
+        7.38,
+        6.73
+      ]
+    ],
+    "tags": "plan 2D 3D annotation text label inverter move resize drag edit hide delete preview",
+    "screens": [
+      "plan-text",
+      "plan-text-2",
+      "plan-text-3",
+      "plan-text-4"
+    ]
+  },
+  {
+    "id": "sun-film",
+    "category": "3D & simulation",
+    "title": "Save a fixed-camera sun video as MP4",
+    "img": "sun-film",
+    "path": "3D / 3D Studio / Present",
+    "intro": "Choose the view you want the customer to see. Set the site location, date and time zone before recording. Turn on **Sun path** to include the moving sun.",
+    "steps": [
+      [
+        "Keep the camera still",
+        "Under **Camera sequence**, choose **Current view · sun simulation**. Orbit, pan or zoom now to frame the scene."
+      ],
+      [
+        "Choose the local times",
+        "Enter **Start time** and **End time**, or click **Sunrise to sunset**. The saved video shows the changing local time."
+      ],
+      [
+        "Set playback length",
+        "Choose **Duration** or **Custom** for a duration in seconds. Select HD or Full HD in **Video size**."
+      ],
+      [
+        "Choose MP4 or WebM",
+        "Select **MP4 (H.264) · WhatsApp** when available. If it is disabled, use WebM or try a browser with H.264 recording support."
+      ],
+      [
+        "Preview and download",
+        "Use **Play tour** to check the framing. Choose **Save video** and keep the tab visible until the download finishes. Open the file and verify the clock and camera."
+      ]
+    ],
+    "note": "Start and end times control simulated daylight. Duration controls how long the exported clip plays.",
+    "caption": "",
+    "boxes": [
+      [
+        74.65,
+        46.36,
+        24.34,
+        7.09
+      ],
+      [
+        74.65,
+        46.45,
+        12.12,
+        7.21
+      ],
+      [
+        74.65,
+        46.51,
+        12.12,
+        7.09
+      ],
+      [
+        74.65,
+        70.15,
+        24.34,
+        7.09
+      ],
+      [
+        86.87,
+        77.42,
+        12.12,
+        6.73
+      ]
+    ],
+    "tags": "video export save mp4 whatsapp fixed current view camera without rotating sun simulation time sunrise sunset duration clock H264 webm",
+    "screens": [
+      "sun-film",
+      "sun-film-2",
+      "sun-film-3",
+      "sun-film-4",
+      "sun-film-5"
+    ]
+  },
+  {
+    "id": "zone",
+    "category": "3D & simulation",
+    "title": "Set the site time zone for sun playback",
+    "img": "zone",
+    "path": "3D / Sun settings",
+    "intro": "Resolve a missing time zone before using the sun slider or saving a daylight film.",
+    "steps": [
+      [
+        "Check the suggestion",
+        "Open a drawing linked to a site. Verify its location. If the suggested time zone is correct, click **Use Asia/Dubai** or the equivalent for your site."
+      ],
+      [
+        "Check the saved zone",
+        "Look for the **Time zone saved to site** message. Other drawings linked to the site use that zone."
+      ],
+      [
+        "Test the clock",
+        "Reopen 3D and click **Play day**. Check the time zone beside the slider."
+      ]
+    ],
+    "note": "If the suggestion is wrong, open **Sun settings** and choose the correct zone for the site.",
+    "caption": "",
+    "boxes": [
+      [
+        39.61,
+        18.18,
+        13.74,
+        6.73
+      ],
+      [
+        70.12,
+        47.91,
+        28.69,
+        4.21
+      ],
+      [
+        17.86,
+        75.45,
+        8.98,
+        6.73
+      ]
+    ],
+    "tags": "time zone Dubai location timezone sun play day disabled site",
+    "screens": [
+      "zone",
+      "zone-2",
+      "zone-3"
+    ]
+  },
+  {
+    "id": "walk",
+    "category": "3D & simulation",
+    "title": "Walk through the 3D site",
+    "img": "walk",
+    "path": "3D Studio / Views",
+    "intro": "Inspect equipment, walkways and obstructions from a lower viewpoint.",
+    "steps": [
+      [
+        "Start a walkthrough",
+        "In **Views**, clear any unwanted cut and click **Start walkthrough**."
+      ],
+      [
+        "Navigate the site",
+        "Drag to look around. Use **WASD** or the arrow keys to move."
+      ],
+      [
+        "Return to orbit",
+        "Press **Esc** to exit. Click **Iso** to return to an isometric view."
+      ]
+    ],
+    "note": "Use **Fit site** if the building is outside the camera view.",
+    "caption": "",
+    "boxes": [
+      [
+        74.65,
+        46.55,
+        24.34,
+        6.73
+      ],
+      [
+        0.07,
+        4.74,
+        94.39,
+        90.51
+      ],
+      [
+        47.82,
+        7.27,
+        4.38,
+        6.73
+      ]
+    ],
+    "tags": "walkthrough navigate first person exit escape camera",
+    "screens": [
+      "walk",
+      "walk-2",
+      "walk-3"
+    ]
+  },
+  {
+    "id": "sheets",
+    "category": "Reports & reviews",
+    "title": "Generate, preview and download drawing sheets",
+    "img": "sheets",
+    "path": "Designer / Exports",
+    "intro": "Save the drawing before selecting a revision to export.",
+    "steps": [
+      [
+        "Open Exports",
+        "Click **Exports** in the bottom navigation of a saved drawing."
+      ],
+      [
+        "Choose the version",
+        "Check **Source revision**, then choose the drawing set under **Report type**."
+      ],
+      [
+        "Generate the PDF",
+        "Select the required sheets, such as **Bill of materials** and **Panel schedule**, then choose **Generate PDF**."
+      ],
+      [
+        "Inspect the pages",
+        "When the export is ready, choose **Preview**. Use **Next page** to review the set and close the preview."
+      ],
+      [
+        "Save the file",
+        "Click **Download** on the matching entry. Check the version and file before sharing."
+      ]
+    ],
+    "note": "A changed drawing needs a new saved revision and export.",
+    "caption": "",
+    "boxes": [
+      [
+        46.93,
+        93.82,
+        6.2,
+        6
+      ],
+      [
+        1.11,
+        23.6,
+        38.69,
+        7.45
+      ],
+      [
+        1.21,
+        74.63,
+        38.69,
+        7.19
+      ],
+      [
+        68.63,
+        43.95,
+        6,
+        5.97
+      ],
+      [
+        74.33,
+        43.95,
+        7.23,
+        5.97
+      ]
+    ],
+    "tags": "export print pdf drawing set bill materials panel schedule report",
+    "screens": [
+      "sheets",
+      "sheets-2",
+      "sheets-3",
+      "sheets-4",
+      "sheets-5"
+    ]
+  },
+  {
+    "id": "archive",
+    "category": "Reports & reviews",
+    "title": "Export and import a design archive",
+    "img": "archive",
+    "path": "Designer / Exports",
+    "intro": "Save an editable copy of a drawing and import it as a new draft.",
+    "steps": [
+      [
+        "Generate the archive",
+        "Choose the source revision and **Design archive** in Exports. Click **Generate JSON**."
+      ],
+      [
+        "Save a copy",
+        "Wait for the ready status and click **Download** beside the design archive."
+      ],
+      [
+        "Choose the archive",
+        "Click **Import JSON** and select the downloaded JSON file."
+      ],
+      [
+        "Create a draft",
+        "Wait for successful verification, then click **Create imported draft**. Open the imported drawing and check equipment references."
+      ]
+    ],
+    "note": "If verification fails, check the original file and equipment library before importing again.",
+    "caption": "",
+    "boxes": [
+      [
+        1.21,
+        46.43,
+        38.69,
+        7.19
+      ],
+      [
+        68.63,
+        43.95,
+        7.23,
+        5.97
+      ],
+      [
+        88.44,
+        8.77,
+        10.05,
+        7.19
+      ],
+      [
+        1.21,
+        46.45,
+        38.69,
+        7.19
+      ]
+    ],
+    "tags": "JSON backup restore draft import archive equipment references",
+    "screens": [
+      "archive",
+      "archive-2",
+      "archive-3",
+      "archive-4"
+    ]
+  },
+  {
+    "id": "revision",
+    "category": "Reports & reviews",
+    "title": "Label, compare and restore revisions",
+    "img": "revision",
+    "path": "Designer / Revisions",
+    "intro": "Return to an earlier saved layout while keeping version history.",
+    "steps": [
+      [
+        "Open a saved revision",
+        "Click **Revisions** and select the version you want to identify."
+      ],
+      [
+        "Give it a name",
+        "Enter a revision label, then click **Save label**."
+      ],
+      [
+        "Compare versions",
+        "After another save, choose **Compare** and review the changed items."
+      ],
+      [
+        "Restore a copy",
+        "Select the earlier revision, open **Overview** and choose **Restore as new draft**. Check the confirmation and the new revision number."
+      ]
+    ],
+    "note": "Check the selected version before restoring it. Previous saved revisions remain available.",
+    "caption": "",
+    "boxes": [
+      [
+        45.41,
+        88.36,
+        9.26,
+        6.91
+      ],
+      [
+        30.89,
+        66.35,
+        8.84,
+        7.67
+      ],
+      [
+        38.76,
+        8.36,
+        8.53,
+        8.4
+      ],
+      [
+        47.68,
+        66.35,
+        14.82,
+        7.67
+      ]
+    ],
+    "tags": "version history save draft comparison restore rollback",
+    "screens": [
+      "revision",
+      "revision-2",
+      "revision-3",
+      "revision-4"
+    ]
+  },
+  {
+    "id": "share",
+    "category": "Reports & reviews",
+    "title": "Share and revoke a read-only revision",
+    "img": "share",
+    "path": "Revisions / Share",
+    "intro": "Give a customer access to a fixed version of a design.",
+    "steps": [
+      [
+        "Choose a revision",
+        "Open the intended saved version and select **Share**."
+      ],
+      [
+        "Create the link",
+        "Review the expiry and click **Create read-only link**. Check that the version is correct before sharing it."
+      ],
+      [
+        "End access",
+        "Reopen **Share** on the same revision. Choose **Revoke link** and confirm to disable it."
+      ]
+    ],
+    "note": "Later changes to the drawing do not update a shared revision.",
+    "caption": "",
+    "boxes": [
+      [
+        46.72,
+        8.36,
+        6.49,
+        8.4
+      ],
+      [
+        30.89,
+        46.1,
+        15.11,
+        7.67
+      ],
+      [
+        45.2,
+        46.21,
+        9.59,
+        7.67
+      ]
+    ],
+    "tags": "read only presentation link share revoke client review",
+    "screens": [
+      "share",
+      "share-2",
+      "share-3"
+    ]
+  },
+  {
+    "id": "reserve",
+    "category": "Reports & reviews",
+    "title": "Reserve a drawing and release an editing lock",
+    "img": "reserve",
+    "path": "Designer / Revisions",
+    "intro": "Check who is editing a drawing before making changes.",
+    "steps": [
+      [
+        "Reserve the drawing",
+        "In **Revision history**, choose **Reserve for editing** when the drawing is available."
+      ],
+      [
+        "Release the reservation",
+        "Save your changes. Click **Release editing reservation** when another designer needs access."
+      ],
+      [
+        "Check the lock status",
+        "Verify that the reservation action is available again. Ask the other designer to reopen the latest version."
+      ]
+    ],
+    "note": "If someone else holds the lock, ask them to release it. Check your workspace role if editing remains unavailable.",
+    "caption": "",
+    "boxes": [
+      [
+        2.86,
+        32.19,
+        22.76,
+        7.67
+      ],
+      [
+        2.86,
+        39.6,
+        22.76,
+        7.67
+      ],
+      [
+        2.86,
+        32.19,
+        22.76,
+        7.67
+      ]
+    ],
+    "tags": "reserve locked editing blocked designer access team conflict release",
+    "screens": [
+      "reserve",
+      "reserve-2",
+      "reserve-3"
+    ]
+  },
+  {
+    "id": "invite",
+    "category": "Account & team",
+    "title": "Accept a workspace invitation",
+    "img": "invite",
+    "path": "Invitation email / Sign in",
+    "intro": "Open the latest invitation and use the email address that received it.",
+    "steps": [
+      [
+        "Open the invitation",
+        "Sign in with the invited address. If you need an account, choose **Create account**."
+      ],
+      [
+        "Enter your details",
+        "Fill in your name, organization, invited email and password. Submit the form."
+      ],
+      [
+        "Verify your email",
+        "Open the verification message and click **Verify email**. Sign in. Reopen the workspace invitation if needed."
+      ],
+      [
+        "Join the correct workspace",
+        "Check the workspace name and email before choosing **Accept invitation**. Verify your role after joining."
+      ]
+    ],
+    "note": "For a missing message, check spam. Request a fresh verification or ask the team manager to resend an expired invitation.",
+    "caption": "",
+    "boxes": [
+      [
+        44.29,
+        76.03,
+        11.45,
+        6
+      ],
+      [
+        26.55,
+        45.48,
+        46.9,
+        8.91
+      ],
+      [
+        26.55,
+        45.12,
+        46.9,
+        9.64
+      ],
+      [
+        26.55,
+        45.12,
+        46.9,
+        9.64
+      ]
+    ],
+    "tags": "join team workspace invitation create account verify email missing resend",
+    "screens": [
+      "invite",
+      "invite-2",
+      "invite-3",
+      "invite-4"
+    ]
   }
 ]

@@ -1,3 +1,4 @@
+import {dragEquipment} from '../installation/drag';
 import {CabinetLayer} from '../electrical/CabinetLayer';
 import {cabinets,cabinetPaths} from '../../../../api/src/drawings/plan-geometry';
 import type {Cabinets} from '../electrical/cabinets';
@@ -62,8 +63,8 @@ function fit(d: Drawing,studio=false): Camera {
 }
 import {captureBlock,insertBlock} from './precision/blocks';
 export type PlanControls = { moving:()=>boolean;constrain:(axis:'x'|'y')=>void;finishMove:()=>void; isDragging:()=>boolean; fit:()=>void; locate:()=>void; cancel:()=>void; zoom:(factor:number)=>void };
-type Props = { shortcutPreview?:Drawing;cabinet:Cabinets;precision:Precision;quick?:React.ReactNode;wallSettings:WallSettings;resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
-export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
+type Props = { previewEquipment?:(draft?:import('../installation/geometry').Draft)=>void;shortcutPreview?:Drawing;cabinet:Cabinets;precision:Precision;quick?:React.ReactNode;wallSettings:WallSettings;resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
+export function Plan({previewEquipment,shortcutPreview,cabinet,precision,quick,wallSettings,resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
   const framePaint=useFrame(),pointer=useRef<number>();
   const visible=(name:string)=>!layers.includes(name);
   const modules=visible('PV modules');
@@ -489,6 +490,18 @@ export function Plan({shortcutPreview,cabinet,precision,quick,wallSettings,resiz
         const at=gridPoint(point(e.clientX,e.clientY,e.currentTarget.getScreenCTM()!.inverse()),e.altKey);
         const item=cabinet.pending;
         cabinet.apply(put(drawing,{...item,position:at}),item.id);return;
+      }
+      if(!action&&!cabinet.disabled&&tool==='Select'&&!wire.trace.length&&!wire.start&&pointer.current===undefined){
+        const target=(e.target as Element).closest<SVGElement>('[data-cabinet],[data-object]');
+        const id=target?.dataset.cabinet??target?.dataset.object;
+        if(id&&(target?.dataset.cabinet||drawing.inverters.some(i=>i.id===id&&i.wallMount))){
+          const matrix=e.currentTarget.getScreenCTM()!;
+          const handle=dragEquipment(e.nativeEvent,id,{drawing,selected,change,message,
+            select:ids=>target?.dataset.cabinet&&ids.length===1?cabinet.pick(ids[0]):select(ids),
+            project:(_,x,y)=>({x:x*matrix.a-y*matrix.c,y:x*matrix.b-y*matrix.d}),
+            preview:draft=>{previewCabinet(draft?.drawing);previewEquipment?.(draft);}});
+          if(handle){e.preventDefault();e.stopPropagation();return;}
+        }
       }
       if(!action||e.button!==0||pointer.current!==undefined)return;
       e.preventDefault();e.stopPropagation();

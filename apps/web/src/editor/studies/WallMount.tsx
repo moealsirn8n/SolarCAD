@@ -6,7 +6,7 @@ import type {Drawing} from '../model';
 import './wallMount.css';
 
 export type PreviewMount=import('../electrical/cabinets').Cabinets['previewMount'];
-type Props={previewMount:PreviewMount;d:Drawing;id:string;change:(d:Drawing)=>boolean;disabled:boolean};
+type Props={section?:"General"|"Mounting";previewMount:PreviewMount;d:Drawing;id:string;change:(d:Drawing)=>boolean;disabled:boolean};
 const round=(n:number)=>Math.round(n*1000)/1000;
 
 // Re-anchor after a wall edit, independently of CAD symbol dimensions.
@@ -31,7 +31,7 @@ export function WallMountEditor(props:Props){
   if(!inv)return null;
   const {d,id,change,disabled}=props;
   return <>
-    <form className="wall-mount" key={id+inv.name} onSubmit={e=>{
+    {props.section!=="Mounting"&&<form className="wall-mount" key={id+inv.name} onSubmit={e=>{
       e.preventDefault();
       const input=e.currentTarget.elements.namedItem('inverterName') as HTMLInputElement;
       const name=input.value.trim();
@@ -43,8 +43,8 @@ export function WallMountEditor(props:Props){
       <label>Inverter name<input name="inverterName" maxLength={40} disabled={disabled} defaultValue={inverterName(d,id)}
         onInput={e=>e.currentTarget.setCustomValidity('')}/></label>
       <button disabled={disabled}>Rename inverter</button>
-    </form>
-    <Mount key={inv.id+JSON.stringify(inv.wallMount)} {...props} current={inv.wallMount}/>
+    </form>}
+    {props.section!=="General"&&<Mount key={inv.id+JSON.stringify(inv.wallMount)} {...props} current={inv.wallMount}/>}
   </>;
 }
 function Mount({d,id,change,disabled,current,previewMount}:Props&{current?:WallMount}){

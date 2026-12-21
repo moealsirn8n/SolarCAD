@@ -17,10 +17,12 @@ import {mountBays,mountGeometry,memberColor,maxMembers,type MountView} from './m
 import {panelSelection} from './panelSelection';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {expand,mergeSelection} from '../cad/cad';
+import {caseFront} from '../installation/cases';
+import {dragEquipment} from '../installation/drag';
 import {dragSite,type DragProps} from './dragSite';
 import {buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{mountPreview?:import("../electrical/cabinets").MountPreview;placeDB?:(x:number,y:number)=>void;turning:boolean;placingText:boolean;finishText:()=>void;hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{slidePreview?:(d?:import('../installation/geometry').Draft)=>void;cameraTools:React.MutableRefObject<import("../installation/Explorer").CameraTools|undefined>;mountPreview?:import("../electrical/cabinets").MountPreview;placeDB?:(x:number,y:number)=>void;turning:boolean;placingText:boolean;finishText:()=>void;hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
 import {roofViews} from './roofViews';
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
@@ -81,6 +83,16 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
   const selectedBox=new T.Box3();
   const scratch=new T.Vector3();
   function placeTools(){
+    const slide=host.querySelector<HTMLElement>('.slide-handle');
+    if(slide){
+      const mesh=group.children.find(o=>o instanceof T.Mesh&&o.userData.id===slide.dataset.id);
+      if(mesh){
+        const pt=scratch.copy(mesh.position).project(camera);
+        slide.hidden=Math.abs(pt.x)>1||Math.abs(pt.y)>1||Math.abs(pt.z)>1;
+        slide.style.left=(1+pt.x)*host.clientWidth/2+'px';
+        slide.style.top=(1-pt.y)*host.clientHeight/2+'px';
+      }else slide.hidden=true;
+    }
     const bar=host.querySelector<HTMLElement>('.cad-quick');
     if(!bar)return;
     if(selectedBox.isEmpty()){bar.hidden=true;return;}
@@ -140,6 +152,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     }
     const material=(color:string)=>new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:.84});
     for(const s of m.solids){
+      if(props().hiddenPanels.has(s.id))continue;
       const flat=['Walkway','Mounting area'].includes(s.kind);
       const points=s.top.flatMap(coords),index=T.ShapeUtils.triangulateShape(s.top.map(p=>new T.Vector2(p.x,p.y)),[]).flat();
       if(!flat)for(const {points:wall} of sides(s)){
@@ -151,8 +164,8 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
       mesh.userData={id:s.id,color};mesh.castShadow=!flat;mesh.receiveShadow=true;group.add(mesh);
       group.add(new T.LineSegments(new T.EdgesGeometry(g),new T.LineBasicMaterial({color:'#536a7b'})));
     }
-    const tags=cabinets(d).map(b=>({x:b.x+b.w/2,y:b.y+b.h/2,text:b.name,size:14,boardTag:b.id,top:b.anchor?.top}));
-    for(const inv of m.inverters)if(d.inverters.find(v=>v.id===inv.id)?.name)
+    const tags=cabinets(d).filter(b=>!props().hiddenPanels.has(b.id)).map(b=>({x:b.x+b.w/2,y:b.y+b.h/2,text:b.name,size:14,boardTag:b.id,top:b.anchor?.top}));
+    for(const inv of m.inverters)if(!props().hiddenPanels.has(inv.id)&&d.inverters.find(v=>v.id===inv.id)?.name)
       tags.push({x:inv.center.x*100,y:-inv.center.y*100,text:inv.name,size:14,boardTag:inv.id,top:inv.center.z+1.2});
     for(const label of [...d.siteTexts?.filter(t=>!t.hidden)??[],...tags]){
       const point=deckPoint(label,m.solids);
@@ -185,6 +198,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     const custom=modelsFor(d,group);
     const up=new T.Vector3(0,0,1);
     for(const cabinet of m.inverters){
+      if(props().hiddenPanels.has(cabinet.id))continue;
       function block(x:number,y:number,z:number,w:number,depth:number,h:number,color:string){
         const mesh=new T.Mesh(new T.BoxGeometry(w,depth,h),material(color));
         mesh.rotation.z=cabinet.angle;
@@ -202,13 +216,8 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
         }
       }
       if(!custom(cabinet.id,vec(cabinet.center),.38,cabinet.angle)){
-      block(0,0,.79,.86,.38,.82,'#31465a');
-      block(0,-.04,.83,.8,.37,.72,'#d9e5ef');
-      block(0,-.234,.93,.38,.025,.16,'#162e43');
-      block(0,-.25,.93,.23,.01,.037,cabinet.connected?'#27dfbd':'#82a7ce');
-      for(let i=0;i<4;i++){
-        block(0,-.236,.57+i*.045,.53,.016,.014,'#587489');
-      }
+        block(0,.014,.79,.86,.352,.82,'#42596a');
+        caseFront('Inverter',(x,z,w,h,r,c)=>block(x*.86,-.162-r/2,.38+z*.82,w*.86,r,h*.82,c));
       }
       if(d.cableFit?.inverter===cabinet.id){
         block(.37,-.215,.37,.085,.095,.12,'#00b45b');
@@ -222,6 +231,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     }
     for(const b of cabinets(d)){
       const origin=deckPoint({x:b.x+b.w/2,y:b.y+b.h/2},m.solids);
+      if(props().hiddenPanels.has(b.id))continue;
       const anchor=b.anchor;
       if(anchor)origin.set(anchor.x/100,-anchor.y/100,anchor.bottom);
       const part=(x:number,y:number,z:number,w:number,depth:number,h:number,color:string)=>{
@@ -230,23 +240,15 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
         mesh.rotation.z=anchor?.angle??0;
         mesh.position.copy(origin).add(new T.Vector3(x,y,z).applyAxisAngle(up,mesh.rotation.z));mesh.receiveShadow=true;group.add(mesh);
       };
-      if(anchor){
-        const w=b.w/100,h=anchor.top-anchor.bottom,t=b.h/100;
-        part(0,0,h/2,w,t,h,'#53687d');
-        part(0,-t/2-.003,h/2,w*.95,.009,h*.96,'#d3e1eb');
-        part(0,-t/2-.009,h*.84,w*.82,.006,h*.1,'#784fba');
-        part(w*.36,-t/2-.013,h*.53,w*.045,.015,h*.13,'#24394d');
-        for(let j=0;j<4;j++)part(0,-t/2-.009,h*(.13+j*.045),w*.7,.005,h*.012,'#526479');
-        continue;
-      };
-      const width=b.ac?.95:.78;
-      part(0,0,.18,width-.14,.3,.36,'#42596a');
-      if(custom(b.id,origin,.36))continue;
-      part(0,0,.76,width,.42,.92,'#53687d');
-      part(0,-.215,.76,width-.055,.035,.86,'#d3e1eb');
-      part(0,-.24,1.05,width-.14,.02,.105,b.ac?'#784fba':'#108974');
-      for(let i=0;i<Math.min(8,b.ways);i++)part((i-(Math.min(8,b.ways)-1)/2)*.072,-.24,.84,.052,.035,.105,'#344759');
-      for(let i=0;i<4;i++)part(0,-.24,.46+i*.04,width-.25,.018,.014,'#526479');
+      const w=anchor?b.w/100:b.ac?.95:.78,h=anchor?anchor.top-anchor.bottom:.92,t=anchor?b.h/100:.42;
+      const offset=anchor?0:.30;
+      if(!anchor)part(0,0,.18,w-.14,.30,.36,'#42596a');
+      if(!anchor&&custom(b.id,origin,.36))continue;
+      part(0,0,offset+h/2,w,t,h,'#53687d');
+      const role=d.engineering?.boards?.find(v=>v.id===b.id)?.role??(b.ac?'AC board':'DC combiner');
+      caseFront(role,(x,z,width,height,r,color)=>{
+        part(w*x,-t/2-r/2,offset+z*h,width*w,r,height*h,color);
+      },b.ways);
     }
     const panelMat=material('#ffffff');panelMat.map=texture;surface=panelMat;
     parts=new T.InstancedMesh(new T.BoxGeometry(1,1,1),panelMat,m.panels.length);
@@ -388,13 +390,23 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     controls?.dispose();
     viewRadius=radius;
     const target=center.clone();
+    let facing:V|undefined,frontOffset=0;
     if(focus){
       const ids=new Set(props().selected);
       const pts=model.panels.filter(p=>ids.has(p.id)).flatMap(p=>[...p.top,...p.feet].map(vec));
+      for(const i of model.inverters)if(ids.has(i.id)&&i.mount){
+        facing=i.mount.normal;frontOffset=.19;
+        pts.push(vec(i.center).add(new T.Vector3(0,0,.38)),vec(i.center).add(new T.Vector3(0,0,1.2)));
+      }
+      for(const b of cabinets(props().drawing))if(ids.has(b.id)&&b.anchor){
+        const a=b.anchor;
+        facing=a.normal;frontOffset=b.h/200;
+        pts.push(new T.Vector3(a.x/100,-a.y/100,a.bottom),new T.Vector3(a.x/100,-a.y/100,a.top));
+      }
       if(pts.length){
         const bounds=new T.Box3().setFromPoints(pts);
         bounds.getCenter(target);
-        viewRadius=Math.max(.25,bounds.getSize(new T.Vector3()).length()/2);
+        viewRadius=Math.max(facing?1.4:.25,bounds.getSize(new T.Vector3()).length()/2);
       }
     }
     camera=perspective?new T.PerspectiveCamera(38,1,.01,radius*100):new T.OrthographicCamera(-1,1,1,-1,.01,radius*100);
@@ -404,6 +416,18 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     const direction=elevation?[Math.sin(bearing),Math.cos(bearing),0]:pose==='Top'?[0,-.0001,1]:pose==='South'?[0,-1,.045]:pose==='East'?[1,0,.045]:[.68,-1,1.12];
     const distance=3.22*viewRadius/Math.min(1,host.clientWidth/Math.max(1,host.clientHeight));
     camera.position.copy(target).addScaledVector(new T.Vector3(...direction).normalize().applyAxisAngle(new T.Vector3(0,0,1),elevation?0:-model.north*rad),distance);
+    if(facing){
+      // Stop before an opposing wall, even in the narrow space beside a villa.
+      // Start just beyond the case so flush mounts clear their own wall face.
+      const outward=vec(facing).setZ(.16).normalize();
+      const start=frontOffset/Math.hypot(outward.x,outward.y)+.01;
+      const solids=new Set(model.solids.map(s=>s.id));
+      const ray=new T.Raycaster(target,outward,start,distance);
+      const obstacle=ray.intersectObjects(group.children.filter(o=>solids.has(o.userData.id)),false)[0];
+      const reach=obstacle?Math.max(start,obstacle.distance-.05):distance;
+      camera.position.copy(target).addScaledVector(outward,reach);
+      if(perspective)camera.zoom=reach/distance;
+    }
     controls=new OrbitControls(camera,canvas);
     controls.mouseButtons.MIDDLE=T.MOUSE.PAN;
     controls.screenSpacePanning=true;
@@ -412,6 +436,11 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     controls.maxPolarAngle=elevation?Math.PI/2:Math.PI/2-.012;controls.minZoom=.12;controls.maxZoom=65;
     controls.addEventListener('change',draw);controls.update();resize();
   }
+  props().cameraTools.current={save:()=>{
+    const position=camera.position.clone(),target=controls.target.clone(),zoom=camera.zoom;
+    return ()=>{camera.position.copy(position);controls.target.copy(target);camera.zoom=zoom;
+      camera.updateProjectionMatrix();controls.update();draw();};
+  }};
   roofViews.set(canvas,{
     pick(x,y){
       const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();
@@ -445,6 +474,47 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
   window.addEventListener('keydown',panKey);
   window.addEventListener('keyup',panKey);
   window.addEventListener('blur',releasePan);
+  let releaseSlide:(()=>void)|undefined;
+  function slideStart(e:PointerEvent){
+    const p=props();
+    const handle=(e.target as HTMLElement).closest<HTMLElement>('.slide-handle');
+    if(!handle&&e.target!==canvas||spacePan||p.readOnly||p.editCables||p.boxSelect||p.placingText||p.placeDB||
+      p.turning||p.studio.busy||p.studio.walk||p.studio.annual.kind||p.studio.cut.axis!=='None'||e.button!==0)return;
+    const {id,point}=handle?{id:handle.dataset.id,point:group.children.find(o=>o.userData.id===handle.dataset.id)?.position}:hit(e);
+    if(!point||!id||!(p.drawing.inverters.some(i=>i.id===id&&i.wallMount)||
+      p.drawing.engineering?.boards?.some(b=>b.id===id&&b.mount)))return;
+    const equipment=new Set([...p.drawing.inverters,...p.drawing.engineering?.boards??[]].map(a=>a.id));
+    const origins=new Map(group.children.filter(o=>equipment.has(o.userData.id??o.userData.boardTag)).map(o=>[o,o.position.clone()]));
+    const original=p.drawing;
+    const before=cabinets(original);
+    releaseSlide=dragEquipment(e,id,{...p,project:(_,x,y)=>{
+      const a=point.clone().project(camera),b=point.clone().add(new T.Vector3(x/100,y/100,0)).project(camera);
+      return {x:(b.x-a.x)*canvas.clientWidth/2,y:(a.y-b.y)*canvas.clientHeight/2};
+    },preview:draft=>{
+      if(props().drawing!==original||!canvas.isConnected)return;
+      p.slidePreview?.(draft);
+      const next=draft?.drawing??original,after=cabinets(next),m=buildScene(next);
+      for(const [o,origin] of origins){
+        const key=o.userData.boardTag??o.userData.id;
+        if(!key)continue;
+        const a=before.find(b=>b.id===key)?.anchor,b=after.find(b=>b.id===key)?.anchor;
+        const i=model.inverters.find(i=>i.id===key),j=m.inverters.find(i=>i.id===key);
+        if(a&&b)o.position.copy(origin).add(new T.Vector3((b.x-a.x)/100,(a.y-b.y)/100,b.bottom-a.bottom));
+        if(i&&j)o.position.copy(origin).add(vec(j.center).sub(vec(i.center)));
+        if((a||i)&&o instanceof T.Mesh)o.material.color.set(draft?.error?'#ff515e':o.userData.color);
+      }
+      if(p.wiring)cables.update(next,m);
+      draw();
+    }});
+    if(releaseSlide){start={x:Infinity,y:Infinity};e.stopPropagation();e.preventDefault();}
+  }
+  host.addEventListener('pointerdown',slideStart,true);
+  canvas.addEventListener('dblclick',event=>{
+    const p=props();
+    if(p.editCables||p.placingText||p.turning||p.studio.walk||p.studio.busy)return;
+    const {id}=hit(event);
+    if(id&&(p.drawing.inverters.some(i=>i.id===id)||p.drawing.engineering?.boards?.some(b=>b.id===id)))p.select([id]);
+  });
   const drag=dragSite(canvas,host,()=>spacePan?{...props(),readOnly:true}:props(),()=>camera,()=>cables.runs,hit,(next,movingPanels)=>{
     const p=props();
     const wires=p.wiring&&!!next.strings.length;
@@ -594,7 +664,10 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     orb.position.copy(dir);halo.position.copy(dir);
     sun.position.copy(center).addScaledVector(dir,radius*3);sun.visible=dir.z>0;
     sky.intensity=dir.z>0?1.62:.64;
-    for(const o of group.children)if(o instanceof T.Mesh&&o.userData.id)o.material.color.set(ids.has(o.userData.id)?'#ffd063':o.userData.color);
+    for(const o of group.children)if(o instanceof T.Mesh&&o.userData.id){
+      o.material.color.set(o.userData.color);
+      if(ids.has(o.userData.id))o.material.color.lerp(new T.Color('#ffd063'),.32);
+    }
     const map=p.heat||tint?null:texture;
     if(parts.material.map!==map){parts.material.map=map;parts.material.needsUpdate=true;}
     const production=tint?.kind==='Panel production';
@@ -612,6 +685,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     window.removeEventListener('keydown',panKey);
     window.removeEventListener('keyup',panKey);
     window.removeEventListener('blur',releasePan);
+    host.removeEventListener("pointerdown",slideStart,true);releaseSlide?.();
     roofViews.delete(canvas);lens.dispose();props().studio.engine.current=undefined;
     cancelAnimationFrame(frame);drag.dispose();destroyBox();obs.disconnect();controls?.dispose();disposeGeometry();texture.dispose();sun.shadow.dispose();
     for(const mesh of [arc,orb,halo]){mesh.geometry.dispose();mesh.material.dispose();}
@@ -634,7 +708,12 @@ export default function ThreeSite(props:Props){
   useEffect(()=>{engine.current?.load(props.model,textPreview?{...props.drawing,siteTexts:withPreview(props.drawing,textPreview)}:props.drawing,props.circuit);},[textPreview,props.model,props.drawing,props.circuit,props.hiddenPanels]);
   useEffect(()=>{engine.current?.view(props.perspective,props.pose,props.focus>0);},[props.perspective,props.pose,props.reset,props.focus,props.drawing.roof.buildingHeightM,props.model.north]);
   useEffect(()=>engine.current?.paint(props),[props]);
+  const slideId=props.selected[0];
+  const attached=props.drawing.inverters.some(i=>i.id===slideId&&i.wallMount&&!i.locked)||
+    props.drawing.engineering?.boards?.some(b=>b.id===slideId&&b.mount&&!b.locked);
   return <div ref={ref} className={'sun-stage'+(props.boxSelect||props.editCables?' selecting':'')}>
+    {attached&&!props.hiddenPanels.has(slideId)&&!props.readOnly&&!props.placeDB&&!props.placingText&&!props.editCables&&!props.turning&&!props.boxSelect&&
+      <button type="button" hidden className="slide-handle" data-id={slideId} aria-label="Slide equipment on wall" title="Drag along the wall · Alt for free movement">↔</button>}
     {props.quick&&<div className="cad-quick" hidden role="group" aria-label="3D selection properties">{props.quick}</div>}
     <SiteDimensions turning={props.turning} previewRotation={d=>engine.current?.height(d)} message={props.message} passage={props.editCables&&props.wiring&&!props.readOnly?props.passage:''}
       previewPassage={d=>engine.current?.previewPassage(d)} ref={overlay} selected={props.selected} model={props.model} readOnly={props.readOnly}

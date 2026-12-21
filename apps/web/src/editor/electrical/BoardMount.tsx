@@ -1,9 +1,10 @@
+import {installation} from '../installation/geometry';
 import {useState,useEffect} from 'react';
 import {siteSolids,wallEdges} from '../../../../api/src/drawings/solar';
 import {alignBoards,boardDefaults,boardAnchor} from '../../../../api/src/drawings/boardMount';
 import {put,revise,type Board,type Cabinets} from './cabinets';
 
-export function BoardMount({b,c}:{b:Board;c:Cabinets}){
+export function BoardMount({b,c,expanded}:{b:Board;c:Cabinets;expanded?:boolean}){
   const {d}=c;
   const defaults=d.engineering?.boardDefaults??boardDefaults;
   const solids=siteSolids(d.roof);
@@ -14,12 +15,12 @@ export function BoardMount({b,c}:{b:Board;c:Cabinets}){
   const [side,setSide]=useState(b.mount?.edge??0);
   const edge=edges[side]??edges[0];
   const [ref,beside]=useState('');
-  const others=d.engineering?.boards?.filter(v=>v.id!==b.id&&v.mount?.wallId===wall.id&&v.mount.edge===edge.edge)??[];
-  const neighbor=others.find(v=>v.id===ref)?.mount;
+  const others=installation(d).items.filter(v=>v.id!==b.id&&v.wallId===wall.id&&v.edge===edge.edge);
+  const neighbor=others.find(v=>v.id===ref);
   const start=b.mount??defaults;
   const fields={height:'Height',width:'Width',depth:'Depth',top:'Top above ground',gap:'Clear gap'};
   const [error,fail]=useState('');
-  const [open,expand]=useState(!!b.mount);
+  const [open,expand]=useState(!!b.mount||!!expanded);
   const [offset,move]=useState<string>();
   const [width,setWidth]=useState(start.width);
   const [dirty,setDirty]=useState(false);
@@ -82,7 +83,7 @@ export function BoardMount({b,c}:{b:Board;c:Cabinets}){
             value={offset??+along.toFixed(3)} onChange={e=>move(e.target.value)}/></label>
         </>}
       {dirty&&<small role="status">{anchor?.fits?'Cyan preview · Apply to keep this position.':'Check wall ends and mounting height.'}</small>}
-      <small>Face directions follow the plan. Clear gap applies when placing beside another DB. Verify recess depth against actual wall thickness.</small>
+      <small>Face directions follow the plan. Clear gap applies when placing beside equipment on this face. Verify recess depth against actual wall thickness.</small>
       {error&&<small role="status">{error}</small>}
       <button className="cab-primary">{b.mount?'Update DB mount':'Attach DB to wall'}</button>
       <button value="defaults">Save as drawing defaults</button>
