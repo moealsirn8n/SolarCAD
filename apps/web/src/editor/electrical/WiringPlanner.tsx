@@ -22,6 +22,8 @@ export function WiringPlanner({d,selected,close,apply,trace}:{d:Drawing;selected
   const plan=useMemo(()=>propose(d,scope?picked:[],+cap||500),[d,scope,selected,cap]);
   const comparison=useMemo(()=>route?routeChoices(d,ids,replace):undefined,[route,d,ids,replace]);
   const option=comparison?.options.find(o=>o.label===choice)??comparison?.options[0];
+  const obstacles=d.roof.regions?.filter(r=>r.kind==='Obstacle'&&r.height>0)??[];
+  const suggestion=comparison?.options[0]?.obstacles.length?comparison.options.filter(x=>!x.obstacles.length).sort((a,b)=>a.metres-b.metres)[0]:undefined;
   const review=route?sizing(d):plan.review;
   const outline=mainOutline(d.roof),points=[...outline,...d.roof.regions?.flatMap(r=>r.points)??[],...option?.paths.flat()??[]];
   const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
@@ -34,7 +36,7 @@ export function WiringPlanner({d,selected,close,apply,trace}:{d:Drawing;selected
   const {r}=review;
   return <Workflow title="Plan wiring" close={close} footer={<button className="primary" disabled={invalid||!ack}
     onClick={()=>apply(route?batchCables(option!.next,ids,+area,color):plan.next)}>
-    {route?'Apply to '+ids.length+' circuits':'Apply '+rows.length+' strings'}</button>}>
+    {route?'Apply to '+ids.length+(ids.length===1?' circuit':' circuits'):'Apply '+rows.length+(rows.length===1?' string':' strings')}</button>}>
     <div className="row">{['Strings & MPPTs','Routes & cables'].map((label,i)=>
       <button key={label} aria-pressed={route===!!i} onClick={()=>{show(!!i);edit();}}>{label}</button>)}</div>
     {!route?<><div className="row">
@@ -49,7 +51,7 @@ export function WiringPlanner({d,selected,close,apply,trace}:{d:Drawing;selected
       {!!plan.notes.length&&<div className="warn">{plan.notes.map(n=><p key={n}>{n}</p>)}</div>}
       {plan.error&&<p role="alert">{plan.error}</p>}</>:<>
       {!connected.length?<p>Connect a string to an inverter first.</p>:<>
-        <div className="row"><strong>{ids.length} circuits</strong>
+        <div className="row"><strong>{ids.length} {ids.length===1?'circuit':'circuits'}</strong>
           <button onClick={()=>{check(connected.map(s=>s.id));edit();}}>Select all</button><button onClick={()=>{check([]);edit();}}>Clear</button>
           <label><input type="checkbox" checked={replace} onChange={()=>{overwrite(!replace);edit();}}/>Replace manual lead bends</label></div>
         <div className="scroll">{connected.map(s=>{
@@ -59,13 +61,18 @@ export function WiringPlanner({d,selected,close,apply,trace}:{d:Drawing;selected
           }}/>{path.map(p=>p.name).join(' → ')}</label>
             <button className="order" onClick={()=>trace(s.id)}>Trace</button></div>;
         })}</div>
-        <div className="scroll"><table><thead><tr><th>Compare leads</th><th>Length</th><th>Bends</th><th>Drops</th><th>With slack</th></tr></thead>
+        <div className="scroll"><table><thead><tr><th>Compare leads</th><th>Length</th><th>Bends</th><th>Drops</th><th>With slack</th>{!!obstacles.length&&<th>Obstacle checks</th>}</tr></thead>
           <tbody>{comparison?.options.map(o=><tr key={o.label}><td><label><input type="radio" name="routes" checked={option===o} onChange={()=>{pick(o.label);edit();}}/>{o.label}</label></td>
-            <td>{o.metres.toFixed(1)} m</td><td>{o.bends}</td><td>{o.drops}</td><td>{o.material.toFixed(1)} m</td></tr>)}</tbody></table></div>
+            <td>{o.metres.toFixed(1)} m</td><td>{o.bends}</td><td>{o.drops}</td><td>{o.material.toFixed(1)} m</td>{!!obstacles.length&&<td className={o.obstacles.length?'warn':'ok'}>{o.obstacles.length?[...new Set(o.obstacles)].join(', '):'No hits'}</td>}</tr>)}</tbody></table></div>
+        {suggestion&&<div className="row"><span>Shortest option avoiding the modeled obstacles</span>
+          <button onClick={()=>{pick(suggestion.label);edit();}}>Preview {suggestion.label}</button></div>}
+        {!!option?.obstacles.length&&<p className="warn">Selected leads intersect modeled obstacles. Review the route before applying. Manual bends stay in place unless you allow replacement.</p>}
         {option&&!!ids.length&&<svg height={158} viewBox={[lowX,lowY,Math.max(...xs)-lowX+50,Math.max(...ys)-lowY+50].join(' ')} aria-label="Cable preview">
           <polygon points={outline.map(p=>p.x+','+p.y).join(' ')} stroke="#8aaac4" vectorEffect="non-scaling-stroke" fill="#203849"/>
           {d.roof.regions?.filter(r=>r.kind==='Parapet').map(r=><polygon key={r.id}
             points={r.points.map(p=>p.x+','+p.y).join(' ')} fill="#aa937d" stroke="#c5a875" vectorEffect="non-scaling-stroke"/>)}
+          {obstacles.map(r=><polygon key={r.id} points={r.points.map(p=>p.x+','+p.y).join(' ')}
+            fill="#bd6c37" stroke="#ffc56a" vectorEffect="non-scaling-stroke"><title>{r.name}</title></polygon>)}
           {shapes.map(({p,points})=><polygon key={p.id} points={points.map(q=>q.x+','+q.y).join(' ')}
             fill="#36618a" stroke="#7c9dbe" vectorEffect="non-scaling-stroke"/>)}
           {option.paths.map((pts,i)=><polyline key={i} points={pts.map(p=>p.x+','+p.y).join(' ')}

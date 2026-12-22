@@ -6197,5 +6197,77 @@
       "plan-wiring-2",
       "plan-wiring-3"
     ]
+  },
+  {
+    "id": "validation-fixes",
+    "category": "Workspace",
+    "title": "Find and fix layout problems",
+    "path": "Designer / Validation",
+    "intro": "Use the checks to find a panel, preview a change or correct several problems together. This example has a roof setback, a wall gap and two overlapping panels.",
+    "steps": [
+      [
+        "Find the affected objects",
+        "Open **Validation**. Under **Layout and connectivity checks**, choose **Locate** to zoom to the affected panels. Return to Validation and choose **Adjust gap** beside the wall."
+      ],
+      [
+        "Check a wall gap",
+        "The wall has a 30 cm setback. Enter **50** in **Minimum wall gap (cm)** and choose **Update preview**. Check the measured gap before and after the move. Choose **Cancel** to try the batch example."
+      ],
+      [
+        "Select the fixes",
+        "Check the rows you want or choose **Select all fixes**. Choose **Fix all selected** to open a preview. The batch uses the existing setbacks unless you add extra clearance."
+      ],
+      [
+        "Review the proposed positions",
+        "Compare the dashed orange outlines with the teal panels. Check the distances and any items left unchanged. Choose **Apply 3 panel moves** to keep these changes together."
+      ],
+      [
+        "Check what remains",
+        "Review the remaining findings. **Undo** reverses all the moves together. Check string connections and cable routes. For unwired panels, choose **Propose strings** to review a separate wiring draft. Save the drawing when ready."
+      ]
+    ],
+    "note": "Locked panels, locked dimensions and hidden objects can prevent a correction. If no clear position is found, adjust the search distance or reposition the group manually.",
+    "caption": "The preview keeps panels on their original roof level. Check clearances and mounting details against the site plan.",
+    "boxes": [
+      [
+        70.4,
+        31.2,
+        12.6,
+        9.8
+      ],
+      [
+        22.6,
+        21,
+        49,
+        10.9
+      ],
+      [
+        68.2,
+        18.1,
+        14.6,
+        5.2
+      ],
+      [
+        26.9,
+        39.2,
+        46.5,
+        16.6
+      ],
+      [
+        69,
+        23.5,
+        13.8,
+        5.7
+      ]
+    ],
+    "tags": "validation fix all selected panel overlap clearance roof step setback wall gap warnings move undo unassigned modules",
+    "img": "validation-fixes-1",
+    "screens": [
+      "validation-fixes-1",
+      "validation-fixes-5",
+      "validation-fixes-2",
+      "validation-fixes-3",
+      "validation-fixes-4"
+    ]
   }
 ]

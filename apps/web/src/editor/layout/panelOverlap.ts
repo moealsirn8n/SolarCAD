@@ -56,6 +56,6 @@ export function repairPanelGrid(d:Drawing,ids=overlappingFrames(d)){
   });
   const next={...d,structures,panels:d.panels.map(p=>replacements.get(p.id)??p)};
   checkEdit(d,next);
-  if(overlappingFrames(next).size)throw Error('Some panels still overlap. Check the affected structures.');
+  if([...overlappingFrames(next)].some(id=>ids.has(id)))throw Error('Some panels still overlap. Check the affected structures.');
   return next;
 }

@@ -399,4 +399,37 @@ if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot vi
   expect(occupied.map((s:{mppt:number})=>s.mppt).sort()).toEqual([1,2]);
   expect(checked.inverters[0].wallMount.wallId).toBe(checked.engineering.boards[0].mount.wallId);
   expect(checked.roofPlan.png).toEqual(updated.roofPlan.png);
+
+  // Deliberately straddle both sides of the real top-roof edge on a disposable copy.
+  const sampleId=randomUUID(),samplePath='/api/v1/drawings/'+sampleId;
+  const upper=final.roof.regions.find((r:{name:string})=>r.name==='Top roof');
+  const left=Math.min(...upper.points.map((p:{x:number})=>p.x));
+  const sample={...final,name:'Villa · Step check',structures:[],strings:[],panels:[
+    {id:randomUUID(),x:left-80,y:850,landscape:false},
+    {id:randomUUID(),x:left-30,y:1190,landscape:false}
+  ]};
+  const res=await page.request.put(samplePath,{data:{version:0,drawing:sample}});
+  expect(res.status(),await res.text()).toBe(200);
+  await page.goto('/designs/'+sampleId+'/layout');
+  await expect(plan).toBeVisible();
+  await btn('Validation').click();
+  const checks=page.getByRole('region',{name:'Layout and connectivity checks'});
+  await expect(checks.getByText(/crosses a roof step/)).toHaveCount(2);
+  await btn('Select all fixes').click();
+  await btn('Fix all selected (2)').click();
+  await expect(btn('Apply 2 panel moves')).toBeEnabled();
+  await page.screenshot({path:info.outputPath('villa-validation.png')});
+  await btn('Apply 2 panel moves').click();
+  await expect(checks.getByText(/crosses a roof step/)).toHaveCount(0);
+  const savedRepair=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith(samplePath));
+  await btn('Save drawing').click();
+  expect((await savedRepair).status()).toBe(200);
+  const repaired=(await (await page.request.get(samplePath)).json()).drawing;
+  expect(repaired.panels[0].x+100).toBeCloseTo(left,2);
+  expect(repaired.panels[1].x).toBeCloseTo(left,2);
+  expect(repaired.roofPlan).toEqual(final.roofPlan);
+  expect(repaired.roof).toEqual(final.roof);
+  await btn('2D Layout').click();
+  await btn('Fit drawing').click();
+  await page.screenshot({path:info.outputPath('villa-repaired.png')});
 });

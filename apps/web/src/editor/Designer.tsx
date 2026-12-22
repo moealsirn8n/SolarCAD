@@ -31,6 +31,8 @@ import './installation/advanced.css';
 import {WallMountEditor,anchoredDrawing} from './studies/WallMount';
 import {PlanSun,SolarStudy} from './studies/SolarStudy';
 import {WiringPlanner} from './electrical/WiringPlanner';
+import {mountChecks,cableChecks} from './validation/siteChecks';
+import type {ReviewAction} from './validation/LayoutReview';
 import { SingleLine } from './sld/SingleLine';
 import { reconcile } from '../../../api/src/drawings/sheet';
 import { Validation,RatingEditor } from './electrical/Validation';
@@ -53,7 +55,7 @@ import {commands as precisionCommands,usePrecision} from './cad/precision/usePre
 import {invalidDistanceLock} from '../../../api/src/drawings/plan-geometry';
 import { CadTools, AxisButtons } from './cad/CadTools';
 import { Plan, type PlanControls, type Tool } from './cad/Plan';
-import { defaultRoof, equipmentName, findings, fixedFrame, movesFixedFrame, initialDrawing, moveObjects, removeObjects, uid, type Drawing } from './model';
+import { defaultRoof, equipmentName, layoutChecks, type LayoutCheck, fixedFrame, movesFixedFrame, initialDrawing, moveObjects, removeObjects, uid, type Drawing } from './model';
 import { RoofControls } from './cad/RoofControls';
 import {alignBoards} from '../../../api/src/drawings/boardMount';
 import {reconcileTrays} from './electrical/trays';
@@ -102,6 +104,7 @@ const drawingUrl = (id:string,mode?:Mode) => '/designs/'+id+'/'+(mode==='3D'?'3d
 
 export default function Designer({existing,user}:{existing?:string;user:Account}) {
   const [wiringOpen,planWiring]=useState(false);
+  const [studyTarget,targetStudy]=useState<'mount'|'face'>();
   const [levels,showLevels]=useState(false);
   const [levelHidden,setLevelHidden]=useState(new Set<string>());
   const [full,setFull]=useState(()=>localStorage.getItem('sc.cad.ribbon')==='full');
@@ -268,8 +271,8 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     if(inspector.current&&!inspector.current.contains(document.activeElement)&&mode==='2D Layout'&&panels.length)inspector.current.scrollTop=0;
   },[mode,selected]);
   const issues=useMemo(()=>{
-    const all=[...findings(drawing)];
-    drawing.dimensions?.forEach(m=>{if(resolve(drawing,m).broken)all.push(m.kind+' · Broken anchor');});
+    const all=[...layoutChecks(drawing),...mountChecks(drawing),...cableChecks(drawing)];
+    drawing.dimensions?.forEach(m=>{if(resolve(drawing,m).broken)all.push({kind:'dimension',text:m.kind+' · Broken anchor',ids:m.anchors.flatMap(a=>a.target?[a.target]:[]),reference:m.id});});
     return all;
   },[drawing]);
   const report=useMemo(()=>sizing(drawing),[drawing]);
@@ -532,6 +535,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const names=['Physical geometry and roof layout','Strings, inverter inputs and wiring','Generate and edit saved electrical drawings','Engineering checks and allocation summaries','Site geometry and sun study','Weather, losses and yield','Compare, review and share saved versions','Reports and engineering exports'];
   const tools:Tool[]=mode==='2D Layout'?['Select','Box select','Draw structure','Pan','Module','Inverter','Draw roof','Exclusion zone']:['Select','Box select','Pan','Module','Inverter'];
   function switchMode(next:Mode,source?:number){
+    targetStudy(undefined);
     if(wire.trace.length&&wire.review){setMessage('Confirm or cancel the pending string first.');return;}
     if((next==='3D'||next==='Analysis'||next==='Revisions'||next==='Exports')&&(wire.trace.length||sketching)){setMessage('Confirm or cancel the pending drawing edit first.');return;}
     const linked=drawing.strings.find(s=>selected.includes(s.id)||s.panels.some(id=>selected.includes(id)));
@@ -541,6 +545,31 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     setTab(next===modes[1]?'Electrical':'Home');setMode(next);chooseTool('Select');setOnly(false);
     if(next==='Exports')requestExport(source);
     else setDisplay(next==='Electrical Design'?'wiring':'physical');
+  }
+  function resolveCheck(item:LayoutCheck,action:ReviewAction){
+    const ids=action==='wall'&&item.reference?[item.reference]:item.ids;
+    const circuit=drawing.strings.find(s=>s.id===ids[0]);
+    setLevelHidden(new Set());setMessage('');setActive('');setOnly(false);
+    if(action==='route'&&item.cable==='link'&&circuit){
+      inspectString(circuit.id);wire.pickLink('');chooseTool('Drag cables');
+      requestAnimationFrame(()=>controls.current?.locate());return;
+    }
+    if(action==='wiring'||action==='route'&&circuit?.inverter){
+      select(circuit?[circuit.id,...circuit.panels]:ids);planWiring(true);return;
+    }
+    if(action==='route'){openEngineering();return;}
+    if(action==='face'||action==='mount'){
+      switchMode('3D');select(ids);targetStudy(action);return;
+    }
+    setLayers(prev=>prev.filter(l=>!['PV modules','DC wiring','Mounting frames','Dimensions','Setbacks','Roof boundary'].includes(l)));
+    if(action==='inspect'||item.kind==='cable'&&circuit)inspectString(ids[0]);
+    else{
+      switchMode('2D Layout');
+      inspectFeature(item.kind==='cable'&&item.reference?[item.reference]:ids);
+      if(action==='place'&&!disabled)chooseTool('Module');
+      if(action==='dimension')precision.show('Dimensions');
+    }
+    requestAnimationFrame(()=>controls.current?.locate());
   }
   function openEngineering(){
     if(wire.trace.length||sketching||recovery.pending||saving||loading||viewingRevision){
@@ -944,7 +973,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       restore={(next,v)=>{
         setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);
         past.current=[];future.current=[];recovery.discard();setMessage('Restored as draft v'+v+'. Earlier revisions are preserved.');
-      }}/>:solar?<SolarStudy nav={nav} levelHidden={levelHidden} locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
+      }}/>:solar?<SolarStudy initialTarget={studyTarget} nav={nav} levelHidden={levelHidden} locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
       id={documentId} version={version} dirty={dirty} d={drawing} selected={selected} select={select}
       readOnly={readOnly||!!recovery.pending||conflict} change={change} save={()=>void save()} saving={saving}/>:
     mode==='Single-line Diagram'?<>
@@ -1087,8 +1116,8 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       }
       setVertices([...vertices,point]);setMessage('');
     }} drawing={drawing} selected={selected} select={ids=>{if(tool==='Wall'||tool==='Box obstacle'){chooseTool('Select');inspectFeature(ids);return;}if(drawing.roof.regions?.some(r=>isFeature(r)&&r.id===ids[0])){inspectFeature(ids);return;}select(ids);setActive('');if(tool==='Draw structure'){chooseTool('Select');showRight(true);}}} change={edit} tool={tool} snap={snap} electrical={mode===modes[1]}/>:
-    <Validation engineering={openEngineering} drawing={drawing} change={change} message={setMessage} layout={issues} report={report}
-      open={id=>{inspectString(id);requestAnimationFrame(()=>controls.current?.locate());}} showRatings={()=>{showRight(true);requestAnimationFrame(()=>document.querySelector('.ratings input')?.scrollIntoView({block:'nearest'}));}}/>}
+    <Validation disabled={!!(disabled||conflict||recovery.pending||wire.trace.length)} act={resolveCheck} engineering={openEngineering} drawing={drawing} change={change} message={setMessage} layout={issues} report={report}
+      open={id=>resolveCheck({kind:'string',text:'',ids:[id]},'inspect')} showRatings={()=>{showRight(true);requestAnimationFrame(()=>document.querySelector('.ratings input')?.scrollIntoView({block:'nearest'}));}}/>}
     {canvasMode&&advanced&&planElevation&&!only&&<div className="plan-elevation" data-large={largeElevation}>
       <Suspense fallback={null}><WallElevation drawing={drawing} selected={selected} select={ids=>{
         if(ids.length===1&&drawing.engineering?.boards?.some(b=>b.id===ids[0]))cabinet.pick(ids[0]);

@@ -79,45 +79,70 @@ export function fillRoof(d: Drawing): Drawing {
   }
   return { ...d, panels };
 }
-export function findings(d: Drawing) {
-  const issues: string[] = [];
+export type LayoutCheck={
+  kind:'unwired'|'step'|'overlap'|'boundary'|'exclusion'|'frame'|'string'|'empty'|'dimension'|'mount'|'cable';
+  text:string;
+  ids:string[];
+  reference?:string;
+  pairs?:number;
+  cable?:'lead'|'link'|'feed';
+};
+export function layoutChecks(d: Drawing) {
+  const issues:LayoutCheck[]=[];
   const wired = new Set(d.strings.flatMap(s => s.panels));
-  const loose = d.panels.filter(p => !wired.has(p.id)).length;
-  if (loose) issues.push(loose + ' unassigned module' + (loose === 1 ? '' : 's'));
-  let overlaps = 0, outside = 0, excluded = 0;
-  const index=new SpatialIndex<ReturnType<typeof oriented>>();
+  const loose = d.panels.filter(p => !wired.has(p.id)).map(p=>p.id);
+  if (loose.length) issues.push({kind:'unwired',ids:loose,text:loose.length+' unassigned module'+(loose.length===1?'':'s')});
+  const index=new SpatialIndex<ReturnType<typeof oriented>&{id:string;n:number}>();
   const frames=new Map(d.structures?.map(s=>[s.id,{s,roof:localRoof(d.roof,s)}]));
   d.panels.forEach((p,i) => {
     const { w,h } = dimensions(p);
     const frame=frames.get(p.structureId??''),body=frame?.s??{...p,w,h},roof=frame?.roof??localRoof(d.roof,body);
     const issue = placementIssue(roof,{x:p.x,y:p.y,w,h});
-    if (issue==='boundary') outside++;
-    if (issue==='step') issues.push('Module '+(i+1)+' crosses a roof step. Move it onto one level.');
-    if (issue==='exclusion') excluded++;
-    const zone=conflict(roof,{...p,w,h});
-    if(zone)issues.push('Module '+(i+1)+' · '+zone.kind+' · '+zone.name+' · '+zone.margin+' cm setback');
-    const box=oriented({x:p.x,y:p.y,w,h},body);
+    const name='Module '+(i+1);
+    if(issue==='boundary')issues.push({kind:issue,ids:[p.id],text:name+' crosses the '+roof.setback+' cm roof setback.'});
+    if(issue==='step')issues.push({kind:issue,ids:[p.id],text:name+' crosses a roof step. Move it onto one level.'});
+    const zone=issue?conflict(roof,{...p,w,h}):undefined;
+    if(zone||issue==='exclusion')issues.push({kind:'exclusion',ids:[p.id],reference:zone?.id,text:zone?
+      name+' · '+zone.kind+' · '+zone.name+' · '+zone.margin+' cm setback':
+      name+' enters an exclusion zone or its clearance.'});
+    const box={...oriented({x:p.x,y:p.y,w,h},body),id:p.id,n:i+1};
+    let clash:LayoutCheck|undefined;
     index.some(box,q=>{
-      if(intersects(box,q))overlaps++;
+      if(!intersects(box,q))return false;
+      if(!clash)clash={kind:'overlap',ids:[p.id,q.id],text:name+' overlaps module '+q.n+'.',pairs:1};
+      else clash.pairs=(clash.pairs??1)+1;
       return false;
     });
+    if(clash){
+      if((clash.pairs??1)>1)clash.text=name+' overlaps '+clash.pairs+' modules.';
+      issues.push(clash);
+    }
     index.add(box);
   });
   for(const s of d.structures??[]) {
     const members=d.panels.filter(p=>p.structureId===s.id);
-    if(crossesLevel(frames.get(s.id)!.roof,s))issues.push(s.name+' crosses a roof step. Keep the frame on one level.');
-    if(!members.length) issues.push(s.name+' has no modules');
+    if(crossesLevel(frames.get(s.id)!.roof,s))issues.push({kind:'step',ids:[s.id],text:s.name+' crosses a roof step. Keep the frame on one level.'});
+    if(!members.length)issues.push({kind:'frame',ids:[s.id],text:s.name+' has no modules'});
     if(members.some(p=>p.x<s.x+s.edge || p.y<s.y+s.edge || p.x+dimensions(p).w>s.x+s.w-s.edge || p.y+dimensions(p).h>s.y+s.h-s.edge))
-      issues.push(s.name+' has modules outside its usable area');
+      issues.push({kind:'frame',ids:[s.id],text:s.name+' has modules outside its usable area'});
   }
-  if (outside) issues.push(outside + ' module(s) cross the roof setback');
-  if (excluded) issues.push(excluded + ' module(s) enter an exclusion zone or its clearance');
-  if (overlaps) issues.push(overlaps + ' overlapping module pair(s)');
   d.strings.forEach(s => {
-    if (!s.panels.length) issues.push(s.name + ' has no modules');
-    if (!s.inverter) issues.push(s.name + ' needs an inverter input');
+    if (!s.panels.length) issues.push({kind:'string',ids:[s.id],text:s.name+' has no modules'});
+    if (!s.inverter) issues.push({kind:'string',ids:[s.id],text:s.name+' needs an inverter input'});
   });
-  if (!d.panels.length) issues.push('Place a module to start the layout');
+  if (!d.panels.length)issues.push({kind:'empty',ids:[],text:'Place a module to start the layout'});
+  return issues;
+}
+// Retain the compact counts used by the single-line diagram and reports.
+export function findings(d:Drawing){
+  const all=layoutChecks(d);
+  const issues=all.filter(i=>i.kind!=='overlap'&&i.kind!=='boundary'&&(i.kind!=='exclusion'||i.reference)).map(i=>i.text);
+  const outside=all.filter(i=>i.kind==='boundary').length;
+  const excluded=all.filter(i=>i.kind==='exclusion').length;
+  const pairs=all.reduce((n,i)=>n+(i.pairs??0),0);
+  if(outside)issues.push(outside+' module(s) cross the roof setback');
+  if(excluded)issues.push(excluded+' module(s) enter an exclusion zone or its clearance');
+  if(pairs)issues.push(pairs+' overlapping module pair(s)');
   return issues;
 }
 export function removeObjects(d: Drawing, ids: string[]): Drawing {

@@ -4,6 +4,7 @@ import {ratingError,reference,type Ratings} from '../../../../api/src/drawings/r
 import type {Drawing} from '../model';
 import {electricalReport} from '../../../../api/src/drawings/engineering';
 import {kw,type Sizing} from '../sizing';
+import {LayoutReview,type ReviewProps} from '../validation/LayoutReview';
 
 type Props={drawing:Drawing;change:(next:Drawing)=>boolean;message:(value:string)=>void};
 const example:Ratings={...reference,imp:12.195,systemV:1000,vocCoeff:-.28,vmpCoeff:-.35,
@@ -55,8 +56,8 @@ export function StringReadout({row}:{row:Sizing['rows'][number]}) {
     {row.issues.map(issue=><div className="rating-alert" key={issue.text}>{issue.text}</div>)}
   </div>;
 }
-export function Validation({drawing:d,change,report,layout,open,showRatings,engineering}:Props&{
-  engineering:()=>void;report:Sizing;layout:string[];open:(id:string)=>void;showRatings:()=>void
+export function Validation({drawing:d,change,report,layout,open,showRatings,engineering,disabled,act}:Props&ReviewProps&{
+  engineering:()=>void;report:Sizing;open:(id:string)=>void;showRatings:()=>void
 }) {
   const {r,rows,inverters,range}=report;
   const {findings}=electricalReport(d,report);
@@ -68,6 +69,8 @@ export function Validation({drawing:d,change,report,layout,open,showRatings,engi
     <h2>Validation center</h2>
     <button className="apply" onClick={engineering}>Electrical engineering</button>
     <p>Design screening only. Missing inputs remain unchecked.</p>
+    <LayoutReview drawing={d} change={change} layout={layout} disabled={disabled} act={act}/>
+    <h3>Electrical findings · {count} limit violations</h3>
     <div className="check-filters">{['All','Limit','Review','Missing'].map((key,i)=><button key={key} aria-pressed={filter===key}
       onClick={()=>setFilter(key)}>{['All','Error','Warning','Unknown'][i]} ({findings.filter(f=>!i||f.level===key).length})</button>)}</div>
     <div className="validation-heading"><h2>Electrical sizing</h2><button onClick={showRatings}>Edit ratings</button></div>
@@ -92,13 +95,12 @@ export function Validation({drawing:d,change,report,layout,open,showRatings,engi
     <p>Use cell temperatures. Voltage estimates use linear coefficients relative to 25 °C. A dash means a result is unavailable.</p>
     {range&&<p className="range"><strong>Voltage window · {range.min<=range.max?range.min+'–'+range.max+' modules in series':'No feasible string length'}</strong><br/>
       {range.thermal?'Includes temperature adjustments.':'Preliminary only. Missing thermal inputs use STC voltages.'} {r.systemV?'':'Module system limit unchecked.'} Current and power limits are checked separately.</p>}
-    <h3>Electrical findings · {count} limit violations</h3>
     {findings.filter(f=>filter==='All'||filter===f.level).map((f,i)=><div className={'finding '+f.level} key={i}>
-      <b>{f.level}</b><span>{f.text}</span>{f.stringId&&<button onClick={()=>open(f.stringId!)}>Inspect</button>}
+      <b>{f.level}</b><span>{f.text}</span>{f.stringId?<button onClick={()=>open(f.stringId!)}>Inspect</button>:
+        report.findings.includes(f)||f.text.includes('ratings')&&f.text.includes('datasheet')?
+          <button onClick={showRatings}>View ratings</button>:<button onClick={engineering}>Review in engineering</button>}
     </div>)}
     {!findings.length&&<p>{rows.length?'No exceptions in the electrical checks performed.':'No strings to evaluate.'}</p>}
-    <h3>Layout and connectivity checks</h3>
-    {layout.length?<ul>{layout.map((entry,i)=><li key={i}>{entry}</li>)}</ul>:<p>No layout or connectivity findings.</p>}
     <h3>String sizing · STC</h3>
     <div className="results"><table><thead><tr>{['String','Modules','kWp','Voc (V)','Vmp (V)','Imp (A)','Isc (A)','Input'].map(t=><th key={t}>{t}</th>)}</tr></thead>
       <tbody>{rows.map(({s,n,power,voc,vmp,imp,isc,inv})=><tr key={s.id}>

@@ -34,6 +34,7 @@ import {mainOutline} from '../../../../api/src/drawings/geometry';
 import {circuitPath} from '../electrical/proposal';
 import {Views,type Navigation} from './Views';
 import {buildingAngle,nearestLine,objectBox} from './navigation';
+import {boundsOf,corners,panelShapes} from './levels';
 import {planMatrix,sheetAngle} from './planView';
 import { StringPaths,WiringLayer } from '../electrical/WiringLayer';
 import type { Wiring } from '../electrical/useWiring';
@@ -273,11 +274,16 @@ export function Plan({nav,levelHidden,viewTurns,setViewTurns,previewEquipment,sh
         for(const id of string.panels)ids.add(id);
         if(string.inverter)ids.add(string.inverter);
       }
-      const objects=equipment(drawing).filter(item=>ids.has(item.id));
-      const frame=drawing.structures?.find(s=>selected.includes(s.id));
-      if (!objects.length&&!frame) return;
-      const b=frame??bounds(objects);
-      setCamera({x:b.x-95,y:b.y-95,width:b.w+190,height:b.h+190});
+      const pts:Point[]=[];
+      for(const {p,points} of panelShapes(drawing))if(ids.delete(p.id))pts.push(...points);
+      for(const id of ids){
+        const box=objectBox(drawing,id);
+        if(box)pts.push(...corners(box));
+      }
+      if(!pts.length)return;
+      const b=boundsOf(pts,95),c=Math.abs(Math.cos(angle*Math.PI/180)),s=Math.abs(Math.sin(angle*Math.PI/180));
+      const width=b.w*c+b.h*s,height=b.h*c+b.w*s;
+      setCamera({x:b.x+(b.w-width)/2,y:b.y+(b.h-height)/2,width,height});
     }
   }));
   const brushTargets=useMemo(()=>modules?electrical?drawing.panels:drawing.panels.filter(p=>!levelHidden.has(p.id)&&!hidden(drawing,p)):[],[modules,electrical,drawing,levelHidden]);

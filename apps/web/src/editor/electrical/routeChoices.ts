@@ -6,6 +6,7 @@ import {poles} from './wiring';
 import {cardLead} from './inverterCard';
 import {trayFor,candidates,setTray,trayKey} from './trays';
 import {withSpec,cableSpec} from './cableSpecs';
+import {obstacleHits} from '../validation/siteChecks';
 
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 function closest(outline:Point[],p:Point){
@@ -48,7 +49,8 @@ export function routeChoices(d:Drawing,ids:string[],replace:boolean){
         if(a.angleTo(b)>.01)bends++;
       }
     }
-    return {label,next,metres,bends,drops,count:runs.length,crossings:crossings.filter(c=>ids.includes(c.run.id)).length,
+    const obstacles=obstacleHits(scene.solids,runs).map(hit=>hit.obstacle.name);
+    return {label,next,metres,bends,drops,obstacles,count:runs.length,crossings:crossings.filter(c=>ids.includes(c.run.id)).length,
       material:metres*(1+(d.installationSlack?.dc??0)/100),paths:runs.map(r=>r.plan)};
   }
   const options=[measure('Keep routes',d)],warnings:string[]=[];
