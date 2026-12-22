@@ -38,7 +38,7 @@ export function RatingEditor({drawing:d,change,message}:Props) {
     <h3>Module · STC</h3>
     {inputs(fields.slice(0,8))}
     <h3>Inverter · {d.equipment?.trackers??2} MPPTs</h3>
-    <small>Current limits apply to each tracker.</small>
+    {d.equipment?.mpptImp||d.equipment?.mpptIsc?<small>Catalog limits by MPPT (A) · Imp {d.equipment.mpptImp?.join(' / ')??r.maxImp} · Isc {d.equipment.mpptIsc?.join(' / ')??r.maxIsc}. Manual ratings below use the lowest limit for all trackers.</small>:<small>Current limits apply to each tracker.</small>}
     {inputs(fields.slice(8))}
     <button className="apply">Apply ratings</button>
     <button type="button" onClick={()=>change({...d,equipment:undefined,ratings:undefined})}>Restore reference</button>

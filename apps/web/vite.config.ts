@@ -7,7 +7,10 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, root, ''), ...process.env };
   return {
-    build:{rollupOptions:{input:{main:root+'apps/web/index.html',admin:root+'apps/web/admin/index.html'}}},
+    build:{rollupOptions:{
+      // Tesseract resolves the language by name relative to its local language directory.
+      output:{assetFileNames:asset=>asset.names.includes('eng.traineddata.gz')?'assets/ocr-[hash]/eng.traineddata.gz':'assets/[name]-[hash][extname]'},
+      input:{main:root+'apps/web/index.html',admin:root+'apps/web/admin/index.html'}}},
     worker:{plugins:()=>[dwgBindings()]},
     plugins: [dwgBindings(),react(), {
       name: 'solarcad-admin-entry',

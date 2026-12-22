@@ -78,6 +78,20 @@ test('project, address-only site, zero latitude and saved drawing history',async
   await expect(page.getByText(/Saved v3 · SC-E1/)).toBeVisible();
   await page.getByRole('link',{name:/Open electrical engineering/}).click();
   await expect(dlg.getByRole('heading',{name:/Bench R2/})).toBeVisible();
+  // Keep only historical pins to the private inverter. A bulk purge must still
+  // preserve it and the rest of the selection, even after changing the design.
+  const latest=await (await page.request.get(path)).json();
+  delete latest.drawing.equipment;
+  const unpin=await page.request.put(path,{data:{version:latest.version,drawing:latest.drawing}});
+  expect(unpin.ok(),await unpin.text()).toBe(true);
+  expect(JSON.stringify((await (await page.request.get(path)).json()).drawing)).not.toContain(inverter);
+  const extra=randomUUID();
+  expect((await page.request.put('/api/v1/catalog/'+extra,{data:{version:0,data:{...spec,model:'Spare'}}})).ok()).toBe(true);
+  const items=[{id:extra,version:1},{id:inverter,version:2}];
+  const bulk=(action:string)=>page.request.put('/api/v1/catalog/batch/manage',{data:{action,items}});
+  expect((await bulk('retire')).ok()).toBe(true);
+  expect((await bulk('purge')).status()).toBe(409);
+  expect((await bulk('restore')).ok()).toBe(true);
 });
 
 test('private two-tracker inverter, revision comparison and search',async({page})=>{

@@ -114,3 +114,86 @@ test('Publish extra categories, reject duplicate writes and preserve private rev
     await expect(card).toContainText(spec.kind);
   }
 });
+
+test('edit and publish just the selected panel, keeping changes when switching review modes',async({page})=>{
+  await page.goto('/catalog');
+  await page.getByLabel('Datasheet file').setInputFiles(await sheet(page));
+  await page.getByRole('button',{name:'Review datasheet'}).click();
+  const d=page.getByRole('dialog',{name:'Review datasheet'});
+  await d.getByLabel('Include DE-600').uncheck();
+  await d.getByLabel('DE-650 Product warranty (years)').fill('12');
+  await d.getByLabel('DE-650 Voc (V)').fill('10');
+  await expect(d.getByLabel('I checked the selected ratings')).toBeDisabled();
+  await d.getByLabel('DE-650 Voc (V)').fill('50.28');
+  await d.getByRole('combobox',{name:'Datasheet model'}).selectOption({label:'DE-600'});
+  await d.getByRole('button',{name:'Back to comparison'}).click();
+  await expect(d.getByLabel('DE-650 Product warranty (years)')).toHaveValue('12');
+  await d.getByLabel('I checked the selected ratings').check();
+  await d.getByRole('button',{name:'Add 1 to private library'}).click();
+  await expect(d.getByRole('status')).toContainText('1 added');
+  await d.getByRole('button',{name:'Done'}).click();
+  const privateModels=(await (await page.request.get('/api/v1/catalog')).json()).models.filter((m:any)=>!m.global);
+  expect(privateModels).toHaveLength(1);
+  expect(privateModels[0].data).toMatchObject({model:'DE-650',watts:650,warrantyYears:12,sourcePages:{voc:2}});
+  expect(privateModels[0].data.sourcePages.warrantyYears).toBeUndefined();
+  await page.getByLabel('Datasheet file').setInputFiles(await sheet(page));
+  await page.getByRole('button',{name:'Review datasheet'}).click();
+  await expect(d.getByLabel('Include DE-650')).not.toBeChecked();
+  await expect(d.getByLabel('Include DE-600')).toBeChecked();
+  const id=privateModels[0].id;
+  expect((await page.request.put('/api/v1/catalog/'+id+'/availability',{data:{version:1,retired:true}})).ok()).toBe(true);
+  await page.reload();
+  await page.getByLabel('Datasheet file').setInputFiles(await sheet(page));
+  await page.getByRole('button',{name:'Review datasheet'}).click();
+  await expect(d.getByText('Deleted · Can restore')).toBeVisible();
+  await d.getByLabel('Include DE-650').check();
+  await d.getByLabel('Include DE-600').uncheck();
+  await d.getByLabel('I checked the selected ratings').check();
+  await d.getByRole('button',{name:'Restore 1 to private library'}).click();
+  await expect(d.getByRole('status')).toContainText('1 added');
+  const restored=(await (await page.request.get('/api/v1/catalog')).json()).models.filter((m:any)=>!m.global);
+  expect(restored.map((m:any)=>[m.id,m.version,m.retired]).sort()).toEqual([[id,1,false],[id,2,false]]);
+});
+
+test('SolarEdge three-model table supports shared manual entries and retry after partial success',async({page})=>{
+  const preview=await page.context().newPage();
+  await preview.setContent('<h1>SolarEdge</h1>'+[
+    'SE25K / SE30K / SE33.3K','SE25K SE30K SE33.3K','Rated AC Active Power Output 25000 29990 33300 W',
+    'Maximum AC Apparent Output Power 25000 29990 33300 VA','Maximum DC Power (Module STC) 43750 52500 58275 W',
+    'Maximum Input Voltage DC+ to DC- 1000 Vdc','Operating Voltage Range 680-1000 Vdc',
+    'Maximum Input Current 36,25 43,5 48,25 Adc','Maximum Inverter Efficiency 98,3 %'
+  ].map(s=>'<p>'+s+'</p>').join(''));
+  const buffer=await preview.pdf({format:'A4'});
+  await preview.close();
+  await page.goto('/catalog');
+  await page.getByRole('combobox',{name:'Category',exact:true}).selectOption('inverter');
+  await page.getByLabel('Datasheet file').setInputFiles({name:'three.pdf',mimeType:'application/pdf',buffer});
+  await page.getByRole('button',{name:'Review datasheet'}).click();
+  const d=page.getByRole('dialog',{name:'Review datasheet'});
+  await expect(d.getByLabel('SE30K AC rating (kW)')).toHaveValue('29.99');
+  await expect(d.getByLabel('SE33.3K PV max (kWp)')).toHaveValue('58.275');
+  await expect(d.getByLabel('SE25K MPPT Imp (A)')).toHaveValue('36.25');
+  await expect(d.getByLabel('SE25K MPPT min (V)')).toHaveValue('');
+  // Fictional user entries for specifications missing from this fixture.
+  for(const [label,value] of Object.entries({'MPPT trackers':'1','String inputs per MPPT':'2','MPPT Isc (A)':'55','MPPT min (V)':'400','MPPT max (V)':'900'})){
+    await d.getByLabel('SE25K '+label).fill(value);
+    await d.getByRole('button',{name:'Fill missing '+label,exact:true}).click();
+    await expect(d.getByLabel('SE33.3K '+label)).toHaveValue(value);
+  }
+  let puts=0;
+  await page.route('**/api/v1/catalog/*',async route=>{
+    if(route.request().method()==='PUT'&&++puts===2)
+      return route.fulfill({status:409,json:{error:{message:'Test failure'}}});
+    await route.continue();
+  });
+  await d.getByLabel('I checked the selected ratings').check();
+  await d.getByRole('button',{name:'Add 3 to private library'}).click();
+  await expect(d.getByRole('status')).toContainText('Test failure');
+  await expect(d.getByLabel('Include SE25K')).toBeDisabled();
+  await d.getByLabel('I checked the selected ratings').check();
+  await d.getByRole('button',{name:'Add 2 to private library'}).click();
+  await expect(d.getByRole('status')).toContainText('3 added');
+  expect(puts).toBe(4);
+  const saved=(await (await page.request.get('/api/v1/catalog')).json()).models.filter((m:any)=>!m.global);
+  expect(saved.map((m:any)=>m.data.model).sort()).toEqual(['SE25K','SE30K','SE33.3K']);
+});

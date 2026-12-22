@@ -68,6 +68,9 @@ export class DrawingRepository {
     const {version,drawing:doc,revision}=input;
     const values = { drawing: doc, version: version + 1 };
     if(version)await fence(tx,key,scope);
+    // A permanent delete must see a newly saved pin or finish before we validate it.
+    if(doc.equipment||doc.engineering||doc.panels.some(p=>p.variant))
+      await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(4180121)`);
     if(doc.site){
       const [site]=await tx.select({project:projects.data}).from(locations)
         .innerJoin(projects,and(eq(projects.id,locations.project),eq(projects.workspace,locations.workspace),eq(projects.org,locations.org)))

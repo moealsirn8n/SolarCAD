@@ -50,6 +50,73 @@
     ]
   },
   {
+    "id": "roof-walls",
+    "category": "Roofs & buildings",
+    "title": "Add walls to the main roof or top roof",
+    "img": "roof-walls",
+    "path": "Drawing / 3D / Roof walls",
+    "intro": "Fit a parapet to one side or follow the entire outline of a flat roof. This example has 17 panels on the main roof and 37 on a raised roof with two returns.",
+    "steps": [
+      [
+        "Choose the roof",
+        "Open **3D**, choose **Top** for a clear view, then click **Roof walls**. Choose **Main roof** or **Top roof** in the right panel. With more levels, select the roof by name."
+      ],
+      [
+        "Pick a side",
+        "Click a gold edge or its number. The selected edge turns teal. Here **Edge 2** runs **7.5 m** between corners. Click it again to clear it. You can also select edges from the list."
+      ],
+      [
+        "Check the length and apply",
+        "Keep just the sides you need or click **All edges**. Enter **Height** and **Thickness** in centimetres. The outside face stays flush with the roof and the thickness runs inward. Check the total length and click **Apply roof walls**."
+      ],
+      [
+        "Check the corners",
+        "Choose **Iso** and drag to orbit. Check that the walls meet at each return and clear the panels. Select any wall to check its length. Use **Undo** to reverse the last operation."
+      ],
+      [
+        "Add the other perimeter",
+        "Open **Roof walls** again and choose **Main roof**. Pick the sides and apply. The main and raised perimeters can have different heights. Save the drawing."
+      ]
+    ],
+    "note": "If a short wall already occupies the edge, use **Fit to roof edge** first. Reapplying to a fitted edge updates its wall.",
+    "caption": "The eight upper edges in this example total 55 m. Each keeps its own length.",
+    "boxes": [
+      [83.9, 12.6, 15, 4.5],
+      [48.7, 40.1, 6.1, 4.4],
+      [83.9, 59.6, 15, 10.5],
+      [31.6, 24.6, 22.8, 24],
+      [19.6, 23.2, 41.8, 43.4]
+    ],
+    "tags": "parapet wall perimeter stepped roof edge return corner dimension level raised roof upper align building villa",
+    "screens": ["roof-walls", "roof-walls-2", "roof-walls-3", "roof-walls-4", "roof-walls-5"]
+  },
+  {
+    "id": "fit-roof-wall",
+    "category": "Roofs & buildings",
+    "title": "Fit a short wall to a roof edge",
+    "img": "fit-roof-wall",
+    "path": "Drawing / 3D / Wall properties",
+    "intro": "Extend or straighten an existing wall to match the full length of one flat roof edge.",
+    "steps": [
+      [
+        "Select the short wall",
+        "Choose **Top** in 3D and click the wall. If it is hard to pick, choose its name in **Site object**. Click **Fit to roof edge** in Wall properties or **Fit edge** beside the selection."
+      ],
+      [
+        "Confirm both ends",
+        "Check the suggested level and edge. Click a different number to change sides. Check the height and thickness, then click **Fit wall**. The wall in this example extends from 13.5 m to 17.15 m."
+      ]
+    ],
+    "note": "Use this command for a single straight wall. Joined wall outlines with several sides have separate gap controls.",
+    "caption": "The outside face reaches both corners. The original wall keeps its name.",
+    "boxes": [
+      [83.9, 12.6, 15, 4.5],
+      [83.9, 56.1, 15, 7.2]
+    ],
+    "tags": "fit adjust resize match length align wall end corner flush side parapet roof",
+    "screens": ["fit-roof-wall", "fit-roof-wall-2"]
+  },
+  {
     "id": "height",
     "category": "Roofs & buildings",
     "title": "Change the height of the whole building",

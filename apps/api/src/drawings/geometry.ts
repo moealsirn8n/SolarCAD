@@ -1,9 +1,11 @@
 // Pure planar geometry shared by the editor and the drawing API. Units are cm.
 export type Vertex = { x: number; y: number };
-// Distances are in cm, as for the traced roof. The calibrated background stays fixed in plan coordinates.
+// Plan coordinates in cm. CAD vertices are in drawing space, the image rotates around its top-left.
 export type PlanPath={points:Vertex[];closed:boolean;text?:string};
 export type PlanLayer={name:string;hidden:boolean;locked:boolean;opacity:number;paths:PlanPath[]};
 export type RoofPlan = {
+  imageOffset?:Vertex; paper?:boolean; enhance?:boolean;
+  imageRotationDeg?:number; cadRotationDeg?:number;
   png?:string; page:number; source?:'image'|'dxf'|'dwg'; locked?:boolean; opacity?:number; layers?:PlanLayer[]; width:number; height:number; hidden?:boolean;
   reference:number; expected:number; measured:number;
 };

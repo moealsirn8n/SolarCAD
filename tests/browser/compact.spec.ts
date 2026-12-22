@@ -422,6 +422,7 @@ test('3D box selection, additive selection and bulk tilt leave other modules unc
   expect((await page.request.put(path,{data:{version:0,drawing}})).status()).toBe(200);
   await page.goto('/designs/'+id+'/layout');
   await expect(plan).toBeVisible();
+  if(!await button('Tilt').isVisible())await button('More').click();
   await button('Tilt').click();
   await expect(page.getByLabel('Row 1 tilt (°)')).toBeFocused();
   await button('3D').click();

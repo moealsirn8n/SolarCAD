@@ -1,13 +1,15 @@
+import {straightDelta,type DragLine,screenAngle} from '../cad/straightDrag';
+import {planMatrix} from '../cad/planView';
 import {cableInk,cableSpec} from './cableSpecs';
 import {useEffect,useRef,type PointerEvent} from 'react';
 import {cabinets,cabinetPort,type CabinetRun} from '../../../../api/src/drawings/plan-geometry';
 import type {Drawing,Point} from '../model';
 import {list,put,reroute,routes,splitRun,type Cabinets} from './cabinets';
 
-type Drag={id:number;start:Point;move:(delta:Point)=>Drawing};
+type Drag=DragLine&{id:number;start:Point;move:(delta:Point)=>Drawing};
 type Props={c:Cabinets;scene:Drawing;preview:(d?:Drawing)=>void;pixel:number;step:number;enabled:boolean;wiring:boolean};
 function locate(e:{clientX:number;clientY:number;currentTarget:SVGElement}){
-  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.ownerSVGElement!.getScreenCTM()!.inverse());
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(planMatrix(e.currentTarget.ownerSVGElement!).inverse());
   return {x:p.x,y:p.y};
 }
 export function CabinetLayer({c,scene,preview,pixel,step,enabled,wiring}:Props){
@@ -34,7 +36,7 @@ export function CabinetLayer({c,scene,preview,pixel,step,enabled,wiring}:Props){
     e.stopPropagation();
     const p=locate(e),unit=e.altKey?0:step;
     const round=(n:number)=>unit?Math.round(n/unit)*unit:n;
-    const delta={x:round(p.x-g.start.x),y:round(p.y-g.start.y)};
+    const delta=straightDelta(g,{x:p.x-g.start.x,y:p.y-g.start.y},e.ctrlKey,round,screenAngle(planMatrix(e.currentTarget.ownerSVGElement!)),2*pixel);
     const moved=Math.hypot(delta.x,delta.y)>pixel*2;
     const next=moved?g.move(delta):undefined;
     if(end){cancel();if(next)c.apply(next);}

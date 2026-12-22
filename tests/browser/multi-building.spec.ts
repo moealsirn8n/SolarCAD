@@ -154,11 +154,14 @@ test('slide a surface inverter in plan and 3D without changing connections',asyn
   await button('3D').click();
   await button('3D Studio').click();
   await expect(field('Distance along wall (m)')).toHaveValue('3');
+  const left=Number(await field('Left gap (m)').inputValue());
   await field('Slide along wall').press('ArrowRight');
   await expect(page.getByText(/Cyan preview/)).toBeVisible();
   await expect(field('Installation')).toHaveCount(0);
   const distance=Number(await field('Distance along wall (m)').inputValue());
-  expect(distance).toBeGreaterThan(3);
+  // This face starts on the right when viewed from outside the building.
+  expect(Number(await field('Left gap (m)').inputValue())).toBeGreaterThan(left);
+  expect(distance).toBeLessThan(3);
   await page.screenshot({path:info.outputPath('inverter-preview.png')});
   await button('Update wall mount').click();
   const done=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().includes('/api/v1/drawings/'));

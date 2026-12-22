@@ -32,6 +32,11 @@
 .rp-viewport{position:relative;min-height:0;background:#0c1620;overflow:hidden}
 .rp-viewport svg{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;user-select:none}
 .rp-viewport canvas{display:block;width:auto;height:auto;max-width:none;max-height:none}
+.rp-viewport .rp-overview{width:100%;height:100%;touch-action:none;cursor:crosshair}
+.rp-area{position:absolute;box-sizing:border-box;outline:2px dashed #ffca64;pointer-events:none;background:#ffca6409}
+.rp-body .rp-scope-layer{overflow-wrap:anywhere}
+.rp-scope-layer small{margin-left:auto}
+.rp-body aside>button,.rp-body aside>input{flex-shrink:0}
 .rp-zoom{position:absolute;bottom:10px;left:12px;display:flex;gap:4px}
 .rp-zoom button{box-shadow:0 2px 8px #12233445}
 .rp-body aside{display:flex;flex-direction:column;gap:13px;padding:18px;overflow:auto;border-left:1px solid #395369;font-size:13px}

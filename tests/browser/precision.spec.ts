@@ -70,6 +70,42 @@ test('draw and trim lines, edit dimensions, save, reload and invoke a custom sho
   await expect(panel).not.toContainText('Pick the first point');
 });
 
+test('Ctrl drags walls and structures in a straight line and Ctrl+Shift copies',async({page})=>{
+  const {button,move,plan,save}=await studio(page);
+  async function command(name:string){
+    await button('Commands · Ctrl+K').click();
+    await page.getByLabel('Find command').fill(name);
+    await page.keyboard.press('Enter');
+  }
+  async function drag(x:number,y:number,dx:number,dy:number){
+    await move(x,y);await page.mouse.down();await move(x+dx,y+dy);await page.mouse.up();
+  }
+  await command('Draw structure');
+  await drag(100,100,160,250);
+  const frames=plan.locator('g[data-object][aria-label^="Structure"] > rect:first-child');
+  await expect(frames).toHaveCount(1);
+  const initial=await frames.getAttribute('y');
+  await page.keyboard.down('Control');
+  await drag(150,160,200,62);
+  await expect(frames).toHaveCount(1);
+  await expect(frames).toHaveAttribute('y',initial!);
+  await expect(frames).toHaveAttribute('x','300');
+  await page.keyboard.down('Shift');
+  await drag(350,160,240,0);
+  await page.keyboard.up('Shift');await page.keyboard.up('Control');
+  await expect(frames).toHaveCount(2);
+  await command('Wall');
+  await drag(200,500,410,0);
+  await button('Select').first().click();
+  const initialWall=(await save()).roof.regions.find((r:{kind:string})=>r.kind==='Parapet');
+  await page.keyboard.down('Control');
+  await drag(410,500,48,150);
+  await page.keyboard.up('Control');
+  const after=(await save()).roof.regions.find((r:{kind:string})=>r.kind==='Parapet');
+  expect(after.points[0].x).toBe(initialWall.points[0].x);
+  expect(after.points[0].y-initialWall.points[0].y).toBeCloseTo(150,0);
+});
+
 test('base-point copy, reusable block, distribution, fixed gap, linked drag and undo',async({page})=>{
   const {button,panel,tool,plan,move,pick,save}=await studio(page);
   await button('Commands · Ctrl+K').click();

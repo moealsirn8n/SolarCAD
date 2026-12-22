@@ -1,6 +1,8 @@
 import {test,expect} from 'vitest';
 import {correction} from '../../apps/web/src/editor/cad/import/straighten.ts';
-import {parseGeometry} from '../../apps/web/src/editor/cad/import/cadModel.ts';
+import {parseGeometry,planSize,reviewGeometry} from '../../apps/web/src/editor/cad/import/cadModel.ts';
+import {pageTurn} from '../../apps/web/src/editor/cad/import/straighten.ts';
+import {calibration} from '../../apps/web/src/editor/cad/planCalibration.ts';
 import {identify,symbol} from '../../apps/web/src/editor/cad/import/recognition.ts';
 import {detectPlan} from '../../apps/web/src/editor/cad/planDetection.ts';
 import {validateSave} from '../../apps/api/src/drawings/validation.ts';
@@ -54,4 +56,34 @@ test('vector plans require bounded real geometry and retain visible editing pref
   expect(save({})).toEqual(plan);
   for(const invalid of [{source:'image'},{layers:[]},{layers:[{...layer,opacity:1.2}]},{layers:[{...layer,paths:Array(3001).fill(layer.paths[0])}]}])
     expect(()=>save(invalid)).toThrow();
+});
+
+test('large drawings preserve independent roof inserts until source selection',()=>{
+  const roof={type:'LWPOLYLINE',layer:'Roof',shape:true,vertices:[{x:0,y:0},{x:120,y:0},{x:120,y:80},{x:0,y:80}]};
+  const blocks=new Map([['Roof plan',{entities:[roof]}]]);
+  const insert=x=>({type:'INSERT',name:'Roof plan',position:{x,y:10}});
+  const line={type:'LINE',layer:'detail',startPoint:{x:5,y:1},endPoint:{x:8,y:2}};
+  const s=parseGeometry([insert(150),...Array(3200).fill(line),insert(800)],blocks,4,true);
+  expect(s.blocks).toHaveLength(2);
+  expect(planSize(s.paths).fits).toBe(false);
+  expect(()=>reviewGeometry(s.paths,4,0)).toThrow();
+  for(const [i,b] of s.blocks.entries()){
+    const chosen=reviewGeometry(s.paths.slice(b.from,b.to),4,0);
+    expect(chosen.paths[0].role).toBe('Roof');
+    expect(chosen.paths[0].points[0].x).toBe(i?800:150);
+    expect(s.paths[b.from].role).toBe('Linework');
+  }
+});
+
+test('page turns keep calibration and pixel alignment through fine and quadrant rotations',()=>{
+  const page={width:3940,height:5550};
+  const refs=[{x:10,y:20},{x:3060,y:20},{x:10,y:20},{x:10,y:4620}];
+  for(const angle of [-90,90,20.5,-41.1]){
+    const rotated=refs.map(pageTurn(page,0,angle));
+    expect(calibration(rotated,3050,4600).valid).toBe(true);
+    const original=rotated.map(pageTurn(page,angle,0));
+    for(const [i,p] of original.entries()){
+      expect(p.x).toBeCloseTo(refs[i].x,7);expect(p.y).toBeCloseTo(refs[i].y,7);
+    }
+  }
 });

@@ -81,6 +81,7 @@
 .workbench.in-plan .ed-side .objects .tree-row{min-height:22px}
 .workbench .selection-actions button{margin:0}
 .workbench .ed-side .objects details>summary{display:list-item}
+.workbench:not(.studio-compact) .ed-side .studio-roof button{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-block:6px}
 .workbench .ed-side .objects h2{padding-block:3px}
 .workbench .ed-side .objects summary{font-weight:400}
 .workbench .ed-side .objects h2 button{min-height:20px}

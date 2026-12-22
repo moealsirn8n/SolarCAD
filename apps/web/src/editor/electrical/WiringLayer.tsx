@@ -1,3 +1,5 @@
+import {straightDelta,screenAngle,type DragLine} from '../cad/straightDrag';
+import {planMatrix} from '../cad/planView';
 import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {dimensions} from '../model';
 import {world} from '../../../../api/src/drawings/rotation';
@@ -16,7 +18,7 @@ import type {Wiring} from './useWiring';
 
 const ink={negative:'#183862',positive:'#d23924'};
 const coords=(pts:Point[])=>pts.map(p=>p.x+','+p.y).join(' ');
-type Handle={guides?:Alignment[];targets?:Target[];string:Circuit;link?:{from:string;to:string};pole:Pole;index:number;points:Point[];path?:Point[];at?:Point;offset?:Point;segment?:{a:Point;b:Point;origin:Point}};
+type Handle={lock:DragLine;start:Point;guides?:Alignment[];targets?:Target[];string:Circuit;link?:{from:string;to:string};pole:Pole;index:number;points:Point[];path?:Point[];at?:Point;offset?:Point;segment?:{a:Point;b:Point;origin:Point}};
 export function StringPaths({scene,active,weight}:{scene:Drawing;active?:Circuit;weight:number}){
   const panels=new Map(scene.panels.map(p=>[p.id,p]));
   return <g pointerEvents="none"><defs><marker id="sc-flow" markerWidth="6" markerHeight="6" orient="auto"
@@ -59,13 +61,13 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
     if(index===0)points.unshift(path[0]);
     if(index===path.length-2)points.push(path.at(-1)!);
     const slide=compact||path[index].x===path[index+1].x||path[index].y===path[index+1].y;
-    setDrag({string:s,pole,link,targets:targets(s,pole,link),path:slide?path:undefined,index:slide?index:Math.max(0,index-1),points,at:at(e),
+    setDrag({lock:{},start:position(e),string:s,pole,link,targets:targets(s,pole,link),path:slide?path:undefined,index:slide?index:Math.max(0,index-1),points,at:at(e),
       segment:{a:path[index],b:path[index+1],origin:position(e)}});
   }
   function corner(s:Circuit,path:Point[],index:number,pole:Pole,e:PointerEvent<SVGGraphicsElement>,link?:Handle['link']){
     if(e.button!==0||!e.isPrimary)return;
     const points=path.slice(1,-1),p=position(e);
-    setDrag({string:s,targets:targets(s,pole,link),path:compact&&!e.altKey?path:undefined,points,index,pole,link,at:at(e),offset:{x:points[index].x-p.x,y:points[index].y-p.y}});
+    setDrag({lock:{},start:position(e),string:s,targets:targets(s,pole,link),path:compact&&!e.altKey?path:undefined,points,index,pole,link,at:at(e),offset:{x:points[index].x-p.x,y:points[index].y-p.y}});
   }
   // SVG hit areas overlap at normal zoom. Pick the closest visible route, independent
   // of paint order, keeping the current lead as a tie-breaker at a crossing.
@@ -104,7 +106,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
     }
     const root=e.currentTarget.ownerSVGElement!;
     const pt=position(e);
-    const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(root.getScreenCTM()!.inverse());
+    const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(planMatrix(root).inverse());
     let index=0,best=Infinity;
     path.slice(1).forEach((b,i)=>{
       const a=path[i],dx=b.x-a.x,dy=b.y-a.y;
@@ -120,7 +122,7 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
       segment(s,path,index,pole,e,link);
       return;
     }
-    setDrag({string:s,link,pole,index,points,at:{x:e.clientX,y:e.clientY}});
+    setDrag({lock:{},start:position(e),string:s,link,pole,index,points,at:{x:e.clientX,y:e.clientY}});
   }
   const panels=new Map(d.panels.map(p=>[p.id,p]));
   const preview=w.trace.filter(id=>panels.has(id)).map(id=>center(panels.get(id)!));
@@ -170,8 +172,10 @@ export function WiringLayer({compact,pixel,step,inView,scene:d,wire:w,snap,weigh
         if(finish){render.clear();setDrag(undefined);w.focus(drag.string.id);}
         return;
       }
+      const by=straightDelta(drag.lock,{x:pt.x-drag.start.x,y:pt.y-drag.start.y},e.ctrlKey,undefined,screenAngle(e.currentTarget.getScreenCTM()!));
+      if(e.ctrlKey){pt.x=drag.start.x+by.x;pt.y=drag.start.y+by.y;}
       const vertex=drag.offset?{x:pt.x+drag.offset.x,y:pt.y+drag.offset.y}:pt;
-      const guides:Alignment[]=[],tolerance=w.free||e.altKey?-1:Math.min(25,8*pixel);
+      const guides:Alignment[]=[],tolerance=w.free||e.altKey||e.ctrlKey?-1:Math.min(25,8*pixel);
       // Test the pointer before grid rounding so a cable between grid lines still snaps at high zoom.
       const raw=drag.at?{x:(e.clientX-drag.at.x)*pixel,y:(e.clientY-drag.at.y)*pixel}:undefined;
       let points=drag.points.map((p,i)=>i===drag.index?vertex:p);

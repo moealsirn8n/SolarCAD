@@ -138,7 +138,7 @@ function Properties({c,b,report,general}:{c:Cabinets;b:Cabinet;report:Electrical
     {board&&<small>{board.kw.toFixed(2)} kW AC · {board.current==null?'Set AC inputs in Engineering':board.current.toFixed(2)+' A'}</small>}
     {box&&<small>Output Isc {box.isc.toFixed(2)} A · {box.cold==null?'Cold Voc unavailable':'Cold Voc '+box.cold.toFixed(2)+' V'}</small>}
     {report.findings.filter(f=>f.level==='Limit'&&f.text.startsWith(b.name+' · ')).map(f=><p role="alert" key={f.text}>{f.text}</p>)}
-    {ac&&!general&&<BoardMount key={JSON.stringify(b.mount)} b={b} c={c}/>}
+    {ac&&!general&&!c.spatial&&<BoardMount key={JSON.stringify(b.mount)} b={b} c={c}/>}
     <form key={JSON.stringify(b)} onSubmit={event=>{
       event.preventDefault();
       const f=new FormData(event.currentTarget);
@@ -182,10 +182,16 @@ function Properties({c,b,report,general}:{c:Cabinets;b:Cabinet;report:Electrical
       <button onClick={()=>confirm(true)}>{ac?'Delete board':'Delete box'}</button>}
   </>;
 }
-export function CabinetInspector({c,report,general}:{c:Cabinets;report:ElectricalReport;general?:boolean}){
+export function CabinetInspector({c,report,general,children}:{c:Cabinets;report:ElectricalReport;general?:boolean;children?:React.ReactNode}){
   const entries=list(c.d);
   const b=c.selected;
   return <section className="cab-panel" aria-label="Boards and combiners">
+    {c.spatial&&!general&&!c.pending&&b&&isBoard(b)&&<fieldset disabled={c.disabled||!!b.locked}>
+      <strong>{b.name}</strong>
+      <BoardMount key={b.id+JSON.stringify(b.mount)} b={b} c={c} expanded/>
+    </fieldset>}
+    {children}
+    {!c.pending&&<>
     <strong>Boards &amp; combiners</strong>
     <div className="cab-pair">
       <button disabled={c.disabled} onClick={()=>c.place('AC')}>+ AC board</button>
@@ -194,13 +200,19 @@ export function CabinetInspector({c,report,general}:{c:Cabinets;report:Electrica
     <div className="cab-pair">
       {(['Solar DB','Meter DB','Main DB'] as const).map(role=><button key={role} disabled={c.disabled} onClick={()=>c.place(role)}>+ {role}</button>)}
     </div>
-    <small>Connect an inverter to Solar DB, then place Meter DB and Main DB. Check each incoming feed. Cable and breaker entries are manual.</small>
+    {!b&&<small>Connect an inverter to Solar DB, then place Meter DB and Main DB. Check each incoming feed. Cable and breaker entries are manual.</small>}
     {!!entries.length&&<label>Placed &amp; scheduled<select value={b?.id??''} onChange={e=>c.pick(e.target.value)}>
       <option value="">Select equipment</option>
       {entries.map(e=><option key={e.id} value={e.id}>{isBoard(e)?'AC':'DC'} · {e.name}{!e.position?' · unplaced':''}</option>)}
     </select></label>}
+    </>}
     {c.error&&<p role="alert">{c.error}</p>}
-    {c.pending?<><small>Click on the drawing to place {c.pending.name}.</small><button onClick={c.cancel}>Cancel placement</button></>:
+    {c.pending?<>{c.spatial&&isBoard(c.pending)?
+      c.wallStart?<fieldset disabled={c.disabled}><strong>{c.pending.name}</strong>
+        <BoardMount key={c.pending.id} b={c.pending} c={c} expanded/>
+      </fieldset>:<small>Click a wall to mount {c.pending.name}, or click the site to place it freely.</small>
+      :<small>Click on the drawing to place {c.pending.name}.</small>}
+      <button onClick={c.cancel}>Cancel placement</button></>:
       b&&<fieldset disabled={c.disabled} key={b.id}><Properties general={general} c={c} b={b} report={report}/></fieldset>}
   </section>;
 }

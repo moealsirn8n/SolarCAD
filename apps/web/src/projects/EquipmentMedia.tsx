@@ -108,7 +108,8 @@ export function ModelReference({pin,kind,media}:{pin:Pin;kind:Kind;media?:Media}
 
 async function prepare(file:File,slot:Slot):Promise<Upload>{
   if(!file.size||file.size>limit)throw Error('Choose a nonempty file up to 10 MB.');
-  if(slot==='datasheet'){
+  const imageFile=/\.(png|jpe?g|webp)$/i.test(file.name)&&['image/jpeg','image/png','image/webp'].includes(file.type);
+  if(slot==='datasheet'&&!imageFile){
     if(!/\.pdf$/i.test(file.name)||await file.slice(0,5).text()!=='%PDF-'||!(await file.slice(-1024).text()).includes('%%EOF'))
       throw Error('Choose a valid PDF datasheet.');
     const content=await new Promise<string>((resolve,reject)=>{
@@ -119,15 +120,26 @@ async function prepare(file:File,slot:Slot):Promise<Upload>{
     });
     return {name:file.name,content};
   }
-  if(!/\.(png|jpe?g|webp)$/i.test(file.name)||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Choose a PNG, JPEG or WebP image.');
+  if(!imageFile)throw Error('Choose a PNG, JPEG or WebP image.');
   const image=await createImageBitmap(file);
   try{
     if(image.width>16000||image.height>16000||image.width*image.height>40000000)throw Error('Choose an image up to 40 megapixels and 16,000 pixels per side.');
-    const canvas=document.createElement('canvas'),ratio=Math.min(1,512/Math.max(image.width,image.height));
+    const canvas=document.createElement('canvas'),ratio=Math.min(1,(slot==='datasheet'?4000:512)/Math.max(image.width,image.height));
     canvas.width=Math.max(1,Math.round(image.width*ratio));canvas.height=Math.max(1,Math.round(image.height*ratio));
     const ctx=canvas.getContext('2d')!;
     ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    // Preserve the PDF attachment and page-review workflow. Bake in EXIF
+    // orientation, omit photo metadata and keep small lettering lossless.
+    if(slot==='datasheet'){
+      const {default:make}=await import('pdfmake/build/pdfmake');
+      const factor=840/Math.max(canvas.width,canvas.height);
+      const width=canvas.width*factor,height=canvas.height*factor;
+      const src=canvas.width*canvas.height<=2000000?canvas.toDataURL('image/png'):canvas.toDataURL('image/jpeg',.96);
+      const pdf=await make.createPdf({pageSize:{width,height},pageMargins:0,content:[{image:src,width,height,absolutePosition:{x:0,y:0}}]}).getBlob();
+      if(pdf.size>limit)throw Error('The converted image exceeds 10 MB. Crop to the specification table and retry.');
+      return prepare(new File([pdf],file.name.replace(/\.[^.]+$/,'.pdf'),{type:'application/pdf'}),slot);
+    }
     return {name:file.name.replace(/\.[^.]+$/,'')+'.jpg',content:canvas.toDataURL('image/jpeg',.88).split(',')[1]};
   }finally{image.close();}
 }
@@ -163,17 +175,18 @@ export function FileFields({draft,previous,kind}:{draft:ReturnType<typeof useMed
       <div className="eq-drop-head">
         {photo&&change?<img src={'data:image/jpeg;base64,'+change.content} alt="New thumbnail"/>:
           photo&&existing?<Thumbnail file={existing} kind={kind}/>:<span className={photo?'eq-image-icon':'eq-sheet-icon'}><Icon type={photo?'image':'pdf'}/></span>}
-        <div><strong>{title}</strong><small title={name}>{working?'Preparing…':change===null?'Removed in this revision':name??(photo?'PNG, JPG, WebP · 10 MB':'PDF · 10 MB')}</small></div>
+        <div><strong>{title}</strong><small title={name}>{working?'Preparing…':change===null?'Removed in this revision':name??(photo?'PNG, JPG, WebP · 10 MB':'PDF, JPG, PNG, WebP · 10 MB')}</small></div>
       </div>
       <div className="eq-file-buttons">
-        <label className="eq-choose">{name?'Replace':'Upload '+(photo?'image':'PDF')}
-          <input aria-label={photo?'Thumbnail file':'Datasheet file'} type="file" disabled={working} accept={photo?'image/png,image/jpeg,image/webp':'.pdf,application/pdf'}
+        <label className="eq-choose">{name?'Replace':'Upload '+(photo?'image':'PDF or image')}
+          <input aria-label={photo?'Thumbnail file':'Datasheet file'} type="file" disabled={working} accept={(photo?'':'.pdf,application/pdf,')+'image/png,image/jpeg,image/webp'}
             onChange={e=>{void draft.choose(slot,e.currentTarget.files?.[0]);e.currentTarget.value='';}}/>
         </label>
         {existing&&!photo&&<Datasheet file={existing}/>}
         {name&&<button type="button" disabled={working} onClick={()=>draft.update(slot,null)} aria-label={'Remove '+slot}>Remove</button>}
         {old&&change!==undefined&&<button type="button" onClick={()=>draft.update(slot,undefined)}>Undo</button>}
       </div>
+      {!photo&&!name&&<small>Photos are converted to a PDF on this device.</small>}
       {error&&<div role="alert">{error} <button type="button" onClick={()=>draft.update(slot,change)}>Dismiss</button></div>}
     </div>;
   })}</div>;

@@ -1,4 +1,5 @@
 import {LayerSettings} from './import/PlanLayers';
+import {PlanAlignment} from './PlanAlignment';
 import { fillRoof, type Drawing } from '../model';
 import {roofBox,sizeRoof} from './roofGeometry';
 import type { Roof } from '../../../../api/src/drawings/geometry';
@@ -51,15 +52,23 @@ export function RoofControls({drawing,change,message,fit,importRoof,editLayers}:
 
   return <details className="roof-settings"><summary>Roof and array</summary>
     {importRoof&&<button disabled={drawing.roofPlan?.locked} onClick={importRoof}>{drawing.roofPlan?'Replace roof plan':'Import roof plan'}</button>}
-    {drawing.roofPlan&&<>
-      {drawing.roofPlan.layers?.length?<small>{drawing.roofPlan.source?.toUpperCase()} · {drawing.roofPlan.layers.length} source layers</small>:<small>{drawing.roofPlan.source==='image'?'Image':'PDF · Page '+drawing.roofPlan.page} · Scale check {(drawing.roofPlan.measured/100).toFixed(3)} m / {drawing.roofPlan.expected/100} m</small>}
-      <small>The plan stays fixed when you edit the boundary.</small>
+    {drawing.roofPlan&&<div style={{display:'grid',gap:8,marginBlock:8}}>
+      {!!drawing.roofPlan.layers?.length&&<small>{drawing.roofPlan.source?.toUpperCase()} · {drawing.roofPlan.layers.length} source layers</small>}
+      {drawing.roofPlan.png&&<small>{drawing.roofPlan.source==='image'||drawing.roofPlan.layers?'Image':'PDF · Page '+drawing.roofPlan.page} · Scale check {(drawing.roofPlan.measured/100).toFixed(3)} m / {drawing.roofPlan.expected/100} m</small>}
+      <small>The plan moves and turns with the main building. Editing individual corners keeps it fixed.</small>
       {importRoof&&<>
+        <PlanAlignment d={drawing} change={change}/>
         <LayerSettings name="plan" layer={drawing.roofPlan} change={v=>change({...drawing,roofPlan:{...drawing.roofPlan!,...v}})}/>
+        {drawing.roofPlan.png&&<>
+          <label style={{display:'flex',alignItems:'center',gap:6}}><input type="checkbox" checked={!!drawing.roofPlan.paper}
+            onChange={e=>change({...drawing,roofPlan:{...drawing.roofPlan!,paper:e.target.checked}})}/> Original plan colours</label>
+          <label style={{display:'flex',alignItems:'center',gap:6}}><input type="checkbox" checked={!!drawing.roofPlan.enhance}
+            onChange={e=>change({...drawing,roofPlan:{...drawing.roofPlan!,enhance:e.target.checked}})}/> Darken faint lines</label>
+        </>}
         {!!drawing.roofPlan.layers?.length&&<button disabled={drawing.roofPlan.locked} onClick={editLayers}>Edit CAD layers</button>}
         <button disabled={drawing.roofPlan.locked||drawing.roofPlan.layers?.some(l=>l.locked)} onClick={()=>change({...drawing,roofPlan:undefined})}>Remove plan, keep roof</button>
       </>}
-    </>}
+    </div>}
     <div className="coords">{field('width','Roof width')}{field('height','Roof height')}</div>
     <small>{(size.width/100).toFixed(2)} × {(size.height/100).toFixed(2)} m · {shape?'Scales the outline from the top left. ':''}Equipment stays in place.</small>
     {shape&&!size.rectangle&&<button onClick={()=>update({boundary:undefined})}>Restore rectangular roof</button>}

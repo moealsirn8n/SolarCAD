@@ -35,7 +35,16 @@ export function specifications(kind:Kind,hybrid=true){
   return (keys+' warrantyYears').split(' ').filter(key=>kind!=='inverter'||hybrid||!batteryInputs.includes(key)).map(key=>({key,label:labels[key]??('Capacity ('+(kind==='Battery'?'kWh':kind==='Transformer'?'kVA':'kW')+')')}));
 }
 
+export const currentFields=['maxImp','maxIsc'];
+export const trackerValues=(s:string)=>s.trim().split(/\s*\/\s*/).map(Number);
+export function validCurrent(s:string,n:number){
+  const values=trackerValues(s);
+  return (values.length===1||values.length===n)&&values.every(v=>v>=.001&&v<=100000);
+}
+
 export function specValue(data:Equipment|undefined,key:string){
+  if(data?.kind==='inverter'&&key==='maxImp'&&data.mpptImp)return data.mpptImp.join(' / ');
+  if(data?.kind==='inverter'&&key==='maxIsc'&&data.mpptIsc)return data.mpptIsc.join(' / ');
   if(key==='hybrid'&&data?.kind==='inverter')return data.hybrid==null?'Unclassified':data.hybrid?'Hybrid':'Non-hybrid';
   if(key==='mpptInputs'&&data?.kind==='inverter')return (data.mpptInputs??Array(data.trackers).fill(1)).join(' / ');
   return data?Reflect.get(data,key) as string|number|undefined:undefined;}
@@ -48,7 +57,15 @@ export function rating(data:Equipment){
 
 export function equipmentValues(f:FormData,kind:Kind){
   const str=(k:string)=>String(f.get(k)??'').trim();
-  const specs=specifications(kind,str('hybrid')==='yes').filter(({key})=>str(key)).map(({key})=>[key,words.includes(key)||choices[key]?str(key):Number(str(key))]);
+  const specs:[string,string|number|number[]][]=specifications(kind,str('hybrid')==='yes').filter(({key})=>str(key)).map(({key})=>[key,words.includes(key)||choices[key]?str(key):Number(str(key))]);
+  if(kind==='inverter'){
+    for(const [k,perMppt] of [['maxImp','mpptImp'],['maxIsc','mpptIsc']]){
+      const values=trackerValues(str(k));
+      if(values.length>1){
+        specs.push([k,Math.min(...values)],[perMppt,values]);
+      }
+    }
+  }
   const sourcePages=JSON.parse(str('verifiedPages')||'{}') as Record<string,number>;
   return {kind,...(Object.keys(sourcePages).length?{sourcePages}:{}),model:str('model'),manufacturer:str('manufacturer'),source:str('source'),...Object.fromEntries(specs),
     ...(kind==='inverter'?{...(str('hybrid')?{hybrid:str('hybrid')==='yes'}:{}),mpptInputs:f.getAll('mpptInputs').map(Number)}:{})};

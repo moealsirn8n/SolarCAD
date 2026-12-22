@@ -1,6 +1,8 @@
 import {projectCopy,copyContents} from './duplicate';
 import {DrawingRepository} from '../drawings/persistence/repository';
 import {duplicateModel} from './catalog-links';
+import {modelBatch} from './equipment-schema';
+import {modelKey} from './equipment-types';
 import {mediaChanges,reviseMedia} from './media';
 import {attachmentBytes,filename} from './attachments';
 import {fence} from '../drawings/persistence/coordination';
@@ -26,7 +28,8 @@ const saveProject=z.strictObject({version,data:project,copy:projectCopy.optional
 const saveClient=z.strictObject({version,data:client});
 const removeSite=z.strictObject({version});
 const saveSite=z.strictObject({version,project:z.uuid(),data:site});
-const publish=z.strictObject({version,data:equipment,media:mediaChanges});
+const publish=z.strictObject({version,data:equipment,media:mediaChanges,restore:z.literal(true).optional()});
+const batchChange=z.strictObject({action:z.enum(['retire','restore','purge']),items:modelBatch});
 const upload=z.strictObject({name:filename,content:z.base64().max(960000),
   parent:z.discriminatedUnion('kind',[z.object({kind:z.literal('plan'),site:z.uuid()}),
     z.object({kind:z.literal('sheet'),model:z.uuid(),revision:z.int().positive()})])});
@@ -256,18 +259,40 @@ export class ProjectsController {
     return this.db.scoped(s,async tx=>({models:await models(tx,s.org),
       files:await tx.select(fileInfo).from(files).where(sql`model is not null`).orderBy(desc(files.created))}));
   }
+  @Put('catalog/batch/manage')
+  @body(batchChange)
+  batch(@WorkspaceScope() s:Scope,@Current() p:Principal,@Body() raw:unknown){
+    const {action,items}=read(batchChange,raw);
+    if(p.key||!p.write||action==='purge'&&!p.manage)throw new ForbiddenException();
+    return this.db.scoped(s,async tx=>{
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(4180121)`);
+      const ids=items.map(i=>i.id.toLowerCase());
+      const latest=(await tx.execute(sql`SELECT DISTINCT ON(id) id,version,retired FROM equipment_revisions
+        WHERE org_id=${s.org} AND id=ANY(${sql.param(ids)}::uuid[]) ORDER BY id,version DESC`)).rows;
+      if(items.some(i=>!latest.some(m=>m.id===i.id.toLowerCase()&&m.version===i.version&&m.retired===(action!=='retire'))))
+        throw new ConflictException('Private equipment changed. Refresh and check your selection.');
+      if(action==='purge'){
+        const r=await tx.execute(sql`SELECT sc_purge_private(${sql.param(ids)}::uuid[]) AS ok`);
+        if(!r.rows[0].ok)throw new ConflictException('A saved drawing or revision uses a selected model. Nothing was deleted. Deselect models in use and try again.');
+      }else await tx.execute(sql`UPDATE equipment_revisions SET retired=${action==='retire'}
+        WHERE org_id=${s.org} AND id=ANY(${sql.param(ids)}::uuid[])`);
+      return {count:ids.length};
+    });
+  }
   @Put('catalog/:id')
   @body(publish)
   publish(@WorkspaceScope() s:Scope,@Param('id',ParseUUIDPipe) id:string,@Body() raw:unknown){
-    const {data,version,media}=read(publish,raw);
+    const {data,version,media,restore}=read(publish,raw);
     return this.db.scoped(s,async tx=>{
       await tx.execute(sql`SELECT pg_advisory_xact_lock(4180121)`);
       const entries=await models(tx,s.org);
       const last=entries.filter(m=>m.id===id.toLowerCase()).sort((a,b)=>b.version-a.version)[0];
-      if(Object.values(legacyExample).includes(id.toLowerCase())||last?.retired||last?.global||(last?.version??0)!==version||last&&last.data.kind!==data.kind)
+      if(Object.values(legacyExample).includes(id.toLowerCase())||!!last?.retired!==!!restore||last?.global||(last?.version??0)!==version||last&&last.data.kind!==data.kind||
+        restore&&(!last||modelKey(last.data)!==modelKey(data)))
         throw new ConflictException('Choose a private model and its latest revision');
       if(duplicateModel(data,id.toLowerCase(),entries.filter(m=>!m.global)))
         throw new ConflictException('This private model already exists. Edit its latest revision or restore it from deleted equipment.');
+      if(restore)await tx.update(catalog).set({retired:false}).where(and(eq(catalog.org,s.org),eq(catalog.id,id)));
       const refs=await reviseMedia(last?.media,media,f=>tx.execute(sql`INSERT INTO equipment_media(id,org_id,mime,bytes,sha,content)
         VALUES(${f.id},${s.org},${f.mime},${f.bytes},${f.sha},${f.content})`));
       return saved(await tx.insert(catalog).values({org:s.org,id,version:version+1,data,media:refs}).onConflictDoNothing().returning());

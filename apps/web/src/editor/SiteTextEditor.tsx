@@ -1,3 +1,4 @@
+import {straightDelta,type DragLine} from './cad/straightDrag';
 import {useEffect,useRef,useState} from 'react';
 import type {Drawing,SiteText} from './model';
 
@@ -67,12 +68,15 @@ export function SiteTextEditor({drawing,item,change,close,preview}:{
   </dialog>;
 }
 
+
 export function grabText(e:React.PointerEvent,item:SiteText,d:Drawing,change:(d:Drawing)=>boolean,
   edit:(item:SiteText)=>void,pick:(x:number,y:number)=>{x:number;y:number;heightCm?:number}|undefined){
   if(e.button!==0)return;
   e.stopPropagation();e.preventDefault();
   const element=e.currentTarget as HTMLElement|SVGElement;
   const id=e.pointerId,x=e.clientX,y=e.clientY;
+  const lock:DragLine={};
+  const offset=(ev:PointerEvent)=>straightDelta(lock,{x:ev.clientX-x,y:ev.clientY-y},ev.ctrlKey);
   element.setPointerCapture(id);
   const ghost=document.createElement('span');
   ghost.textContent=item.text;
@@ -80,7 +84,8 @@ export function grabText(e:React.PointerEvent,item:SiteText,d:Drawing,change:(d:
   document.body.append(ghost);
   function move(ev:PointerEvent){
     if(ev.pointerId!==id||Math.hypot(ev.clientX-x,ev.clientY-y)<4)return;
-    ghost.style.display='block';ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px';
+    const by=offset(ev);
+    ghost.style.display='block';ghost.style.left=(x+by.x)+'px';ghost.style.top=(y+by.y)+'px';
   }
   function stop(){
     ghost.remove();
@@ -97,7 +102,14 @@ export function grabText(e:React.PointerEvent,item:SiteText,d:Drawing,change:(d:
     stop();ev.stopPropagation();
     if(Math.hypot(ev.clientX-x,ev.clientY-y)<4){edit(item);return;}
     if(!item.text){const at=pick(ev.clientX,ev.clientY);edit({...item,...at});return;}
-    const p=pick(ev.clientX,ev.clientY);
+    const by=offset(ev);
+    const p=pick(x+by.x,y+by.y);
+    const start=ev.ctrlKey&&pick(x,y);
+    if(p&&start){
+      p.x+=item.x-start.x;
+      p.y+=item.y-start.y;
+      if(p.heightCm!=null&&item.heightCm!=null&&start.heightCm!=null)p.heightCm+=item.heightCm-start.heightCm;
+    }
     if(p&&Math.max(Math.abs(p.x),Math.abs(p.y))<=10000)
       change({...d,siteTexts:d.siteTexts?.map(t=>t.id===item.id?{...t,x:p.x,y:p.y,...(p.heightCm==null?{}:{heightCm:p.heightCm})}:t)});
   }

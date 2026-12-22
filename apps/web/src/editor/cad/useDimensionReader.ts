@@ -12,7 +12,8 @@ export function useDimensionReader(canvas:HTMLCanvasElement|undefined,labels:Lab
   const [reading,scan]=useState(false);
   const [adjusted,move]=useState<Point[]>();
   useEffect(()=>{
-    found([]);choose([]);setManual(false);move(undefined);scan(!!canvas);
+    found([]);choose([]);move(undefined);scan(!!canvas);
+    if(!canvas)setManual(false);
     if(!canvas)return;
     let live=true,worker:Worker|undefined;
     const finish=(lines:Dimension[])=>{

@@ -1195,6 +1195,26 @@
                                 "minimum": 0.001,
                                 "maximum": 100000
                               },
+                              "mpptImp": {
+                                "minItems": 1,
+                                "maxItems": 16,
+                                "type": "array",
+                                "items": {
+                                  "type": "number",
+                                  "minimum": 0.001,
+                                  "maximum": 100000
+                                }
+                              },
+                              "mpptIsc": {
+                                "minItems": 1,
+                                "maxItems": 16,
+                                "type": "array",
+                                "items": {
+                                  "type": "number",
+                                  "minimum": 0.001,
+                                  "maximum": 100000
+                                }
+                              },
                               "hybrid": {
                                 "type": "boolean"
                               },
@@ -1549,12 +1569,113 @@
                           }
                         },
                         "additionalProperties": false
+                      },
+                      "restore": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
                       }
                     },
                     "required": [
                       "action",
                       "version",
                       "data"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "shareEquipment"
+                        ]
+                      },
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "exclusiveMinimum": true,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "version"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "includeFiles": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "items",
+                      "includeFiles"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "sharedBatch"
+                        ]
+                      },
+                      "operation": {
+                        "type": "string",
+                        "enum": [
+                          "retire",
+                          "restore",
+                          "purge"
+                        ]
+                      },
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "exclusiveMinimum": true,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "version"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "operation",
+                      "items"
                     ],
                     "additionalProperties": false
                   },
@@ -4034,6 +4155,42 @@
                         "type": "string",
                         "maxLength": 400
                       },
+                      "orientation": {
+                        "type": "object",
+                        "properties": {
+                          "bearing": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 360,
+                            "exclusiveMaximum": true
+                          },
+                          "front": {
+                            "type": "string",
+                            "enum": [
+                              "bottom",
+                              "right",
+                              "top",
+                              "left"
+                            ]
+                          },
+                          "method": {
+                            "type": "string",
+                            "enum": [
+                              "satellite",
+                              "boundary",
+                              "plan",
+                              "survey",
+                              "manual"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "bearing",
+                          "front",
+                          "method"
+                        ],
+                        "additionalProperties": false
+                      },
                       "latitude": {
                         "nullable": true,
                         "type": "number",
@@ -4202,6 +4359,42 @@
                         "type": "string",
                         "maxLength": 400
                       },
+                      "orientation": {
+                        "type": "object",
+                        "properties": {
+                          "bearing": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 360,
+                            "exclusiveMaximum": true
+                          },
+                          "front": {
+                            "type": "string",
+                            "enum": [
+                              "bottom",
+                              "right",
+                              "top",
+                              "left"
+                            ]
+                          },
+                          "method": {
+                            "type": "string",
+                            "enum": [
+                              "satellite",
+                              "boundary",
+                              "plan",
+                              "survey",
+                              "manual"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "bearing",
+                          "front",
+                          "method"
+                        ],
+                        "additionalProperties": false
+                      },
                       "latitude": {
                         "nullable": true,
                         "type": "number",
@@ -4302,6 +4495,78 @@
       "get": {
         "operationId": "ProjectsController_library",
         "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Projects and equipment"
+        ]
+      }
+    },
+    "/api/v1/catalog/batch/manage": {
+      "put": {
+        "operationId": "ProjectsController_batch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "retire",
+                      "restore",
+                      "purge"
+                    ]
+                  },
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "action",
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": ""
@@ -4555,6 +4820,26 @@
                             "type": "number",
                             "minimum": 0.001,
                             "maximum": 100000
+                          },
+                          "mpptImp": {
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": 0.001,
+                              "maximum": 100000
+                            }
+                          },
+                          "mpptIsc": {
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": 0.001,
+                              "maximum": 100000
+                            }
                           },
                           "hybrid": {
                             "type": "boolean"
@@ -4910,6 +5195,12 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "restore": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
@@ -8345,6 +8636,26 @@
           "equipment": {
             "type": "object",
             "properties": {
+              "mpptImp": {
+                "minItems": 1,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 100000
+                }
+              },
+              "mpptIsc": {
+                "minItems": 1,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 100000
+                }
+              },
               "module": {
                 "type": "object",
                 "properties": {

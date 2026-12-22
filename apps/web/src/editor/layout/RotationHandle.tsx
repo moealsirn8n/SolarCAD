@@ -1,3 +1,4 @@
+import {planMatrix} from '../cad/planView';
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
 import {middle,turn} from '../../../../api/src/drawings/rotation';
 import type {Drawing,Point,Structure} from '../model';
@@ -55,7 +56,7 @@ function Dial({d,s,pixel,projection,change,preview,message}:Props&{s:Structure})
   function start(e:PointerEvent<SVGGElement>){
     if(!e.isPrimary||e.button!==0||gesture.current)return;
     e.preventDefault();e.stopPropagation();
-    const inverse=e.currentTarget.ownerSVGElement!.getScreenCTM()!.inverse();
+    const inverse=planMatrix(e.currentTarget.ownerSVGElement!).inverse();
     const point=(ev:PointerEvent)=>new DOMPoint(ev.clientX,ev.clientY).matrixTransform(inverse);
     const plan=unproject(point(e));
     const angle=(ev:PointerEvent)=>{

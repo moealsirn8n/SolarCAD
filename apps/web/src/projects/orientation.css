@@ -1,0 +1,34 @@
+.site-orient,.bearing-tools,.bearing-heading,.bearing-footer,.villa-dialog .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.villa-dialog{box-sizing:border-box;max-width:96vw;width:970px;padding:20px;max-height:94dvh;margin:auto;border:1px solid var(--ui-line);background:var(--ui-surface);color:var(--ui-ink);border-radius:14px;overflow:auto;font:14px/1.45 var(--ui-font)}
+.villa-dialog::backdrop{background:#04132499}
+.villa-dialog[open],.bearing-left,.bearing-right,.bearing-file,.bearing-output,.villa-dialog label{display:grid;gap:12px;align-content:start;min-width:0}
+.villa-dialog h2,.villa-dialog p{margin:0}
+.villa-dialog a{color:var(--ui-accent);font-weight:600}
+.bearing-heading{justify-content:space-between;flex-wrap:nowrap}
+.bearing-heading h2{font-size:20px}
+.bearing-body{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px}
+.bearing-right{border-radius:12px;background:var(--ui-second);padding:12px;gap:9px}
+.villa-dialog label{gap:4px;font-weight:500}
+.villa-dialog :is(input,select,button){font:inherit;line-height:1.35;min-width:0;min-height:36px;padding:8px;border:1px solid var(--ui-line);border-radius:7px;background:var(--ui-surface);color:var(--ui-ink)}
+.villa-dialog :is(input,select){box-sizing:border-box;width:100%}
+.villa-dialog button{cursor:pointer}
+.villa-dialog button:disabled{opacity:.5;cursor:default}
+.villa-dialog button[aria-pressed=true]{background:var(--ui-tint);border-color:var(--ui-accent);color:var(--ui-accent);font-weight:600}
+.villa-dialog .use-bearing{background:#007663;color:white;border-color:#007663}
+.bearing-output{gap:1px;font-variant-numeric:tabular-nums}
+.bearing-output span{color:var(--ui-amber)}
+.bearing-villa{width:100%;border-radius:9px;background:#102638;max-height:210px}
+.villa-dialog small{font-size:13px;color:var(--ui-sub);overflow-wrap:anywhere}
+.villa-dialog .pin-grid{height:clamp(225px,40vh,420px)}
+.villa-dialog .pin-grid a{background:#a93124;color:white;border:2px solid white;transform:translate(-50%,-100%);border-radius:14px 14px 0;padding:2px 7px;pointer-events:none}
+.bearing-scroll{overflow:auto;max-height:46dvh;border-radius:8px}
+.bearing-scroll img{width:100%;height:auto;display:block}
+.bearing-trace{position:absolute;inset:0;overflow:hidden;cursor:crosshair;user-select:none}
+.villa-dialog .bearing-trace .trace-point{position:absolute;width:29px;height:29px;min-height:0;padding:0;transform:translate(-50%,-50%);border:2px solid #62f4dc;border-radius:50%;font-weight:600;background:#102638;color:white;touch-action:none;cursor:grab}
+.bearing-footer{position:sticky;bottom:-20px;justify-content:end;border-top:1px solid var(--ui-line);padding:12px 0 4px;background:var(--ui-surface)}
+@media(max-width:740px){
+  .bearing-body{grid-template-columns:minmax(0,1fr)}
+  .villa-dialog{padding:12px}
+  .bearing-footer{bottom:-12px}
+  .bearing-villa{max-height:158px}
+}

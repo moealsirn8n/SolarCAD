@@ -1,3 +1,4 @@
+import {call} from '../../web/src/session';
 import {EquipmentFields,equipmentValues} from '../../web/src/projects/EquipmentFields';
 import {useMediaDraft} from '../../web/src/projects/EquipmentMedia';
 import type {Media} from '../../api/src/projects/equipment-types';
@@ -60,7 +61,7 @@ export function Edit({records,editor,close,submit,busy,error,plans,features}:{re
         <label className="op-check"><input type="checkbox" name="visible" defaultChecked={message?.visible}/>Publish to all customer workspaces</label>
       </>}
       {editor.kind==='equipment'&&<>
-        <fieldset disabled={busy} className="eq-body"><EquipmentFields records={records} shared model={model} kind={kind} change={select} files={files}/></fieldset>
+        <fieldset disabled={busy} className="eq-body"><EquipmentFields records={records} shared model={model} kind={kind} change={select} files={files} publishNew={(id,body)=>call('platform/manage',{action:'equipment',id:body.restore?id:undefined,...body})}/></fieldset>
         <small>Revision {(model?.version??0)+1} will be shared with all organizations. Earlier drawings keep their specifications and files.</small>
       </>}
       {error&&<p role="alert">{error}</p>}

@@ -10,3 +10,11 @@
 .workbench .feature-panel button.feature-action{background:#126da0;border:1px solid #429fd3;color:white}
 .workbench .feature-panel small{color:#b2cbdf;font:11px/1.4 "Segoe UI",sans-serif}
 .workbench .feature-panel small[role=alert]{color:#ffc090}
+.workbench .feature-panel button[aria-pressed=true]{background:#0a615f;border-color:#59e2cd;color:white}
+.workbench .roof-edge-list{display:grid;max-height:216px;overflow:auto;gap:3px;scrollbar-width:thin}
+.workbench .roof-edge-list label.wall-check{cursor:pointer;border:1px solid #3a5369;border-radius:4px;padding:4px 7px;min-height:26px}
+.workbench .roof-edge-list label:hover{border-color:#68b5ea}
+.workbench .roof-edge-list label:has(:checked){background:#124c52;border-color:#4dcab9}
+.workbench .feature-panel .roof-edge-list input{width:15px;height:15px;min-height:0;accent-color:#39cebd}
+.workbench .roof-edge-list span{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+.workbench .feature-panel .roof-wall-total{display:flex;justify-content:space-between;color:#88e8da;font-weight:600}

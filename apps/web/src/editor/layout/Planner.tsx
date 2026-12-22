@@ -61,7 +61,7 @@ function Preview({d,p}:{d:Drawing;p?:Proposal}){
 export function Planner({headers,weather,d,id,version,dirty,save,saving,message,close,accept}:Props){
   const dialog=useRef<HTMLDialogElement>(null);
   const areas=d.roof.regions?.filter(r=>['Roof face','Mounting area'].includes(r.kind))??[];
-  const initial:Options={surface:'roof',orientation:'Portrait',mount:'Roof',objective:'Panels',gapX:d.roof.gap??10,gapY:d.roof.gap??10,edge:0,tilt:0,azimuth:180,alternate:false};
+  const initial:Options={surface:'roof',orientation:'Portrait',mount:'Roof',objective:'Panels',gapX:d.roof.gap??10,gapY:d.roof.gap??10,edge:0,tilt:0,azimuth:d.roof.loosePanelAzimuth??180,alternate:false};
   const saved=d.layout?.options;
   const [choices,put]=useState<Options[]>([saved&&(['all','roof'].includes(saved.surface)||areas.some(a=>a.id===saved.surface))?saved:initial,{...initial,orientation:'Optimize'}]);
   const [index,pick]=useState(0),[results,show]=useState<Proposal[]>([]);

@@ -74,11 +74,12 @@ function Browser({kind,models,selected,choose,current}:{
   const [limit,show]=useState(30);
   const items=models.filter(m=>m.data.kind===kind);
   const latest=new Set(currentModels(items).map(keyOf));
+  const available=items.filter(m=>history||latest.has(keyOf(m))||keyOf(m)===current||keyOf(m)===selected);
+  const powers=available.filter(m=>!manufacturer||manufacturer===m.data.manufacturer).map(power);
+  const activeRating=powers.some(n=>String(n)===rating)?rating:'';
   const words=query.trim().toLowerCase().split(/\s+/);
-  const matches=items.filter(m=>{
-    const key=keyOf(m);
-    if(!history&&!latest.has(key)&&key!==current&&key!==selected)return false;
-    if(manufacturer&&manufacturer!==m.data.manufacturer||rating&&rating!==String(power(m))||scope&&scope!==source(m))return false;
+  const matches=available.filter(m=>{
+    if(manufacturer&&manufacturer!==m.data.manufacturer||activeRating&&activeRating!==String(power(m))||scope&&scope!==source(m))return false;
     if(mode&&m.data.kind==='inverter'&&m.data.hybrid!==(mode==='Hybrid'))return false;
     if(trackers&&m.data.kind==='inverter'&&trackers!==String(m.data.trackers))return false;
     if(words.includes('hybrid')&&m.data.kind==='inverter'&&m.data.hybrid===false)return false;
@@ -90,8 +91,8 @@ function Browser({kind,models,selected,choose,current}:{
   return <>
     <div className="pe-filters" onChange={()=>show(30)}>
       <input type="search" autoFocus aria-label="Search equipment" placeholder="Search manufacturer, model or rating" value={query} onChange={e=>search(e.target.value)}/>
-      <Filter name="Manufacturer" values={items.map(m=>m.data.manufacturer)} value={manufacturer} set={make}/>
-      <Filter name="Power" values={items.map(power)} value={rating} set={rate} unit={kind==='module'?' W':' kW'}/>
+      <Filter name="Manufacturer" values={items.map(m=>m.data.manufacturer)} value={manufacturer} set={v=>{make(v);if(!available.some(m=>(!v||m.data.manufacturer===v)&&String(power(m))===rating))rate('');}}/>
+      <Filter name="Power" values={powers} value={activeRating} set={rate} unit={kind==='module'?' W':' kW'}/>
       {kind==='inverter'&&<Filter name="Inverter type" values={['Hybrid','Non-hybrid']} value={mode} set={selectMode}/>}
       {kind==='inverter'&&<Filter name="MPPT count" values={items.flatMap(m=>m.data.kind==='inverter'?[m.data.trackers]:[])} value={trackers} set={track}/>}
       <Filter name="Library" values={items.map(source)} value={scope} set={filter}/>

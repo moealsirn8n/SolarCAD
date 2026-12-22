@@ -2,15 +2,16 @@ import {lazy,Suspense,useEffect,useState} from 'react';
 import type {Equipment} from '../../../api/src/catalog';
 import {equipmentKinds,maxTrackers,typeLabel,modelKey,type Kind,type Media} from '../../../api/src/projects/equipment-types';
 import {FileFields,type useMediaDraft} from './EquipmentMedia';
-import {choices,words,specifications,requiredRatings,specValue} from './specifications';
+import {choices,words,specifications,requiredRatings,specValue,currentFields,validCurrent} from './specifications';
 import type {Review} from './datasheet/Review';
 import './datasheet/review.css';
 export {equipmentValues,rating,specValue,specifications} from './specifications';
 
 const ReviewSheet=lazy(()=>import('./datasheet/Review'));
 type Entry={id:string;data:Equipment;version:number;media?:Media;global?:boolean;retired?:boolean};
-type Props={model?:Entry;kind:Kind;records:Entry[];change:(kind:Kind)=>void;files:ReturnType<typeof useMediaDraft>;shared?:boolean};
-export function EquipmentFields({model,records,kind,change,files,shared=false}:Props){
+type Props={model?:Entry;kind:Kind;records:Entry[];change:(kind:Kind)=>void;files:ReturnType<typeof useMediaDraft>;shared?:boolean;
+  publishNew?:(id:string,body:{version:number;restore?:true;data:Equipment;media:Props['files']['changes']})=>Promise<unknown>};
+export function EquipmentFields({model,records,kind,change,files,shared=false,publishNew}:Props){
   const inverter=model?.data.kind==='inverter'?model.data:undefined;
   const [hybrid,mode]=useState<boolean|undefined>(inverter?inverter.hybrid:false);
   const [trackers,setTrackers]=useState(inverter?.trackers??2);
@@ -73,11 +74,11 @@ export function EquipmentFields({model,records,kind,change,files,shared=false}:P
           [<option value={k} key={k}>{typeLabel(k)}</option>])}</select></label>
       <label>Manufacturer<input name="manufacturer" value={fields.manufacturer} onChange={e=>update('manufacturer',e.target.value)} required maxLength={100} placeholder="Manufacturer"/></label>
       <label>Model<input name="model" value={fields.model} onChange={e=>update('model',e.target.value)}
-        ref={el=>el?.setCustomValidity(conflict?'This model already exists. Open its latest revision.':'')}
+        ref={el=>el?.setCustomValidity(conflict?.retired?'Restore this model from deleted equipment.':conflict?'This model already exists. Open its latest revision.':'')}
         required maxLength={100} placeholder="Model number"/></label>
     </div>
     {!!duplicates.length&&<div className="eq-match" role="status">
-      <strong>{conflict?'Duplicate model':'Also in the shared library'}</strong>
+      <strong>{conflict?.retired?'Deleted model':conflict?'Duplicate model':'Also in the shared library'}</strong>
       {duplicates.map(m=><div key={m.id}>{m.data.manufacturer} {m.data.model} · R{m.version} {m.retired?'· Deleted':''}
         {!shared&&<> · <a href={'/catalog/'+m.id} target="_blank" rel="noreferrer">Open model ↗</a></>}</div>)}
       {conflict?conflict.retired?'Restore this model from deleted equipment.':'Edit this model to publish a new revision.':'You can keep a separate private revision.'}
@@ -86,7 +87,13 @@ export function EquipmentFields({model,records,kind,change,files,shared=false}:P
       <FileFields draft={files} previous={model?.media} kind={kind}/>
       {attached&&<Suspense fallback={<small>Preparing PDF review…</small>}>
         <ReviewSheet key={category} kind={kind} hybrid={hybrid} current={trackers} upload={pdf??undefined} file={old}
-          open={review} toggle={open} apply={apply} blocked={!!files.pending.thumbnail||!!files.pending.datasheet}/>
+          open={review} toggle={open} apply={apply} blocked={files.blocked}
+          batch={!model&&standard&&publishNew&&pdf?{
+            shared,source:fields.source||pdf.name,manufacturer:fields.manufacturer,
+            existing:new Map([...records.filter(m=>!m.global),...records.filter(m=>m.global&&!m.retired)].map(m=>[modelKey(m.data),m])),
+            publish:(id,data,picture,restore)=>publishNew(restore?.id??id,{version:restore?.version??0,...(restore?{restore:true}:{}),data,media:{...files.changes,
+              ...(picture?{thumbnail:{name:'product.jpg',content:picture.split(',')[1]}}:{})}})
+          }:undefined}/>
       </Suspense>}
       {attached&&!!Object.keys(refs).length&&<small role="status">Reviewed from PDF · {Object.keys(refs).length} fields. Check the form before publishing.</small>}
       <label>Specification source<input name="source" value={fields.source} onChange={e=>update('source',e.target.value)} maxLength={240} placeholder="Manufacturer link, document number or revision"/></label>
@@ -96,6 +103,9 @@ export function EquipmentFields({model,records,kind,change,files,shared=false}:P
       <div className="eq-specs" key={kind}>
         {enabled.map(({key:k,label})=>{
           const control={name:k,value:fields[k]??'',onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>)=>update(k,e.target.value)};
+          if(kind==='inverter'&&currentFields.includes(k))return <label key={k}>{label}<input {...control} required maxLength={160}
+            ref={el=>el?.setCustomValidity(validCurrent(control.value,trackers)?'':'Enter a positive current, or separate each tracker limit with / .')}/>
+            <small>One limit or {trackers} values separated by /</small></label>;
           if(k==='description')return <label className="eq-wide" key={k}>{label}<textarea {...control} rows={2} maxLength={400}/></label>;
           if(words.includes(k))return <label key={k}>{label}<input {...control} maxLength={100} placeholder="Optional"/></label>;
           if(choices[k]||k==='trackers'&&!shared)return <label key={k}>{label}<select {...control}>

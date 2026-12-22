@@ -162,13 +162,16 @@ test('choose a panel and inverter by their thumbnails, reject lost trackers, und
   const mod=randomUUID(),inv=randomUUID();
   const data={...module,manufacturer:'Sunny Works',model:'M-650',watts:650,widthMm:1134,heightMm:2382};
   await publish(mod,data,'pv.png');
-  await publish(inv,{...inverter,manufacturer:'North',model:'Grid X',trackers:4,mpptInputs:[1,2,3,1]},'inv.png');
-  await publish(randomUUID(),{...inverter,manufacturer:'North',model:'Single',trackers:1,mpptInputs:[1]},'single.png');
+  await publish(inv,{...inverter,manufacturer:'North',model:'Grid X',trackers:4,mpptInputs:[1,2,3,1],acKw:13,maxImp:16,maxIsc:24,mpptImp:[16,25,32,16],mpptIsc:[24,32,40,24]},'inv.png');
+  await publish(randomUUID(),{...inverter,manufacturer:'North',model:'Single',acKw:13,trackers:1,mpptInputs:[1]},'single.png');
   await button('Change panel').click();
   await picker.getByLabel('Search equipment').fill('unknown model');
   await expect(picker.getByText(/No matching models/)).toBeVisible();
   await choose('Clear filters').click();
+  await picker.getByLabel('Power').selectOption('500');
   await picker.getByLabel('Manufacturer').selectOption('Sunny Works');
+  await expect(picker.getByLabel('Power')).toHaveValue('');
+  await expect(picker.getByLabel('Power').locator('option')).toHaveText(['All','650 W']);
   await picker.getByLabel('Power').selectOption('650');
   await picker.getByLabel('Library',{exact:true}).selectOption('Private');
   await picker.getByLabel('Search equipment').fill('m-650 sunny 650W');
@@ -176,6 +179,8 @@ test('choose a panel and inverter by their thumbnails, reject lost trackers, und
   await expect(picker.getByAltText('pv.png')).toBeVisible();
   await choose('Select Sunny Works M-650 R1').click();
   await choose('Inverter').click();
+  await picker.getByLabel('Manufacturer').selectOption('North');
+  await expect(picker.getByLabel('Power').locator('option')).toHaveText(['All','13 kW']);
   await picker.getByLabel('MPPT count').selectOption('1');
   await choose('Select North Single R1').click();
   await choose('Apply equipment').click();
@@ -200,6 +205,8 @@ test('choose a panel and inverter by their thumbnails, reject lost trackers, und
   expect(saved.equipment.module.id).toBe(mod);
   expect(saved.equipment.inverter.id).toBe(inv);
   expect(saved.equipment.mpptInputs).toEqual([1,2,3,1]);
+  expect(saved.equipment.mpptImp).toEqual([16,25,32,16]);
+  expect(saved.equipment.mpptIsc).toEqual([24,32,40,24]);
   expect(saved.panels[0].footprint).toEqual({widthMm:1134,heightMm:2382});
   expect(saved.strings).toMatchObject(strings);
   await publish(mod,{...data,watts:660},'new.png',1);

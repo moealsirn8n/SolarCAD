@@ -1,3 +1,8 @@
+.plan-orientation{position:absolute;top:12px;right:106px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:calc(100% - 120px);z-index:2}
+:root .editor.workbench.in-plan .plan-orientation button{color:#edf9ff;background:#162c42;border:1px solid #587590;border-radius:5px;min-height:30px;min-width:30px;padding:4px 9px;font-size:12px}
+:root .editor.workbench.in-plan .plan-orientation button[aria-label]{font-size:17px;line-height:1}
+:root .editor.workbench.in-plan .plan-orientation button:hover,:root .editor.workbench.in-plan .plan-orientation button[aria-pressed=true]{color:#abfff7;background:#0f4651;border-color:#43d4cc}
+@media(max-width:680px){.plan-orientation{top:55px;left:8px;right:auto;justify-content:flex-start}}
 @media screen{
   :root .editor.workbench{
     --line:var(--ui-line);--ink:var(--ui-ink);--sub:var(--ui-sub);--blue:var(--ui-blue);
@@ -113,6 +118,8 @@
   :root .editor.workbench .studio-toolbar>div{flex:none;gap:0;justify-content:flex-start}
 }
 @media screen and (max-width:420px){
+  :root .editor.workbench.studio-compact .design-mast{flex-wrap:wrap;height:auto;flex-shrink:0;padding-block:4px}
+  :root .editor.workbench.studio-compact .design-mast .design-buttons{flex-wrap:wrap;max-width:100%}
   :root .editor.workbench.studio-compact .design-mast .design-buttons :is([aria-controls="file-strip"],[aria-label="Save drawing"])>span{display:none}
   :root .editor.workbench.studio-compact .design-mast .design-buttons button{min-width:36px;justify-content:center}
 }

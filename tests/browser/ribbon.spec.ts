@@ -1,5 +1,22 @@
 import {test,expect} from './authenticated';
 
+test('roof dimensions remain accessible with the full ribbon or a hidden inspector',async({page})=>{
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await page.setViewportSize({width:1600,height:940});
+  await page.goto('/designer?blank');
+  await button('All tools').click();
+  await button('Collapse inspector').click();
+  await expect(button('Roof dimensions')).toBeInViewport();
+  await button('Roof dimensions').click();
+  await expect(button('Import roof plan')).toBeInViewport();
+  await button('Collapse inspector').click();
+  await button('Collapse explorer').click();
+  await page.keyboard.press('Control+k');
+  await page.getByLabel('Find command').fill('roof dimensions');
+  await page.keyboard.press('Enter');
+  await expect(button('Import roof plan')).toBeInViewport();
+});
+
 test('CAD ribbon, coordinates, toggles, command entry and context actions',async({page})=>{
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   await page.goto('/designer?blank');

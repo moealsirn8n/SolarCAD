@@ -22,7 +22,7 @@ function read():string[]{
 function photo(g:Guide,step=0){return '/learn/'+g.screens[step]+'.png'}
 const series=[
   ['advanced','explore','viewsave','elevation','separate','drag','position','group'],
-  ['villa-gap','wall-join','wall-repair','building','bearing','obstacle'],
+  ['villa-gap','wall-join','wall-repair','roof-walls','fit-roof-wall','building','bearing','obstacle'],
   ['db-chain','db-mount','db-gap','db-ports','db-bends','db-sld','board','combiner'],
   ['inv-name','inverter-wall','position','drag','separate','elevation'],
   ['plan-text','text-edit'],['rotation','direction','columns','tilt','spacing'],

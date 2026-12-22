@@ -1044,6 +1044,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/batch/manage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ProjectsController_batch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/{id}": {
         parameters: {
             query?: never;
@@ -1801,6 +1817,8 @@ export interface components {
             /** Format: uuid */
             site?: string;
             equipment?: {
+                mpptImp?: number[];
+                mpptIsc?: number[];
                 module?: {
                     /** Format: uuid */
                     id: string;
@@ -2766,6 +2784,8 @@ export interface operations {
                         batteryMaxV?: number;
                         chargeA?: number;
                         dischargeA?: number;
+                        mpptImp?: number[];
+                        mpptIsc?: number[];
                         hybrid?: boolean;
                         /** @enum {string} */
                         kind: "inverter";
@@ -2834,6 +2854,27 @@ export interface operations {
                             content: string;
                         } | null;
                     };
+                    /** @enum {boolean} */
+                    restore?: true;
+                } | {
+                    /** @enum {string} */
+                    action: "shareEquipment";
+                    items: {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    }[];
+                    includeFiles: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "sharedBatch";
+                    /** @enum {string} */
+                    operation: "retire" | "restore" | "purge";
+                    items: {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    }[];
                 } | {
                     /** @enum {string} */
                     action: "retire";
@@ -3917,6 +3958,13 @@ export interface operations {
                         area?: string;
                         mapUrl?: string;
                         address: string;
+                        orientation?: {
+                            bearing: number;
+                            /** @enum {string} */
+                            front: "bottom" | "right" | "top" | "left";
+                            /** @enum {string} */
+                            method: "satellite" | "boundary" | "plan" | "survey" | "manual";
+                        };
                         latitude: number | null;
                         longitude: number | null;
                         elevation: number | null;
@@ -3999,6 +4047,13 @@ export interface operations {
                         area?: string;
                         mapUrl?: string;
                         address: string;
+                        orientation?: {
+                            bearing: number;
+                            /** @enum {string} */
+                            front: "bottom" | "right" | "top" | "left";
+                            /** @enum {string} */
+                            method: "satellite" | "boundary" | "plan" | "survey" | "manual";
+                        };
                         latitude: number | null;
                         longitude: number | null;
                         elevation: number | null;
@@ -4025,6 +4080,35 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProjectsController_batch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "retire" | "restore" | "purge";
+                    items: {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    }[];
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -4090,6 +4174,8 @@ export interface operations {
                         batteryMaxV?: number;
                         chargeA?: number;
                         dischargeA?: number;
+                        mpptImp?: number[];
+                        mpptIsc?: number[];
                         hybrid?: boolean;
                         /** @enum {string} */
                         kind: "inverter";
@@ -4158,6 +4244,8 @@ export interface operations {
                             content: string;
                         } | null;
                     };
+                    /** @enum {boolean} */
+                    restore?: true;
                 };
             };
         };

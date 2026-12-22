@@ -8,7 +8,8 @@ function cap(a?:number,b?:number){return a===undefined?b:b===undefined?a:Math.mi
 function limits(d:Drawing,inverter:string|null,mppt:number){
   const r=d.ratings??reference;
   const t=d.engineering?.trackers.find(t=>t.inverter===inverter&&t.mppt===mppt);
-  return {maxV:cap(r.maxV,t?.maxV),maxImp:cap(r.maxImp,t?.maxImp),maxIsc:cap(r.maxIsc,t?.maxIsc),
+  return {maxV:cap(r.maxV,t?.maxV),maxImp:cap(d.equipment?.mpptImp?.[mppt-1]??r.maxImp,t?.maxImp),
+    maxIsc:cap(d.equipment?.mpptIsc?.[mppt-1]??r.maxIsc,t?.maxIsc),
     minMppt:Math.max(r.minMppt??0,t?.minMppt??0)||undefined,maxMppt:cap(r.maxMppt,t?.maxMppt),ports:inputCount(d,inverter,mppt),source:t?.source};
 }
 

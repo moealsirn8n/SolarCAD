@@ -41,7 +41,7 @@ export function applyPlanObjects(d:Drawing,items:PlanItem[],scale:number,left:nu
   if(!items.length)return d;
   const regions=d.roof.regions??[];
   const additions:Region[]=items.map(({points,kind,height},index)=>({
-    id:uid(),name:itemName(items[index],index+regions.length),kind,height,tilt:0,azimuth:180,margin:0,
+    id:uid(),name:itemName(items[index],index+regions.length),kind,height,tilt:0,azimuth:d.roof.loosePanelAzimuth??180,margin:0,
     points:points.map(p=>({x:(p.x-left)*scale,y:(p.y-top)*scale}))
   }));
   return setFeatures(d,additions);

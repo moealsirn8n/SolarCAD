@@ -1,5 +1,7 @@
 import {Studio,useStudio} from './Studio';
 import {equipmentName} from '../model';
+import {useRoofWalls,RoofWallForm} from './RoofWalls';
+import {useWallPlan,VillaWallForm} from './VillaWall';
 import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {buildScene,shade,solarPosition} from '../../../../api/src/drawings/solar';
 import type {Inputs} from '../../../../api/src/drawings/yield';
@@ -120,7 +122,27 @@ export function SolarStudy(props:Props&{origin:string}){
   const [choice,pick]=useState<CableChoice>();
   const [filter,setFilter]=useState('');
   const circuit=d.strings.some(s=>s.id===filter)?filter:'';
-  const [mode,setMode]=useState<'turn'|'text'|'orbit'|'box'|'cable'|'boards'>('orbit');
+  const [mode,setMode]=useState<'turn'|'text'|'orbit'|'box'|'cable'|'boards'|'wall'|'roofWalls'>('orbit');
+  const wallDraft=useWallPlan(d,mode==='wall'&&!readOnly);
+  const roofWalls=useRoofWalls(d,mode==='roofWalls'&&!readOnly);
+  const wallDisabled=props.saving||walk||busy||!!annual.kind||cut.axis!=='None';
+  const startRoofWalls=(wall?:import('../../../../api/src/drawings/geometry').Region)=>{
+    if(readOnly||wallDisabled)return;
+    const surface=d.roof.regions?.find(r=>r.id===selected[0]&&r.kind==='Roof face');
+    roofWalls.open(surface?.id??'deck',wall);
+    studio.close();fold(false);select([]);setMode('roofWalls');
+    if(mountView==='Wiring only')showMount('Solid');
+  };
+  const finishWall=(id?:string)=>{
+    if(id&&!input.obstacles)update({...input,obstacles:true});
+    select(id?[id]:[]);setMode('orbit');
+  };
+  const [gapFocus,focusGap]=useState<{edge:number;face:number}>();
+  const editGap=(edge:number,face:number)=>{
+    fold(false);studio.close();
+    focusGap({edge,face});
+  };
+  useEffect(()=>focusGap(undefined),[selected[0]]);
   useEffect(()=>editPassage(''),[mode,circuit,choice?.id,choice?.pole,choice?.from]);
   const hasWiring=!!d.strings.length||!!d.engineering?.boards?.some(b=>b.upstream||b.inlets.length);
   const boxSelect=mode==='box',editCables=mode==='cable'&&!readOnly&&hasWiring;
@@ -131,7 +153,7 @@ export function SolarStudy(props:Props&{origin:string}){
   useEffect(()=>{if(annual.kind)map(false);},[annual.kind]);
   useEffect(()=>{if(props.analysis){studio.enter(false);studio.engine.current?.cancel();}},[props.analysis]);
   const [wiring,showWiring]=useState(true);
-  const db=useCabinets({d,id:selected[0],change,compact:false,active:mode==='boards',
+  const db=useCabinets({spatial:true,d,id:selected[0],change,compact:false,active:mode==='boards',
     disabled:readOnly||props.saving||walk||busy||!!annual.kind,message:props.message,
     focus:id=>{select(id?[id]:[]);fold(false);setMode('boards');}});
   const dbReport=useMemo(()=>mode==='boards'||advanced&&db.selected?electricalReport(d):undefined,[d,mode,advanced,db.selected]);
@@ -198,6 +220,11 @@ export function SolarStudy(props:Props&{origin:string}){
   if(props.analysis)return <Suspense fallback={<p>Opening analysis…</p>}><Analysis {...props} maps={()=>{fold(false);setMode('orbit');studio.open('Energy');annual.show('Panel production');}}/></Suspense>;
   const selectedIds=new Set(grouped);
   const choose=(ids:string[])=>{
+    if(mode==='roofWalls'||mode==='wall'&&!ids.length)return;
+    if(mode==='wall'||ids.length===1&&d.roof.regions?.some(r=>r.kind==='Parapet'&&r.id===ids[0])){
+      studio.close();fold(false);setMode('orbit');
+      if(inspector.current)inspector.current.scrollTop=0;
+    }
     if(advanced&&ids.length){studio.close();fold(false);if(inspector.current)inspector.current.scrollTop=0;}
     if(!annual.kind&&!readOnly&&ids.length===1&&list(d).some(b=>b.id===ids[0])){
       fold(false);studio.close();setMode('boards');
@@ -278,8 +305,10 @@ export function SolarStudy(props:Props&{origin:string}){
     ['Fit site',()=>{focusPanels(0);fit(n=>n+1);}],
     [wiring?'Hide DC wiring':'Show DC wiring',()=>{if(editCables)setMode('orbit');showWiring(!wiring);}],
     [heat?'Hide shade map':'Show shade map',()=>map(!heat)]);
+  const canFit=region?.kind==='Parapet'&&region.points.length===4&&!readOnly&&!wallDisabled;
   const quick=!walk&&!busy&&!annual.kind&&cut.axis==='None'&&grouped.length>0&&!boxSelect&&!editCables&&<>
     <strong>{panel?visiblePanels.length+(visiblePanels.length===1?' panel':' panels'):cabinet?'Inverter':'Site object'}</strong>
+    {canFit&&<button onClick={()=>startRoofWalls(region)}>Fit edge</button>}
     {panel&&!immutable&&<button aria-label="Flip polarity" onClick={flipPolarity}>Flip ±</button>}
     {panel&&<button aria-label="Adjust selection tilt" onClick={editTilt}><Icon name="tilt"/>Tilt</button>}
     <button aria-haspopup="menu" aria-label="3D selection menu" onClick={e=>{
@@ -289,6 +318,8 @@ export function SolarStudy(props:Props&{origin:string}){
   const board=db.selected&&isBoard(db.selected)?db.selected:undefined;
   const inv=d.inverters.find(i=>i.id===selected[0]);
   const details=advanced&&!studio.tab&&!db.pending&&!editCables&&!!(inv||board);
+  const spacingTools=!editCables&&!studio.tab&&!db.pending&&(!details||section==='Mounting')&&
+    <SpacingTools d={d} ids={selected} disabled={db.disabled} change={change} message={props.message}/>;
   const openRoutes=()=>{fold(false);studio.close();showWiring(true);setMode('cable');};
   const split=advanced&&elevation&&!busy&&!walk;
   return <section className={'study spatial'+(advanced?' advanced':'')} data-folded={folded}
@@ -319,6 +350,13 @@ export function SolarStudy(props:Props&{origin:string}){
         if(details){select([]);setMode('boards');}
         else setMode(mode==='boards'?'orbit':'boards');
       }}>DBs</button>}
+      {!readOnly&&<button aria-pressed={mode==='wall'} disabled={wallDisabled} onClick={()=>{
+        if(mode==='wall'){setMode('orbit');return;}
+        studio.close();fold(false);select([]);setMode('wall');
+        if(mountView==='Wiring only')showMount('Solid');
+      }}>Add wall</button>}
+      {!readOnly&&<button aria-pressed={mode==='roofWalls'} disabled={wallDisabled}
+        onClick={()=>mode==='roofWalls'?setMode('orbit'):startRoofWalls()}>Roof walls</button>}
       {!readOnly&&<button aria-pressed={mode==='turn'} disabled={props.saving||walk||busy||!!annual.kind||cut.axis!=='None'} onClick={()=>setMode(mode==='turn'?'orbit':'turn')}>Move / turn building</button>}
       {!readOnly&&<BuildingRotation d={d} change={change} disabled={props.saving||walk||busy||!!annual.kind||cut.axis!=='None'}/>}
       <button aria-pressed={boxSelect} onClick={()=>setMode('box')}>Box select</button>
@@ -342,7 +380,9 @@ export function SolarStudy(props:Props&{origin:string}){
       <button className="sun-primary" onClick={()=>props.switchView(true)}>Energy analysis →</button>
     </div>
     <div className="sun-board">
-      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite slidePreview={split?slidePreview:undefined} cameraTools={cameraTools} mountPreview={db.mountPreview} placeDB={db.pending&&!db.disabled?(x,y)=>{
+      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite measure={db.measure} mountPick={db.disabled||board?.locked?undefined:db.mountPick} roofDraft={roofWalls.draft} wallDraft={wallDraft} editGap={editGap} slidePreview={split?slidePreview:undefined} cameraTools={cameraTools} mountPreview={db.mountPreview}
+        startWall={db.pending&&isBoard(db.pending)&&!d.engineering?.boards?.some(b=>b.id===db.pending?.id)&&!db.disabled?db.startWall:undefined}
+        placeDB={db.pending&&!db.wallStart&&!db.disabled?(x,y)=>{
         const b=db.pending!;
         const w=148,h=Math.max(98,52+('ways' in b?b.ways:b.inputs)*16);
         db.apply(put(d,{...b,position:{x:x-w/2,y:y-h/2}}),b.id);
@@ -368,17 +408,19 @@ export function SolarStudy(props:Props&{origin:string}){
         <b>☀ {sun.elevation.toFixed(1)}°</b> elevation　{sun.azimuth.toFixed(1)}° azimuth　{fractions.filter(n=>n>0).length} / {model.panels.length} shaded
         {mount&&<div>{props.origin==='Example coordinates'?'Example · ':''}True north · <span style={{color:'#ffce74'}}>Sun {compass(sun.azimuth)}</span> · <span style={{color:'#7ce6cb'}}>Panels {[...new Set(model.panels.filter(p=>p.mount===mount.id&&p.tilt>0).map(p=>compass(p.azimuth)))].join(' / ')||'Flat'}</span></div>}</>}</div>}
       {cut.axis!=='None'&&!busy&&<span className="cut-readout">Section {cut.axis} · {cut.at.toFixed(3)} m · inspection only</span>}
-      {walk?<div className="sun-help">WASD to walk · Drag to look · Esc to exit</div>:<div className="sun-help">{heat?'Teal 0% · Red 100% beam shade · ':''}{annual.kind?'Select a panel to inspect its output':cut.axis!=='None'?'Drag to orbit the section':mode==='turn'?'Drag a roof to move · Circular arrow to rotate · Esc cancels':editCables?'Double-click to break · Drag to route · Alt bypasses snap · Esc cancels':positionLocked?'Position locked · Unlock in Structure layout to move':!boxSelect&&!readOnly&&singleFrame?'Drag a structure or gap · Alt bypasses snap · Esc cancels':panel&&!readOnly?'Drag selection to move · Ctrl-click toggles · Esc cancels':boxSelect?'Drag over panel centres · Ctrl-drag adds · Ctrl-click toggles':(board?.mount||inv?.wallMount)?'Drag equipment along the wall · Alt skips snapping · Esc cancels':'Drag to orbit · Ctrl-drag to select'} · Middle-drag to pan · Scroll to zoom</div>}
+      {walk?<div className="sun-help">WASD to walk · Drag to look · Esc to exit</div>:<div className="sun-help">{heat?'Teal 0% · Red 100% beam shade · ':''}{annual.kind?'Select a panel to inspect its output':cut.axis!=='None'?'Drag to orbit the section':mode==='roofWalls'?'Click a gold edge or number · Drag to orbit':mode==='turn'?'Drag a roof to move · Circular arrow to rotate · Esc cancels':editCables?'Double-click to break · Drag to route · Alt bypasses snap · Esc cancels':positionLocked?'Position locked · Unlock in Structure layout to move':!boxSelect&&!readOnly&&singleFrame?'Drag a structure or gap · Ctrl moves straight · Alt skips snapping':panel&&!readOnly?'Drag selection to move · Ctrl-click toggles · Esc cancels':boxSelect?'Drag over panel centres · Ctrl-drag adds · Ctrl-click toggles':(board?.mount||inv?.wallMount)?'Drag along wall · Ctrl-drag up or down for height · Alt skips snapping':'Drag to orbit · Ctrl-drag objects straight · Ctrl-drag empty space to select'} · Middle-drag to pan · Scroll to zoom</div>}
     </div>
     <aside ref={inspector}>
       {advanced&&<div className="advanced-properties"><strong>Properties</strong><span>{board?.name??cabinet?.name??mount?.name??solid?.name??'Site'}</span></div>}
+      {roofWalls.draft?<RoofWallForm draft={roofWalls.draft} disabled={wallDisabled} change={change} finish={finishWall}/>:
+        wallDraft?<VillaWallForm d={d} draft={wallDraft} disabled={props.saving} change={change} finish={finishWall}/>:<>
       {details&&(board?.mount||inv?.wallMount)&&<button className="focus-wall" onClick={()=>focusPanels(n=>n+1)}>Face device in 3D</button>}
       {details&&<div className="property-tabs">{(['General','Mounting','Cables'] as const).map(t=>
         <button key={t} aria-pressed={section===t} onClick={()=>tab(t)}>{t}</button>)}</div>}
-      {!editCables&&!studio.tab&&(!details||section==='Mounting')&&<SpacingTools d={d} ids={selected} disabled={db.disabled} change={change} message={props.message}/>}
       {details&&section==='Mounting'&&board&&<section className="cab-panel">
         <fieldset disabled={db.disabled||!!board.locked}><BoardMount key={board.id+JSON.stringify(board.mount)} b={board} c={db} expanded/></fieldset>
       </section>}
+      {(details||!dbReport)&&spacingTools}
       {details&&section==='Cables'&&<section className="cab-panel">
         <button onClick={openRoutes} disabled={!hasWiring||db.disabled}>Edit cable routes in 3D</button>
         <small>Double-click a cable for a bend. Drag a segment to adjust its route.</small>
@@ -391,7 +433,7 @@ export function SolarStudy(props:Props&{origin:string}){
       {studio.tab?<Studio {...props} previewMount={db.previewMount} studio={studio} model={model} date={date}
         prepare={()=>{play(false);select([]);}} analysis={()=>props.switchView(true)}
         orient={v=>{project(false);orient(v);focusPanels(0);fit(x=>x+1);}}/>:<>
-      {dbReport&&(!details||section==='General')&&<><CabinetInspector general={details} c={db} report={dbReport}/>
+      {dbReport&&(!details||section==='General')&&<><CabinetInspector general={details} c={db} report={dbReport}>{!details&&spacingTools}</CabinetInspector>
       {db.selected?.position&&!('mount' in db.selected&&db.selected.mount)&&!db.pending&&
         <button disabled={db.disabled} onClick={()=>db.place(db.selected!)}>Move cabinet on site</button>}</>}
       {editCables&&!readOnly&&!props.saving&&<DBRoutes d={d} change={change} message={props.message}/>}
@@ -399,7 +441,7 @@ export function SolarStudy(props:Props&{origin:string}){
         drawing={d} model={model} change={change} message={props.message}/></Suspense>}
       {!editCables&&cabinet&&(!details||section!=='Cables')&&<WallMountEditor section={details&&section!=='Cables'?section:undefined} previewMount={db.previewMount} d={d} id={cabinet.id} change={change} disabled={readOnly||props.saving||!!d.inverters.find(i=>i.id===cabinet.id)?.locked}/>}
       {!details&&<>
-      {!editCables&&<FeatureControls edits={props.featureEdits} d={d} selected={selected} select={choose} change={change} disabled={readOnly||props.saving}/>}
+      {!editCables&&<FeatureControls fitRoof={canFit?startRoofWalls:undefined} gapFocus={gapFocus} edits={props.featureEdits} d={d} selected={selected} select={choose} change={change} disabled={readOnly||props.saving}/>}
       {!editCables&&<AssemblyControls spatial drawing={d} selected={panel?grouped:mount?[mount.id]:[]} select={choose}
         change={change} disabled={readOnly||props.saving}/>}
       {targets.length>1&&columns}
@@ -448,6 +490,7 @@ export function SolarStudy(props:Props&{origin:string}){
         <p>Normal　{[n.x,n.y,n.z].map(n=>n.toFixed(3)).join('　')}</p>
         {(panel??solid)!.top.map((q,j)=><code key={j}>{j+1}　{[q.x,q.y,q.z].map(n=>n.toFixed(3)).join('　')}</code>)}</details>}
       <p>5 × 5 samples per module. Roof faces, enabled obstacles, parapets and modules cast shadows. No terrain data.</p></>}</>}
+      </>}
     </aside>
     <div className="sun-clock">
       <input aria-label="Sun date" type="date" value={date} onChange={e=>day(e.target.value)}/>

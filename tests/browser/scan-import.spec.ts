@@ -1,0 +1,291 @@
+import {join} from 'node:path';
+import {test,expect} from './authenticated';
+
+// Optional original, private scans and the corresponding photos.
+const plate=process.env.SOLARCAD_LABEL_DIR;
+if(plate)for(const ext of ['png','pdf'])test('review a photographed off-grid nameplate '+ext,async({page},info)=>{
+  await page.setViewportSize({width:1720,height:1020});
+  await page.goto('/catalog');
+  await page.getByRole('combobox',{name:'Category',exact:true}).selectOption('hybrid');
+  await page.getByLabel('Datasheet file').setInputFiles(join(plate,'nameplate.'+ext));
+  await page.getByRole('button',{name:'Review datasheet'}).click();
+  const dialog=page.getByRole('dialog',{name:'Review datasheet'});
+  const field=(name:string)=>dialog.getByRole('textbox',{name,exact:true});
+  await expect(field('Model')).toHaveValue('12KL1',{timeout:45000});
+  await expect(field('AC rating (kW)')).toHaveValue('12');
+  await expect(field('PV max (kWp)')).toHaveValue('16');
+  await expect(field('DC max (V)')).toHaveValue('500');
+  await expect(field('MPPT Imp (A)')).toHaveValue('27 / 27');
+  await expect(dialog.getByRole('checkbox',{checked:true})).toHaveCount(0);
+  await dialog.getByRole('checkbox',{name:'Use Model',exact:true}).check();
+  await expect(dialog.getByRole('button',{name:'Apply to form'})).toBeEnabled();
+  await page.screenshot({path:info.outputPath('label.png')});
+});
+
+const {SOLARCAD_SCAN_DIR:pdfs,SOLARCAD_JPG_DIR:photos,SOLARCAD_VILLA_DIR:plans}=process.env;
+for(const [dir,ext] of [[pdfs,'pdf'],[photos,'jpg']] as const)if(dir){
+  for(const [index,time] of ['5.00.25 AM','4.55.19 AM'].entries())test('read inverter table '+time+' '+ext,async({page},info)=>{
+    test.setTimeout(120000);
+    await page.setViewportSize({width:1760,height:1060});
+    await page.goto('/catalog');
+    await page.getByRole('combobox',{name:'Category',exact:true}).selectOption('hybrid');
+    await page.screenshot({path:info.outputPath('equipment.png')});
+    const name=ext==='pdf'?'WhatsApp Image 2026-12-21 at '+time+'.pdf':time+'.jpg';
+    await page.getByLabel('Datasheet file').setInputFiles(join(dir,name));
+    await expect(page.getByRole('button',{name:'Review datasheet'})).toBeVisible({timeout:15000});
+    await page.screenshot({path:info.outputPath('uploaded.png')});
+    await page.getByRole('button',{name:'Review datasheet'}).click({timeout:15000});
+    const dialog=page.getByRole('dialog',{name:'Review datasheet'});
+    await expect(dialog.locator('canvas').first()).toBeVisible({timeout:75000});
+    await page.screenshot({path:info.outputPath('scan.png')});
+    if(!index){
+      const models=['3024SMH','3624SMH','4024SMH','5548SMH','6248SMH','11048MH'];
+      await expect(dialog.getByRole('checkbox',{name:/^Include /})).toHaveCount(models.length);
+      for(const [i,code] of models.entries()){
+        const val=(k:string)=>dialog.getByLabel(code+' '+k,{exact:true});
+        await expect(val('AC rating (kW)')).toHaveValue(String([3,3.6,4,5.5,6.2,11][i]));
+        await expect(val('MPPT min (V)')).toHaveValue(i===5?'90':'60');
+        await expect(val('MPPT Imp (A)')).toHaveValue(i===5?'18 / 18':i?'27':'18');
+        await expect(val('PV max (kWp)')).toHaveValue(String([5,6.5,6.5,8.5,8.5,11][i]));
+        await expect(val('Manufacturer')).toHaveValue('');
+        await expect(val('MPPT Isc (A)')).toHaveValue('');
+        await expect(val('String inputs per MPPT')).toHaveValue('');
+      }
+    }else{
+      for(const [key,value] of Object.entries({'Model':'SSA-HL5K-P1US','MPPT trackers':'1','String inputs per MPPT':'1',
+        'AC rating (kW)':'5','PV max (kWp)':'5','Battery min (V)':'42','Battery max (V)':'60','DC max (V)':'500',
+        'MPPT min (V)':'120','MPPT max (V)':'450','MPPT Imp (A)':'22','MPPT Isc (A)':'24','Weight (kg)':'13'})){
+        await expect(dialog.getByLabel(key,{exact:true})).toHaveValue(value);
+      }
+      await expect(dialog.getByRole('button',{name:'Apply to form'})).toBeDisabled();
+      await dialog.getByLabel('Use Model',{exact:true}).check();
+      if(ext==='jpg'){
+        for(const key of ['MPPT trackers','String inputs per MPPT','AC rating (kW)','PV max (kWp)','DC max (V)',
+          'MPPT min (V)','MPPT max (V)','MPPT Imp (A)','MPPT Isc (A)'])
+          await dialog.getByLabel('Use '+key,{exact:true}).check();
+      }
+      await dialog.getByRole('button',{name:'Apply to form'}).click();
+      await expect(page.locator('input[name=model]')).toHaveValue('SSA-HL5K-P1US');
+      if(ext==='jpg'){
+        await page.locator('input[name=manufacturer]').fill('Scan test');
+        await page.getByRole('button',{name:'Publish model'}).click();
+        await expect(page.locator('.eq-detail')).toContainText('SSA-HL5K-P1US',{timeout:10000});
+        await page.getByRole('button',{name:'Review datasheet'}).click();
+        await expect(dialog.getByLabel('Model',{exact:true})).toHaveValue('SSA-HL5K-P1US',{timeout:45000});
+      }
+    }
+  });
+}
+
+if(plans)for(const [i,name] of ['Drawing1.dwg','Wali_Villa_AlMamzar.dwg','R00_AL MAMZAR VILLA (1).dwg'].entries())test('import selected block from '+name,async({page},info)=>{
+  test.setTimeout(100000);
+  await page.setViewportSize({width:1600,height:1050});
+  await page.goto('/designer?blank');
+  const btn=(name:string)=>page.getByRole('button',{name,exact:true});
+  const shot=(n:string)=>page.screenshot({path:info.outputPath(n+'.png')});
+  await btn('Roof dimensions').click();await shot('start');await btn('Import roof plan').click();
+  const modal=page.locator('dialog.roof-import');
+  await expect(modal.getByRole('button',{name:'Choose PDF, image or CAD'})).toBeVisible();
+  await shot('choose');
+  await modal.getByLabel('Roof plan file').setInputFiles(join(plans,name));
+  await expect(modal.getByLabel('CAD drawing overview')).toBeVisible({timeout:50000});
+  await expect(modal.getByLabel('Source block').locator('option').filter({hasText:/Roof plan/})).toHaveCount(i?2:1);
+  await page.screenshot({path:info.outputPath('overview.png')});
+  if(i)await modal.getByLabel('Source block').selectOption('1');
+  await btn('Review selection').click();
+  await expect(modal.getByLabel('Editable CAD preview')).toBeVisible();
+  await expect(modal.getByText('24.400 m × 26.800 m')).toBeVisible();
+  await shot('second');
+  await btn('Back to source selection').click();
+  await btn('Use entire drawing').click();
+  await expect(btn('Review selection')).toBeDisabled();
+  if(!i){
+    await modal.getByRole('checkbox',{name:/^TF1/}).uncheck();
+    await expect(btn('Review selection')).toBeEnabled();
+  }
+  await modal.getByLabel('Source block').selectOption('0');
+  await btn('Review selection').click();
+  await page.screenshot({path:info.outputPath('review.png')});
+  await modal.getByLabel('I checked the scale and geometry.').check();
+  await shot('confirm');
+  await btn('Confirm CAD import').click();
+  await expect(modal).toHaveCount(0);
+  await shot('cad');
+  if(i===2){
+    await btn('Replace roof plan').click();
+    await modal.getByLabel('Roof plan file').setInputFiles(join(plans,'Wali VIlla.pdf'));
+    const canvas=modal.locator('canvas');
+    await expect(canvas).toBeVisible({timeout:30000});
+    const pick=async(x:number,y:number)=>{
+      const b=(await canvas.boundingBox())!;
+      await page.mouse.click(b.x+x*b.width,b.y+y*b.height);
+    };
+    await shot('sideways');
+    await modal.getByRole('button',{name:/Left 90/}).click();
+    await modal.getByLabel('Darken faint lines').check();
+    await shot('turned');
+    await btn('Crop work area').click();
+    await pick(167/960,38/679);await pick(642/960,655/679);
+    await shot('crop');
+    await btn('Use work area').click();
+    const point=(x:number,y:number)=>pick((x-167)/475,(y-38)/617);
+    await point(249,95);await point(580,95);
+    await modal.getByLabel('Reference length (m)').fill('30.5');
+    await shot('scale');await btn('Set scale').click();
+    await point(580,95);await point(580,593);
+    await modal.getByLabel('Check length (m)').fill('46');
+    await shot('check');await btn('Place plan in 2D').click();
+    await point(286,127);
+    await expect(modal.getByLabel('Keep editable CAD layers')).toBeChecked();
+    await modal.getByLabel('I checked the alignment.').check();
+    await shot('align');await btn('Replace background').click();
+    await expect(modal).toHaveCount(0);
+    await btn('Fit drawing').click();
+    await shot('combined');
+    // Illustrate placing editable arrays over the architectural sheet with reference modules.
+    for(const [n,[rows,columns,x,y]] of [[2,8,390,100],[4,6,600,710],[3,4,810,1180]].entries()){
+      await btn('Panel array').click();
+      for(const [key,value] of [['Grid rows',rows],['Grid columns',columns]] as const){
+        const field=page.getByLabel(key,{exact:true});
+        await field.fill(String(value));await field.press('Tab');
+      }
+      await btn('Landscape').click();
+      const at=(x:number,y:number)=>page.locator('g[aria-label="Roof boundary"] > polygon').first().evaluate((el,[x,y])=>{
+        const p=new DOMPoint(x,y).matrixTransform((el as SVGPolygonElement).getScreenCTM()!);
+        return {x:p.x,y:p.y};
+      },[x,y]);
+      const start=await at(100,100),end=await at(x+50,y+50);
+      await page.mouse.move(start.x,start.y);await page.mouse.down();
+      await page.mouse.move(end.x,end.y,{steps:4});await page.mouse.up();
+      await shot('array'+n);
+      await expect(btn('Apply array')).toBeEnabled();
+      await btn('Apply array').click();
+      await page.keyboard.press('Escape');
+    }
+    await btn('Fit drawing').click();
+    await shot('placed');
+  }
+  const saved=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().includes('/api/v1/drawings/'));
+  await btn('Save drawing').click();
+  const response=await saved;
+  expect(response.status()).toBe(200);
+  const {drawing}=await (await page.request.get(response.url())).json();
+  expect(drawing.roofPlan.source).toBe('dwg');
+  if(i===2){
+    expect(drawing.roofPlan.png).toBeTruthy();
+    expect(drawing.roofPlan.imageOffset.y).toBeLessThan(-500);
+    expect(drawing.roof.boundary).toHaveLength(8);
+    expect(drawing.panels).toHaveLength(52);
+  }
+  expect(drawing.roofPlan.layers.length).toBeGreaterThan(5);
+  expect(drawing.roof.width).toBeCloseTo(2440,1);
+  await page.waitForURL('**/designs/*/layout');await page.reload();
+  await expect(page.getByLabel('CAD layer WIN.',{exact:true})).toBeAttached();
+  if(i===2){
+    await expect(page.getByLabel('Calibrated roof plan')).toBeVisible();
+    const site=page.getByLabel('Interactive roof plan');
+    await expect(site.locator('[data-object][aria-label="Module 52"]')).toBeVisible();
+    await btn('Fit drawing').click();
+    const roof=await site.locator('g[aria-label="Roof boundary"] > polygon').first().boundingBox();
+    await page.mouse.move(roof!.x+roof!.width/2,roof!.y+roof!.height*.27);
+    for(let i=0;i<8;i++)await page.mouse.wheel(0,-100);
+    await shot('detail');
+    // A front-wall turn made from 3D must carry the whole DWG and offset PDF.
+    await btn('3D').click();await btn('Rotate whole site').click();
+    const dialog=page.getByRole('dialog',{name:'Rotate building'});
+    await dialog.getByLabel('Rotation target').selectOption('deck');
+    await dialog.getByLabel('Front wall').selectOption('1');
+    const angle=dialog.getByLabel('Front facing (°)');
+    await angle.fill(String((Number(await angle.inputValue())+73.8)%360));
+    await btn('Apply rotation').click();
+    await expect(dialog).toBeHidden();
+    await btn('2D Layout').last().click();
+    await btn('Fit drawing').click();
+    const updated=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url()===response.url());
+    await btn('Save drawing').click();
+    expect((await updated).status()).toBe(200);
+    const {drawing:turned}=await (await page.request.get(response.url())).json();
+    expect(turned.roofPlan.imageRotationDeg).toBeCloseTo(73.8);
+    expect(turned.roofPlan.cadRotationDeg).toBeCloseTo(73.8);
+    expect(turned.panels).toHaveLength(52);
+    const paths=turned.roofPlan.layers.flatMap((l:{paths:unknown[]})=>l.paths);
+    expect(paths).toContainEqual(expect.objectContaining({closed:true,points:turned.roof.boundary}));
+    await page.reload();
+    await expect(page.getByLabel('Calibrated roof plan')).toHaveAttribute('transform',/rotate/);
+    await shot('building-turn');
+    const sheet=page.getByLabel('Calibrated roof plan');
+    const heading=()=>sheet.evaluate(el=>{
+      const m=(el as SVGGraphicsElement).getScreenCTM()!;
+      return Math.atan2(m.b,m.a)*180/Math.PI;
+    });
+    await btn('Straighten view').click();
+    await btn('Fit drawing').click();
+    expect(await heading()).toBeCloseTo(0);
+    await expect(site.locator('[data-object][aria-label="Module 52"]')).toBeInViewport();
+    await shot('straightened-view');
+    await btn('Turn view right 90°').click();
+    expect(await heading()).toBeCloseTo(90);
+    await btn('Reset view').click();
+    expect(await heading()).toBeCloseTo(73.8);
+    await expect(page.getByText(/Unsaved changes/)).toHaveCount(0);
+  }
+});
+
+if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot visible',async({page},info)=>{
+  test.setTimeout(120000);
+  await page.setViewportSize({width:1620,height:1080});
+  await page.goto('/designer?blank');
+  const btn=(name:string)=>page.getByRole('button',{name,exact:true});
+  await btn('Roof dimensions').click();await btn('Import roof plan').click();
+  const modal=page.locator('dialog.roof-import');
+  await modal.getByLabel('Roof plan file').setInputFiles(join(plans,'Wali VIlla.pdf'));
+  const canvas=modal.locator('canvas');
+  await expect(canvas).toBeVisible({timeout:30000});
+  const pick=async(x:number,y:number)=>{
+    const b=(await canvas.boundingBox())!;
+    await page.mouse.click(b.x+x*b.width,b.y+y*b.height);
+  };
+  await modal.getByRole('button',{name:/Left 90/}).click();
+  await modal.getByLabel('Darken faint lines').check();
+  await btn('Crop work area').click();
+  await pick(167/960,38/679);await pick(642/960,655/679);
+  await btn('Use work area').click();
+  await expect(modal.getByLabel('Reference length (m)')).toBeVisible();
+  const point=(x:number,y:number)=>pick((x-167)/475,(y-38)/617);
+  await point(249,95);await point(580,95);
+  await modal.getByLabel('Reference length (m)').fill('30.50');await btn('Set scale').click();
+  await point(580,95);await point(580,593);
+  await modal.getByLabel('Check length (m)').fill('46');
+  await btn('Trace roof').click();
+  await point(286,127);await point(550,127);await point(550,417);
+  const trace=modal.locator('polygon[data-item="-1"]');
+  const before=await trace.getAttribute('points');
+  await modal.getByRole('button',{name:/Right 90/}).click();
+  expect(await trace.getAttribute('points')).not.toBe(before);
+  await page.screenshot({path:info.outputPath('turn.png')});
+  await modal.getByRole('button',{name:/Left 90/}).click();
+  for(const [x,y] of [[465,417],[465,360],[374,360],[374,417],[286,417]])await point(x,y);
+  await page.screenshot({path:info.outputPath('trace.png')});
+  await btn('Review').click();
+  await expect(modal.getByLabel('Keep full plan around roof')).toBeChecked();
+  await modal.getByLabel(/I reviewed the outline/).check();
+  await page.screenshot({path:info.outputPath('roof-review.png')});
+  await btn('Confirm roof').click();
+  const plan=page.getByLabel('Calibrated roof plan');
+  await expect(plan).toBeVisible();
+  await btn('Fit drawing').click();
+  await page.screenshot({path:info.outputPath('plan.png')});
+  const saved=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().includes('/api/v1/drawings/'));
+  await btn('Save drawing').click();
+  const response=await saved;
+  expect(response.status()).toBe(200);
+  const {drawing}=await (await page.request.get(response.url())).json();
+  expect(drawing.roofPlan.paper).toBe(true);
+  expect(drawing.roofPlan.imageOffset.x).toBeLessThan(-900);
+  expect(drawing.roofPlan.width).toBeGreaterThan(drawing.roof.width);
+  expect(drawing.roof.width).toBeCloseTo(2440,-2);
+  expect(drawing.roof.boundary).toHaveLength(8);
+  await page.waitForURL('**/designs/*/layout');await page.reload();
+  await expect(plan).toBeVisible();
+  await expect(plan).toHaveAttribute('x',String(drawing.roofPlan.imageOffset.x));
+});

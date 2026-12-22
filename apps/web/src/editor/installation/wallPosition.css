@@ -1,0 +1,16 @@
+.editor.workbench .wall-position{display:grid;gap:6px;min-width:0;padding:10px 0;border-block:1px solid #48617a}
+.editor.workbench .wall-gap-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.editor.workbench .wall-position .wall-gap-head select{width:66px;margin:0;padding:4px}
+.editor.workbench .wall-ends{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.editor.workbench .wall-ends :is(label,input){min-width:0;width:100%;box-sizing:border-box}
+.editor.workbench .wall-position small[role=alert]{color:#ffb87b}
+.editor.workbench .sun-stage.pick-db-wall canvas{cursor:crosshair!important}
+.db-pick-hint{position:absolute;top:12%;left:50%;transform:translateX(-50%);z-index:8;pointer-events:none;background:#0d2337;color:#dcfffc;border:1px solid #31d6c8;padding:8px 12px;border-radius:5px;font-size:13px}
+.editor.workbench .cab-panel .wall-position label{margin:0}
+.editor.workbench .cab-panel form details{margin:0;padding:4px 0}
+.editor.workbench .cab-panel form summary{cursor:pointer}
+.editor.workbench .cab-panel .db-mode button[aria-pressed=true]{background:#114852;color:#89fff4;border-color:#28e7d9}
+.editor.workbench .cab-panel form .cab-primary{background:#067568;border-color:#2bd5bd;color:white;font-weight:600}
+.editor.workbench .cab-panel form .cab-primary:disabled{opacity:.58}
+.editor.workbench .cab-panel form .cab-pair button{height:100%}
+.editor.workbench .cab-panel form .cab-primary{position:sticky;bottom:0;z-index:1}

@@ -1,11 +1,12 @@
 import type {Kind} from '../../../../api/src/projects/equipment-types';
+import {clean,series} from './series';
+import {scanTable} from './scanTable';
 import {specifications} from '../specifications';
 
-export type Line={page:number;line:string;y:number};
+export type Line={page:number;line:string;y:number;ocr?:boolean;words?:{text:string;x:number}[]};
 export type Hint=Line&{value:string;uncertain?:boolean};
 export type Hints=Record<string,Hint>;
-export type Variant={name:string;index:number;count:number;row:Line};
-const clean=(s:string)=>s.normalize('NFKC').replace(/[−–—]/g,'-').replace(/(\d),(?=\d)/g,'$1.').replace(/\s+/g,' ').trim();
+export type Variant={name:string;index:number;count:number;row:Line;table?:Hints;alternateOutput?:Line};
 const identity=/^(?:product\s+)?(?:model\s*(?:no\.?|numbers?|names?|types?|codes?)|models?|module types?|inverter types?|part numbers?|types? designation|product codes?)\s*[:#|]?\s+/i;
 function candidates(line:string){
   const s=line.replace(identity,'').trim();
@@ -15,7 +16,13 @@ function candidates(line:string){
   if(codes.length<=1&&s.length&&s.length<=100&&!/^(?:no\.?|number|type|name)$/i.test(s))return [s];
   return codes;
 }
-export function variants(lines:Line[]){
+export function variants(lines:Line[],kind?:Kind){
+  const columns=series(lines,kind);
+  if(columns.length)return columns;
+  if(kind==='inverter'){
+    const scanned=scanTable(lines);
+    if(scanned.length)return scanned;
+  }
   const found=new Map<string,Variant>();
   for(const row of lines){
     const names=candidates(clean(row.line));
@@ -76,11 +83,12 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
   }
   if(variant)put('model',variant.name,variant.row);
   let columns=variant?.count??1,index=variant?.index??0,skip=false,dual=0;
-  for(const row of lines){
+  for(const [i,row] of lines.entries()){
+    if(variant?.table&&variant.row.ocr&&kind==='inverter'&&row.page!==variant.row.page)continue;
     const s=clean(row.line);
     if(!s||s.length>560)continue;
     const names=candidates(s);
-    if(names.length){
+    if(names.length&&!variant?.table){
       if(variant){
         skip=!names.includes(variant.name);
         if(!skip){columns=names.length;index=names.indexOf(variant.name);}
@@ -90,8 +98,8 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
     const maker=s.match(/^(?:manufacturer|brand|company(?: name)?|manufactured by)\s*[:|]?\s+(.{2,100})$/i);
     if(maker){put('manufacturer',maker[1],row);continue;}
     if(!hints.manufacturer){
-      const known=s.match(/\b(Jinko\s*Solar|Trina\s*Solar|LONGi|Canadian Solar|JA Solar|Solplanet|Huawei|GoodWe|Sungrow|SolarEdge|Growatt|Fronius|Solis|Enphase|Pylontech|BYD|Schneider Electric|ABB|DEHN|Prysmian|Nexans)\b/i);
-      if(known)put('manufacturer',known[0],row,true);
+      const known=s.match(/\b(Risen(?: Energy)?|Jinko\s*Solar|Trina\s*Solar|LONGi|Canadian Solar|JA Solar|Solplanet|Huawei|GoodWe|Sungrow|SolarEdge|Growatt|Fronius|Solis|Enphase|Pylontech|BYD|Schneider Electric|ABB|DEHN|Prysmian|Nexans)\b/i);
+      if(known)put('manufacturer',/^(?:Risen|Jinko)/i.test(known[0])?(/Risen/i.test(known[0])?'Risen':'Jinko'):/longi/i.test(known[0])?'LONGi':/solplanet/i.test(known[0])?'Solplanet':known[0],row,true);
     }
     if(!skip&&kind==='inverter'&&/\b(?:non[- ]?hybrid|hybrid) (?:solar |pv )?inverter/i.test(s))
       hints.hybrid??={...row,value:/non[- ]?hybrid/i.test(s)?'no':'yes',uncertain:true};
@@ -105,7 +113,7 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
       if(ns.length===columns)return ns[index];
       if(dual&&ns.length===2*columns)return ns[2*index+dual-1];
     }
-    if(kind==='inverter'&&/(?:mppts?|mpp trackers?)\s*\//i.test(s)&&/strings?|inputs?/i.test(s)&&!/(current|voltage|power)/i.test(s)){
+    if(kind==='inverter'&&/(?:mppts?(?: trackers?)?|mpp trackers?)\s*\//i.test(s)&&/strings?|inputs?/i.test(s)&&!/(current|voltage|power)/i.test(s)){
       const pairs=Array.from(s.matchAll(/(\d+)\s*\/\s*(\d+(?:\s*\+\s*\d+)*)/g));
       const pair=pairs.length===1?pairs[0]:pairs.length===columns?pairs[index]:undefined;
       if(pair){
@@ -113,6 +121,60 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
         put('mpptInputs',numbers(pair[2]).join(' / '),row,true);continue;
       }
     }
+    if(kind==='inverter'){
+      // Nameplates often combine VA/W, or label the PV circuit as Solar.
+      // A solar voltage limit is not an MPPT range. Likewise, paired current
+      // values do not give a tracker count or a short-circuit rating.
+      if(columns===1){
+        const volts=s.match(/^max(?:imum)?\.?\s*(?:solar|pv(?: input)?)\s*voltage\s*[:|]?\s*(\d+(?:\.\d+)?)\s*V(?:V?dc)?\b/i);
+        if(volts){put('maxV',+volts[1],row);continue;}
+        const current=s.match(/^max(?:imum)?\.?\s*solar\s*current\s*[:|]?\s*(\d+(?:\.\d+)?\s*A(?:\s*[+/]\s*\d+(?:\.\d+)?\s*A)*)$/i);
+        if(current){put('maxImp',numbers(current[1].replace(/[+/]/g,' ')).join(' / '),row,true);continue;}
+        const power=s.match(/^max(?:imum)?\.?\s*(?:pv|solar)\s*(?:input\s*)?power\s*[:|]?\s*(\d+(?:\.\d+)?)\s*(k?)Wp?\b/i);
+        if(power){put('maxKw',+power[1]/(power[2]?1:1000),row);continue;}
+      }
+      if(/^rated input voltage|(?:pv|ac|mppt) (?:max(?:imum)?\.? )?charg(?:e|ing) current/i.test(s))continue;
+      const ports=Array.from(s.matchAll(/(\d+)\s*\/\s*((?:[A-Z]\s*:\s*\d+\s*;?\s*)+)/gi));
+      const port=ports.length===columns?ports[index]:ports.length===1?ports[0]:null;
+      if(port){
+        const counts=numbers(port[2]);
+        if(counts.length===+port[1]){
+          put('trackers',+port[1],row);
+          put('mpptInputs',counts.join(' / '),row);
+        }
+        continue;
+      }
+      if(/apparent (?:AC )?power|nominal (?:AC )?voltage/i.test(s))continue;
+      if(/(?:operating input|short.circuit(?: input)?) current/i.test(s)){
+        const pairs=Array.from(s.matchAll(/(\d+(?:\.\d+)?)\s*A\s*\/\s*(\d+(?:\.\d+)?)\s*A\b/gi));
+        const pair=pairs.length===columns?pairs[index]:pairs.length===1?pairs[0]:null;
+        if(pair){
+          put(/short/i.test(s)?'maxIsc':'maxImp',pair[1]+' / '+pair[2],row);
+          continue;
+        }
+      }
+      if(/^(?:max(?:imum)?\.? PV array power|rated power)\b/i.test(s)){
+        const pv=/array/i.test(s);
+        for(const source of [row,lines[i-1],lines[i+1]]){
+          if(source?.page!==row.page)continue;
+          const values=Array.from(clean(source.line).matchAll(/(\d+(?:\.\d+)?)\s*(k?)Wp?\b/gi));
+          if(values.length!==columns)continue;
+          const m=values[index];
+          put(pv?'maxKw':'acKw',+m[1]/(m[2]?1:1000),source);
+          break;
+        }
+        continue;
+      }
+      const dims=s.match(/dimensions? *\(W *\/ *H *\/ *D\) *(\d+) *\/ *(\d+) *\/ *(\d+) *mm/i);
+      if(dims){
+        put('widthMm',+dims[1],row);put('heightMm',+dims[2],row);put('depthMm',+dims[3],row);
+        continue;
+      }
+      const peak=s.match(/max(?:imum)?\.? efficiency *\/ *European efficiency *([\d.]+) *%/i);
+      if(peak){put('efficiency',+peak[1],row);continue;}
+      if(/\bmin(?:imum)?\.? (?:dc )?input voltage/i.test(s))continue;
+    }
+    if(kind==='module'&&/pallet|(?:packaging|gross) (?:box |weight)|box dimensions/i.test(s))continue;
     if(/dimensions?|(?:length|L|W)\s*[x×*]\s*(?:width|W|H)\b/i.test(s)){
       const sets=Array.from(s.matchAll(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)(?:\s*[x×*]\s*(\d+(?:\.\d+)?))?/gi));
       const dims=sets.length===1?sets[0]:sets.length===columns?sets[index]:undefined;
@@ -145,8 +207,15 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
     if(temperature.test(s)&&kind==='module'){
       const key=/voc|open.circuit/i.test(s)?'vocCoeff':/vmp|voltage at pmax/i.test(s)?'vmpCoeff':
         /isc|short.circuit/i.test(s)?'iscCoeff':/pmax|power/i.test(s)?'powerCoeff':'';
-      if(key&&s.includes('%'))put(key,pick(numbers(s)),row);
+      const coefficientText=s.slice(Math.max(0,s.search(/(?:temperature )?coeff/i)));
+      const coefficients=Array.from(coefficientText.matchAll(/([+-]?\s*(?:\d*\.\d+|\d+))\s*%/g),m=>Number(m[1].replace(/\s/g,'')));
+      if(key&&!/bifaciality coeff/i.test(s))put(key,pick(coefficients.length?coefficients:s.includes('%')?numbers(s):[]),row);
       continue;
+    }
+    if(/degradation over|(?:\d+)\s*-\s*\d+\s*years?/i.test(s)&&/warranty/i.test(s))continue;
+    const years=s.match(/^(\d+)\s*years?\s+(\d+)\s*years?\b/i);
+    if(years&&/product warranty.*linear power/i.test(lines[i+1]?.line??'')){
+      put('warrantyYears',+years[1],row,true);put('performanceYears',+years[2],row,true);continue;
     }
     if(/(?:years?|yrs?)\b/i.test(s)&&/warranty/i.test(s)){
       for(const m of s.matchAll(/(\d+)\s*[- ]?\s*(?:years?|yrs?)\s*(?:limited )?(product|linear|performance|power|equipment)?/gi)){
@@ -175,17 +244,23 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
       .filter(x=>x.m).sort((a,b)=>a.m!.index-b.m!.index)[0];
     if(!match)continue;
     const k=match.k,m=match.m!;
+    if(variant?.table&&kind==='module'&&['watts','voc','isc','vmp','imp','efficiency'].includes(k))continue;
+    if(variant?.table&&row.ocr&&kind==='inverter'&&columns>1&&['maxKw','maxImp','acKw'].includes(k))continue;
     let tail=s.slice(m.index+m[0].length).replace(/mm2|(?:at|@)?\s*20\s*°\s*C/gi,' ');
     if(k==='systemV')tail=tail.replace(/\b(?:IEC|UL)\s*\d{4,}/gi,'');
+    if(kind==='module'&&['widthMm','heightMm'].includes(k)&&(/tolerance|[±£]/i.test(s)||numbers(tail)[0]<100))continue;
     if(k==='watts'&&/tolerance|coefficient/i.test(s))continue;
     if(k==='capacity'&&/ampere.hour|\bah\b/i.test(s))continue;
     if(k==='resistance'&&!/km/i.test(s))continue;
     if(k==='efficiency'&&!s.includes('%'))continue;
+    if(k==='efficiency'&&/[<>]\s*\d/.test(tail))continue;
     if((k==='maxIsc'||k==='maxImp')&&/[×*]|[0-9]\s*\+/.test(tail))continue;
     if(k==='maxImp'&&/short.circuit/i.test(s))continue;
+    if(k==='acKw'&&/apparent|power factor/i.test(s))continue;
     if(k==='capacity'&&kind==='Battery'&&!/Wh/i.test(s))continue;
     if(k==='maxKw'&&/ac output/i.test(s))continue;
     if(['amps','volts','maxV','maxIsc','maxImp'].includes(k)&&/\d\s*(?:to|-|~)\s*\d/i.test(tail))continue;
+    if(k==='weightKg'&&/\bkg\s*\(/i.test(tail))tail=tail.split(/\bkg\s*\(/i)[0];
     let v=pick(numbers(tail));
     if(v===undefined)continue;
     if(['maxKw','acKw','capacity'].includes(k)&&/\d?\s*(?:W|Wp|Wh)\b/i.test(s)&&!/kW/i.test(s))v/=1000;
@@ -194,7 +269,13 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
     if((k==='interruptKa'||k==='surgeKa')&&!/ka\b/i.test(s)&&/A\b/.test(s))v/=1000;
     if(k==='protectionKv'&&!/kV\b/i.test(s)&&/V\b/.test(s))v/=1000;
     if(k==='weightKg'&&/\blbs?\b/i.test(s)&&!/kg/i.test(s))continue;
-    put(k,v,row,columns>1&&numbers(tail).length===1);
+    put(k,v,row,columns>1&&numbers(tail).length===1||k==='maxImp'&&!/mppt|tracker/i.test(s));
   }
+  if(variant?.table)Object.assign(hints,variant.table);
+  if(variant&&!hints.manufacturer){
+    const brand=[['LR','LONGi'],['JKM','Jinko'],['RSM','Risen'],['ASW','Solplanet'],['SE','SolarEdge']].find(([code])=>new RegExp('^'+code+'\\d','i').test(variant.name));
+    if(brand)put('manufacturer',brand[1],variant.row,true);
+  }
+  for(const h of Object.values(hints))if(h.ocr)h.uncertain=true;
   return hints;
 }

@@ -1,3 +1,4 @@
+import {planMatrix} from '../cad/planView';
 import type {Point} from '../model';
 
 export type RoofView={pick:(x:number,y:number)=>Point|undefined;project:(point:Point)=>Point};
@@ -12,9 +13,9 @@ export function drawingView(spatial:boolean){
     const target=document.querySelector<SVGSVGElement>('svg.plan');
     if(!target)return;
     return {target,
-      pick:(x:number,y:number)=>new DOMPoint(x,y).matrixTransform(target.getScreenCTM()!.inverse()),
+      pick:(x:number,y:number)=>new DOMPoint(x,y).matrixTransform(planMatrix(target).inverse()),
       project:({x,y}:Point)=>{
-        const p=new DOMPoint(x,y).matrixTransform(target.getScreenCTM()!),b=target.getBoundingClientRect();
+        const p=new DOMPoint(x,y).matrixTransform(planMatrix(target)),b=target.getBoundingClientRect();
         return {x:p.x-b.left,y:p.y-b.top};
       }
     };

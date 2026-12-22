@@ -53,7 +53,7 @@ test('DXF review imports levels and equipment, with editable source layers after
   await expect(layer).toHaveCount(0);
 });
 
-test('background-only alignment leaves the design in place and can be locked',async({page})=>{
+test('locked background follows turns, with live preview, cancel, undo and reload',async({page})=>{
   const modal=await open(page);
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   const png=await page.evaluate(()=>{
@@ -77,12 +77,55 @@ test('background-only alignment leaves the design in place and can be locked',as
   await button('Lock plan').click();
   await expect(button('Remove plan, keep roof')).toBeDisabled();
   await expect(button('Replace roof plan')).toBeDisabled();
+  const image=page.getByLabel('Calibrated roof plan');
+  const corners=()=>image.evaluate(el=>{
+    const node=el as SVGImageElement;
+    // Escape can resize the workspace. Compare in drawing coordinates.
+    const matrix=node.ownerSVGElement!.getScreenCTM()!.inverse().multiply(node.getScreenCTM()!);
+    const p=new DOMPoint(node.x.baseVal.value,node.y.baseVal.value).matrixTransform(matrix);
+    return [p.x,p.y,matrix.a,matrix.b];
+  });
+  await button('Fit drawing').click();
+  await button('Move / turn building').click();
+  const drag=async()=>{
+    const handle=button('Turn Main building').locator('circle');
+    const box=(await handle.boundingBox())!;
+    const x=box.x+box.width/2,y=box.y+box.height/2;
+    await page.mouse.move(x,y);await page.mouse.down();
+    await page.mouse.move(x+45,y-12,{steps:5});
+  };
+  const before=(await corners()).map(value=>expect.closeTo(value,6));
+  await drag();
+  await expect.poll(corners).not.toEqual(before);
+  await page.keyboard.press('Escape');await page.mouse.up();
+  await expect.poll(corners).toEqual(before);
+  if(!await button('Turn Main building').count())await button('Move / turn building').click();
+  await drag();
+  const preview=await corners();
+  await page.mouse.up();
+  await expect(image).toHaveAttribute('transform',/rotate/);
+  (await corners()).forEach((value,i)=>expect(value).toBeCloseTo(preview[i],3));
+  await page.keyboard.press('Control+z');await expect.poll(corners).toEqual(before);
+  await page.keyboard.press('Control+y');await expect(image).toHaveAttribute('transform',/rotate/);
+  const saved=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().includes('/api/v1/drawings/'));
+  await button('Save drawing').click();
+  const response=await saved;
+  expect(response.status()).toBe(200);
+  const {drawing}=await (await page.request.get(response.url())).json();
+  expect(drawing.roofPlan.locked).toBe(true);
+  expect(drawing.roofPlan.imageRotationDeg).toBeGreaterThan(0);
+  expect(drawing.roofPlan.imageOffset).toEqual(drawing.roof.boundary[0]);
+  const transform=await image.getAttribute('transform');
+  await page.waitForURL('**/designs/*/layout');await page.reload();
+  await expect(image).toHaveAttribute('transform',transform!);
 });
 
 test('read a local DWG fixture with the production WebAssembly converter',async({page})=>{
   test.skip(!process.env.SOLARCAD_DWG_TEST_FILE,'Provide a DWG file containing model space geometry');
   const modal=await open(page);
   await modal.getByLabel('Roof plan file').setInputFiles(process.env.SOLARCAD_DWG_TEST_FILE!);
+  await expect(modal.getByLabel('Editable CAD preview').or(modal.getByLabel('CAD drawing overview'))).toBeVisible({timeout:50000});
+  if(await modal.getByLabel('CAD drawing overview').isVisible())await modal.getByRole('button',{name:'Review selection'}).click();
   await expect(modal.getByLabel('Editable CAD preview')).toBeVisible({timeout:20000});
 });
 

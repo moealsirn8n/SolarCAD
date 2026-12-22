@@ -13,6 +13,7 @@
     "@fontsource-variable/dm-sans": "5.3.1",
     "@fontsource/ibm-plex-mono": "5.3.2",
     "@mlightcad/libredwg-web": "0.9.14",
+    "@tesseract.js-data/eng": "1.0.0",
     "dxf-parser": "1.1.2",
     "fflate": "0.8.4",
     "openapi-fetch": "0.17.0",
@@ -21,6 +22,7 @@
     "polygon-clipping": "^0.15.7",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "tesseract.js": "7.0.0",
     "three": "0.180.0"
   },
   "devDependencies": {

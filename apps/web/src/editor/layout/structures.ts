@@ -9,7 +9,7 @@ export function frame(d:Drawing, box:Pick<Structure,'x'|'y'|'w'|'h'>):Structure 
   const columns=Math.max(1,Math.min(100,Math.floor((box.w+gap)/(dimensions({landscape,footprint:d.footprint}).w+gap))));
   let n=1;
   while(d.structures?.some(s=>s.name==='Structure '+n)) n++;
-  return {...box,id:uid(),name:'Structure '+n,kind:'Roof mount',tilt:0,azimuth:180,
+  return {...box,id:uid(),name:'Structure '+n,kind:'Roof mount',tilt:0,azimuth:d.roof.loosePanelAzimuth??180,
     columns,gapX:gap,gapY:gap,edge:0,landscape,panelsLocked:true};
 }
 

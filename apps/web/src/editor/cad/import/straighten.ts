@@ -43,16 +43,29 @@ export function estimate(canvas:HTMLCanvasElement){
   return correction(edges.filter((_,i)=>i%stride===0),Math.max(w,h));
 }
 export type Frame={canvas:HTMLCanvasElement;labels:Label[];roofMarks:Point[];notes:Annotation[]};
+function frameSize(src:{width:number;height:number},angle:number){
+  const t=angle*Math.PI/180;
+  const c=+Math.cos(t).toFixed(14),s=+Math.sin(t).toFixed(14);
+  const w=Math.abs(src.width*c)+Math.abs(src.height*s),h=Math.abs(src.width*s)+Math.abs(src.height*c);
+  const k=Math.min(1,Math.sqrt(22000000/(w*h)));
+  return {c,s,k,width:Math.ceil(w*k),height:Math.ceil(h*k)};
+}
+// Map points between displays of the original page, including any change in
+// resolution from the canvas pixel budget. Never resample a previous turn.
+export function pageTurn(src:{width:number;height:number},from:number,to:number){
+  const a=frameSize(src,from),b=frameSize(src,to);
+  const c=(a.c*b.c+a.s*b.s)*b.k/a.k,s=(a.c*b.s-a.s*b.c)*b.k/a.k;
+  return (p:Point)=>({x:b.width/2+c*(p.x-a.width/2)-s*(p.y-a.height/2),
+    y:b.height/2+s*(p.x-a.width/2)+c*(p.y-a.height/2)});
+}
 export function straighten(frame:Frame|undefined,angle:number){
   if(!frame||!angle)return frame;
   const {canvas:src,labels,roofMarks,notes}=frame;
-  const t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
-  const w=Math.abs(src.width*c)+Math.abs(src.height*s),h=Math.abs(src.width*s)+Math.abs(src.height*c);
-  const k=Math.min(1,Math.sqrt(22000000/(w*h)));
+  const {c,s,k,width,height}=frameSize(src,angle);
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')!;
-  canvas.width=Math.ceil(w*k);canvas.height=Math.ceil(h*k);
+  canvas.width=width;canvas.height=height;
   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.translate(canvas.width/2,canvas.height/2);ctx.scale(k,k);ctx.rotate(t);
+  ctx.translate(canvas.width/2,canvas.height/2);ctx.scale(k,k);ctx.transform(c,s,-s,c,0,0);
   ctx.translate(-src.width/2,-src.height/2);ctx.drawImage(src,0,0);
   const m=ctx.getTransform();
   const move=(p:Point)=>({x:m.a*p.x+m.c*p.y+m.e,y:m.b*p.x+m.d*p.y+m.f});

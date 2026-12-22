@@ -3,6 +3,7 @@ import {CopyProject,Alternatives} from './DesignOptions';
 import {useShortlist} from './Shortlist';
 import {Portfolio} from './Portfolio';
 import {EquipmentCard,useEquipmentView} from './EquipmentCard';
+import {useModelSelection} from './EquipmentActions';
 import {EquipmentFields,equipmentValues,rating,specifications,specValue} from './EquipmentFields';
 import {Thumbnail,Datasheet,useMediaDraft,ModelReference} from './EquipmentMedia';
 import {EquipmentUsage,UsageMatrix,exportCatalog} from './EquipmentUsage';
@@ -14,6 +15,8 @@ import {cleanLabel,siteLabel,isLink} from '../names';
 import GettingStarted,{StartHint} from '../pilot/GettingStarted';
 import {Workspace} from '../workspace/Workspace';
 import {SiteFields,PinMap} from './SiteFields';
+import {rotateSite} from '../editor/siteRotation';
+import {directions,label,methods} from './orientation';
 import {useRef} from 'react';
 import {active,call,scopedFetch,type Account} from '../session';
 import {ElectricalSummary} from './ElectricalSummary';
@@ -107,7 +110,8 @@ function Address({data:d}:{data:SiteData}){
     <p>WGS84 · {d.latitude}, {d.longitude} · {d.source}<br/>
       <a target="_blank" rel="noreferrer" href={mapProvider.url(d.latitude,d.longitude)}>View on {mapProvider.name} ↗</a> · © OpenStreetMap contributors</p>:
     <p>No coordinates recorded</p>}
-    <p>{[d.elevation!==null?d.elevation+' m':'',d.timezone].filter(Boolean).join(' · ')}</p></>;
+      <p>{[d.elevation!==null?d.elevation+' m':'',d.timezone].filter(Boolean).join(' · ')}</p>
+      {d.orientation&&<p>Building bearing {label(d.orientation.bearing)} · Front {label(d.orientation.bearing+directions[d.orientation.front])} · {methods[d.orientation.method]}</p>}</>;
 }
 function pin(m:Model){return {id:m.id,version:m.version,label:m.data.manufacturer+' '+m.data.model};}
 function NewDrawing({site,models,submit}:{site:Site;models:Model[];submit:Submit}){
@@ -121,7 +125,8 @@ function NewDrawing({site,models,submit}:{site:Site;models:Model[];submit:Submit
     if(a.kind!=='module'||b.kind!=='inverter')return;
     const footprint={widthMm:a.widthMm,heightMm:a.heightMm};
     if(f.has('sample')&&(a.widthMm!==1000||a.heightMm!==2000))throw Error('The example layout requires 1000 × 2000 mm modules. Clear the example checkbox to start blank.');
-    const drawing=initialDrawing(!f.has('sample'));
+    const blank=initialDrawing(!f.has('sample'));
+    const drawing=site.data.orientation&&f.has('useOrientation')?rotateSite(blank,site.data.orientation.bearing):blank;
     drawing.footprint=footprint;
     drawing.panels=drawing.panels.map(p=>({...p,footprint}));
     if(b.trackers===1&&drawing.strings.length>1){
@@ -132,11 +137,12 @@ function NewDrawing({site,models,submit}:{site:Site;models:Model[];submit:Submit
     const {watts,voc,vmp,imp,isc,systemV,vocCoeff,vmpCoeff}=a;
     const {acKw,maxV,minMppt,maxMppt,maxImp,maxIsc,maxKw}=b;
     await put('drawings/'+url,{version:0,drawing:{...drawing,name:text(f,'name'),site:site.id,
-      equipment:{module:pin(mod),inverter:pin(inv),trackers:b.trackers,mpptInputs:b.mpptInputs??Array<number>(b.trackers).fill(1)},
+      equipment:{module:pin(mod),inverter:pin(inv),trackers:b.trackers,mpptImp:b.mpptImp,mpptIsc:b.mpptIsc,mpptInputs:b.mpptInputs??Array<number>(b.trackers).fill(1)},
       ratings:{watts,voc,vmp,imp,isc,systemV,vocCoeff,vmpCoeff,acKw,maxV,minMppt,maxMppt,maxImp,maxIsc,maxKw}}});
     location.assign('/designs/'+url+'/layout');
   })}>
     <h2>New drawing</h2>{field('name','Drawing name',site.data.name.slice(0,80),true)}
+    {site.data.orientation&&<label className="inline"><input key={site.id} type="checkbox" name="useOrientation" defaultChecked/> Use site bearing {label(site.data.orientation.bearing)}</label>}
     {(['module','inverter'] as const).map(kind=><label key={kind}>{kind==='module'?'PV module':'Inverter'}
       <select name={kind} required onChange={e=>setChoice({...choice,[kind]:e.target.value})}>{[...new Set(available.filter(m=>m.data.kind===kind).map(m=>m.data.manufacturer))].map(maker=><optgroup label={maker} key={maker}>{available.filter(m=>m.data.kind===kind&&m.data.manufacturer===maker).map(m=><option key={key(m)} value={key(m)}>{title(m)}{m.data.kind==='inverter'&&m.data.hybrid!=null?' · '+typeLabel('inverter',m.data.hybrid):''} · {m.published?'Shared':m.global?'Example':'Private'}</option>)}</optgroup>)}</select></label>)}
     <div className="drawing-refs eq-choices">{(['module','inverter'] as const).map(kind=>{
@@ -161,6 +167,7 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
   },[models]);
   const filterEquipment=useEquipmentFilters();
   const view=useEquipmentView('workspace');
+  const selection=useModelSelection();
   const draft=useMediaDraft();
   const [differences,onlyChanges]=useState(false);
   const current=currentModels(models);
@@ -187,7 +194,7 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
     location.assign('/'+url);
   })}>
     <h2>{model?'Publish revision':'New private model'}</h2>
-    <EquipmentFields records={current} model={model} kind={kind} change={setKind} files={draft}/>
+    <EquipmentFields records={current} model={model} kind={kind} change={setKind} files={draft} publishNew={(id,body)=>put('catalog/'+id,body)}/>
     <button className="primary" disabled={draft.blocked}>{model?'Publish revision '+(model.version+1):'Publish model'}</button>
   </form>;
   return <div className="project-grid"><section className="card">
@@ -211,18 +218,19 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
     </>:<><div className="bar"><h2>{deleted?'Deleted equipment':'Equipment catalog'}</h2>{view.switcher}</div>{search}{controls}
       <div className="bar"><small role="status">{shown.length} {shown.length===1?'model':'models'}</small><div className="actions">
         {!deleted&&shortlist.favorites.button}<UsageMatrix/><button type="button" disabled={!shown.length} onClick={()=>exportCatalog(shown)}>Export CSV</button></div></div>
+      {write&&selection.bar(shown,deleted,active(user).manage,current)}
       {!deleted&&shortlist.comparison}
       {!shown.length&&<p>No matching models.</p>}
       {view.cards?<div className="eq-gallery">{shown.map(m=><EquipmentCard key={m.id} model={m}
-        scope={m.published?'Shared':m.global?'Global example':'Private'}>{shortlist.actions(m)}{availability(m)}</EquipmentCard>)}</div>:
+        scope={m.published?'Shared':m.global?'Global example':'Private'}>{write&&selection.checkbox(m)}{shortlist.actions(m)}{availability(m)}</EquipmentCard>)}</div>:
         shown.map((m,i)=><div key={m.id}>
         {(i===0||shown[i-1].data.manufacturer!==m.data.manufacturer||shown[i-1].data.kind!==m.data.kind)&&<h3 className="catalog-group">{m.data.manufacturer} · {typeLabel(m.data.kind)}</h3>}
         <div className="catalog-row"><Thumbnail file={m.media?.thumbnail} kind={m.data.kind}/><a className="record-link" href={'/catalog/'+m.id}><b>{title(m)}</b>
-        <span>{m.data.kind==='inverter'?typeLabel('inverter',m.data.hybrid)+' · ':''}{rating(m.data)} · {m.published?'Shared':m.global?'Global example':'Private'}</span></a><Datasheet file={m.media?.datasheet}/>{shortlist.actions(m)}{availability(m)}</div></div>)}</>}
+        <span>{m.data.kind==='inverter'?typeLabel('inverter',m.data.hybrid)+' · ':''}{rating(m.data)} · {m.published?'Shared':m.global?'Global example':'Private'}</span></a><Datasheet file={m.media?.datasheet}/>{write&&selection.checkbox(m)}{shortlist.actions(m)}{availability(m)}</div></div>)}</>}
     </section>
     <div className="stack">{model&&!model.global&&<Assets files={files.filter(f=>f.model===id&&f.revision===model.version)}
       parent={{kind:'sheet',model:id,revision:model.version}} write={write} submit={submit}/>}
-    {write&&model&&model===versions[0]&&<section className="card">{model.global&&<p>Changes here affect your organization only. Platform administrators manage shared revisions.</p>}{availability(model)}</section>}
+    {write&&model&&model===versions[0]&&<section className="card">{model.global&&<p>Changes here affect your organization only. Platform administrators manage shared revisions.</p>}{availability(model)}{selection.bar([model],!!model.retired,active(user).manage,current,true)}</section>}
     {write&&(!model||!model.retired&&!model.global&&model===versions[0])&&<section className="card">{form}</section>}</div>
   </div>;
 }
@@ -232,7 +240,9 @@ function clientData(f:FormData):ClientData{
   return {name:text(f,'clientName'),contact:text(f,'contact'),phone:text(f,'phone'),email:text(f,'email'),address:text(f,'clientAddress')};
 }
 function siteData(f:FormData):SiteData{
+  const orientation=text(f,'orientation');
   return {name:text(f,'siteName')||text(f,'name'),address:text(f,'address'),area:text(f,'area'),mapUrl:text(f,'mapUrl'),
+    orientation:orientation?JSON.parse(orientation):undefined,
     latitude:optional(f,'latitude'),longitude:optional(f,'longitude'),elevation:optional(f,'elevation'),timezone:text(f,'timezone'),source:text(f,'source')};
 }
 function ClientFields({record}:{record?:Client}){
@@ -275,7 +285,7 @@ function Drawer({modal,project,clients,close,error,busy,submit}:{modal:Modal;pro
       site.name=siteLabel(site.name,data.name);
     }
     await put('projects/'+pid,{data,version:project?.version??0,newClient:method==='new'?clientData(f):undefined,
-      initialSite:creating&&(site.address||site.latitude!==null||site.longitude!==null||text(f,'siteName')||site.area||site.mapUrl)?site:undefined});
+      initialSite:creating&&(site.address||site.latitude!==null||site.longitude!==null||text(f,'siteName')||site.area||site.mapUrl||site.orientation)?site:undefined});
     location.assign('/projects/'+pid);
   };
   return <dialog className="drawer" ref={dialog} aria-label={heading} onCancel={e=>{e.preventDefault();if(!busy)close();}}>

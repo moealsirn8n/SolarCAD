@@ -9,3 +9,12 @@
 .catalog-row form{margin:0}
 .eq-datasheet-help{display:grid;gap:6px;margin-top:12px;padding:10px 12px;border-left:3px solid #158778;background:#eef8f5;color:#214c48;line-height:1.5}
 .equipment-fields .eq-specs{align-items:end}
+.eq-bulk{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0}
+.eq-bulk-confirm{padding:22px;width:min(510px,94vw);max-height:90dvh;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-surface);color:var(--ui-ink);overflow-wrap:anywhere}
+.eq-bulk-confirm::backdrop{background:#081c3290}
+.eq-bulk-confirm ul{padding-left:18px;max-height:35dvh;overflow:auto;line-height:1.6}
+.eq-bulk-confirm li small{display:block}
+.eq-bulk-confirm .eq-bulk{justify-content:flex-end;margin:20px 0 0}
+.eq-bulk-confirm [role=alert],.eq-bulk button.danger{color:var(--ui-danger)}
+.sc-shell label.eq-select,label.eq-select{display:flex;gap:6px;align-items:center;margin:0;font-size:13px;cursor:pointer}
+.sc-shell label.eq-select input,label.eq-select input{width:16px;height:16px;flex:none;accent-color:#008474;margin:0}

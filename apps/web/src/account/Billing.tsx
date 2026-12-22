@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {createContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {active,call,type Account} from '../session';
 import {downloadCsv} from '../projects/downloadCsv';
 import './billing.css';
@@ -139,9 +139,10 @@ export function Billing({user}:{user:Account}){
   </div>;
 }
 
-export function Notices(){
+export const OperatorContext=createContext(false);
+export function Notices({onOperator}:{onOperator?:(operator:boolean)=>void}){
   const [state,set]=useState<{notices:{id:string;title:string;body:string}[];operator:boolean}>();
-  useEffect(()=>{void call<NonNullable<typeof state>>('subscriptions/notices').then(set).catch(()=>{});},[]);
+  useEffect(()=>{void call<NonNullable<typeof state>>('subscriptions/notices').then(s=>{set(s);onOperator?.(s.operator);}).catch(()=>{});},[onOperator]);
   if(!state||!state.operator&&!state.notices.length)return null;
   return <div className="sc-notices">{state.operator&&<a href="/admin/">Platform administration ↗</a>}
     {state.notices.map(n=><div key={n.id}><b>{n.title}</b>　{n.body}</div>)}</div>;

@@ -1,3 +1,4 @@
+import {followRoofWalls} from './roofWalls';
 import {simplePolygon,type Roof,type Vertex} from '../../../../api/src/drawings/geometry';
 
 export type Axis='width'|'height';
@@ -21,10 +22,10 @@ function check(roof:Roof,points:Vertex[],rectangle:boolean){
     if(Math.max(width,height)>10000&&!roof.boundary)throw Error('Maximum rectangular roof dimension is 100 m.');
     // Shifted rectangles use the existing world-coordinate outline. No equipment is translated.
     const boundary=points[0].x||points[0].y||width>10000||height>10000?points:undefined;
-    return {...roof,boundary,width:Math.min(width,10000),height:Math.min(height,10000)};
+    return followRoofWalls(roof,{...roof,boundary,width:Math.min(width,10000),height:Math.min(height,10000)});
   }
   if(!simplePolygon(points))throw Error('Roof edges must not cross or collapse.');
-  return {...roof,boundary:points};
+  return followRoofWalls(roof,{...roof,boundary:points});
 }
 
 export function sizeRoof(roof:Roof,axis:Axis,value:number){

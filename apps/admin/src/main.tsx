@@ -2,6 +2,7 @@ import {HelpButton} from '../../web/src/learn/HelpButton';
 import {downloadCsv} from '../../web/src/projects/downloadCsv';
 import {exportCatalog} from '../../web/src/projects/EquipmentUsage';
 import {EquipmentCard,useEquipmentView} from '../../web/src/projects/EquipmentCard';
+import {useModelSelection} from '../../web/src/projects/EquipmentActions';
 import {Thumbnail,Datasheet} from '../../web/src/projects/EquipmentMedia';
 import {rating} from '../../web/src/projects/EquipmentFields';
 import {typeLabel,useEquipmentFilters} from '../../web/src/projects/EquipmentFilters';
@@ -46,6 +47,7 @@ function Portal({user}:{user:Account}){
   const [navQuery,findTab]=useState('');
   const filterEquipment=useEquipmentFilters();
   const view=useEquipmentView('admin');
+  const selection=useModelSelection(true);
   const [data,set]=useState<Dashboard>(),[editor,edit]=useState<Editor>(),[error,fail]=useState(''),[busy,wait]=useState(false);
   const [search,filter]=useState(''),[message,tell]=useState('');
   const chrome=useWorkspaceChrome(user,'admin');
@@ -148,12 +150,13 @@ function Portal({user}:{user:Account}){
       case 'Equipment':{
         const {visible,controls,deleted}=filterEquipment(d.catalog);
         const shown=visible.filter(m=>match(m.data.model,m.data.manufacturer,typeLabel(m.data.kind,m.data.kind==='inverter'&&m.data.hybrid)));
-        const actions=(m:Model)=><div className="bill-tools">{!m.retired&&<button onClick={()=>newEditor({kind:'equipment',data:m})}>Edit model</button>}
+        const actions=(m:Model)=><div className="bill-tools">{selection.checkbox(m)}{!m.retired&&<button onClick={()=>newEditor({kind:'equipment',data:m})}>Edit model</button>}
           <button onClick={()=>manage({action:'retire',id:m.id,retired:!m.retired,version:m.version},(m.retired?'Restore ':'Remove ')+m.data.manufacturer+' '+m.data.model+(m.retired?' for all organizations':' from new designs in all organizations. Saved designs keep their specifications. Continue'))}>{m.retired?'Restore':'Delete'}</button></div>;
         return <section className="bill-box">
           <div className="bill-row"><h2>Shared equipment</h2>{badge(shown.length+(deleted?' deleted':' active')+(shown.length===1?' model':' models'),!deleted)}<div className="bill-tools"><button disabled={!shown.length} onClick={()=>exportCatalog(shown.map(m=>({...m,global:true})))}>Export CSV</button>{view.switcher}</div></div>
           <p>Published models appear in every organization, including new accounts. Projects keep the revision used at design time.</p>
           {controls}
+          {selection.bar(shown,deleted,true)}
           {view.cards&&shown.length?<div className="eq-gallery">{shown.map(m=><EquipmentCard key={m.id} model={m} scope="Shared">{actions(m)}</EquipmentCard>)}</div>:
             table(['Equipment','Type','Rating','Revision','Reference','Actions'],shown.map(m=>[
             <div className="eq-name"><Thumbnail file={m.media?.thumbnail} kind={m.data.kind}/><div><b>{m.data.manufacturer}</b><small>{m.data.model}</small></div></div>,

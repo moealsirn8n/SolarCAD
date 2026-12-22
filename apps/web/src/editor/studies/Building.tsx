@@ -1,6 +1,7 @@
 import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {localRoof} from '../../../../api/src/drawings/rotation';
 import {buildingIssue,mainOutline,placementIssue} from '../../../../api/src/drawings/geometry';
+import {followRoofWalls} from '../cad/roofWalls';
 import {WallMountEditor} from './WallMount';
 import {useState} from 'react';
 import {uid,dimensions,type Drawing} from '../model';
@@ -74,7 +75,9 @@ export function Building(p:Props&{previewMount:import('./WallMount').PreviewMoun
       return false;
     }
     fail(issue??'');
-    return !issue&&change({...d,roof:updated});
+    if(issue)return false;
+    try{return change({...d,roof:face?followRoofWalls(roof,updated,face.id):updated});}
+    catch(e){fail((e as Error).message);return false;}
   };
   return <>
     <h3>Building &amp; roof levels</h3>

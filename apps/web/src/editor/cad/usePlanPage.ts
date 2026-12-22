@@ -1,4 +1,4 @@
-import {estimate,straighten,type Frame} from './import/straighten';
+import {estimate,straighten,pageTurn,type Frame} from './import/straighten';
 import {identify,type Annotation} from './import/recognition';
 import {useEffect,useMemo,useState} from 'react';
 import type {Point} from '../model';
@@ -15,9 +15,11 @@ export function usePlanPage(){
   const [pdf,setPdf]=useState<PDFDocumentProxy>();
   const [page,setPage]=useState(1);
   const [frame,setFrame]=useState<Frame>();
+  const [original,remember]=useState<{frame:Frame;angle:number;suggested:number}>();
   const [rotation,rotate]=useState(0),[suggested,suggest]=useState(0);
   const view=useMemo(()=>straighten(frame,rotation),[frame,rotation]);
   function show(canvas?:HTMLCanvasElement,labels:Label[]=[],roofMarks:Point[]=[],notes:Annotation[]=[]){
+    remember(undefined);
     const angle=canvas?estimate(canvas):0;
     rotate(angle);suggest(angle);setFrame(canvas?{canvas,labels,roofMarks,notes}:undefined);
   }
@@ -95,5 +97,27 @@ export function usePlanPage(){
     }).catch(()=>{if(live)fail('Could not render this page. Try another page or PDF.');});
     return ()=>{live=false;render?.cancel();};
   },[page,pdf]);
-  return {file,select,image,rotation,rotate,suggested,labels:view?.labels??emptyLabels,roofMarks:view?.roofMarks,notes:view?.notes,page,pages:pdf?.numPages,go,canvas:view?.canvas,error};
+  function turn(angle:number){
+    const map=pageTurn(frame!.canvas,rotation,angle);
+    rotate(angle);return map;
+  }
+  function crop(a:Point,b:Point){
+    if(!view||!frame)return;
+    const x=Math.floor(Math.min(a.x,b.x)),y=Math.floor(Math.min(a.y,b.y));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.ceil(Math.max(a.x,b.x))-x;canvas.height=Math.ceil(Math.max(a.y,b.y))-y;
+    canvas.getContext('2d')!.drawImage(view.canvas,-x,-y);
+    const inside=(p:Point)=>p.x>=x&&p.y>=y&&p.x<=x+canvas.width&&p.y<=y+canvas.height;
+    const shift=(p:Point)=>({x:p.x-x,y:p.y-y});
+    remember(original??{frame,angle:rotation,suggested});
+    setFrame({canvas,roofMarks:view.roofMarks.filter(inside).map(shift),
+      notes:view.notes.filter(inside).map(p=>({...p,...shift(p)})),
+      labels:view.labels.filter(l=>inside(l.center)).map(l=>({...l,center:shift(l.center)}))});
+    rotate(0);suggest(0);
+  }
+  function restore(){
+    if(!original)return;
+    setFrame(original.frame);rotate(original.angle);suggest(original.suggested);remember(undefined);
+  }
+  return {file,select,image,rotation,turn,crop,restore,cropped:!!original,suggested,labels:view?.labels??emptyLabels,roofMarks:view?.roofMarks,notes:view?.notes,page,pages:pdf?.numPages,go,canvas:view?.canvas,error};
 }

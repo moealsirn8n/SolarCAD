@@ -1,4 +1,7 @@
-import {useEffect,useRef,useState,type PointerEvent} from 'react';
+import {straightDelta,type DragLine,screenAngle} from './cad/straightDrag';
+import {planMatrix,sheetAngle} from './cad/planView';
+import {cabinets} from '../../../api/src/drawings/plan-geometry';
+import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent,type RefObject} from 'react';
 import {belongs,sharesEdge,buildings,pivot,moveBuilding,turnBuilding,type Building} from './buildingTurn';
 import {dimensions} from './model';
 import {turn,world} from '../../../api/src/drawings/rotation';
@@ -6,17 +9,25 @@ import {checkEdit} from './cad/cad';
 import type {Drawing,Point} from './model';
 
 type Props={d:Drawing;pixel:number;message:(s:string)=>void;change:(d:Drawing)=>boolean;
+  planPreview?:RefObject<SVGGElement>;
   projection?:(b:Building)=>{project:(p:Point)=>Point;unproject:(p:Point)=>Point|undefined}};
 export function BuildingHandles(props:Props){
   return <>{buildings(props.d).map(b=><Dial key={b.id} {...props} b={b}/>)}</>;
 }
 const identity=(p:Point)=>p;
-function Dial({d,b,pixel,projection,message,change}:Props&{b:Building}){
+function Dial({d,b,pixel,projection,message,change,planPreview}:Props&{b:Building}){
   const [angle,set]=useState<number>();
   const [shift,translate]=useState<Point>();
-  const gesture=useRef<{start:number;id:number;origin?:Point}>();
+  const gesture=useRef<DragLine&{start:number;id:number;origin?:Point}>();
   const {project,unproject}=projection?.(b)??{project:identity,unproject:identity};
   const o=pivot(b);
+  // Preview the complete sheet without rebuilding its paths on every pointer move.
+  useLayoutEffect(()=>{
+    const node=planPreview?.current;
+    if(b.id!=='deck'||!node||angle===undefined)return;
+    node.setAttribute('transform',shift?'translate('+shift.x+' '+shift.y+')':'rotate('+angle+' '+o.x+' '+o.y+')');
+    return ()=>node.removeAttribute('transform');
+  },[planPreview,b.id,angle,shift,o.x,o.y]);
   const preview=(p:Point)=>project(shift?{x:p.x+shift.x,y:p.y+shift.y}:turn(p,o,angle??0));
   const c=preview(o),path=b.points.map(preview);
   const q=path[0],radius=Math.hypot(q.x-c.x,q.y-c.y);
@@ -24,7 +35,7 @@ function Dial({d,b,pixel,projection,message,change}:Props&{b:Building}){
   const x=c.x+k*(q.x-c.x),y=c.y+k*(q.y-c.y);
   function position(e:PointerEvent<SVGGElement>){
     const svg=e.currentTarget.ownerSVGElement!;
-    return unproject(new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM()!.inverse()));
+    return unproject(new DOMPoint(e.clientX,e.clientY).matrixTransform(planMatrix(svg).inverse()));
   }
   function bearing(e:PointerEvent<SVGGElement>){
     const point=position(e);
@@ -44,7 +55,8 @@ function Dial({d,b,pixel,projection,message,change}:Props&{b:Building}){
     if(g.origin){
       const p=position(e);
       if(!p){stop();return;}
-      const offset={x:Math.round((p.x-g.origin.x)*100)/100,y:Math.round((p.y-g.origin.y)*100)/100};
+      const angle=projection?-sheetAngle(d):screenAngle(planMatrix(e.currentTarget.ownerSVGElement!));
+      const offset=straightDelta(g,{x:p.x-g.origin.x,y:p.y-g.origin.y},e.ctrlKey,n=>Math.round(n*100)/100,angle);
       if(!done){translate(offset);return;}
       stop();
       if(offset.x||offset.y)try{
@@ -84,7 +96,7 @@ function Dial({d,b,pixel,projection,message,change}:Props&{b:Building}){
           <text y="-30" textAnchor="middle" style={{fontSize:13,fill:'white'}}>X {Math.round(shift.x*10)} · Y {Math.round(shift.y*10)} mm</text></g>}
       </g>
     </g>
-    {shift&&<MovePreview d={d} b={b} pixel={pixel} project={preview}/>}
+    {angle!==undefined&&<MovePreview d={d} b={b} pixel={pixel} project={preview} turning={!shift}/>}
     <line x1={x} y1={y} x2={c.x} y2={c.y} stroke="#40efd1" strokeWidth={2*pixel}/>
 
     <g transform={'translate('+x+' '+y+') scale('+pixel+')'} style={{cursor:'grab',pointerEvents:'all',touchAction:'none'}}
@@ -104,18 +116,24 @@ function Dial({d,b,pixel,projection,message,change}:Props&{b:Building}){
 }
 
 // Draw the moving footprint over the untouched scene until pointer release.
-function MovePreview({d,b,pixel,project}:{d:Drawing;b:Building;pixel:number;project:(p:Point)=>Point}){
+function MovePreview({d,b,pixel,project,turning}:{d:Drawing;b:Building;pixel:number;project:(p:Point)=>Point;turning:boolean}){
   const frames=new Map(d.structures?.map(f=>[f.id,f]));
+  const others=buildings(d).filter(v=>v.id!==b.id);
+  const follows=(p:Point)=>belongs(p,b)||(turning&&b.id==='deck'&&!others.some(v=>belongs(p,v)));
   const points=(ps:Point[])=>ps.map(p=>{const q=project(p);return q.x+','+q.y;}).join(' ');
   return <g pointerEvents="none" strokeWidth={pixel}>
-    {d.roof.regions?.filter(r=>!r.detached&&(r.points.some(p=>belongs(p,b))||sharesEdge(r.points,b))).map(r=>
+    {d.roof.regions?.filter(r=>!r.detached&&(r.points.some(follows)||sharesEdge(r.points,b))).map(r=>
       <polygon key={r.id} points={points(r.points)} stroke="#ffbd75" fill="#ffbd7540"/>)}
     {d.panels.map(p=>{
       const f=frames.get(p.structureId??''),{w,h}=dimensions(p),base=f??{...p,w,h};
-      if(!belongs(world({x:p.x+w/2,y:p.y+h/2},base),b))return null;
+      if(!follows(world({x:p.x+w/2,y:p.y+h/2},base)))return null;
       return <polygon key={p.id} stroke="#8fdcff" fill="#15477a88" points={points([p,{x:p.x+w,y:p.y},{x:p.x+w,y:p.y+h},{x:p.x,y:p.y+h}].map(q=>world(q,base)))}/>;
     })}
-    {d.siteTexts?.filter(t=>belongs(t,b)).map(t=>{
+    {[...cabinets(d),...d.inverters].filter(follows).map(v=>{
+      const q=project(v);
+      return <circle key={v.id} cx={q.x} cy={q.y} r={5*pixel} fill="#ffcf54" stroke="#15324a"/>;
+    })}
+    {d.siteTexts?.filter(follows).map(t=>{
       const q=project(t);
       return <text key={t.id} x={q.x} y={q.y} textAnchor="middle" fill="white" fontSize={(t.size??16)*pixel}>{t.text}</text>;
     })}

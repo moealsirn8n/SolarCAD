@@ -1,3 +1,5 @@
+import {straightDelta,type DragLine,screenAngle} from '../cad/straightDrag';
+import {planMatrix} from '../cad/planView';
 import {cableInk,cableSpec} from './cableSpecs';
 import {offsetPath} from '../../../../api/src/drawings/trayGeometry';
 import {earthSlots} from '../../../../api/src/drawings/passages';
@@ -9,7 +11,7 @@ import {memberStart,sectionOf,slideTray,splitTray,trayLength} from './traySectio
 import type {Wiring} from './useWiring';
 import {wireColor} from './wireColors';
 
-type Gesture={t:CableTray;slot:number;index:number;whole:boolean;matrix:DOMMatrix;start:DOMPoint;id:number};
+type Gesture=DragLine&{t:CableTray;slot:number;index:number;whole:boolean;matrix:DOMMatrix;start:DOMPoint;id:number};
 const coords=(points:Point[])=>points.map(p=>p.x+','+p.y).join(' ');
 export function TrayOverlay({drawing:d,wire:w,pixel,preview}:{drawing:Drawing;wire:Wiring;pixel:number;preview:(d?:Drawing)=>void}){
   const drag=useRef<Gesture>();
@@ -36,7 +38,7 @@ export function TrayOverlay({drawing:d,wire:w,pixel,preview}:{drawing:Drawing;wi
   function begin(e:PointerEvent<SVGLineElement>,t:CableTray,index:number){
     if(!editing||e.button!==0||!e.isPrimary)return;
     e.stopPropagation();e.preventDefault();
-    const svg=e.currentTarget.ownerSVGElement!,matrix=svg.getScreenCTM()!.inverse();
+    const svg=e.currentTarget.ownerSVGElement!,matrix=planMatrix(svg).inverse();
     svg.focus({preventScroll:true});
     const slot=slotOf(t);
     choose(t,slot,index);
@@ -46,7 +48,7 @@ export function TrayOverlay({drawing:d,wire:w,pixel,preview}:{drawing:Drawing;wi
   function split(e:MouseEvent<SVGLineElement>,t:CableTray,index:number){
     if(!editing)return;
     e.stopPropagation();
-    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.ownerSVGElement!.getScreenCTM()!.inverse());
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(planMatrix(e.currentTarget.ownerSVGElement!).inverse());
     const path=trayPoints(t),a=path[index],b=path[index+1],axis=a.x===b.x?'y':'x';
     try{
       const result=splitTray(d,t,index,(p[axis]-a[axis])/(b[axis]-a[axis]));
@@ -58,7 +60,7 @@ export function TrayOverlay({drawing:d,wire:w,pixel,preview}:{drawing:Drawing;wi
     if(!g||e.pointerId!==g.id)return;
     e.stopPropagation();
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(g.matrix);
-    const delta={x:+(p.x-g.start.x).toFixed(1),y:+(p.y-g.start.y).toFixed(1)};
+    const delta=straightDelta(g,{x:p.x-g.start.x,y:p.y-g.start.y},e.ctrlKey,n=>+n.toFixed(1),-screenAngle(g.matrix));
     function draw(){
       if(!g)return;
       try{

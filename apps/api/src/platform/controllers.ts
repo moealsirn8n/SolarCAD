@@ -1,4 +1,6 @@
 import {duplicateModel} from '../projects/catalog-links';
+import {modelBatch} from '../projects/equipment-schema';
+import {modelKey} from '../projects/equipment-types';
 import {mediaChanges,reviseMedia} from '../projects/media';
 import {snapshot} from '../operations/telemetry';
 import {BadRequestException,Body,CanActivate,ConflictException,Controller,ExecutionContext,ForbiddenException,Get,Headers,Injectable,Module,Post,Req,UseGuards,type RawBodyRequest} from '@nestjs/common';
@@ -71,7 +73,9 @@ const command=z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('organization'),id:z.uuid(),suspended:z.boolean()}),
   z.strictObject({action:z.literal('subscription'),id:z.uuid(),data:change}),
   z.strictObject({action:z.literal('job'),id:z.uuid(),operation:z.enum(['cancel','retry','delete'])}),
-  z.strictObject({action:z.literal('equipment'),id:z.uuid().optional(),version,data:equipment,media:mediaChanges}),
+  z.strictObject({action:z.literal('equipment'),id:z.uuid().optional(),version,data:equipment,media:mediaChanges,restore:z.literal(true).optional()}),
+  z.strictObject({action:z.literal('shareEquipment'),items:modelBatch,includeFiles:z.boolean()}),
+  z.strictObject({action:z.literal('sharedBatch'),operation:z.enum(['retire','restore','purge']),items:modelBatch}),
   z.strictObject({action:z.literal('retire'),id:z.uuid(),retired:z.boolean(),version:version.optional()})
 ]);
 @ApiTags('Platform administration')
@@ -174,15 +178,46 @@ class PlatformAdmin {
             throw new ConflictException('Job no longer available for this operation.');
           org=job.org_id;break;
         }
+        case 'shareEquipment':{
+          if(!p.write||!p.manage)throw new ForbiddenException('Workspace management access required.');
+          org=p.org;
+          await tx.query('SELECT pg_advisory_xact_lock(4180121)');
+          if((await tx.query('SELECT suspended FROM subscriptions WHERE org=$1',[org])).rows[0]?.suspended)throw new ForbiddenException();
+          const current=(await tx.query('SELECT DISTINCT ON(id) id,version,data FROM shared_equipment ORDER BY id,version DESC')).rows;
+          for(const item of c.items){
+            const target=randomUUID();
+            const data=(await tx.query('SELECT sc_share_private($1,$2,$3,$4,$5) AS data',
+              [org,item.id,item.version,target,c.includeFiles])).rows[0].data;
+            if(!data)throw new ConflictException('Private equipment changed. Refresh and check your selection.');
+            if(duplicateModel(data,target,current))throw new ConflictException(data.model+' already exists in shared equipment. Edit or restore that model in Administration.');
+            current.push({id:target,version:1,data});
+            await log(tx,p.id,org,'operator.equipment',{id:target,version:1,from:item.id,revision:item.version,includeFiles:c.includeFiles});
+          }
+          return {ok:true,count:c.items.length};
+        }
+        case 'sharedBatch':{
+          await tx.query('SELECT pg_advisory_xact_lock(4180121)');
+          const ids=c.items.map(i=>i.id.toLowerCase());
+          const latest=(await tx.query('SELECT DISTINCT ON(id) id,version,retired FROM shared_equipment WHERE id=ANY($1::uuid[]) ORDER BY id,version DESC',[ids])).rows;
+          if(c.items.some(i=>!latest.some(m=>m.id===i.id.toLowerCase()&&m.version===i.version&&m.retired===(c.operation!=='retire'))))
+            throw new ConflictException('Shared equipment changed. Refresh and check your selection.');
+          if(c.operation==='purge'){
+            if(!(await tx.query('SELECT sc_purge_shared($1::uuid[]) AS ok',[ids])).rows[0].ok)
+              throw new ConflictException('Examples and models used in saved drawings or revisions cannot be permanently deleted. Nothing was deleted.');
+          }else await write('UPDATE shared_equipment SET retired=$2 WHERE id=ANY($1::uuid[])',[ids,c.operation==='retire']);
+          break;
+        }
         case 'equipment':{
           id=c.id??randomUUID();
           await tx.query('SELECT pg_advisory_xact_lock(4180121)');
           const last=(await tx.query('SELECT * FROM shared_equipment WHERE id=$1 ORDER BY version DESC LIMIT 1',[id])).rows[0];
-          if((c.id&&!last)||(last?.version??0)!==c.version||last&&(last.retired||last.data.kind!==c.data.kind)||
+          if((c.id&&!last)||(last?.version??0)!==c.version||!!last?.retired!==!!c.restore||last&&last.data.kind!==c.data.kind||
+              c.restore&&(!last||modelKey(last.data)!==modelKey(c.data))||
               !last&&(await tx.query('SELECT sc_catalog_collision($1) AS taken',[id])).rows[0].taken)
             throw new ConflictException('Choose a current, active global model.');
           const current=(await tx.query('SELECT DISTINCT ON(id) id,version,data FROM shared_equipment ORDER BY id,version DESC')).rows;
           if(duplicateModel(c.data,id.toLowerCase(),current))throw new ConflictException('This shared model already exists. Edit the current revision or restore the model.');
+          if(c.restore)await write('UPDATE shared_equipment SET retired=false WHERE id=$1',[id]);
           const media=await reviseMedia(last?.media,c.media,f=>tx.query(
             'INSERT INTO equipment_media(id,mime,bytes,sha,content) VALUES($1,$2,$3,$4,$5)',[f.id,f.mime,f.bytes,f.sha,f.content]));
           await write('INSERT INTO shared_equipment(id,version,data,media) VALUES($1,$2,$3,$4)',[id,c.version+1,c.data,media]);break;

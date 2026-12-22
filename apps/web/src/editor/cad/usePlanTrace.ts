@@ -54,6 +54,20 @@ export function usePlanTrace(page:HTMLCanvasElement|undefined,scale:number,refs:
     const last=history.current.pop();
     if(last){update(last,false);select(featureEdits.current.get(draft)??-1);}
   }
+  function turn(map:(p:Point)=>Point){
+    const move=(t:PlanTrace):PlanTrace=>({...t,roof:t.roof.map(map),
+      items:t.items.map(item=>({...item,points:item.points.map(map)})),
+      alternatives:t.alternatives?.map(move)});
+    function reproject(d:Draft){
+      const next={...move(d),closed:d.closed},edited=featureEdits.current.get(d);
+      if(edited!==undefined)featureEdits.current.set(next,edited);
+      if(resized.current.has(d))resized.current.add(next);
+      return next;
+    }
+    history.current=history.current.map(reproject);
+    set(reproject(draft));frame(focus?.map(map));first(start&&map(start));
+    drag.current=undefined;invalidate();
+  }
   function change(next:Point[],moving=false){
     const value=item?{...draft,items:draft.items.map((v,i)=>i===active?{...v,edge:undefined,points:next}:v)}:
       {...setOutline(draft,next),closed:draft.closed};
@@ -111,7 +125,7 @@ export function usePlanTrace(page:HTMLCanvasElement|undefined,scale:number,refs:
   }
   const viewport={active,select,draft:visible,actions:{preview,previewFeature,finishFeature,editCorners},points,focus,start,corner,mark,closed,
     pick:action||busy?pick:undefined,beginEdit:()=>{drag.current=draft;}};
-  return {draft,switchRoof,active,select,item,points,preview,editCorners,toggleCorners:()=>{mark(-1);setCorners(!editCorners);},closed,action,start,busy,message,viewport,begin,detect,reset,undo,
+  return {draft,switchRoof,active,select,item,points,preview,editCorners,toggleCorners:()=>{mark(-1);setCorners(!editCorners);},closed,action,start,busy,message,viewport,begin,detect,reset,undo,turn,
     canUndo:!!history.current.length,resize,canUndoResize:resized.current.has(draft)&&!!history.current.length,change,patch,addCorner,remove,corner,
     canUndoFeature:!!history.current.length&&featureEdits.current.get(draft)===active,
     clear:()=>{update(empty);select(-1);},

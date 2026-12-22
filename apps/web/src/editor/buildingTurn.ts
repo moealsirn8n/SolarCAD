@@ -4,6 +4,7 @@ import {lane,trayError,trayPoints} from '../../../api/src/drawings/trayGeometry'
 import {middle,turn} from '../../../api/src/drawings/rotation';
 import {dimensions,type Drawing,type Point} from './model';
 import {normalize} from './layout/rotationDrag';
+import {transformPlan} from './cad/planTransform';
 
 export function buildings(d:Drawing){
   return [{id:'deck',name:'Main building',points:mainOutline(d.roof)},...separateBuildings(d.roof)];
@@ -44,7 +45,12 @@ export function sharesEdge(points:Point[],b:Building){
 
 function transformBuilding(d:Drawing,b:Building,degrees:number,offset?:Point):Drawing{
   if(!normalize(degrees)&&!offset?.x&&!offset?.y)return d;
-  const origin=pivot(b),here=(p:Point)=>belongs(p,b);
+  const origin=pivot(b),others=buildings(d).filter(f=>f.id!==b.id);
+  // A whole villa turn carries the property outside the roof as well, including
+  // perimeter walls, grade-level equipment and bends in the yard. Keep detached
+  // buildings independent and retain the local scope of a translation.
+  const whole=b.id==='deck'&&!offset;
+  const here=(p:Point)=>belongs(p,b)||(whole&&!others.some(f=>belongs(p,f)));
   function move<T extends Point>(p:T):T{
     const q=offset?{x:p.x+offset.x,y:p.y+offset.y}:turn(p,origin,degrees);
     if(!(Math.max(Math.abs(q.x),Math.abs(q.y))<=10000))throw Error('Keep geometry within 100 m of the drawing origin.');
@@ -52,7 +58,6 @@ function transformBuilding(d:Drawing,b:Building,degrees:number,offset?:Point):Dr
   }
   function at<T extends Point>(p:T):T{return here(p)?move(p):p;}
   const inside=(points:Point[])=>here(centre(points))||points.every(here);
-  const others=buildings(d).filter(f=>f.id!==b.id);
   const attached=new Set([b.id]);
   const shifts=new Map<string,Point>();
   const structures=d.structures?.map(s=>{
@@ -80,6 +85,7 @@ function transformBuilding(d:Drawing,b:Building,degrees:number,offset?:Point):Dr
   });
   const roof={...d.roof,boundary:b.id==='deck'?b.points.map(move):d.roof.boundary,
     regions:d.roof.regions?.map(r=>{
+      if(whole&&!r.detached&&others.some(f=>sharesEdge(r.points,f))&&!sharesEdge(r.points,b))return r;
       const edge=(r.kind==='Parapet'||r.kind==='Obstacle')&&sharesEdge(r.points,b);
       if(r.detached?r.id!==b.id:!inside(r.points)&&!(edge&&!others.some(f=>belongs(centre(r.points),f))))return r;
       attached.add(r.id);
@@ -139,6 +145,7 @@ function transformBuilding(d:Drawing,b:Building,degrees:number,offset?:Point):Dr
   const engineering=e&&combiners&&(boards?.some((v,i)=>v!==e.boards?.[i])||combiners.some((v,i)=>v!==e.combiners[i])||
     runs?.some((v,i)=>v!==e.runs?.[i]))?{...e,boards,combiners,runs,revision:e.revision+1}:e;
   return {...d,roof,structures,panels,inverters,engineering,strings,cableTrays,
+    roofPlan:b.id==='deck'&&d.roofPlan?transformPlan(d.roofPlan,move,degrees):d.roofPlan,
     siteTexts:d.siteTexts?.map(at),
     dimensions:d.dimensions?.map(v=>({...v,anchors:v.anchors.map(a=>a.target?attached.has(a.target)?move(a):a:at(a))})),
     linework:d.linework?.map(l=>inside(l.points)?{...l,points:l.points.map(move)}:l),

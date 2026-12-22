@@ -2,7 +2,7 @@ import {middle,turn} from '../../../../api/src/drawings/rotation';
 import {simplePolygon,type Region} from '../../../../api/src/drawings/geometry';
 import {measureGaps,type Gap} from '../layout/spacing';
 import {uid,type Drawing,type Point} from '../model';
-import {roofBox} from './roofGeometry';
+
 
 export type WallSettings={join?:boolean;height:number;thickness:number;outside:boolean};
 export const wallDefaults:WallSettings={height:100,thickness:15,outside:false};
@@ -45,35 +45,7 @@ export function drawFeature(a:Point,b:Point,wall:boolean,settings:WallSettings,n
   return feature(wall,(wall?'Wall ':'Obstacle ')+n,[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}],wall?settings.height:100);
 }
 
-// Intersect adjacent offset edges to keep the wall corners closed on angled roofs.
-export function perimeter(d:Drawing,settings:WallSettings,edges:number[]){
-  const {points,rectangle}=roofBox(d.roof),n=points.length;
-  if(!edges.length||edges.some(i=>i<0||i>=n))throw Error('Choose a roof edge for the wall.');
-  const clockwise=points.reduce((sum,a,i)=>{
-    const b=points[(i+1)%n];return sum+a.x*b.y-b.x*a.y;
-  },0)>0;
-  const t=settings.thickness*(clockwise!==settings.outside?1:-1);
-  const normals=points.map((a,i)=>{
-    const b=points[(i+1)%n],x=b.x-a.x,y=b.y-a.y,len=Math.hypot(x,y);
-    return {x:-y/len,y:x/len};
-  });
-  const inset=points.map((p,i)=>{
-    const a=normals[(i+n-1)%n],b=normals[i],f=t/(1+a.x*b.x+a.y*b.y);
-    return {x:fmt(p.x+(a.x+b.x)*f),y:fmt(p.y+(a.y+b.y)*f)};
-  });
-  if(!simplePolygon(inset)||inset.some((p,i)=>{
-    const j=(i+1)%n;
-    return (inset[j].x-p.x)*(points[j].x-points[i].x)+(inset[j].y-p.y)*(points[j].y-points[i].y)<=0;
-  }))throw Error('The wall is too thick for these roof corners.');
-  return edges.map(i=>{
-    const j=(i+1)%n,side=rectangle?['Top','Right','Bottom','Left'][i]:'Edge '+(i+1);
-    const name='Wall · '+side;
-    const wall=feature(true,name,[points[i],points[j],inset[j],inset[i]],settings.height);
-    const existing=d.roof.regions?.find(r=>r.name===name&&r.kind==='Parapet'&&r.points.length===4&&
-      r.points.slice(0,2).every((p,k)=>p.x===wall.points[k].x&&p.y===wall.points[k].y));
-    return existing?{...existing,points:wall.points,height:wall.height}:wall;
-  });
-}
+export {perimeter} from './roofWalls';
 
 // Measure from the real polygon edges. Ignore unrelated walls when finding
 // this object's clearance, and move the feature rather than the fixed rack.

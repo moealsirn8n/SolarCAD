@@ -24,6 +24,9 @@ export default function RoofPlanImport({drawing,close,apply,editingLayers}:Props
   const [aligning,setAligning]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
   const pdf=usePlanPage();
+  const [crop,box]=useState<Point[]>(),[full,keep]=useState(false);
+  const [paper,colour]=useState(false),[enhance,darken]=useState(false);
+  const [keepCad,retain]=useState(true);
   const [stage,step]=useState(0),[refs,setRefs]=useState<Point[]>([]);
   const [base,reference]=useState(''),[check,expected]=useState('');
   const lengthInput=useRef<HTMLInputElement>(null);
@@ -70,8 +73,21 @@ export default function RoofPlanImport({drawing,close,apply,editingLayers}:Props
     return ()=>node.close();
   },[]);
   function reset(){
+    box(undefined);keep(false);colour(false);retain(true);reader.setManual(false);setNorth(String(drawing.roof.north??0));
     align(undefined);setAligning(false);
     step(0);setSide(undefined);setRefs([]);edit.reset();reference('');expected('');measure('');setEdge(0);fail('');accept(false);
+  }
+  function rotate(angle:number){
+    if(!Number.isFinite(angle)||edit.busy||pendingEdit)return;
+    const value=+((angle%360).toFixed(4)),delta=value-pdf.rotation;
+    const map=pdf.turn(value);
+    if(anchors.length){
+      setRefs(anchors.map(map));
+      if(reader.active){reference(String(referenceCm/100));expected(String(expectedCm/100));}
+      reader.setManual(true);
+    }
+    if(stage>=2&&northValid)setNorth(String(+(((Number(north)+delta)%360+360)%360).toFixed(4)));
+    edit.turn(map);
   }
   function change(points:Point[],moving=false){
     accept(false);fail('');
@@ -83,6 +99,21 @@ export default function RoofPlanImport({drawing,close,apply,editingLayers}:Props
     change([...(stage?refs.slice(0,2):[]),line.a,line.b]);
     (stage?expected:reference)(String(line.value*unitCm[line.unit]/100));
   }
+  function background(bounds:{left:number;top:number;w:number;h:number}){
+    const canvas=pdf.canvas!;
+    const saved=full?{left:0,top:0,w:canvas.width,h:canvas.height}:bounds;
+    const width=saved.w*scale,height=saved.h*scale;
+    if(Math.max(width,height)>10000)throw Error('The full plan is over 100 m. Crop the work area or keep the roof only.');
+    return {width,height,page:pdf.page,source:pdf.image?'image' as const:undefined,png:cropPlan(canvas,saved),
+      imageOffset:full?{x:-bounds.left*scale,y:-bounds.top*scale}:undefined,paper,enhance,
+      reference:referenceCm,expected:expectedCm,measured};
+  }
+  const display=<>
+    <label className="rp-confirm"><input type="checkbox" role="switch" checked={full} onChange={e=>{keep(e.target.checked);accept(false);fail('');}}/>Keep full plan around roof</label>
+    <small>{full?'The whole visible page, including any notes and title block, will appear in 2D. Crop the work area first to exclude them.':'Only the roof bounds will be saved as a background.'}</small>
+    <label className="rp-confirm"><input type="checkbox" role="switch" checked={paper} onChange={e=>{colour(e.target.checked);accept(false);}}/>Original plan colours in 2D</label>
+  </>;
+  const contrast=<label className="rp-confirm"><input type="checkbox" role="switch" checked={enhance} onChange={e=>darken(e.target.checked)}/>Darken faint lines</label>;
   function next(){
     if(!ready||!pdf.canvas)return;
     if(!review){
@@ -93,7 +124,7 @@ export default function RoofPlanImport({drawing,close,apply,editingLayers}:Props
     try{
       const {boundary,width,height}=shape;
       const roof={...drawing.roof,boundary,width,height,north:Number(north),setback:Number(setback)};
-      const roofPlan={width,height,page:pdf.page,source:pdf.image?'image' as const:undefined,png:cropPlan(pdf.canvas,shape),reference:referenceCm,expected:expectedCm,measured};
+      const roofPlan=background(shape);
       if(!apply(applyPlanObjects({...drawing,roof,roofPlan},items,scale,shape.left,shape.top)))fail('Could not update this drawing. Check the edit lock and pending changes.');
     }catch(e){fail((e as Error).message);}
   }
@@ -103,9 +134,9 @@ export default function RoofPlanImport({drawing,close,apply,editingLayers}:Props
   function replace(){
     if(!area||!pdf.canvas||!fits||!agree||!valid)return;
     try{
-      const {width,height}=drawing.roof;
-      const roofPlan={width,height,page:pdf.page,source:pdf.image?'image' as const:undefined,png:cropPlan(pdf.canvas,area),
-        reference:referenceCm,expected:expectedCm,measured,opacity:drawing.roofPlan?.opacity};
+      const existing=drawing.roofPlan;
+      const roofPlan={...background(area),opacity:existing?.opacity,...(keepCad&&existing?.layers?.length?
+        {source:existing.source,layers:existing.layers,cadRotationDeg:existing.cadRotationDeg}:{})};
       if(!apply({...drawing,roofPlan}))fail('Could not replace the plan. Check the edit lock.');
     }catch(e){fail((e as Error).message);}
   }
@@ -135,8 +166,17 @@ export default function RoofPlanImport({drawing,close,apply,editingLayers}:Props
       <button className="rp-primary" onClick={()=>dialog.current?.querySelector('input')?.click()}>Choose PDF, image or CAD</button>
       <small>PDF, PNG, JPEG or WebP up to 64 MB · DXF or DWG up to 32 MB. Only the calibrated crop or converted linework is saved.</small>
     </div>:!pdf.canvas?<div className="rp-start" role="status">{pdf.error||(pdf.image?'Opening image…':'Opening page '+pdf.page+'…')}</div>:
+    crop?<><div className="rp-body">
+      <PlanViewport {...edit.viewport} page={pdf.canvas} cropping enhance={enhance} closed={false} tracing={false}
+        points={crop} change={pts=>box(pts)} scale={0} close={()=>{}} review={false} edge={0} checking={false}/>
+      <aside><strong>Crop work area</strong><p>Click two opposite corners around the villa. Include the plot, cables and two printed dimensions for scale. Drag either corner to adjust.</p>
+        {contrast}<small>Cropping restarts scale and tracing. The original file stays unchanged.</small>
+        <button onClick={()=>box([])}>Clear corners</button></aside>
+    </div><footer><button onClick={()=>box(undefined)}>Cancel crop</button>
+      <button className="rp-primary" disabled={crop.length!==2||Math.min(Math.abs(crop[0].x-crop[1].x),Math.abs(crop[0].y-crop[1].y))<64}
+        onClick={()=>{reset();pdf.crop(crop[0],crop[1]);keep(true);colour(true);}}>Use work area</button></footer></>:
     aligning?<><div className="rp-body">
-      <PlanViewport {...edit.viewport} page={pdf.canvas} align={drawing} focus={undefined} closed={false} tracing={false}
+      <PlanViewport {...edit.viewport} page={pdf.canvas} enhance={enhance} align={drawing} focus={undefined} closed={false} tracing={false}
         points={origin?[origin]:[]} scale={scale} change={pts=>{align(pts.at(-1));accept(false);fail('');}}
         pick={p=>{align(p);accept(false);fail('');}} close={()=>{}} review={false} edge={0} checking={false}/>
       <aside>
@@ -147,27 +187,41 @@ export default function RoofPlanImport({drawing,close,apply,editingLayers}:Props
           <input type="number" value={origin[k]} onChange={e=>{align({...origin,[k]:Number(e.target.value)});accept(false);}}/></label>)}</div>}
         {origin&&!fits&&<small className="rp-warning">The entire roof must fit on this page. Check the origin or scale.</small>}
         <small>Only the background will change. All existing site objects keep their positions.</small>
+        {display}{contrast}
+        {!!drawing.roofPlan?.layers?.length&&<label className="rp-confirm">
+          <input type="checkbox" role="switch" checked={keepCad} disabled={drawing.roofPlan.layers.some(l=>l.locked)}
+            onChange={e=>{retain(e.target.checked);accept(false);}}/>Keep editable CAD layers</label>}
         <label className="rp-confirm"><input type="checkbox" disabled={!fits} checked={agree} onChange={e=>accept(e.target.checked)}/>I checked the alignment.</label>
         {error&&<p className="rp-warning">{error}</p>}
       </aside>
     </div><footer><button onClick={close}>Cancel</button><button onClick={()=>{setAligning(false);accept(false);}}>Back</button>
       <button className="rp-primary" onClick={replace} disabled={!fits||!agree}>Replace background</button></footer></>:
     <><div className="rp-body">
-      <PlanViewport key={pdf.page} page={pdf.canvas} {...edit.viewport} focus={tracing?edit.viewport.focus:undefined}
+      <PlanViewport key={pdf.page+'-'+pdf.rotation} page={pdf.canvas} enhance={enhance} {...edit.viewport} focus={tracing?edit.viewport.focus:undefined}
         feature={tracing&&feature.measurements?{measurements:feature.measurements,side:feature.side,focus:feature.focus}:undefined}
         closed={tracing&&(review||edit.closed)} tracing={tracing} points={current} scale={scale}
         change={change} close={()=>{if(stage===2&&shape)next();}} review={review} edge={edge} onSide={sides?selectSide:undefined} checking={stage===1}/>
       <aside>
         <div className="rp-steps">{steps.map((name,i)=><span key={name} className={i<=(autoReview?1:stage)?'done':''}/>)}</div>
         <small>{autoReview?'STEPS 1–2':'STEP '+(stage+1)} OF 4</small><h3>{autoReview?'Review scale':steps[stage]}</h3>
-        {!stage&&<details open={!!pdf.suggested} className="rp-list">
-          <summary>Page rotation · {pdf.rotation}°</summary>
-          <small>Auto correction {pdf.suggested}°. Changing rotation resets scale and tracing. Verify north before applying.</small>
+        {!stage&&<div className="rp-pair"><button onClick={()=>box([])}>Crop work area</button>
+          {pdf.cropped&&<button onClick={()=>{reset();pdf.restore();}}>Restore page</button>}</div>}
+        {!review&&<>
           <div className="rp-pair">
-            <label>Rotation (°)<input key={pdf.rotation} type="number" min="-360" max="360" step="any" defaultValue={pdf.rotation}
-              onBlur={e=>{const n=Number(e.target.value);if(Math.abs(n)<=360&&n!==pdf.rotation){reset();pdf.rotate(n);}}}/></label>
-            <button onClick={()=>{reset();pdf.rotate(pdf.rotation?0:pdf.suggested);}}>{pdf.rotation?'Original':'Automatic'}</button>
-          </div></details>}
+            <button disabled={edit.busy||!!pendingEdit} onClick={()=>rotate(pdf.rotation-90)}>↶ Left 90°</button>
+            <button disabled={edit.busy||!!pendingEdit} onClick={()=>rotate(pdf.rotation+90)}>↷ Right 90°</button>
+          </div>
+          <details open={!!pdf.suggested} className="rp-list">
+          <summary>Page rotation · {pdf.rotation}°</summary>
+          <small>Scale points and traces turn with the page. Check north before applying.</small>
+          <div className="rp-pair">
+            <label>Rotation (°)<input key={pdf.rotation} type="number" min="-360" max="360" step="any" defaultValue={pdf.rotation} disabled={edit.busy||!!pendingEdit}
+              onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}
+              onBlur={e=>{const n=e.target.valueAsNumber;if(Math.abs(n)<=360&&n!==pdf.rotation)rotate(n);else e.target.value=String(pdf.rotation);}}/></label>
+            <button disabled={edit.busy||!!pendingEdit} onClick={()=>rotate(pdf.rotation?0:pdf.suggested)}>{pdf.rotation?'Original':'Automatic'}</button>
+          </div></details></>}
+        {contrast}
+        {review&&display}
         {(autoReview||stage===1||review)&&<DimensionChecks lines={reader.lines} scale={scale}/>}
         {autoReview?<ScaleReview page={pdf.canvas} reader={reader} result={result} manual={()=>{
           reader.setManual(true);setRefs([]);reference('');expected('');invalidate();
@@ -231,6 +285,10 @@ export default function RoofPlanImport({drawing,close,apply,editingLayers}:Props
         step(stage===2&&reader.active?0:stage-1);accept(false);fail('');
       }}>Back</button>}
       {(autoReview||stage===1)&&<button disabled={!ready} onClick={()=>{setAligning(true);accept(false);}}>Replace background only</button>}
+      {(autoReview||stage===1)&&<button disabled={!ready} onClick={()=>{
+        keep(true);colour(true);setAligning(true);accept(false);
+        align({x:Math.max(0,(pdf.canvas!.width-drawing.roof.width/scale)/2),y:Math.max(0,(pdf.canvas!.height-drawing.roof.height/scale)/2)});
+      }}>Place plan in 2D</button>}
       {(autoReview||stage===1)&&<button disabled={!ready} className="rp-primary" onClick={()=>{step(2);void edit.detect();}}>
         {autoReview?'Confirm scale & trace':'Auto-detect'}</button>}
       <button className={stage===1||autoReview?'':'rp-primary'} disabled={!ready} onClick={()=>autoReview?step(2):next()}>

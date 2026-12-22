@@ -53,14 +53,21 @@ export function splitRun(points:Point[],index?:number,at?:Point){
   return bends;
 }
 
-type Props={d:Drawing;id?:string;disabled:boolean;active:boolean;change:(d:Drawing)=>boolean;
+export type MountMeasure=Pick<NonNullable<Board['mount']>,'wallId'|'edge'|'along'|'width'|'height'|'top'>&{
+  id:string;edit?:(side:'left'|'right')=>void;
+};
+export type WallPick={id:string;edge:number;along:number};
+type Props={spatial?:boolean;d:Drawing;id?:string;disabled:boolean;active:boolean;change:(d:Drawing)=>boolean;
   focus:(id:string)=>void;message:(s:string)=>void;compact:boolean};
 export type MountPreview=NonNullable<ReturnType<typeof import('../../../../api/src/drawings/boardMount').boardAnchor>>&{kind?:'Inverter';width:number;depth:number};
 export function useCabinets(p:Props){
+  const [measure,setMeasure]=useState<MountMeasure>();
+  const [wallStart,startWall]=useState<WallPick>();
+  const [mountPick,setMountPick]=useState<{choose:(face:WallPick)=>void}>();
   const [mountPreview,previewMount]=useState<MountPreview>();
   const [pending,set]=useState<Cabinet>(),[error,fail]=useState('');
   const selected=list(p.d).find(b=>b.id===p.id);
-  function cancel(){set(undefined);fail('');}
+  function cancel(){set(undefined);setMountPick(undefined);startWall(undefined);fail('');}
   function pick(id:string){cancel();p.focus(id);}
   function place(kind:'AC'|'DC'|NonNullable<Board['role']>|Cabinet){
     if(p.disabled)return;
@@ -97,6 +104,6 @@ export function useCabinets(p:Props){
     }
     apply(reroute(p.d,feed,points));
   }
-  return {...p,mountPreview,previewMount,selected,pending:p.active?pending:undefined,place,cancel,pick,error,fail,apply,route};
+  return {...p,measure,setMeasure,wallStart,startWall,mountPick,setMountPick,mountPreview,previewMount,selected,pending:p.active?pending:undefined,place,cancel,pick,error,fail,apply,route};
 }
 export type Cabinets=ReturnType<typeof useCabinets>;

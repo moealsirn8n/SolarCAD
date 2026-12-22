@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {faceDirection} from './endGaps';
 import type {Drawing} from '../model';
 import {wallEdges} from '../../../../api/src/drawings/solar';
 import {clearGap,installation,lockEquipment,reposition,round,sameFace,type Shift,type Slot} from './geometry';
@@ -11,7 +12,7 @@ export function SpacingTools(p:Props){
   const item=items.find(x=>x.id===ids[0]);
   if(!item)return null;
   const face=wallEdges(walls.find(s=>s.id===item.wallId)!)[item.edge];
-  const direction=Math.sign((face.a.x-face.b.x)*face.normal.y+(face.b.y-face.a.y)*face.normal.x);
+  const direction=faceDirection(face);
   const peers=items.filter(x=>x!==item&&sameFace(x,item)).sort((a,b)=>Number(ids.includes(b.id))-Number(ids.includes(a.id))||Math.abs(clearGap(item,a))-Math.abs(clearGap(item,b)));
   return <Spacing key={JSON.stringify([item,peers])} {...p} item={item} peers={peers} direction={direction}/>;
 }
@@ -44,7 +45,6 @@ function Spacing({d,item,peers,direction,ids,change,disabled,message}:Props&{ite
       <button disabled={disabled} onClick={()=>change(lockEquipment(d,group.map(a=>a.id),!item.locked))}>{item.locked?'Unlock':'Lock'} position</button></div>
     <small>Top {round(item.bottom+item.height)} cm · Bottom {round(item.bottom)} cm</small>
     <small>{item.locked?'Unlock to move.':'Drag along the wall. Shift-click to group. Alt skips snapping.'}</small>
-    {!other&&<small>No other devices on this face. Use the mounting controls below to change walls.</small>}
     {other&&<fieldset disabled={disabled||!!item.locked}>
       <label>Position relative to<select value={ref} onChange={e=>{setRef(e.target.value);setProblem('')}}>
         {peers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>

@@ -97,6 +97,8 @@ const planLayer=z.object({
     points:z.array(trayPoint).min(1).max(512)})).max(3000)
 });
 const roofPlan=z.object({
+  imageRotationDeg:z.number().min(0).max(360).optional(),cadRotationDeg:z.number().min(0).max(360).optional(),
+  imageOffset:trayPoint.optional(),paper:z.boolean().optional(),enhance:z.boolean().optional(),
   png:z.base64().min(60).max(900000).optional(),page:z.int().positive(),source:z.enum(['image','dwg','dxf']).optional(),
   opacity:opacity.optional(),locked:z.boolean().optional(),layers:z.array(planLayer).max(100).optional(),
   width:z.number().positive().max(10000),height:z.number().positive().max(10000),

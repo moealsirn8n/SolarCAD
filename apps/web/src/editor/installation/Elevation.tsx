@@ -1,3 +1,4 @@
+import {faceDirection} from './endGaps';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {buildScene,wallEdges} from '../../../../api/src/drawings/solar';
 import {cabinetPaths} from '../../../../api/src/drawings/plan-geometry';
@@ -44,7 +45,7 @@ export function Elevation(p:Props){
   const wall=walls.find(v=>v.id===wallId)??walls[0],edges=wallEdges(wall);
   const face=edges[edge]??edges[0],length=face.length*100;
   const u=(face.b.x-face.a.x)/face.length,v=(face.b.y-face.a.y)/face.length;
-  const sign=Math.sign(-u*face.normal.y+v*face.normal.x);
+  const sign=faceDirection(face);
   const visible=(a:Slot)=>a.wallId===wall.id&&a.edge===face.edge&&!p.hidden.has(a.id);
   const group=items.filter(visible);
   const show=(draft?.items??items).filter(visible).sort((a,b)=>sign*(a.along-b.along));

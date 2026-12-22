@@ -4,7 +4,14 @@ import {identify,type Category} from './recognition';
 export type Role='Linework'|'Roof'|'Wall'|'Obstacle'|Category;
 export type Path=PlanPath&{layer:string;role:Role;height:number;printed?:number};
 export type Style=Omit<PlanLayer,'paths'>;
-export type Sheet={paths:Path[];layers:Style[];units:number;skipped:number};
+export type SourceBlock={name:string;from:number;to:number};
+export type Sheet={paths:Path[];layers:Style[];units:number;skipped:number;blocks?:SourceBlock[]};
+export const planLimits={paths:3000,vertices:16000,layers:100};
+export function planSize(paths:Path[]){
+  const layers=new Set(paths.map(p=>p.layer)).size;
+  const vertices=paths.reduce((n,p)=>n+p.points.length,0);
+  return {layers,vertices,fits:paths.length>0&&layers<=planLimits.layers&&vertices<=planLimits.vertices&&paths.length<=planLimits.paths};
+}
 export const units:Record<number,[string,number]>={1:['Inches',2.54],2:['Feet',30.48],4:['Millimetres',.1],5:['Centimetres',1],6:['Metres',100]};
 export function bounds(paths:PlanPath[]){
   let x=Infinity,y=Infinity,r=-Infinity,b=-Infinity;
@@ -73,7 +80,8 @@ function loops(paths:Path[]){
 
 export function parseGeometry(entities:Entity[],blocks:Map<string,Block>,unit:number,dwg:boolean):Sheet{
   const out:Path[]=[];
-  let skipped=0,total=0,remaining=50000;
+  const inserts:SourceBlock[]=[];
+  let skipped=0,total=0,remaining=150000;
   function visit(list:Entity[],transform:(p:Point)=>Point,inherited:string,depth:number){
     for(const e of list){
       if(--remaining<0||depth>12)throw Error('Too many nested objects. Export a smaller model space.');
@@ -84,10 +92,13 @@ export function parseGeometry(entities:Entity[],blocks:Map<string,Block>,unit:nu
         const block=blocks.get(e.name);
         if(!block){skipped++;continue;}
         const a=(e.rotation??0)*(dwg?1:Math.PI/180),base=block.basePoint??block.position;
+        const from=out.length;
         visit(block.entities??[],v=>{
           const x=(v.x-(base?.x??0))*(e.xScale??1),y=(v.y-(base?.y??0))*(e.yScale??1);
           return transform({x:p.x+x*Math.cos(a)-y*Math.sin(a),y:p.y+x*Math.sin(a)+y*Math.cos(a)});
-        },layer,depth+1);continue;
+        },layer,depth+1);
+        if(!depth&&out.length>from)inserts.push({name:e.name.slice(0,128),from,to:out.length});
+        continue;
       }
       let points:Point[]=[],closed=false,text:string|undefined,printed:number|undefined;
       if(e.type==='LINE'&&e.startPoint&&e.endPoint)points=[e.startPoint,e.endPoint];
@@ -113,26 +124,38 @@ export function parseGeometry(entities:Entity[],blocks:Map<string,Block>,unit:nu
       points=points.map(transform);
       if(points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))){skipped++;continue;}
       total+=points.length;
-      if(total>16000||out.length>=3000)throw Error('Export the roof area only (up to 3,000 paths and 16,000 vertices).');
+      if(total>400000||out.length>=100000)throw Error('This model exceeds the preview limit of 100,000 paths or 400,000 vertices. Export a smaller region.');
       out.push({layer,points,closed,text,printed,role:'Linework',height:100});
     }
   }
   visit(entities,p=>({x:p.x,y:-p.y}),'0',0);
-  const paths=loops(out);
-  if(!paths.length)throw Error('No supported model-space geometry. Export outlines as lines or polylines.');
+  if(!out.length)throw Error('No supported model-space geometry. Export outlines as lines or polylines.');
+  const size=planSize(out);
+  if(size.layers>2000)throw Error('More than 2,000 source layers. Export a smaller region.');
+  const extent=bounds(out);
+  if(!size.fits||Math.max(extent.w,extent.h)*(units[unit]?.[1]??0)>10000)
+    return {paths:out,layers:[],blocks:inserts,units:unit,skipped};
+  return reviewGeometry(out,unit,skipped);
+}
+
+// Source block ranges refer to raw paths. Join and classify only the paths
+// chosen for editing, without modifying the original preview.
+export function reviewGeometry(out:Path[],unit:number,skipped:number):Sheet{
+  if(!planSize(out).fits)throw Error('Choose a smaller area or fewer layers.');
+  const paths=loops(out.map(p=>({...p})));
   let largest:Path|undefined,area=0;
   const notes=paths.filter(p=>p.text&&identify(p.text));
+  const outlines=paths.filter(p=>p.closed).map(p=>({p,b:bounds([p])}));
+  const maxArea=outlines.reduce((a,{b})=>Math.max(a,b.w*b.h),0);
   // A label belongs to the smallest enclosing feature, never an enclosing building.
   const labels=new Map<Path,ReturnType<typeof identify>>();
   for(const note of notes){
     const {x,y}=note.points[0];
     let owner:Path|undefined,min=Infinity;
-    for(const p of paths){
-      if(!p.closed)continue;
-      const b=bounds([p]);
+    for(const {p,b} of outlines){
       if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h&&b.w*b.h<min){owner=p;min=b.w*b.h;}
     }
-    if(owner&&paths.some(p=>p!==owner&&p.closed&&bounds([p]).w*bounds([p]).h>min))labels.set(owner,identify(note.text!));
+    if(owner&&maxArea>min)labels.set(owner,identify(note.text!));
   }
   for(const path of paths){
     if(!path.closed||path.points.length>60)continue;
@@ -145,6 +168,5 @@ export function parseGeometry(entities:Entity[],blocks:Map<string,Block>,unit:nu
   }
   if(!paths.some(p=>p.role==='Roof')&&largest)largest.role='Roof';
   const layers=[...new Set(paths.map(p=>p.layer))].map(name=>({name,hidden:false,locked:false,opacity:1}));
-  if(layers.length>100)throw Error('Select up to 100 source layers before exporting.');
   return {paths,layers,units:unit,skipped};
 }

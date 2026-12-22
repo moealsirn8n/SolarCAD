@@ -1,3 +1,5 @@
+import {planMatrix} from './planView';
+import {villaGaps} from './villaWalls';
 import {snapWall,joinWalls} from './wallTools';
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
 import type {Region} from '../../../../api/src/drawings/geometry';
@@ -7,14 +9,15 @@ import {hidden} from './Site';
 import {turn} from '../../../../api/src/drawings/rotation';
 import {rectangleInfo,rectangle,drawFeature,featureBox,featureGaps,isFeature,resizeFeature,setFeatures,type WallSettings} from './features';
 
-type Props={d:Drawing;selected:string[];select:(ids:string[])=>void;tool:string;pixel:number;step:number;
+type Props={d:Drawing;viewAngle:number;selected:string[];select:(ids:string[])=>void;tool:string;pixel:number;step:number;
   change:(d:Drawing)=>boolean;message:(s:string)=>void;settings:WallSettings};
-type Gesture={matrix:DOMMatrix;id:number;start:Point;r?:Region;handle:string};
+import {straightDelta,type DragLine} from './straightDrag';
+type Gesture=DragLine&{matrix:DOMMatrix;id:number;start:Point;r?:Region;handle:string};
 function point(e:PointerEvent,m:DOMMatrix){
   const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return {x,y};
 }
 const coords=(r:Region)=>r.points.map(p=>p.x+','+p.y).join(' ');
-export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message,settings}:Props){
+export function FeatureOverlay({d,viewAngle,selected,select,tool,pixel,step,change,message,settings}:Props){
   const drag=useRef<Gesture|undefined>(undefined);
   const [draft,show]=useState<Region>();
   const creating=tool==='Wall'||tool==='Box obstacle';
@@ -27,7 +30,7 @@ export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message
   function start(e:PointerEvent<SVGElement>,r?:Region,handle=''){
     if(e.button!==0||!e.isPrimary)return;
     e.stopPropagation();e.preventDefault();
-    const svg=e.currentTarget.ownerSVGElement!,matrix=svg.getScreenCTM()!.inverse();
+    const svg=e.currentTarget.ownerSVGElement!,matrix=planMatrix(svg).inverse();
     svg.focus({preventScroll:true});
     if(r)select([r.id]);
     drag.current={matrix,start:point(e,matrix),r,handle,id:e.pointerId};
@@ -39,12 +42,12 @@ export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message
     e.stopPropagation();
     const {r,handle,start:a}=g,b=point(e,g.matrix);
     const grid=(n:number)=>step&&!e.altKey?Math.round(n/step)*step:Math.round(n*100)/100;
-    const dx=grid(b.x-a.x),dy=grid(b.y-a.y);
+    const {x:dx,y:dy}=straightDelta(g,{x:b.x-a.x,y:b.y-a.y},e.ctrlKey&&!handle&&(!!r||tool==='Wall'),grid,viewAngle,2*pixel);
     let next:Region|undefined;
     if(!r){
       const origin={x:grid(a.x),y:grid(a.y)};
       next=drawFeature(origin,{x:origin.x+dx,y:origin.y+dy},tool==='Wall',settings,(d.roof.regions?.length??0)+1);
-      if(next&&tool==='Wall'&&!e.altKey)next=snapWall(next,d.roof.regions??[],Math.min(30,10*pixel));
+      if(next&&tool==='Wall'&&!e.altKey&&!e.ctrlKey)next=snapWall(next,d.roof.regions??[],Math.min(30,10*pixel));
     }else if(dx||dy){
       const info=rectangleInfo(r);
       if(handle&&info.exact&&r.kind==='Obstacle'&&Math.abs(Math.sin(info.angle*Math.PI/90))>1e-6){
@@ -85,7 +88,10 @@ export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message
   }
   const features=d.roof.regions?.filter(r=>isFeature(r)&&!hidden(d,r))??[];
   const r=draft??features.find(r=>selected.includes(r.id));
+  const clearances=r?.kind==='Parapet'&&!creating?villaGaps(d,r):[];
   const box=r&&featureBox(r);
+  const showGrips=!creating&&(!clearances.length||r&&box&&r.points.length===4&&
+    r.points.every(p=>Math.min(Math.abs(p.x-box.x),Math.abs(p.x-box.x-box.w))<.0001));
   const ink='#6ce4e2';
   // Keep the live size label clear of the roof dimension and structure names.
   const labelY=box&&Math.abs(box.y)<16*pixel?-52*pixel:(box?.y??0)-31*pixel;
@@ -103,7 +109,16 @@ export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message
         stroke="transparent" strokeWidth={pixel*5} cursor="move" onPointerDown={e=>start(e,f)}/>)}
     {r&&box&&<g pointerEvents="none">
       <polygon fill={ink} fillOpacity=".15" stroke={ink} strokeWidth={2*pixel} points={coords(r)}/>
-      <text x={box.x+box.w/2} y={labelY} fontSize={pixel*12} textAnchor="middle" paintOrder="stroke" stroke="#122133" strokeWidth={pixel*4} fill="white">
+      {clearances.length>0?clearances.map(g=>{
+        const x=(g.from.x+g.to.x)/2,y=(g.from.y+g.to.y)/2;
+        return <g key={g.inner}>
+          <path d={'M'+g.from.x+' '+g.from.y+'L'+g.to.x+' '+g.to.y} stroke="#c98217" strokeWidth={2*pixel}/>
+          {[g.from,g.to].map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={pixel*3} fill="#fabc53" stroke="#122133" strokeWidth={pixel}/>)}
+          <text transform={'translate('+x+' '+y+') rotate('+(-viewAngle)+')'} y={-7*pixel} fontSize={12*pixel}
+            textAnchor="middle" paintOrder="stroke" stroke="#122133" strokeWidth={pixel*4} fill="#ffdf80">
+            Side {g.face+1} · {+g.gap.toFixed(2)} cm</text>
+        </g>;
+      }):<><text x={box.x+box.w/2} y={labelY} fontSize={pixel*12} textAnchor="middle" paintOrder="stroke" stroke="#122133" strokeWidth={pixel*4} fill="white">
         {mm(angled?info.w:box.w)} × {mm(angled?info.h:box.h)} mm · H {mm(r.height)} mm</text>
       {featureGaps(d,r).map(g=>{
         const x=(g.from.x+g.to.x)/2,y=(g.from.y+g.to.y)/2;
@@ -114,7 +129,9 @@ export function FeatureOverlay({d,selected,select,tool,pixel,step,change,message
             paintOrder="stroke" strokeWidth={4*pixel}>{mm(g.distance)} mm</text>
         </g>;
       })}
-      {!creating&&Object.entries(grips).map(([k,pt])=>pt&&<rect key={k} aria-label={'Resize '+r.name+' '+({l:'left',r:'right',t:'top',b:'bottom'}[k])} x={pt[0]-5*pixel} y={pt[1]-5*pixel}
+      </>}
+      {showGrips&&
+        Object.entries(grips).map(([k,pt])=>pt&&<rect key={k} aria-label={'Resize '+r.name+' '+({l:'left',r:'right',t:'top',b:'bottom'}[k])} x={pt[0]-5*pixel} y={pt[1]-5*pixel}
         width={10*pixel} height={10*pixel} stroke="white" strokeWidth={pixel} fill="#1572a3" pointerEvents="all"
         cursor={k==='l'||k==='r'?'ew-resize':'ns-resize'} onPointerDown={e=>start(e,r,k)}/>)}
     </g>}

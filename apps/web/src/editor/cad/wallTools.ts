@@ -3,6 +3,8 @@ import {siteSolids,wallEdges} from '../../../../api/src/drawings/solar';
 import type {Region} from '../../../../api/src/drawings/geometry';
 import type {Drawing} from '../model';
 import {turn} from '../../../../api/src/drawings/rotation';
+import {villaEdges,villaGaps} from './villaWalls';
+import {footprintsOverlap,mainOutline,separateBuildings} from '../../../../api/src/drawings/geometry';
 import {rectangleInfo,featureBox,resizeFeature,setFeatures} from './features';
 
 export function wallGaps(d:Drawing,r:Region){
@@ -44,7 +46,7 @@ export function snapWall(r:Region,walls:Region[],reach:number){
 }
 
 // Square a pair of nearby perpendicular ends in their shared local axes.
-function corner(a:Region,b:Region){
+function corner(a:Region,b:Region,extend=false){
   const first=rectangleInfo(a),second=rectangleInfo(b);
   const angle=first.angle+(first.h>first.w?90:0);
   const other=second.angle+(second.h>second.w?90:0);
@@ -53,7 +55,7 @@ function corner(a:Region,b:Region){
   const x=local(a),y=local(b),u=featureBox(x),v=featureBox(y);
   const right=v.x+v.w/2>u.x+u.w/2,down=u.y+u.h/2>v.y+v.h/2;
   const endX=right?u.x+u.w:u.x,endY=down?v.y+v.h:v.y;
-  if(Math.abs(endX-v.x-v.w/2)>30+v.w/2||Math.abs(endY-u.y-u.h/2)>30+u.h/2)return;
+  if(!extend&&(Math.abs(endX-v.x-v.w/2)>30+v.w/2||Math.abs(endY-u.y-u.h/2)>30+u.h/2))return;
   const left=right?u.x:v.x,top=down?v.y:u.y;
   const w=(right?v.x+v.w:u.x+u.w)-left,h=(down?u.y+u.h:v.y+v.h)-top;
   if(w<=v.w||h<=u.h)return;
@@ -63,16 +65,28 @@ function corner(a:Region,b:Region){
   return {angle,origin:first.origin,outline};
 }
 
-export function joinWalls(d:Drawing,a:Region,b:Region){
+export function joinWalls(d:Drawing,a:Region,b:Region,extend=false){
   const ids=[a.id,b.id];
   if(d.inverters.some(v=>v.wallMount&&ids.includes(v.wallMount.wallId))||d.wallPassages?.some(v=>ids.includes(v.wallId)))
     throw Error('Detach the inverter or wall opening before joining these walls.');
   const ring=(r:Region):Polygon=>[r.points.map(p=>[p.x,p.y])];
-  const joint=corner(a,b);
+  let joint=corner(a,b);
+  // An explicit Join can bridge the two offsets left by separately placed
+  // walls on adjacent villa sides. Drawing with snap keeps its short reach.
+  let extended=false;
+  if(extend&&!joint&&a.points.length===4&&b.points.length===4){
+    const x=villaGaps(d,a)[0],y=villaGaps(d,b)[0],n=villaEdges(d).length;
+    if(x&&y&&[1,n-1].includes(Math.abs(x.face-y.face))){
+      joint=corner(a,b,true);
+      extended=!!joint;
+    }
+  }
   let merged=joint?clipping.union(joint.outline):clipping.union(ring(a),ring(b));
   if(merged.length>1)merged=clipping.union(ring(snapWall(a,[b],30)),ring(b));
   if(merged.length!==1||merged[0].length!==1)throw Error('Bring wall ends together. The result must be one connected outline without holes.');
   const wall={...a,points:merged[0][0].slice(0,-1).map(([x,y])=>joint?turn({x,y},joint.origin,joint.angle):{x,y})};
+  if(extended&&(villaGaps(d,wall).length!==2||[mainOutline(d.roof),...separateBuildings(d.roof).map(f=>f.points)].some(p=>footprintsOverlap(p,wall.points))))
+    throw Error('There is no clear corner between these two sides.');
   const next=setFeatures({...d,roof:{...d.roof,regions:d.roof.regions?.filter(r=>r.id!==b.id)}},[wall]);
   // Union can renumber or reverse edges. Preserve the anchor in world space.
   const old=siteSolids(d.roof),edges=wallEdges(siteSolids(next.roof).find(s=>s.id===a.id)!);

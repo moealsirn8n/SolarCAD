@@ -1,3 +1,5 @@
+import {WallPosition} from '../installation/WallPosition';
+import {fromGap,validGap,type GapEntry} from '../installation/endGaps';
 import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {useEffect,useMemo,useState} from 'react';
 import {siteSolids,locateMount,wallEdges,type Solid} from '../../../../api/src/drawings/solar';
@@ -56,14 +58,16 @@ function Mount({d,id,change,disabled,current,previewMount}:Props&{current?:WallM
   const options=edges(wall);
   const [side,setSide]=useState(current?.edge??options[0]?.edge);
   const edge=options.find(e=>e.edge===side)??options[0];
-  const [distance,setDistance]=useState(current?String(current.alongM):'');
+  const [entry,setEntry]=useState<GapEntry>();
+  const [distance,offset]=useState(current?String(current.alongM):'');
+  function setDistance(value:string){setEntry(undefined);offset(value);}
   const [height,setHeight]=useState(String(current?.heightM??1.2));
   const [dirty,mark]=useState(false);
-  const alongM=distance===''?(edge?.length??0)/2:Number(distance);
+  const alongM=entry&&edge?fromGap(edge,86,entry)/100:distance===''?(edge?.length??0)/2:Number(distance);
   const mount={edge:edge?.edge,wallId:wall.id,heightM:Number(height),alongM};
   const at=edge&&locateMount(solids,mount);
   const max=at?Math.floor((at.maxHeight+1e-8)*1000)/1000:0;
-  const valid=at&&max>=mount.heightM&&mount.heightM>=.1;
+  const valid=at&&max>=mount.heightM&&mount.heightM>=.1&&validGap(edge,86,entry,2);
   useEffect(()=>{
     if(!dirty||disabled)return;
     if(!at){previewMount(undefined);return;}
@@ -89,12 +93,10 @@ function Mount({d,id,change,disabled,current,previewMount}:Props&{current?:WallM
     {edge&&<><label>Wall side<select value={edge.edge} onChange={e=>{setSide(+e.target.value);setDistance('');}}>
       {options.map(e=><option key={e.edge} value={e.edge}>{e.edge+1} · {e.direction} · {round(e.length)} m</option>)}
     </select></label>
-    <small>Surface mounted · Adjust the centre along the selected face.</small>
-    <label>Slide along wall<input type="range" min=".45" max={edge.length-.45} step="any" value={alongM}
-      onChange={e=>setDistance(String(Math.max(.45,Math.min(edge.length-.45,round(+e.target.value)))))}/></label>
-    {at&&<small>Start gap {round(alongM-.43)} m · End gap {round(edge.length-alongM-.43)} m</small>}
-    <button type="button" onClick={()=>{setDistance('');mark(true);}}>Centre on wall</button>
-    <label>Distance along wall (m)<input type="number" min=".45" step="any" max={edge.length-.45} value={distance} placeholder={String(round(edge.length/2))} onChange={e=>setDistance(e.target.value)}/></label>
+    <small>Surface mounted</small>
+    <WallPosition face={edge} width={86} margin={2} along={alongM*100} entry={entry} setGap={setEntry}
+      move={cm=>{setDistance(String(cm/100));mark(true);}}/>
+    <label>Distance along wall (m)<input type="number" min=".45" step="any" max={edge.length-.45} value={entry?+alongM.toFixed(5):distance} placeholder={String(round(edge.length/2))} onChange={e=>setDistance(e.target.value)}/></label>
     <small>From X {round(edge.a.x)}, Y {round(-edge.a.y)} m. Leave blank to centre.</small>
     <label>Inverter bottom height (m)<input type="number" min=".1" max={Math.max(.1,max)} step="any" value={height} onChange={e=>setHeight(e.target.value)}/></label></>}
     <small role="status">{!edge?'This wall is too narrow. Choose a wall at least 0.9 m long.':!at?'Leave at least 0.45 m at each end.':max<.1?
@@ -104,6 +106,6 @@ function Mount({d,id,change,disabled,current,previewMount}:Props&{current?:WallM
     {dirty&&<button type="button" onClick={reset}>Cancel preview</button>}
     <button type="button" className="sun-primary" disabled={!valid} onClick={()=>save(mount)}>{current?'Update wall mount':'Mount on wall'}</button>
     {current&&<button type="button" onClick={()=>save()}>Detach to stand</button>}
-    <small>For another wall, use 2D Layout → Wall and set its height.</small>
+    <small>To add a wall, use Add wall in 3D or Wall in 2D Layout.</small>
   </fieldset>;
 }

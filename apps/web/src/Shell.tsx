@@ -1,6 +1,6 @@
 import {HelpButton} from './learn/HelpButton';
 import {ProductNav,ThemeButton} from './workspace/Appearance';
-import {Notices} from './account/Billing';
+import {Notices,OperatorContext} from './account/Billing';
 import {useEffect,useState,type ReactNode} from 'react';
 import {active,call,logout,type Account} from './session';
 import './shell.css';
@@ -36,6 +36,7 @@ const groups:[string,[Icon,string][]][]=[
   ['Company settings',[['team','Team'],['billing','Billing'],['account','Profile']]]
 ];
 export function Shell({user,children}:{user:Account;children:ReactNode}){
+  const [operator,setOperator]=useState(false);
   const w=active(user),path=location.pathname.split('/')[1];
   const chrome=useWorkspaceChrome(user,'workspace');
   const {open,toggle:setOpen}=chrome;
@@ -93,9 +94,9 @@ export function Shell({user,children}:{user:Account;children:ReactNode}){
         <button aria-label="Sign out" onClick={logout}><Glyph name="exit"/><span>Sign out</span></button>
       </header>
       {issue&&<div className="sc-issue" role="alert">{issue}<button onClick={()=>report('')} aria-label="Dismiss notification">×</button></div>}
-      <Notices/>
+      <Notices onOperator={setOperator}/>
       <div id="sc-content" className="sc-content-start"/>
-      {children}
+      <OperatorContext.Provider value={operator}>{children}</OperatorContext.Provider>
     </div>
   </div>;
 }

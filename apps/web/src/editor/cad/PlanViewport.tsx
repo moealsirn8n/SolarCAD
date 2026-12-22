@@ -13,6 +13,8 @@ import {itemName} from './planObjects';
 
 type Props={
   page:HTMLCanvasElement;
+  cropping?:boolean;
+  enhance?:boolean;
   align?:Drawing;
   points:Point[];
   change:(points:Point[],moving?:boolean)=>void;
@@ -41,7 +43,7 @@ type View={x:number;y:number;zoom:number};
 const fit={x:0,y:0,zoom:1};
 
 export function PlanViewport({page,align,points,change,scale,tracing,close,review,checking,edge,onSide,feature,actions,draft,active,select,
-  closed,corner,mark,pick,start,focus,beginEdit}:Props){
+  closed,corner,mark,pick,start,focus,beginEdit,cropping,enhance}:Props){
   const svg=useRef<SVGSVGElement>(null),paper=useRef<HTMLDivElement>(null);
   const [view,setView]=useState(fit),[base,setBase]=useState(1);
   const [size,resize]=useState({width:0,height:0});
@@ -175,7 +177,10 @@ export function PlanViewport({page,align,points,change,scale,tracing,close,revie
       onPointerDown={down} onPointerMove={e=>move(e)} onPointerUp={e=>move(e,true)}
       onPointerLeave={()=>hover(undefined)} onPointerCancel={e=>{gesture.lost(e.pointerId);drag.current=undefined;}}
       onLostPointerCapture={e=>{gesture.lost(e.pointerId);if(drag.current?.id===e.pointerId)drag.current=undefined;}}>
-      <foreignObject width={width} height={height} pointerEvents="none"><div ref={paper}/></foreignObject>
+      <foreignObject width={width} height={height} pointerEvents="none"><div ref={paper} style={{filter:enhance?'invert(1) brightness(2.4) invert(1)':undefined}}/></foreignObject>
+      {cropping&&points.length===2&&<rect x={Math.min(points[0].x,points[1].x)} y={Math.min(points[0].y,points[1].y)}
+        width={Math.abs(points[0].x-points[1].x)} height={Math.abs(points[0].y-points[1].y)}
+        fill="#079e8619" stroke="#007f70" strokeWidth={pixel*2} strokeDasharray={pixel*5} pointerEvents="none"/>}
       {align&&points[0]&&<g transform={'translate('+points[0].x+' '+points[0].y+') scale('+1/scale+')'}><DesignOverlay drawing={align}/></g>}
       {tracing&&<g>
         <polygon data-item="-1" points={draft.roof.map(p=>p.x+','+p.y).join(' ')} fill="#079e8619" stroke="#007f70" strokeWidth={1.8*pixel}/>
@@ -188,7 +193,7 @@ export function PlanViewport({page,align,points,change,scale,tracing,close,revie
         </polygon>)}
       </g>}
       <g pointerEvents="none">
-        {pairs.map((a,i)=>{
+        {!cropping&&pairs.map((a,i)=>{
           const b=tracing?points[(i+1)%points.length]:points[i*2+1];
           if(!b||a===b)return null;
           const selected=!!onSide&&edge===i;

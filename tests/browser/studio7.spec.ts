@@ -1,5 +1,6 @@
 import {test,expect,type Page} from './authenticated';
 import {readFile,writeFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
 
 async function site(page:Page){
   const errors:string[]=[];
@@ -441,5 +442,148 @@ test('join a return wall on release and inspect it in 3D',async({page})=>{
   expect(walls[0].points).toHaveLength(6);
   await button('3D').click();
   await expect(field('Interactive 3D site')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('build a corner from the 3D villa, edit both clearances and reopen the wall',async({page})=>{
+  const {button,field,save,errors}=await site(page);
+  await button('3D').click();
+  await expect(field('Interactive 3D site')).toBeVisible();
+  await button('Add wall').click();
+  const form=field('Add villa wall');
+  await button('Side 2').click();
+  await expect(form.getByLabel('Villa side')).toHaveValue('1');
+  await form.getByLabel('Join next side').check();
+  await form.getByLabel('Villa gap (cm)').fill('120');
+  await form.getByLabel('Next side gap (cm)').fill('175');
+  await button('Create wall').click();
+  await button('Side 2 · 120 cm').click();
+  await expect(field('Side 2 gap (cm)')).toBeFocused();
+  await field('Side 2 gap (cm)').fill('230');
+  await button('Set side 2 gap').click();
+  await expect(button('Side 3 · 175 cm')).toBeVisible();
+  await field('Side 3 gap (cm)').fill('150');
+  await button('Set side 3 gap').click();
+  await expect(button('Side 2 · 230 cm')).toBeVisible();
+  const wall=(await save()).roof.regions.find((r:{kind:string})=>r.kind==='Parapet');
+  expect(wall.points).toHaveLength(6);
+  await page.reload();
+  if(!await field('Interactive 3D site').isVisible())await button('3D').click();
+  await button('Add wall').click();
+  await page.getByRole('combobox',{name:'Edit existing wall'}).selectOption(wall.id);
+  await expect(button('Side 2 · 230 cm')).toBeVisible();
+  await expect(button('Side 3 · 150 cm')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('join separately placed ground walls and change just the first villa gap in 3D',async({page})=>{
+  const {button,field,errors}=await site(page);
+  await button('3D').click();
+  await expect(field('Interactive 3D site')).toBeVisible();
+  for(const [side,gap] of [['0','120'],['1','165']]){
+    await button('Add wall').click();
+    const form=field('Add villa wall');
+    await form.getByLabel('Villa side').selectOption(side);
+    await form.getByLabel('Villa gap (cm)').fill(gap);
+    await button('Create wall').click();
+    await button('Side '+(Number(side)+1)+' · '+gap+' cm').click();
+    await expect(field('Wall gap (cm)')).toBeFocused();
+  }
+  await button('Join walls').click();
+  await expect(field('Side 1 gap (cm)')).toHaveValue('120');
+  await field('Side 1 gap (cm)').fill('185');
+  await button('Set side 1 gap').click();
+  await expect(button('Side 1 · 185 cm')).toBeVisible();
+  await expect(button('Side 2 · 165 cm')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('fit a short wall and wrap a stepped top roof independently of the main roof',async({page},info)=>{
+  const {button,field,errors,save}=await site(page);
+  const id=randomUUID(),path='/api/v1/drawings/'+id;
+  const points=[[365,740],[2080,740],[2080,1490],[1955,1490],[1955,1775],[750,1775],[750,1490],[365,1490]].map(([x,y])=>({x,y}));
+  const level={id:randomUUID(),kind:'Roof face',name:'Upper deck',points,height:400,tilt:0,azimuth:180,margin:0};
+  const short={...level,id:randomUUID(),kind:'Parapet',name:'Short wall',height:95,
+    points:[{x:515,y:742},{x:1865,y:742},{x:1865,y:757},{x:515,y:757}]};
+  const roof={width:2440,height:2680,buildingHeightM:10.7,setback:0,regions:[level,short]};
+  const panels=[6,6,5,6,6,6,6,5,4,4].flatMap((count,j)=>Array.from({length:count},(_,i)=>({
+    id:randomUUID(),x:(j<3?190:j<7?540:850)+i*215,y:j<3?95+j*115:820+(j-3)*115,landscape:true
+  })));
+  const drawing={name:'Two-level villa',panels,inverters:[],strings:[],roof};
+  const saved=await page.request.put(path,{data:{version:0,drawing}});
+  expect(saved.status(),await saved.text()).toBe(200);
+  await page.goto('/designs/'+id+'/layout');
+  await button('3D').click();
+  await expect(field('Interactive 3D site')).toBeVisible();
+  await button('Top').click();
+  const capture=async(name:string)=>page.screenshot({path:info.outputPath(name+'.png')});
+  const object=page.getByRole('combobox',{name:'Site object',exact:true});
+  await object.selectOption(short.id);
+  await expect(button('Fit to roof edge')).toBeVisible();
+  await capture('01-short-wall');
+  await button('Fit to roof edge').click();
+  await expect(button('Top roof')).toHaveAttribute('aria-pressed','true');
+  const form=field('Roof wall settings');
+  await expect(form.getByRole('radio').first()).toBeChecked();
+  await expect(form.getByLabel('Thickness (cm)')).toHaveValue('15');
+  await expect(form).toContainText('17.15 m');
+  await capture('02-fit-edge');
+  await button('Fit wall').click();
+  const fitted=await save();
+  expect(fitted.roof.regions[1]).toMatchObject({id:short.id,height:95});
+  expect(fitted.roof.regions[1].points.slice(0,2)).toEqual(points.slice(0,2));
+  await button('Roof walls').click();
+  await expect(button('Main roof')).toHaveAttribute('aria-pressed','true');
+  await capture('03-main-roof');
+  await button('Top roof').click();
+  const handles=field('Pick roof edges').getByRole('button');
+  await expect(handles).toHaveCount(8);
+  await handles.nth(1).click();
+  await expect(form.getByRole('checkbox').nth(1)).toBeChecked();
+  await expect(form).toContainText('1 selected7.5 m');
+  await capture('04-one-edge');
+  await button('All edges').click();
+  await form.getByLabel('Height (cm)').fill('105');
+  await expect(form).toContainText('1 existing wall');
+  await capture('05-all-edges');
+  await button('Apply roof walls').click();
+  await expect(form).toHaveCount(0);
+  await button('Iso').click();
+  await button('Orbit').click();
+  const result=await save();
+  expect(result.roof.regions).toHaveLength(9);
+  expect(result.roof.regions[1].id).toBe(short.id);
+  for(const [i,r] of result.roof.regions.slice(1).entries()){
+    expect(r.height).toBe(105);
+    expect(r.points.slice(0,2)).toEqual([points[i],points[(i+1)%8]]);
+  }
+  expect(result.panels).toHaveLength(54);
+  await object.selectOption('');
+  await capture('06-top-roof');
+  await page.reload();
+  await button('3D').click();
+  await expect(field('Interactive 3D site')).toBeVisible();
+  await button('Roof walls').click();
+  await button('All edges').click();
+  await button('Apply roof walls').click();
+  const both=await save();
+  expect(both.roof.regions).toHaveLength(13);
+  expect(both.roof.regions.slice(0,9)).toEqual(result.roof.regions);
+  expect(both.panels).toEqual(result.panels);
+  await object.selectOption('');
+  await capture('07-both-roofs');
+  await button('2D Layout').last().click();
+  if(!await button('Wall').isVisible())await button('More').click();
+  await button('Wall').click();
+  const twoD=field('Wall settings');
+  await twoD.getByRole('button',{name:'Top roof',exact:true}).click();
+  await twoD.getByRole('button',{name:'Clear edges'}).click();
+  await twoD.getByRole('checkbox',{name:/Edge 2/}).check();
+  await twoD.getByLabel('Height (cm)').fill('115');
+  await twoD.getByRole('button',{name:'Apply roof walls'}).click();
+  const edited=await save();
+  expect(edited.roof.regions).toHaveLength(13);
+  expect(edited.roof.regions[2]).toMatchObject({id:both.roof.regions[2].id,height:115});
+  expect(edited.roof.regions.slice(9)).toEqual(both.roof.regions.slice(9));
   expect(errors).toEqual([]);
 });

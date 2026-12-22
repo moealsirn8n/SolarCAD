@@ -1,20 +1,23 @@
 import {useState} from 'react';
 import type {PlanLayer,PlanPath,RoofPlan} from '../../../../../api/src/drawings/geometry';
 
-export function Linework({path}:{path:PlanPath}){
+export function Linework({path,angle}:{path:PlanPath;angle?:number}){
   const {points,closed,text}=path;
-  if(text)return <text x={points[0].x} y={points[0].y} fill="currentColor" stroke="none" fontSize={12}>{text}</text>;
+  if(text)return <text x={points[0].x} y={points[0].y} transform={angle?'rotate('+angle+' '+points[0].x+' '+points[0].y+')':undefined}
+    fill="currentColor" stroke="none" fontSize={12}>{text}</text>;
   const Tag=closed?'polygon':'polyline';
   return <Tag points={points.map(p=>p.x+','+p.y).join(' ')} stroke="currentColor" fill="none" strokeWidth={1.6} vectorEffect="non-scaling-stroke"/>;
 }
 export function PlanLayers({plan}:{plan:RoofPlan}){
+  const tone=plan.enhance?'invert(1) brightness(2.4) invert(1)':'';
   return <g pointerEvents="none" opacity={plan.opacity??1}>
-    {plan.png&&<image aria-label="Calibrated roof plan" x={0} y={0}
+    {plan.png&&<image aria-label="Calibrated roof plan" x={plan.imageOffset?.x??0} y={plan.imageOffset?.y??0}
+      transform={plan.imageRotationDeg?'rotate('+plan.imageRotationDeg+' '+(plan.imageOffset?.x??0)+' '+(plan.imageOffset?.y??0)+')':undefined}
       href={'data:image/png;base64,'+plan.png} width={plan.width} height={plan.height}
-      preserveAspectRatio="none" style={{filter:'invert(1)',mixBlendMode:'screen'}}/>}
+      preserveAspectRatio="none" style={plan.paper?{filter:tone}:{filter:plan.enhance?'invert(1) brightness(2.4)':'invert(1)',mixBlendMode:'screen'}}/>}
     {plan.layers?.map((layer,i)=>!layer.hidden&&<g key={i} aria-label={'CAD layer '+layer.name} opacity={layer.opacity}
-      color={['#97d6ff','#fcc37e','#88f1cf','#b6b5ff'][i%4]}>
-      {layer.paths.map((path,k)=><Linework key={k} path={path}/>)}
+      color={(plan.paper?['#24587d','#995c0e','#17705a','#544da3']:['#97d6ff','#fcc37e','#88f1cf','#b6b5ff'])[i%4]}>
+      {layer.paths.map((path,k)=><Linework key={k} path={path} angle={plan.cadRotationDeg}/>)}
     </g>)}
   </g>;
 }

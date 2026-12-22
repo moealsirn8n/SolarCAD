@@ -4,10 +4,12 @@ import type {Drawing} from '../model';
 import {dragRoof,roofBox,sizeRoof,type Axis,type Handle} from './roofGeometry';
 import {useFrame} from './useFrame';
 import './roof-editor.css';
+import {turn} from '../../../../api/src/drawings/rotation';
 
-type Props={d:Drawing;editable:boolean;handles:boolean;dimensions:boolean;pixel:number;step:number;
+type Props={d:Drawing;viewAngle?:number;editable:boolean;handles:boolean;dimensions:boolean;pixel:number;step:number;
   commit:(d:Drawing)=>boolean;message:(s:string)=>void;fit:(d:Drawing)=>void};
-type Grip=Handle&{id:number;start:DOMPoint;matrix:DOMMatrix;base:Drawing;target:SVGGElement};
+import {straightDelta,type DragLine} from './straightDrag';
+type Grip=Handle&DragLine&{id:number;start:DOMPoint;matrix:DOMMatrix;base:Drawing;target:SVGGElement};
 const millimetres=(cm:number)=>Number((cm*10).toFixed(2));
 
 function ExactDimension({axis,d,commit,close,fit}:Pick<Props,'d'|'commit'|'fit'>&{axis:Axis;close:()=>void}){
@@ -34,14 +36,14 @@ function ExactDimension({axis,d,commit,close,fit}:Pick<Props,'d'|'commit'|'fit'>
     }}>
       <label>Roof {axis} (mm)<input name="size" type="number" step="any" min=".01"
         defaultValue={millimetres(roofBox(d.roof)[axis])} required/></label>
-      <small>The top-left extent stays fixed. Equipment stays in place.</small>
+      <small>Fitted walls follow the roof edges. Panels stay in place.</small>
       {error&&<div role="alert">{error}</div>}
       <div><button type="button" onClick={close}>Cancel</button><button type="submit">Apply</button></div>
     </form>
   </dialog>,document.body);
 }
 
-export function RoofEditor({d,editable,handles,dimensions,pixel,step,commit,message,fit}:Props){
+export function RoofEditor({d,viewAngle=0,editable,handles,dimensions,pixel,step,commit,message,fit}:Props){
   const [axis,edit]=useState<Axis>();
   const [preview,show]=useState<Drawing['roof']>();
   const [invalid,warn]=useState('');
@@ -61,7 +63,11 @@ export function RoofEditor({d,editable,handles,dimensions,pixel,step,commit,mess
     return ()=>{window.removeEventListener('keydown',stop,true);window.removeEventListener('blur',cancel);};
   },[]);
   useEffect(()=>{cancel();edit(undefined);},[d,handles,editable]);
-  const {points,left,top,width,height,rectangle}=roofBox(preview??d.roof);
+  const box=roofBox(preview??d.roof),{points,rectangle}=box;
+  // Dimension the visible extents in view axes. Resizing in the true drawing
+  // axes remains a separate command, so a camera roll never scales the roof.
+  const {left,top,width,height}=viewAngle?roofBox({...d.roof,
+    boundary:points.map(p=>turn(p,{x:0,y:0},viewAngle))}):box;
   function down(e:PointerEvent<SVGElement>,index:number,edge:boolean){
     if(e.button!==0||!e.isPrimary||drag.current)return;
     e.preventDefault();e.stopPropagation();
@@ -77,7 +83,7 @@ export function RoofEditor({d,editable,handles,dimensions,pixel,step,commit,mess
     e.stopPropagation();
     const at=new DOMPoint(e.clientX,e.clientY).matrixTransform(g.matrix);
     const snap=(n:number)=>e.altKey||!step?Math.round(n*10)/10:Math.round(n/step)*step;
-    const delta={x:snap(at.x-g.start.x),y:snap(at.y-g.start.y)};
+    const delta=straightDelta(g,{x:at.x-g.start.x,y:at.y-g.start.y},e.ctrlKey&&!g.edge,snap,viewAngle,2*pixel);
     try{
       const roof=dragRoof(d.roof,g,delta);
       if(finish){
@@ -118,12 +124,12 @@ export function RoofEditor({d,editable,handles,dimensions,pixel,step,commit,mess
         stroke={invalid?'#ff8073':'#55c3ff'} strokeWidth={2*pixel} fill="#6ec9ff" fillOpacity=".08"/>}
       {points.map((_,i)=>grip(i,true))}
       {points.map((_,i)=>grip(i,false))}
-      {invalid&&<text x={left+width/2} y={top+25*pixel} textAnchor="middle" fontSize={13*pixel} fill="#ffab9b">{invalid}</text>}
+      {invalid&&<text x={box.left+box.width/2} y={box.top+25*pixel} textAnchor="middle" fontSize={13*pixel} fill="#ffab9b">{invalid}</text>}
     </g>}
     {(dimensions||preview)&&(['width','height'] as const).map(k=>{
       const length=k==='width'?width:height,offset=29*pixel;
       const transform=k==='width'?'translate('+left+' '+(top-offset)+')':'translate('+(left-offset)+' '+(top+height)+') rotate(-90)';
-      return <g key={k} transform={transform} className="roof-dimension" pointerEvents={editable?'auto':'none'}>
+      return <g key={k} transform={(viewAngle?'rotate('+(-viewAngle)+') ':'')+transform} className="roof-dimension" pointerEvents={editable?'auto':'none'}>
         <path d={'M0 '+(offset-6*pixel)+'V-8M0 0H'+length+'M'+length+' '+(offset-6*pixel)+'V-8M-7 7L7 -7M'+(length-7)+' 7l14 -14'}
           stroke="#98aebe" strokeWidth={1.2*pixel} fill="none" pointerEvents="none"/>
         <text x={length/2} y={4*pixel} textAnchor="middle" fontSize={13*pixel} fontWeight="500"
