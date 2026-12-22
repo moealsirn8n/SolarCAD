@@ -10,18 +10,23 @@ import {SheetCanvas} from './SheetCanvas';
 import {exportSheet} from './sheetExport';
 import './sheet.css';
 
-type Props={readOnly:boolean;onSnapshot:(v:boolean)=>void;drawing:Drawing;version:number;doc:string;dirty:boolean;saving:boolean;change:(d:Drawing)=>boolean;
+type Props={selected:string[];sync:(id:string)=>void;readOnly:boolean;onSnapshot:(v:boolean)=>void;drawing:Drawing;version:number;doc:string;dirty:boolean;saving:boolean;change:(d:Drawing)=>boolean;
   save:()=>void;inspect:(id:string)=>void;message:(m:string)=>void;validate:()=>void};
 type Snapshot={version:number;snapshot:Drawing};
 type Drag={id:string;index?:number;origin:Point;base:Point;matrix:DOMMatrix;pointer:number};
 
-export function SingleLine({readOnly,onSnapshot,drawing,version,doc,dirty,saving,change,save,inspect,message,validate}:Props){
+export function SingleLine({selected,sync,readOnly,onSnapshot,drawing,version,doc,dirty,saving,change,save,inspect,message,validate}:Props){
   const [past,setPast]=useState<Snapshot>();
   const [list,setList]=useState<{version:number;created:string}[]>([]);
   const [loading,setLoading]=useState(false);
   const [reload,refresh]=useState(0);
   const [menu,setMenu]=useState<{x:number;y:number}>();
-  const [selection,pick]=useState('');
+  const [selection,setSelection]=useState(()=>drawing.strings.find(s=>selected.includes(s.id)||s.panels.some(p=>selected.includes(p)))?.id??selected[0]??'');
+  function pick(id:string){
+    setSelection(id);
+    if(!past&&graph.blocks.some(b=>b.source&&b.id===id))sync(id);
+    else if(!past&&!id)sync('');
+  }
   const viewport=useRef<HTMLElement>(null);
   const [area,setArea]=useState({w:900,h:600});
   useEffect(()=>{
@@ -60,7 +65,7 @@ export function SingleLine({readOnly,onSnapshot,drawing,version,doc,dirty,saving
     return ()=>abort.abort();
   },[url,version,reload]);
   async function load(value:string){
-    pick('');setZoom(1);message('');
+    setSelection('');setZoom(1);message('');
     if(!value){setPast(undefined);return;}
     setLoading(true);
     try{

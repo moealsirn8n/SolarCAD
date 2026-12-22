@@ -5,7 +5,7 @@ import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {lockEquipment} from './geometry';
 
 type Entry={id:string;name:string;members?:string[];locked?:boolean;lock?:(value:boolean)=>void};
-export type CameraTools={save:()=>()=>void};
+export type CameraTools={capture:()=>import('../model').SiteCamera;restore:(camera:import('../model').SiteCamera)=>void;save:()=>()=>void};
 type Props={d:Drawing;ids:string[];select:(ids:string[])=>void;disabled:boolean;change:(d:Drawing)=>boolean;
   hidden:Set<string>;hide:(ids:Set<string>)=>void;locks:string[];setLocks:(ids:string[])=>void;
   camera:React.MutableRefObject<CameraTools|undefined>;wiring:boolean;toggle:()=>void;routes:()=>void;close:()=>void};

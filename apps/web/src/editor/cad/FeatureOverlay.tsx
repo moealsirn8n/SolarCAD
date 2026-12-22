@@ -9,7 +9,7 @@ import {hidden} from './Site';
 import {turn} from '../../../../api/src/drawings/rotation';
 import {rectangleInfo,rectangle,drawFeature,featureBox,featureGaps,isFeature,resizeFeature,setFeatures,type WallSettings} from './features';
 
-type Props={d:Drawing;viewAngle:number;selected:string[];select:(ids:string[])=>void;tool:string;pixel:number;step:number;
+type Props={hiddenIds:Set<string>;dragAngle:number;d:Drawing;viewAngle:number;selected:string[];select:(ids:string[])=>void;tool:string;pixel:number;step:number;
   change:(d:Drawing)=>boolean;message:(s:string)=>void;settings:WallSettings};
 import {straightDelta,type DragLine} from './straightDrag';
 type Gesture=DragLine&{matrix:DOMMatrix;id:number;start:Point;r?:Region;handle:string};
@@ -17,7 +17,7 @@ function point(e:PointerEvent,m:DOMMatrix){
   const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return {x,y};
 }
 const coords=(r:Region)=>r.points.map(p=>p.x+','+p.y).join(' ');
-export function FeatureOverlay({d,viewAngle,selected,select,tool,pixel,step,change,message,settings}:Props){
+export function FeatureOverlay({hiddenIds,dragAngle,d,viewAngle,selected,select,tool,pixel,step,change,message,settings}:Props){
   const drag=useRef<Gesture|undefined>(undefined);
   const [draft,show]=useState<Region>();
   const creating=tool==='Wall'||tool==='Box obstacle';
@@ -42,7 +42,7 @@ export function FeatureOverlay({d,viewAngle,selected,select,tool,pixel,step,chan
     e.stopPropagation();
     const {r,handle,start:a}=g,b=point(e,g.matrix);
     const grid=(n:number)=>step&&!e.altKey?Math.round(n/step)*step:Math.round(n*100)/100;
-    const {x:dx,y:dy}=straightDelta(g,{x:b.x-a.x,y:b.y-a.y},e.ctrlKey&&!handle&&(!!r||tool==='Wall'),grid,viewAngle,2*pixel);
+    const {x:dx,y:dy}=straightDelta(g,{x:b.x-a.x,y:b.y-a.y},e.ctrlKey&&!handle&&(!!r||tool==='Wall'),grid,dragAngle,2*pixel);
     let next:Region|undefined;
     if(!r){
       const origin={x:grid(a.x),y:grid(a.y)};
@@ -86,7 +86,7 @@ export function FeatureOverlay({d,viewAngle,selected,select,tool,pixel,step,chan
     }
     catch(e){message((e as Error).message);}
   }
-  const features=d.roof.regions?.filter(r=>isFeature(r)&&!hidden(d,r))??[];
+  const features=d.roof.regions?.filter(r=>!hiddenIds.has(r.id)&&isFeature(r)&&!hidden(d,r))??[];
   const r=draft??features.find(r=>selected.includes(r.id));
   const clearances=r?.kind==='Parapet'&&!creating?villaGaps(d,r):[];
   const box=r&&featureBox(r);

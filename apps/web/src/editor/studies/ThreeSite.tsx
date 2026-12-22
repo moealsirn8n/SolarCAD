@@ -22,7 +22,7 @@ import {dragEquipment} from '../installation/drag';
 import {dragSite,type DragProps} from './dragSite';
 import {wallEdges,buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{measure?:import('../electrical/cabinets').MountMeasure;startWall?:(hit:import('../electrical/cabinets').WallPick)=>void;mountPick?:import('../electrical/cabinets').Cabinets['mountPick'];wallDraft?:import('./VillaWall').WallDraft;roofDraft?:import('./RoofWalls').RoofDraft;editGap:(edge:number,face:number)=>void;slidePreview?:(d?:import('../installation/geometry').Draft)=>void;cameraTools:React.MutableRefObject<import("../installation/Explorer").CameraTools|undefined>;mountPreview?:import("../electrical/cabinets").MountPreview;placeDB?:(x:number,y:number)=>void;turning:boolean;placingText:boolean;finishText:()=>void;hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{transparent:boolean;focusObject:()=>void;restoreView?:import('../model').SiteCamera;assembly?:boolean;measure?:import('../electrical/cabinets').MountMeasure;startWall?:(hit:import('../electrical/cabinets').WallPick)=>void;mountPick?:import('../electrical/cabinets').Cabinets['mountPick'];wallDraft?:import('./VillaWall').WallDraft;roofDraft?:import('./RoofWalls').RoofDraft;editGap:(edge:number,face:number)=>void;slidePreview?:(d?:import('../installation/geometry').Draft)=>void;cameraTools:React.MutableRefObject<import("../installation/Explorer").CameraTools|undefined>;mountPreview?:import("../electrical/cabinets").MountPreview;placeDB?:(x:number,y:number)=>void;turning:boolean;placingText:boolean;finishText:()=>void;hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
 import {roofViews} from './roofViews';
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
@@ -163,6 +163,9 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(index);g.computeVertexNormals();
       const color=s.kind==='Obstacle'?'#cb8052':s.kind==='Parapet'?'#a7917e':s.kind==='Roof face'?'#b6c3d0':flat?'#65b69c':'#899db0';
       const mesh=new T.Mesh(g,material(color));
+      if(props().transparent&&['Deck','Parapet','Roof face'].includes(s.kind)){
+        mesh.material.transparent=true;mesh.material.opacity=.22;mesh.material.depthWrite=false;
+      }
       mesh.userData={id:s.id,color,wallStart};mesh.castShadow=!flat;mesh.receiveShadow=true;group.add(mesh);
       const outline=new T.LineSegments(new T.EdgesGeometry(g),new T.LineBasicMaterial({color:'#536a7b'}));
       outline.userData.wallOutline=s.id;group.add(outline);
@@ -170,7 +173,8 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     const tags=cabinets(d).filter(b=>!props().hiddenPanels.has(b.id)).map(b=>({x:b.x+b.w/2,y:b.y+b.h/2,text:b.name,size:14,boardTag:b.id,top:b.anchor?.top}));
     for(const inv of m.inverters)if(!props().hiddenPanels.has(inv.id)&&d.inverters.find(v=>v.id===inv.id)?.name)
       tags.push({x:inv.center.x*100,y:-inv.center.y*100,text:inv.name,size:14,boardTag:inv.id,top:inv.center.z+1.2});
-    for(const label of [...d.siteTexts?.filter(t=>!t.hidden)??[],...tags]){
+    const isolated=[...props().hiddenPanels].some(id=>id.startsWith('isolate:'));
+    for(const label of [...d.siteTexts?.filter(t=>!isolated&&!t.hidden)??[],...tags]){
       const point=deckPoint(label,m.solids);
       for(const solid of m.solids)if(onSurface(point,solid.top))point.z=Math.max(point.z,planeHeight(solid,point));
       for(const panel of m.panels)if(Math.abs(panel.normal.z)>1e-6&&onSurface(point,panel.top))
@@ -303,12 +307,13 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
       let count=0;
       current.panels.forEach((p,i)=>{
         starts[i]=count;
-        if(props().hiddenPanels.has(p.id)){parts.setMatrixAt(i,new T.Matrix4().makeScale(0,0,0));return}
+        if(props().hiddenPanels.has(p.id)&&!props().hiddenPanels.has("isolate:Structures")){parts.setMatrixAt(i,new T.Matrix4().makeScale(0,0,0));return}
         const [a,b,,c]=p.top.map(vec);
         const n=vec(p.normal),x=b.sub(a),y=a.clone().sub(c);
         const basis=x.length()>y.length()?new T.Matrix4().makeBasis(y.negate(),x,n.clone().multiplyScalar(.045)):
           new T.Matrix4().makeBasis(x,y,n.clone().multiplyScalar(.045));
         parts.setMatrixAt(i,basis.setPosition(vec(p.center).addScaledVector(n,-.0225)));
+        if(props().hiddenPanels.has('isolate:Panels'))return;
         for(const member of mountGeometry(p,frames.get(p.mount??''),surfaces.get(p.surface??''),bays.get(p.id))){
           const {a,b,width,kind}=member;
           delta.set(b.x-a.x,b.y-a.y,b.z-a.z);
@@ -390,6 +395,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     }else camera.aspect=aspect;
     camera.updateProjectionMatrix();draw();
   }
+  let focusSide:{id:string;edge:number}|undefined;
   function view(perspective:boolean,pose:string,focus=false){
     controls?.dispose();
     viewRadius=radius;
@@ -398,6 +404,16 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     if(focus){
       const ids=new Set(props().selected);
       const pts=model.panels.filter(p=>ids.has(p.id)).flatMap(p=>[...p.top,...p.feet].map(vec));
+      for(const solid of model.solids)if(ids.has(solid.id)){
+        const edges=wallEdges(solid);
+        const side=focusSide?.id===solid.id?edges[focusSide.edge]:
+          solid.kind==='Parapet'?edges.sort((a,b)=>b.length-a.length)[0]:undefined;
+        if(side)facing=side.normal;
+        for(const p of side?[side.a,side.b]:solid.top)pts.push(vec(p),vec(p).setZ(solid.base));
+      }
+      for(const i of model.inverters)if(ids.has(i.id)&&!i.mount)pts.push(vec(i.center),vec(i.center).add(new T.Vector3(0,0,1.4)));
+      for(const b of cabinets(props().drawing))if(ids.has(b.id)&&!b.anchor)
+        pts.push(deckPoint(b,model.solids),deckPoint({x:b.x+b.w,y:b.y+b.h},model.solids).add(new T.Vector3(0,0,1)));
       for(const i of model.inverters)if(ids.has(i.id)&&i.mount){
         facing=i.mount.normal;frontOffset=.19;
         pts.push(vec(i.center).add(new T.Vector3(0,0,.38)),vec(i.center).add(new T.Vector3(0,0,1.2)));
@@ -440,7 +456,15 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     controls.maxPolarAngle=elevation?Math.PI/2:Math.PI/2-.012;controls.minZoom=.12;controls.maxZoom=65;
     controls.addEventListener('change',draw);controls.update();resize();
   }
-  props().cameraTools.current={save:()=>{
+  props().cameraTools.current={
+    capture:()=>({mode:'3D',position:camera.position.toArray(),target:controls.target.toArray(),
+      zoom:camera.zoom,radius:viewRadius,perspective:camera instanceof T.PerspectiveCamera}),
+    restore:s=>{
+      view(s.perspective,'Iso');
+      camera.position.fromArray(s.position);controls.target.fromArray(s.target);
+      viewRadius=s.radius;controls.minDistance=.08*viewRadius;camera.zoom=s.zoom;controls.update();resize();
+    },
+    save:()=>{
     const position=camera.position.clone(),target=controls.target.clone(),zoom=camera.zoom;
     return ()=>{camera.position.copy(position);controls.target.copy(target);camera.zoom=zoom;
       camera.updateProjectionMatrix();controls.update();draw();};
@@ -518,7 +542,8 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     const p=props();
     if(p.editCables||p.placingText||p.turning||p.studio.walk||p.studio.busy)return;
     const {id}=hit(event);
-    if(id&&(p.drawing.inverters.some(i=>i.id===id)||p.drawing.engineering?.boards?.some(b=>b.id===id)))p.select([id]);
+    if(!id||p.roofDraft||p.wallDraft||p.mountPick||p.placeDB)return;
+    focusSide=wallAt(event);p.select([id]);p.focusObject();
   });
   const wallOrigins=new Map<T.Object3D,T.Vector3>();
   const drag=dragSite(canvas,host,()=>spacePan||props().mountPick||props().turning||props().wallDraft||props().roofDraft||props().placingText?{...props(),readOnly:true}:props(),()=>camera,()=>cables.runs,hit,(next,movingPanels,feature)=>{
@@ -628,6 +653,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
       return;
     }
     const {id}=hit(e);
+    focusSide=wallAt(e);
     const {select,selected,drawing}=props(),multi=e.shiftKey||e.ctrlKey||e.metaKey;
     if(!id||id==='deck'){if(!multi)select([]);return;}
     select(mergeSelection(selected,props().studio.annual.kind?[id]:expand(drawing,[id]),false,multi));
@@ -695,11 +721,11 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     lens.setWalk(walk,eye);
     // A sidebar rerender can arrive after pointermove but before the hover frame.
     if(!p.editCables||!p.wiring||p.readOnly)drag.hide();
-    cables.object.visible=p.wiring;
+    cables.object.visible=p.wiring&&![...p.hiddenPanels].some(id=>id.startsWith('isolate:'));
     parts.material=tint?flatMap:surface;
     const ghost=!tint&&p.mountView==='Transparent';
     supports.visible=p.mountView!=='Wiring only'&&p.mountView!=='Panels only';
-    parts.visible=p.mountView!=='Wiring only'&&(!!tint||p.mountView!=='Supports only');
+    parts.visible=!p.hiddenPanels.has('isolate:Structures')&&p.mountView!=='Wiring only'&&(!!tint||p.mountView!=='Supports only');
     parts.castShadow=!ghost;
     if(parts.material.transparent!==ghost){
       parts.material.transparent=ghost;
@@ -770,14 +796,15 @@ export default function ThreeSite(props:Props){
     return ()=>{refPreview.current=undefined;engine.current?.dispose();};
   },[]);
   useEffect(()=>props.mountPreview&&engine.current?.previewMount(props.mountPreview),[props.mountPreview]);
-  useEffect(()=>{engine.current?.load(props.model,textPreview?{...props.drawing,siteTexts:withPreview(props.drawing,textPreview)}:props.drawing,props.circuit);},[textPreview,props.model,props.drawing,props.circuit,props.hiddenPanels]);
+  useEffect(()=>{engine.current?.load(props.model,textPreview?{...props.drawing,siteTexts:withPreview(props.drawing,textPreview)}:props.drawing,props.circuit);},[textPreview,props.model,props.drawing,props.circuit,props.hiddenPanels,props.transparent]);
   useEffect(()=>{engine.current?.view(props.perspective,props.pose,props.focus>0);},[props.perspective,props.pose,props.reset,props.focus,props.drawing.roof.buildingHeightM,props.model.north]);
+  useEffect(()=>{if(props.restoreView)props.cameraTools.current?.restore(props.restoreView);},[props.restoreView]);
   useEffect(()=>engine.current?.paint(props),[props]);
   const slideId=props.selected[0];
   const attached=props.drawing.inverters.some(i=>i.id===slideId&&i.wallMount&&!i.locked)||
     props.drawing.engineering?.boards?.some(b=>b.id===slideId&&b.mount&&!b.locked);
   return <div ref={ref} className={'sun-stage'+(props.mountPick?' pick-db-wall':'')+(props.boxSelect||props.editCables?' selecting':'')}>
-    {props.mountPick&&<div className="db-pick-hint" role="status">Click a wall to position the DB · Drag to orbit · Esc cancels</div>}
+    {props.mountPick&&<div className="db-pick-hint" role="status">{props.assembly?'Click a wall to mount equipment':'Click a wall to position the DB'} · Drag to orbit · Esc cancels</div>}
     {attached&&!props.mountPick&&!props.hiddenPanels.has(slideId)&&!props.readOnly&&!props.placeDB&&!props.placingText&&!props.editCables&&!props.turning&&!props.boxSelect&&
       <button type="button" hidden className="slide-handle" data-id={slideId} aria-label="Slide equipment on wall" title="Drag along the wall · Alt for free movement">↔</button>}
     {props.quick&&<div className="cad-quick" hidden role="group" aria-label="3D selection properties">{props.quick}</div>}

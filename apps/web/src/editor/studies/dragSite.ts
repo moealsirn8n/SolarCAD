@@ -1,4 +1,5 @@
 import {isFeature,setFeatures} from '../cad/features';
+import {buildingAngle} from '../cad/navigation';
 import {sheetAngle} from '../cad/planView';
 import {straightDelta,type DragLine} from '../cad/straightDrag';
 import * as T from 'three';
@@ -14,7 +15,7 @@ import {siteRuns,type Run} from './siteWiring';
 import type {CableChoice} from '../electrical/CableSection';
 import {breakAt,breakTrayAt,sectionPath,matches,pickCable,prepareCableMove,projectPoint} from './cableDrag';
 
-export type DragProps={
+export type DragProps={localAxes?:boolean;
   choice?:CableChoice;pick:(choice?:CableChoice)=>void;
   drawing:Drawing;model:Scene;selected:string[];select:(ids:string[])=>void;boxSelect:boolean;editCables:boolean;wiring:boolean;circuit:string;
   readOnly:boolean;spacing:Spacing;step:number;change:(d:Drawing)=>boolean;message:(text:string)=>void;
@@ -191,7 +192,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
       if(!move&&!feature)return;
     }
     const frames=move&&frameDrag(d,new Set([...move.frames,...move.ids]),grip);
-    const lock:DragLine={},angle=-sheetAngle(d);
+    const lock:DragLine={},angle=p.localAxes?-buildingAngle(d,p.selected):-sheetAngle(d);
     const {delta,unit}=projector(camera,b,point,e);
     function showGuide(g?:Alignment){
       line.hidden=!g;

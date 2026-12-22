@@ -1,3 +1,7 @@
+import {circuitPath} from '../electrical/proposal';
+import {Views,type Navigation} from '../cad/Views';
+import {Assembly} from '../installation/AssemblyDialog';
+import type {WallPick} from '../electrical/cabinets';
 import {Studio,useStudio} from './Studio';
 import {equipmentName} from '../model';
 import {useRoofWalls,RoofWallForm} from './RoofWalls';
@@ -41,7 +45,7 @@ import type {Draft} from '../installation/geometry';
 import {BoardMount} from '../electrical/BoardMount';
 import {CabinetRoutes} from '../electrical/CabinetInspector';
 import {isBoard} from '../electrical/cabinets';
-type Props=StudyProps&{levelHidden:Set<string>;advanced:boolean;locks:string[];setLocks:(ids:string[])=>void;clockRef:ReturnType<typeof useStudy>['clockRef'];sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
+type Props=StudyProps&{nav:Navigation;levelHidden:Set<string>;advanced:boolean;locks:string[];setLocks:(ids:string[])=>void;clockRef:ReturnType<typeof useStudy>['clockRef'];sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
 export function Geo({input:i,update,zone}:Pick<StudyProps,'input'|'update'|'zone'>){
   const valid=validZone(i.timezone);
   return <div className="sun-pair">
@@ -107,6 +111,8 @@ export function SolarStudy(props:Props&{origin:string}){
   useEffect(()=>{if(!advanced){setHidden(new Set());preview(undefined);}},[advanced]);
   useEffect(()=>{tab('Mounting');preview(undefined);},[selected[0]]);
   const {walk,busy,annual,cut}=studio;
+  const [views,openViews]=useState(false),[transparent,seeThrough]=useState(false);
+  const [restoreView,restore]=useState<import('../model').SiteCamera>();
   const [perspective,project]=useState(true),[pose,orient]=useState('Iso'),[reset,fit]=useState(0);
   const heightPreview:HeightPreview=useRef(undefined);
   const [mountView,showMount]=useState<MountView>('Solid');
@@ -122,7 +128,14 @@ export function SolarStudy(props:Props&{origin:string}){
   const [choice,pick]=useState<CableChoice>();
   const [filter,setFilter]=useState('');
   const circuit=d.strings.some(s=>s.id===filter)?filter:'';
-  const [mode,setMode]=useState<'turn'|'text'|'orbit'|'box'|'cable'|'boards'|'wall'|'roofWalls'>('orbit');
+  const [mode,setMode]=useState<'turn'|'text'|'orbit'|'box'|'cable'|'boards'|'wall'|'roofWalls'|'assembly'>('orbit');
+  const [wallHit,pickWall]=useState<WallPick>();
+  useEffect(()=>{
+    if(mode!=='assembly')return;
+    const cancel=(e:KeyboardEvent)=>{if(e.key==='Escape')setMode('orbit');};
+    window.addEventListener('keydown',cancel);
+    return ()=>window.removeEventListener('keydown',cancel);
+  },[mode]);
   const wallDraft=useWallPlan(d,mode==='wall'&&!readOnly);
   const roofWalls=useRoofWalls(d,mode==='roofWalls'&&!readOnly);
   const wallDisabled=props.saving||walk||busy||!!annual.kind||cut.axis!=='None';
@@ -195,7 +208,8 @@ export function SolarStudy(props:Props&{origin:string}){
 
   const mounts=new Set(selected);
   const mounted=d.panels.filter(p=>p.structureId&&mounts.has(p.structureId)).map(p=>p.id);
-  const grouped=expand(d,mounted.length?[...selected.filter(id=>!d.structures?.some(s=>s.id===id)),...mounted]:selected);
+  const links=d.strings.filter(s=>selected.includes(s.id)).flatMap(s=>[...s.panels,...circuitPath(d,s).map(x=>x.id)]);
+  const grouped=expand(d,links.length?[...new Set([...links,...selected])]:mounted.length?[...selected.filter(id=>!d.structures?.some(s=>s.id===id)),...mounted]:selected);
   const [localHidden,setHidden]=useState(new Set<string>());
   const hidden=useMemo(()=>new Set([...localHidden,...props.levelHidden]),[localHidden,props.levelHidden]);
   const [shadows,toggleShadows]=useState(true);
@@ -352,6 +366,10 @@ export function SolarStudy(props:Props&{origin:string}){
         if(details){select([]);setMode('boards');}
         else setMode(mode==='boards'?'orbit':'boards');
       }}>DBs</button>}
+      {!readOnly&&<button aria-pressed={mode==='assembly'} disabled={walk||busy||!!annual.kind||props.saving}
+        onClick={()=>setMode(mode==='assembly'?'orbit':'assembly')}>Mount equipment</button>}
+      {wallHit&&<Assembly d={d} hit={wallHit} selected={selected} close={()=>pickWall(undefined)}
+        apply={(next,ids)=>{if(change(next)){select(ids);pickWall(undefined);showWiring(true);focusPanels(n=>n+1);}}}/>}
       {!readOnly&&<button aria-pressed={mode==='wall'} disabled={wallDisabled} onClick={()=>{
         if(mode==='wall'){setMode('orbit');return;}
         studio.close();fold(false);select([]);setMode('wall');
@@ -366,6 +384,15 @@ export function SolarStudy(props:Props&{origin:string}){
       {hasWiring&&<button aria-pressed={editCables} disabled={readOnly} title="Drag a wire section to align with nearby cables. Hold Alt to bypass alignment."
         onClick={()=>{fold(false);setMode(editCables?'orbit':'cable');showWiring(true);if(!editCables)select([]);}}>Edit cables</button>}
       {['Iso','Top','South','East'].map(p=><button key={p} aria-pressed={pose===p} onClick={()=>{orient(p);fit(x=>x+1);}}>{p}</button>)}
+      <button onClick={()=>openViews(true)}>3D views</button>
+      {[...props.levelHidden].some(id=>id.startsWith('isolate:'))&&<button onClick={()=>props.nav.hide(new Set())}>Show all</button>}
+      {views&&<Views d={d} selected={selected} change={change} mode="3D" close={()=>openViews(false)}
+        nav={{...props.nav,hide:ids=>{setHidden(new Set());props.nav.hide(ids);}}} capture={()=>cameraTools.current?.capture()}
+        restore={v=>{if(v.mode==='3D'){project(v.perspective);focusPanels(0);restore({...v});}}}>
+        <div className="row"><button disabled={!selected.length} onClick={()=>{openViews(false);focusPanels(n=>n+1);}}>Face selection</button>
+          <label><input type="checkbox" checked={transparent} onChange={()=>seeThrough(!transparent)}/>Transparent buildings</label></div>
+        <small>Double-click a wall to face that side or double-click equipment to zoom in.</small>
+      </Views>}
       <button onClick={()=>project(!perspective)}>{perspective?'Perspective':'Orthographic'}</button>
       <button onClick={()=>{focusPanels(0);fit(x=>x+1);}}>Fit site</button>
       {(!!panel||!!board?.mount||!!inv?.wallMount)&&<button onClick={()=>focusPanels(n=>n+1)}>Fit selection</button>}
@@ -382,7 +409,7 @@ export function SolarStudy(props:Props&{origin:string}){
       <button className="sun-primary" onClick={()=>props.switchView(true)}>Energy analysis →</button>
     </div>
     <div className="sun-board">
-      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite measure={db.measure} mountPick={db.disabled||board?.locked?undefined:db.mountPick} roofDraft={roofWalls.draft} wallDraft={wallDraft} editGap={editGap} slidePreview={split?slidePreview:undefined} cameraTools={cameraTools} mountPreview={db.mountPreview}
+      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite transparent={transparent} restoreView={restoreView} focusObject={()=>focusPanels(n=>n+1)} localAxes={props.nav.localAxes} measure={db.measure} assembly={mode==='assembly'} mountPick={mode==='assembly'?{choose:hit=>{pickWall(hit);setMode('orbit');}}:db.disabled||board?.locked?undefined:db.mountPick} roofDraft={roofWalls.draft} wallDraft={wallDraft} editGap={editGap} slidePreview={split?slidePreview:undefined} cameraTools={cameraTools} mountPreview={db.mountPreview}
         startWall={db.pending&&isBoard(db.pending)&&!d.engineering?.boards?.some(b=>b.id===db.pending?.id)&&!db.disabled?db.startWall:undefined}
         placeDB={db.pending&&!db.wallStart&&!db.disabled?(x,y)=>{
         const b=db.pending!;

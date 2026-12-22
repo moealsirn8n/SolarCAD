@@ -31,6 +31,9 @@ import {TrayOverlay} from '../electrical/TrayOverlay';
 import {RotationHandle} from '../layout/RotationHandle';
 import {world,svgTurn,localRoof,turn} from '../../../../api/src/drawings/rotation';
 import {mainOutline} from '../../../../api/src/drawings/geometry';
+import {circuitPath} from '../electrical/proposal';
+import {Views,type Navigation} from './Views';
+import {buildingAngle,nearestLine,objectBox} from './navigation';
 import {planMatrix,sheetAngle} from './planView';
 import { StringPaths,WiringLayer } from '../electrical/WiringLayer';
 import type { Wiring } from '../electrical/useWiring';
@@ -85,15 +88,21 @@ function fit(d: Drawing,studio=false,angle=0): Camera {
 }
 import {captureBlock,insertBlock} from './precision/blocks';
 export type PlanControls = { moving:()=>boolean;constrain:(axis:'x'|'y')=>void;finishMove:()=>void; isDragging:()=>boolean; fit:()=>void; locate:()=>void; cancel:()=>void; zoom:(factor:number)=>void };
-type Props = { levelHidden:Set<string>;viewTurns?:number;setViewTurns:(v?:number)=>void;previewEquipment?:(draft?:import('../installation/geometry').Draft)=>void;shortcutPreview?:Drawing;cabinet:Cabinets;precision:Precision;quick?:React.ReactNode;wallSettings:WallSettings;resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
-export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortcutPreview,cabinet,precision,quick,wallSettings,resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
+type Props = { nav:Navigation;levelHidden:Set<string>;viewTurns?:number;setViewTurns:(v?:number)=>void;previewEquipment?:(draft?:import('../installation/geometry').Draft)=>void;shortcutPreview?:Drawing;cabinet:Cabinets;precision:Precision;quick?:React.ReactNode;wallSettings:WallSettings;resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
+export function Plan({nav,levelHidden,viewTurns,setViewTurns,previewEquipment,shortcutPreview,cabinet,precision,quick,wallSettings,resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
   const framePaint=useFrame(),pointer=useRef<number>();
-  const visible=(name:string)=>!layers.includes(name);
+  const isolated=[...levelHidden].some(id=>id.startsWith('isolate:'));
+  const visible=(name:string)=>!layers.includes(name)&&!(isolated&&['DC wiring','Dimensions','Setbacks'].includes(name));
   const modules=visible('PV modules');
   const pointerGuide=useRef<HTMLDivElement>(null);
   const ref = useRef<SVGSVGElement>(null);
   const planPreview=useRef<SVGGElement>(null);
+  const [views,openViews]=useState(false);
+  const [alignLine,alignTo]=useState<'line'|'points'>();
+  const startLine=useRef<Point>();
+
   const angle=viewTurns===undefined?0:viewTurns*90-sheetAngle(drawing);
+  const dragAngle=useMemo(()=>nav.localAxes?-buildingAngle(drawing,selected):angle,[drawing,selected,nav.localAxes,angle]);
   const [camera, setCamera] = useState(()=>fit(drawing,studio,angle));
   const [offset,setOffset] = useState<Point>({x:0,y:0});
   const [marquee,setMarquee]=useState<{a:Point;b:Point}>();
@@ -215,6 +224,8 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
     });
   }
   const toggleOnClick=useRef<string[]>();
+  // Pointer capture retargets clicks to the plan. Remember the actual hit before dragging.
+  const pressedObject=useRef<string>();
   const axisLock=useRef<'x'|'y'>(),lastMove=useRef<PointerEvent<SVGSVGElement>>(),space=useRef(false);
   useEffect(()=>{
     function key(e:KeyboardEvent){
@@ -228,6 +239,7 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
     return ()=>{window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',reset)}
   },[]);
   function cancel() {
+    alignTo(undefined);startLine.current=undefined;
     if(drag.current?.pan&&ref.current)ref.current.setAttribute('viewBox',[camera.x,camera.y,camera.width,camera.height].join(' '));
     framePaint.clear();pointer.current=undefined;
     placing.current=undefined;ghost.current?.removeAttribute('transform');
@@ -293,7 +305,25 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
   }
   const [textPreview,previewText]=useState<import('../model').SiteText>();
   const [note,setNote]=useState<import('../model').SiteText>();
+  function roll(target:number,box?:Camera){
+    const turns=(target+sheetAngle(drawing))/90;
+    previousAngle.current=turns*90-sheetAngle(drawing);
+    setViewTurns(turns);setCamera(box??fit(drawing,studio,target));openViews(false);
+  }
   function down(e:PointerEvent<SVGSVGElement>) {
+    if(alignLine&&e.button===0){
+      const p=point(e.clientX,e.clientY,planMatrix(ref.current!).inverse());
+      let line=nearestLine(drawing,p,12*unitsPerPixel);
+      if(alignLine==='points'){
+        const a=startLine.current;
+        if(!a){startLine.current=p;message('Click the other end of the line.');return;}
+        if(Math.hypot(p.x-a.x,p.y-a.y)<2*unitsPerPixel)return;
+        line=Math.atan2(p.y-a.y,p.x-a.x)*180/Math.PI;
+      }
+      if(line===undefined){message('Click closer to a line or choose Two points for a photo.');return;}
+      roll(180*Math.round((angle+line)/180)-line);
+      alignTo(undefined);startLine.current=undefined;message('View straightened.');return;
+    }
     if (e.button===1)e.preventDefault();
     if (wire.trace.length&&e.button!==1||pointer.current!==undefined||drag.current || (e.button!==0 && e.button!==1)) return;
     e.currentTarget.focus({preventScroll:true});
@@ -374,7 +404,7 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
     if(placing.current){
       const {origin,grab,matrix}=placing.current;
       const at=point(e.clientX,e.clientY,matrix);
-      const by=straightDelta(placing.current,{x:at.x-grab.x-origin.x,y:at.y-grab.y-origin.y},e.ctrlKey,e.altKey?undefined:align,angle,2*unitsPerPixel);
+      const by=straightDelta(placing.current,{x:at.x-grab.x-origin.x,y:at.y-grab.y-origin.y},e.ctrlKey,e.altKey?undefined:align,dragAngle,2*unitsPerPixel);
       const next=e.ctrlKey?{x:origin.x+by.x,y:origin.y+by.y}:gridPoint({x:at.x-grab.x,y:at.y-grab.y},e.altKey);
       if(finish){
         cancel();arrays.mark({...next,w:0,h:0});
@@ -411,7 +441,7 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
     const d=drag.current;if(!d)return;
     const at=point(e.clientX,e.clientY,d.matrix);
     const straight=e.ctrlKey&&!d.copying&&!e.shiftKey&&!d.grip&&!!d.motion;
-    const delta=straightDelta(d,{x:at.x-d.start.x,y:at.y-d.start.y},straight,e.altKey?undefined:align,angle,2*unitsPerPixel);
+    const delta=straightDelta(d,{x:at.x-d.start.x,y:at.y-d.start.y},straight,e.altKey?undefined:align,dragAngle,2*unitsPerPixel);
     if(d.box) {
       if(finish) {
         if(tool==='Fill area'){
@@ -482,7 +512,9 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
   useEffect(()=>{previewCabinet(undefined);},[drawing,electrical,tool]);
   const [rotation,previewRotation]=useState<Drawing>();
   const scene = rotation??shortcutPreview??cabinetPreview??trayPreview??drag.current?.motion?.at(offset)??drawing;
-  const selection=useMemo(()=>new Set(selected),[selected]);
+  const traced=drawing.strings.find(s=>selected.includes(s.id));
+  const path=useMemo(()=>traced?circuitPath(drawing,traced):[],[drawing,traced]);
+  const selection=useMemo(()=>new Set([...selected,...path.map(x=>x.id),...traced?.panels??[]]),[selected,path,traced]);
   const frameMap=useMemo(()=>new Map(scene.structures?.map(s=>[s.id,s])),[scene.structures]);
   const selectedFrames=useMemo(()=>new Set(scene.panels.filter(p=>selection.has(p.id)).map(p=>p.structureId)),[scene.panels,selection]);
   // Include the extra area visible around the viewBox on wide or tall screens.
@@ -510,7 +542,18 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
   const outline=boundary?coords(boundary):'';
   const picking=marquee&&tool!=='Fill area'&&tool!=='Draw structure';
   const windowing=picking&&directional&&marquee.a.x<=marquee.b.x;
-  return <div className="planboard"><svg ref={ref} tabIndex={-1} aria-label="Interactive roof plan" className={'plan tool-'+tool} viewBox={[camera.x,camera.y,camera.width,camera.height].join(' ')}
+  return <div className="planboard"><svg ref={ref} onDoubleClickCapture={e=>{
+    if(tool!=='Select'||alignLine||wire.trace.length)return;
+    const target=(e.target as Element).closest<SVGElement>('[data-object],[data-cabinet]');
+    const id=target?.dataset.object??target?.dataset.cabinet??pressedObject.current;
+    if(!id)return;
+    const b=objectBox(drawing,id);
+    if(!b)return;
+    e.stopPropagation();select([id]);
+    const c=Math.abs(Math.cos(angle*Math.PI/180)),s=Math.abs(Math.sin(angle*Math.PI/180));
+    const width=b.w*c+b.h*s,height=b.h*c+b.w*s;
+    setCamera({x:b.x+(b.w-width)/2,y:b.y+(b.h-height)/2,width,height});
+  }} tabIndex={-1} aria-label="Interactive roof plan" className={'plan tool-'+tool} viewBox={[camera.x,camera.y,camera.width,camera.height].join(' ')}
     onDragOver={e=>e.preventDefault()} onDrop={e=>{
       e.preventDefault();
       if(e.dataTransfer.getData('text/plain')==='sc-panel'){
@@ -525,6 +568,9 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
       context(e.clientX,e.clientY,hit?.dataset.object??hit?.dataset.circuit);
     }}
     onPointerDownCapture={e=>{
+      const target=(e.target as Element).closest<SVGElement>('[data-cabinet],[data-object]');
+      pressedObject.current=target?.dataset.cabinet??target?.dataset.object;
+      if(alignLine&&e.button===0){e.stopPropagation();down(e);return;}
       if(cabinet.pending&&e.button===0&&pointer.current===undefined){
         e.preventDefault();e.stopPropagation();
         const at=gridPoint(point(e.clientX,e.clientY,planMatrix(e.currentTarget).inverse()),e.altKey);
@@ -532,8 +578,7 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
         cabinet.apply(put(drawing,{...item,position:at}),item.id);return;
       }
       if(!action&&!cabinet.disabled&&tool==='Select'&&!wire.trace.length&&!wire.start&&pointer.current===undefined){
-        const target=(e.target as Element).closest<SVGElement>('[data-cabinet],[data-object]');
-        const id=target?.dataset.cabinet??target?.dataset.object;
+        const id=pressedObject.current;
         if(id&&(target?.dataset.cabinet||drawing.inverters.some(i=>i.id===id&&i.wallMount))){
           const matrix=planMatrix(e.currentTarget);
           const handle=dragEquipment(e.nativeEvent,id,{drawing,selected,change,message,
@@ -579,7 +624,7 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
     <pattern id="cells" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#5482ac" strokeWidth="1.5"/></pattern></defs>
     <g data-plan-view="" transform={angle?'rotate('+angle+' '+cx+' '+cy+')':undefined}>
     <rect x="-100000" y="-100000" width="200000" height="200000" fill={grid?studio?"url(#major)":"url(#grid)":"transparent"}/>
-    {drawing.roofPlan&&!drawing.roofPlan.hidden&&visible('Roof boundary')&&
+    {!isolated&&drawing.roofPlan&&!drawing.roofPlan.hidden&&visible('Roof boundary')&&
       <g ref={planPreview}><PlanLayers plan={drawing.roofPlan}/></g>}
     {!levelHidden.has('deck')&&(boundary ? <g aria-label="Roof boundary">
       <clipPath id="roof-mask"><polygon points={outline}/></clipPath>
@@ -592,7 +637,7 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
     </>)}
     {arrays.previewRoof&&<polygon aria-label="Original roof before expansion" points={coords(roofBox(drawing.roof).points)} stroke="#62deb9" strokeDasharray="8 5" strokeWidth={2} fill="none" pointerEvents="none"/>}
     <Regions d={levelHidden.size?{...scene,roof:{...scene.roof,regions:scene.roof.regions?.filter(r=>!levelHidden.has(r.id))}}:scene}/>
-    {scene.linework?.map(l=>{
+    {!isolated&&scene.linework?.map(l=>{
       const pts=coords(l.closed?[...l.points,l.points[0]]:l.points);
       const active=selection.has(l.id);
       return <g key={l.id} data-object={l.id} className={active?"pc-path selected":"pc-path"} aria-label={l.closed?'CAD outline':'CAD path'}>
@@ -610,7 +655,7 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
         <text x={s.x} y={s.y-9} fill={ink} fontWeight="600" fontSize="19">{s.name} · {s.plane?'One plane '+Number(s.tilt.toFixed(2))+'°':scene.panels.some(p=>p.structureId===s.id&&p.inclination)?'Row tilt':s.tilt+'° / '+s.azimuth+'°'}{s.positionLocked?' · Position locked':s.panelsLocked?' · Attached':''}</text>
       </g>;
     })}
-    {modules&&blocks.map(block=>
+    {!isolated&&modules&&blocks.map(block=>
       <rect key={block.items[0].group} x={block.x-5} y={block.y-5} width={block.w+10} height={block.h+10}
         stroke="#238b80" strokeDasharray="7 4" strokeWidth="2" fill="none" pointerEvents="none"/>)}
     {modules&&scene.panels.map((p,i)=>{const frame=frameMap.get(p.structureId??'')??(p.rotationDeg?{...p,...dimensions(p)}:undefined);if(levelHidden.has(p.id)||!inView(world(p,frame))||hidden(scene,p)&&!electrical)return null;const {w,h}=dimensions(p), index=assignments.get(p.id)?.index??-1;
@@ -648,13 +693,13 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
         <path d="M0 -16L10 1H3V14H-3V1H-10Z" fill="#71edca"/>
       </g>;
     })}
-    {scene.inverters.map((inv,i)=><Inverter compact={studio} key={inv.id} d={scene} v={inv} index={i} selected={selection.has(inv.id)} wiring={electrical&&display==='wiring'&&visible('DC wiring')}/>)}
-    {exclusions.map((zone,i)=><g key={i} pointerEvents="none" aria-label={'Exclusion zone '+(i+1)}>
+    {scene.inverters.map((inv,i)=>!levelHidden.has(inv.id)&&<Inverter compact={studio} key={inv.id} d={scene} v={inv} index={i} selected={selection.has(inv.id)} wiring={electrical&&display==='wiring'&&visible('DC wiring')}/>)}
+    {!isolated&&exclusions.map((zone,i)=><g key={i} pointerEvents="none" aria-label={'Exclusion zone '+(i+1)}>
       <polygon points={coords(zone)} stroke="#db632d" strokeOpacity=".22" strokeWidth={2*clearance} strokeLinejoin="round" fill="#ff9e4e" fillOpacity=".48"/>
       <polygon points={coords(zone)} fill="none" stroke="#b44514" strokeWidth="4"/>
       <text x={zone[0].x} y={zone[0].y-9} fontSize="20" fill="#96380e">Zone {i+1}</text>
     </g>)}
-    {equipment(scene).filter(p=>p.locked&&(modules||!('landscape' in p))).map(p=>
+    {equipment(scene).filter(p=>!levelHidden.has(p.id)&&p.locked&&(modules||!('landscape' in p))).map(p=>
       <g key={p.id} transform={svgTurn('structureId' in p?frameMap.get(p.structureId??''):undefined)+`translate(${p.x+72} ${p.y+8})`} pointerEvents="none" aria-label="Locked">
         <rect width="21" height="23" rx="3" fill="#ffdfa0"/>
         <path d="M6 11V8a4.5 4.5 0 0 1 9 0v3" stroke="#294538" strokeWidth="2" fill="none"/>
@@ -679,13 +724,13 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
     {marquee && <rect x={Math.min(marquee.a.x,marquee.b.x)} y={Math.min(marquee.a.y,marquee.b.y)}
       width={Math.abs(marquee.a.x-marquee.b.x)} height={Math.abs(marquee.a.y-marquee.b.y)}
       stroke={windowing?'#67c4ff':'#60e4bb'} fill={windowing?'#3493de':'#37a496'} fillOpacity=".2" strokeDasharray={windowing?undefined:'6 4'} vectorEffect="non-scaling-stroke"/>}
-    {!action&&!electrical&&resizeRoof&&(tool==='Select'||tool==='Wall'||tool==='Box obstacle')&&<FeatureOverlay key={tool} viewAngle={angle}
+    {!action&&!electrical&&resizeRoof&&(tool==='Select'||tool==='Wall'||tool==='Box obstacle')&&<FeatureOverlay hiddenIds={levelHidden} dragAngle={dragAngle} key={tool} viewAngle={angle}
       d={drawing} selected={selected} select={select} settings={wallSettings} step={snap?step:0} pixel={unitsPerPixel}
       change={change} message={message} tool={tool}/>}
-    <RoofEditor d={previewDrawing} viewAngle={angle}
-      dimensions={visible('Dimensions')&&(electrical||tool!=='Select'||!scene.roof.regions?.some(r=>r.kind==='Parapet'&&selection.has(r.id)))}
+    <RoofEditor dragAngle={dragAngle} d={previewDrawing} viewAngle={angle}
+      dimensions={!levelHidden.has('deck')&&visible('Dimensions')&&(electrical||tool!=='Select'||!scene.roof.regions?.some(r=>r.kind==='Parapet'&&selection.has(r.id)))}
       editable={!angle&&!action&&tool==='Select'&&resizeRoof}
-      handles={!action&&visible('Roof boundary')&&tool==='Select'&&resizeRoof&&!electrical&&
+      handles={!levelHidden.has('deck')&&!action&&visible('Roof boundary')&&tool==='Select'&&resizeRoof&&!electrical&&
         !drawing.roof.regions?.some(r=>r.id===selected[0]&&isFeature(r))} step={snap?step:0} pixel={unitsPerPixel}
       message={message} commit={change} fit={next=>setCamera(fit(next,studio,angle))}/>
     {!action&&!electrical&&visible('Dimensions')&&visible('Mounting frames')&&(tool==='Select'||tool==='Draw structure')&&!!scene.structures?.length&&
@@ -699,7 +744,7 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
       <polyline points={coords(measure)} stroke="#c7520b" strokeWidth="3" vectorEffect="non-scaling-stroke"/>
       <text x={(measure[0].x+measure[1].x)/2} y={(measure[0].y+measure[1].y)/2-10} fill="#9e3b08" fontSize="24">
         {(Math.hypot(measure[1].x-measure[0].x,measure[1].y-measure[0].y)/100).toFixed(2)} m</text></g>}
-    <CabinetLayer c={cabinet} scene={scene} preview={previewCabinet} pixel={unitsPerPixel} step={snap?step:1}
+    <CabinetLayer trace={selection} hidden={levelHidden} c={cabinet} scene={scene} preview={previewCabinet} pixel={unitsPerPixel} step={snap?step:1}
       enabled={!cabinet.pending&&(tool==='Select'||tool==='Drag cables')} wiring={electrical&&display==='wiring'&&visible('DC wiring')}/>
     {electrical&&display==='wiring'&&visible('DC wiring')&&(drawing.cableFit?.inverter||drawing.cableTrays?.some(t=>t.sleeveRadiusMm)||drawing.wallPassages?.length||tool==='Drag cables'&&wire.passage)?
       <Suspense fallback={null}><PassageHandles d={drawing} active={tool==='Drag cables'?wire.passage:''} change={wire.commit} pixel={unitsPerPixel}/></Suspense>:null}
@@ -746,7 +791,22 @@ export function Plan({levelHidden,viewTurns,setViewTurns,previewEquipment,shortc
       </div>}
     {marquee&&<div className="live-size">{picking&&(directional?(windowing?'Window':'Crossing'):'Center')+' · '+hitsInBox(marquee.a,marquee.b).length+' objects · '}{Math.round(Math.abs(marquee.a.x-marquee.b.x)*10)} × {Math.round(Math.abs(marquee.a.y-marquee.b.y)*10)} mm</div>}
     <div className="top-hud">[−]　[Top]　[2D Wireframe]<small>Roof 01　/　{tool}</small></div>
-    <div className="plan-orientation" role="group" aria-label="2D view orientation">
+    {traced&&electrical&&<div className="flow-path" role="status">{path.map(p=>p.name).join(' → ')}</div>}
+    {views&&<Views d={drawing} mode="2D" nav={nav} selected={selected} change={change}
+      capture={()=>({mode:'2D',...camera,angle})} close={()=>openViews(false)}
+      restore={v=>{if(v.mode==='2D')roll(v.angle,{x:v.x,y:v.y,width:v.width,height:v.height});}}>
+      <div className="row"><button onClick={()=>roll(-(drawing.roof.north??0))}>North up</button>
+        <button onClick={()=>roll(-buildingAngle(drawing,selected))}>Building up</button>
+        <button onClick={()=>roll(-sheetAngle(drawing))}>Drawing up</button></div>
+      <div className="row"><b>Straighten</b>
+        <button onClick={()=>{alignTo('line');openViews(false);}}>Click a line</button>
+        <button onClick={()=>{alignTo('points');startLine.current=undefined;openViews(false);}}>Two points</button>
+        <small>Use two points on photos and scanned plans.</small></div>
+    </Views>}
+    <div className="plan-orientation" style={pointTool||wire.trace.length?{display:'none'}:undefined} role="group" aria-label="2D view orientation">
+      <button onClick={()=>openViews(true)}>2D views</button>
+      {alignLine&&<button onClick={()=>alignTo(undefined)}>{alignLine==='line'?'Click a line':'Pick two points'} · Cancel</button>}
+      {isolated&&<button onClick={()=>nav.hide(new Set())}>Show all</button>}
       <button title="Align the view with the imported plan or longest roof edge. Keeps true north and the design unchanged."
         aria-pressed={viewTurns===0} onClick={()=>{setViewTurns(0);setCamera(fit(drawing,studio,-sheetAngle(drawing)));}}>Straighten view</button>
       {viewTurns!==undefined&&<>

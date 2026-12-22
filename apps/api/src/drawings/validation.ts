@@ -109,7 +109,16 @@ const roofPlan=z.object({
   return p.source==='dwg'||p.source==='dxf'?paths.length>0:!!p.png;
 });
 const opening=z.object({edge:z.int().min(0).max(499),alongM:z.number().min(0).max(300),heightM:z.number().min(0).max(20000)});
+const viewNumber=z.number().min(-1e8).max(1e8);
+const viewScale=z.number().positive().max(1e8);
+const cameraVector=z.tuple([viewNumber,viewNumber,viewNumber]);
 export const drawing = z.object({
+  views:z.array(z.discriminatedUnion('mode',[
+    z.object({mode:z.literal('2D'),name:z.string().trim().min(1).max(48),
+      x:viewNumber,y:viewNumber,width:viewScale,height:viewScale,angle:viewNumber}),
+    z.object({mode:z.literal('3D'),name:z.string().trim().min(1).max(48),position:cameraVector,
+      target:cameraVector,zoom:viewScale,radius:viewScale,perspective:z.boolean()})
+  ])).max(30).optional(),
   cableSpecs:z.array(z.object({key:z.string().min(1).max(200),area:z.number().min(.01).max(2500).optional(),
     od:z.number().min(.1).max(200).optional(),
     color:z.string().max(24).refine(v=>Object.hasOwn(jacketPalette,v)||/^#[0-9A-F]{6}$/.test(v)).optional()

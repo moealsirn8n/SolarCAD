@@ -193,6 +193,7 @@ test('DB sizes, top level, saved defaults and edge spacing on a villa face',asyn
   await action('Centre on wall').click();
   const preview=page.getByLabel('DB mounting preview');
   await expect(preview).toHaveAttribute('width','70');
+  await expect(preview).toHaveAttribute('transform','translate(500 -10) rotate(180)');
   const initial=await preview.getAttribute('transform');
   await action('Flush').click();
   await expect(preview).not.toHaveAttribute('transform',initial!);

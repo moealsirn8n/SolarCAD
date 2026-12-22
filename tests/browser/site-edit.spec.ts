@@ -438,6 +438,7 @@ test('lower a carport with live preview, undo one drag, set exact height and reo
   await view.selectOption('Transparent');
   const strength=page.getByLabel('Low-edge height (cm)',{exact:true});
   const slider=page.getByLabel('Adjust structure height',{exact:true});
+  await slider.scrollIntoViewIfNeeded();
   await expect(strength).toHaveValue('240');
   const box=(await slider.boundingBox())!;
   const canvas=page.getByLabel('Interactive 3D site');

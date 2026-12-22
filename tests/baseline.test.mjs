@@ -132,3 +132,4 @@ test('parallel routing offers an unoccupied lane on either axis',()=>{
 });
 
 import './unit/structure-cases.mjs';
+import './unit/workflows.mjs';

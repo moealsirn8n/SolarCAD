@@ -6047,5 +6047,155 @@
       "invite-3",
       "invite-4"
     ]
+  },
+  {
+    "id": "mount-row",
+    "category": "Equipment",
+    "title": "Mount an inverter and DBs together",
+    "path": "3D / Mount equipment",
+    "intro": "Start with the devices already in your drawing. This example places an inverter and Solar DB together, 3 m from the right end of a wall.",
+    "steps": [
+      [
+        "Pick the face",
+        "Open **3D** and choose **Mount equipment**. Click the vertical face that will hold the devices. You can drag to orbit first. The face you click determines left and right."
+      ],
+      [
+        "Set the end gap",
+        "Check the devices in order. Enter **300** in **Right (cm)** and press Enter. Set **Between (cm)** and align the tops or bottoms. Choose **Surface** or **Flush** for a board. To reuse the row, give it a name and choose **Save assembly**."
+      ],
+      [
+        "Check the installation",
+        "Review the preview and any affected cable lengths. Choose **Mount 2 selected**. Inspect the result in 3D and save the drawing. Use **Undo** to restore the previous positions."
+      ]
+    ],
+    "note": "Presets live in this browser. In a different drawing, choose Load assembly after picking the wall. Add or unlock the matching equipment first.",
+    "caption": "The end gap runs to the outside of the equipment row. Check cabinet sizes, clearances and recess depth against your installation details.",
+    "boxes": [
+      [
+        21.7,
+        3.8,
+        7.5,
+        3.8
+      ],
+      [
+        31.9,
+        46.6,
+        9,
+        6.9
+      ],
+      [
+        25.5,
+        27,
+        30.5,
+        36
+      ]
+    ],
+    "tags": "mount device spacing multiple equipment right left gap flush preset inverter solar meter main board wall",
+    "img": "mount-row-1",
+    "screens": [
+      "mount-row-1",
+      "mount-row-2",
+      "mount-row-3"
+    ]
+  },
+  {
+    "id": "view-tools",
+    "category": "Workspace",
+    "title": "Straighten the plan and save camera views",
+    "path": "2D Layout / 2D views · 3D / 3D views",
+    "intro": "Make a rotated site easy to work on without changing the building or its bearing. Save separate views for the plan and the 3D model.",
+    "steps": [
+      [
+        "Straighten the plan",
+        "Open **2D views** near the compass. Choose **Building up**, **North up** or **Drawing up**. For a CAD line, choose **Click a line** and click the edge. For a photo or scanned PDF, choose **Two points** and click both ends of a straight edge."
+      ],
+      [
+        "Save a plan view",
+        "Zoom or pan to the area you want. Open **2D views**, name it and choose **Save view**. Select its name to return to that framing. Use **Ctrl-drag** with the axes option checked to move along the building."
+      ],
+      [
+        "Inspect a wall",
+        "In **3D**, double-click a wall to face it. Open **3D views** to make buildings transparent or isolate one level. Save a named camera position, then save the drawing. **Show all** clears temporary isolation."
+      ]
+    ],
+    "note": "Camera views store framing. Temporary isolation and transparency are display controls.",
+    "caption": "Use Building up to work along the villa walls and North up to check the site orientation.",
+    "boxes": [
+      [
+        23,
+        33.1,
+        17.5,
+        9
+      ],
+      [
+        23,
+        60,
+        27,
+        9.8
+      ],
+      [
+        23,
+        31.4,
+        22,
+        5
+      ]
+    ],
+    "tags": "straighten rotate local axes ctrl drag level focus north view isolation transparent zoom camera",
+    "img": "view-tools-1",
+    "screens": [
+      "view-tools-1",
+      "view-tools-2",
+      "view-tools-3"
+    ]
+  },
+  {
+    "id": "plan-wiring",
+    "category": "Electrical",
+    "title": "Balance strings, compare cable routes and trace a circuit",
+    "path": "Designer / Plan wiring",
+    "intro": "Review a wiring draft before changing the drawing. The practice layout uses 18 panels and two inverter inputs.",
+    "steps": [
+      [
+        "Check the proposed inputs",
+        "Open **Plan wiring**. Here a maximum of **12** produces two strings of nine. Check the model ratings, temperature data, free MPPT inputs and warnings. Acknowledge the review and apply the draft when ready."
+      ],
+      [
+        "Compare lead routes",
+        "Reopen **Plan wiring** and choose **Routes & cables**. Select the circuits, compare lengths and bends, and preview the route. Leave **Replace manual lead bends** clear to keep custom paths. Use **Area** or **Jacket** for a shared schedule change, review and apply."
+      ],
+      [
+        "Trace a circuit",
+        "Select a wired panel, reopen **Plan wiring** and choose **Trace** beside its string. Follow the highlighted panels to the inverter input and connected boards in Electrical Design."
+      ]
+    ],
+    "note": "Unassigned strings still need an input. Resolve missing data and verify routing clearances before using the draft. Schedule overrides do not replace conductor sizing.",
+    "caption": "The comparison covers the selected DC leads, including modeled drops. Shared tray and combiner connections stay in place.",
+    "boxes": [
+      [
+        23,
+        40,
+        54,
+        12
+      ],
+      [
+        23,
+        26,
+        53.7,
+        15.2
+      ],
+      [
+        23.8,
+        24.5,
+        47.7,
+        21
+      ]
+    ],
+    "tags": "auto wiring MPPT port balance route material length bulk cable jacket schedule bends trace board",
+    "img": "plan-wiring-1",
+    "screens": [
+      "plan-wiring-1",
+      "plan-wiring-2",
+      "plan-wiring-3"
+    ]
   }
 ]

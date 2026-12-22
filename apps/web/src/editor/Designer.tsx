@@ -30,6 +30,7 @@ import {SpacingTools} from './installation/SpacingTools';
 import './installation/advanced.css';
 import {WallMountEditor,anchoredDrawing} from './studies/WallMount';
 import {PlanSun,SolarStudy} from './studies/SolarStudy';
+import {WiringPlanner} from './electrical/WiringPlanner';
 import { SingleLine } from './sld/SingleLine';
 import { reconcile } from '../../../api/src/drawings/sheet';
 import { Validation,RatingEditor } from './electrical/Validation';
@@ -100,6 +101,7 @@ import {LevelEditor} from './cad/LevelEditor';
 const drawingUrl = (id:string,mode?:Mode) => '/designs/'+id+'/'+(mode==='3D'?'3d':mode==='Analysis'?'analysis':mode==='Revisions'?'revisions':mode==='Exports'?'exports':'layout');
 
 export default function Designer({existing,user}:{existing?:string;user:Account}) {
+  const [wiringOpen,planWiring]=useState(false);
   const [levels,showLevels]=useState(false);
   const [levelHidden,setLevelHidden]=useState(new Set<string>());
   const [full,setFull]=useState(()=>localStorage.getItem('sc.cad.ribbon')==='full');
@@ -148,6 +150,8 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     setAdvanced(value);
     if(value&&mode!=='3D')switchMode('3D');
   }
+  const [localAxes,axes]=useState(false);
+  const nav={hide:setLevelHidden,localAxes,axes,readOnly};
   const [viewTurns,setViewTurns]=useState<number>();
   const [mode,setMode]=useState<Mode>(()=>/\/3d\/?$/.test(location.pathname)?'3D':/\/analysis\/?$/.test(location.pathname)?'Analysis':/\/revisions\/?$/.test(location.pathname)?'Revisions':/\/exports\/?$/.test(location.pathname)?'Exports':'2D Layout'),[tool,setTool]=useState<Tool>('Select'),[snap,setSnap]=useState(true);
   const [exportVersion,requestExport]=useState<number>();
@@ -530,6 +534,8 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   function switchMode(next:Mode,source?:number){
     if(wire.trace.length&&wire.review){setMessage('Confirm or cancel the pending string first.');return;}
     if((next==='3D'||next==='Analysis'||next==='Revisions'||next==='Exports')&&(wire.trace.length||sketching)){setMessage('Confirm or cancel the pending drawing edit first.');return;}
+    const linked=drawing.strings.find(s=>selected.includes(s.id)||s.panels.some(id=>selected.includes(id)));
+    if(next==='Electrical Design'&&linked)setActive(linked.id);
     if(next==='Electrical Design')setLayers(prev=>prev.filter(l=>l!=='DC wiring'&&l!=='PV modules'));
     if(next===modes[2]||next===modes[3])requestAnimationFrame(()=>window.scrollTo(0,0));
     setTab(next===modes[1]?'Electrical':'Home');setMode(next);chooseTool('Select');setOnly(false);
@@ -883,7 +889,10 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {bindings.dialog}{prompt&&<Exact prompt={prompt} paint={paint} close={()=>{ask(undefined);paint(undefined);focusCanvas()}}/>}
     {levels&&<LevelEditor d={drawing} selected={selected} locks={featureLocks} lock={setFeatureLocks} hidden={levelHidden}
       hide={ids=>{setLevelHidden(ids);select([]);}} change={change} close={ids=>{showLevels(false);if(ids)select(ids);}}/>}
-    <DesignBar levels={!readOnly&&!loading&&!blocked&&(canvasMode||mode==='3D')?()=>showLevels(true):undefined} advanced={advanced} workspace={workspace} compact={compact} expand={toggleRibbon} editing={editing} revisions={()=>switchMode('Revisions')} drawing={drawing} id={documentId} version={version} readOnly={!membership(user).write} archived={archived}
+    {wiringOpen&&<WiringPlanner d={drawing} selected={selected} close={()=>planWiring(false)}
+      apply={next=>{if(change(next)){planWiring(false);switchMode('Electrical Design');}}}
+      trace={id=>{planWiring(false);inspectString(id);}}/>}
+    <DesignBar planner={!readOnly&&!loading&&!blocked&&!saving&&!wire.trace.length&&!sketching&&(canvasMode||mode==='3D')?()=>planWiring(true):undefined} levels={!readOnly&&!loading&&!blocked&&(canvasMode||mode==='3D')?()=>showLevels(true):undefined} advanced={advanced} workspace={workspace} compact={compact} expand={toggleRibbon} editing={editing} revisions={()=>switchMode('Revisions')} drawing={drawing} id={documentId} version={version} readOnly={!membership(user).write} archived={archived}
       dirty={dirty} loading={loading} disableSave={disabled} onSave={copy=>void save(copy)}
       undo={undo} redo={redo}
       validate={()=>switchMode('Validation')} canvas={canvasMode} only={only} toggle={()=>setOnly(!only)}
@@ -935,13 +944,13 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       restore={(next,v)=>{
         setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);
         past.current=[];future.current=[];recovery.discard();setMessage('Restored as draft v'+v+'. Earlier revisions are preserved.');
-      }}/>:solar?<SolarStudy levelHidden={levelHidden} locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
+      }}/>:solar?<SolarStudy nav={nav} levelHidden={levelHidden} locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
       id={documentId} version={version} dirty={dirty} d={drawing} selected={selected} select={select}
       readOnly={readOnly||!!recovery.pending||conflict} change={change} save={()=>void save()} saving={saving}/>:
     mode==='Single-line Diagram'?<>
       <div className="mode-summary"><div><strong>Single-line diagrams (SLD)</strong><small>Generate from your design and edit equipment and cable labels.</small></div>
         <button onClick={()=>switchMode('2D Layout')}>Close single-line designer</button></div>
-    <SingleLine readOnly={readOnly} onSnapshot={setSnapshot} drawing={drawing} doc={documentId} version={version} dirty={dirty} saving={saving} change={change}
+    <SingleLine selected={selected} sync={id=>{select(id?[id]:[]);setActive(drawing.strings.some(s=>s.id===id)?id:'');}} readOnly={readOnly} onSnapshot={setSnapshot} drawing={drawing} doc={documentId} version={version} dirty={dirty} saving={saving} change={change}
       save={()=>void save(false,true)} message={setMessage} inspect={inspectString} validate={()=>setMode('Validation')}/>
     </>:<>
     {compact&&!only&&<StudioToolbar shortcut={bindings.label} precision={openPrecision} precisionOpen={!!precision.page&&right&&mode==='2D Layout'} panels={<PanelToggles {...sides}/>} electrical={mode===modes[1]} placing={!!arrays.area} selection={panels.length} tool={tool} connecting={inputs} choose={next=>{if(next!=='Pan')setActive('');chooseTool(next)}} grid={startArray}
@@ -1072,7 +1081,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
           if(change({...drawing,strings}))inspectString(strings[drawing.strings.length].id);
         }}>Confirm row strings</button><button onClick={()=>review(undefined)}>Cancel rows</button>
       </div>}
-    {(mode===modes[0]||mode===modes[1])?<Plan levelHidden={levelHidden} viewTurns={viewTurns} setViewTurns={setViewTurns} previewEquipment={advanced&&planElevation?previewElevation:undefined} shortcutPreview={ghost?.drawing??elevationDraft?.drawing} cabinet={cabinet} precision={precision} wallSettings={wallSettings} resizeRoof={!disabled&&!conflict&&!recovery.pending} message={setMessage} compact={compact} directional={directional} tracking={tracking} grid={grid} layers={layers} ortho={ortho} polar={polar} coords={coords} context={context} quick={quick} inspect={inspectString} arrays={arrays} weight={weight} labels={labels} ends={ends} map={map} step={step} display={display} edges={edges} sequence={sequence} wire={wire} controls={controls} vertices={vertices} addPoint={point=>{
+    {(mode===modes[0]||mode===modes[1])?<Plan nav={nav} levelHidden={levelHidden} viewTurns={viewTurns} setViewTurns={setViewTurns} previewEquipment={advanced&&planElevation?previewElevation:undefined} shortcutPreview={ghost?.drawing??elevationDraft?.drawing} cabinet={cabinet} precision={precision} wallSettings={wallSettings} resizeRoof={!disabled&&!conflict&&!recovery.pending} message={setMessage} compact={compact} directional={directional} tracking={tracking} grid={grid} layers={layers} ortho={ortho} polar={polar} coords={coords} context={context} quick={quick} inspect={inspectString} arrays={arrays} weight={weight} labels={labels} ends={ends} map={map} step={step} display={display} edges={edges} sequence={sequence} wire={wire} controls={controls} vertices={vertices} addPoint={point=>{
       if(vertices.length>=(measuring&&tool!=='Area'?required:60) || Math.abs(point.x)>10000 || Math.abs(point.y)>10000){
         setMessage('Use up to 60 corners within 100 m of the origin.');return;
       }

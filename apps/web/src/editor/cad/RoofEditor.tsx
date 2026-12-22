@@ -6,7 +6,7 @@ import {useFrame} from './useFrame';
 import './roof-editor.css';
 import {turn} from '../../../../api/src/drawings/rotation';
 
-type Props={d:Drawing;viewAngle?:number;editable:boolean;handles:boolean;dimensions:boolean;pixel:number;step:number;
+type Props={dragAngle?:number;d:Drawing;viewAngle?:number;editable:boolean;handles:boolean;dimensions:boolean;pixel:number;step:number;
   commit:(d:Drawing)=>boolean;message:(s:string)=>void;fit:(d:Drawing)=>void};
 import {straightDelta,type DragLine} from './straightDrag';
 type Grip=Handle&DragLine&{id:number;start:DOMPoint;matrix:DOMMatrix;base:Drawing;target:SVGGElement};
@@ -43,7 +43,7 @@ function ExactDimension({axis,d,commit,close,fit}:Pick<Props,'d'|'commit'|'fit'>
   </dialog>,document.body);
 }
 
-export function RoofEditor({d,viewAngle=0,editable,handles,dimensions,pixel,step,commit,message,fit}:Props){
+export function RoofEditor({d,viewAngle=0,dragAngle=viewAngle,editable,handles,dimensions,pixel,step,commit,message,fit}:Props){
   const [axis,edit]=useState<Axis>();
   const [preview,show]=useState<Drawing['roof']>();
   const [invalid,warn]=useState('');
@@ -83,7 +83,7 @@ export function RoofEditor({d,viewAngle=0,editable,handles,dimensions,pixel,step
     e.stopPropagation();
     const at=new DOMPoint(e.clientX,e.clientY).matrixTransform(g.matrix);
     const snap=(n:number)=>e.altKey||!step?Math.round(n*10)/10:Math.round(n/step)*step;
-    const delta=straightDelta(g,{x:at.x-g.start.x,y:at.y-g.start.y},e.ctrlKey&&!g.edge,snap,viewAngle,2*pixel);
+    const delta=straightDelta(g,{x:at.x-g.start.x,y:at.y-g.start.y},e.ctrlKey&&!g.edge,snap,dragAngle,2*pixel);
     try{
       const roof=dragRoof(d.roof,g,delta);
       if(finish){

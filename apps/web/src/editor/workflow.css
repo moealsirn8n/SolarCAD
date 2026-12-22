@@ -1,0 +1,34 @@
+.cad-flow {color-scheme:dark;background:#142334;color:#ecf5ff;font:14px/1.45 system-ui;
+  border:1px solid #486175;border-radius:12px;width:min(940px,96vw);max-height:92dvh;padding:0;box-shadow:0 20px 80px #0006}
+.cad-flow[open]{display:flex;flex-direction:column}
+.cad-flow::backdrop{background:#061222a6}
+.cad-flow header,.cad-flow footer,.cad-flow .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cad-flow header,.cad-flow footer{padding:12px 20px;background:#1c3044;justify-content:space-between}
+.cad-flow header strong{font-size:18px}
+.cad-flow article{overflow:auto;padding:16px 20px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.cad-flow :is(p,h3,h4){margin:0}
+.cad-flow :is(input,select,button){font:inherit;background:#0c1b2b;border:1px solid #526d83;color:inherit;padding:6px 9px;border-radius:5px;max-width:100%;min-width:0}
+.cad-flow :is(button,select){cursor:pointer;background:#263e54}
+.cad-flow button:hover:enabled,.cad-flow button[aria-pressed=true]{background:#135585;border-color:#73cfff}
+.cad-flow :disabled{opacity:.55;cursor:default}
+.cad-flow button.primary{background:#08736d;border-color:#29bdb1;font-weight:600}
+.cad-flow label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.cad-flow input[type=checkbox]{width:17px;height:17px;accent-color:#06b0a0}
+.cad-flow .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.cad-flow .fields label{align-items:stretch;flex-direction:column}
+.cad-flow .fields input{width:100%}
+.cad-flow .flow-hint,.cad-flow small{color:#c0d5e6}
+.cad-flow .checks{background:#102034}
+.cad-flow .warn{color:#ffc77e}
+.cad-flow .ok{color:#64ebce}
+.cad-flow details,.cad-flow .checks{padding:12px;border-radius:7px;border:1px solid #40586d}
+.cad-flow summary{cursor:pointer;font-weight:600}
+.cad-flow details[open]>summary{margin-bottom:10px}
+.cad-flow .scroll{overflow:auto;max-height:31vh}
+.cad-flow table{width:100%;border-collapse:collapse;text-align:left;color:inherit}
+.cad-flow :is(th,td){padding:7px;border-bottom:1px solid #344d63}
+.cad-flow th{position:sticky;top:0;background:#20374b}
+.cad-flow svg{width:100%;background:#0d1a28;border-radius:6px}
+.cad-flow .order{padding:1px 7px}
+.flow-path{position:absolute;bottom:54px;left:50%;transform:translateX(-50%);padding:6px 12px;
+  background:#0d273d;color:#90ffec;border:1px solid #498378;border-radius:6px;max-width:90%;pointer-events:none}

@@ -21,10 +21,10 @@ function read():string[]{
 }
 function photo(g:Guide,step=0){return '/learn/'+g.screens[step]+'.png'}
 const series=[
-  ['advanced','explore','viewsave','elevation','separate','drag','position','group'],
+  ['advanced','explore','view-tools','viewsave','elevation','separate','drag','position','group'],
   ['villa-gap','wall-join','wall-repair','raise-area','roof-walls','fit-roof-wall','building','bearing','obstacle'],
-  ['db-chain','db-mount','db-gap','db-ports','db-bends','db-sld','board','combiner'],
-  ['inv-name','inverter-wall','position','drag','separate','elevation'],
+  ['mount-row','db-chain','db-mount','db-gap','db-ports','db-bends','db-sld','board','combiner'],
+  ['plan-wiring','inv-name','inverter-wall','position','drag','separate','elevation'],
   ['plan-text','text-edit'],['rotation','direction','columns','tilt','spacing'],
   ['sun-film','tour','zone','sun','weather'],['two-roofs','raise-area','import','height','level','arrays'],
   ['revision','reviews','reserve','share','sheets','archive'],
