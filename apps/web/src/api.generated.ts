@@ -1371,6 +1371,25 @@ export interface components {
             };
         };
         Drawing: {
+            views?: ({
+                /** @enum {string} */
+                mode: "2D";
+                name: string;
+                x: number;
+                y: number;
+                width: number;
+                height: number;
+                angle: number;
+            } | {
+                /** @enum {string} */
+                mode: "3D";
+                name: string;
+                position: (number)[];
+                target: (number)[];
+                zoom: number;
+                radius: number;
+                perspective: boolean;
+            })[];
             cableSpecs?: {
                 key: string;
                 area?: number;
@@ -1433,6 +1452,14 @@ export interface components {
                 };
             }[];
             roofPlan?: {
+                imageRotationDeg?: number;
+                cadRotationDeg?: number;
+                imageOffset?: {
+                    x: number;
+                    y: number;
+                };
+                paper?: boolean;
+                enhance?: boolean;
                 /** Format: base64 */
                 png?: string;
                 page: number;
@@ -1819,6 +1846,11 @@ export interface components {
             equipment?: {
                 mpptImp?: number[];
                 mpptIsc?: number[];
+                cabinet?: {
+                    widthMm?: number;
+                    heightMm?: number;
+                    depthMm?: number;
+                };
                 module?: {
                     /** Format: uuid */
                     id: string;
@@ -1903,6 +1935,8 @@ export interface components {
             roof: {
                 buildingHeightM?: number;
                 regions?: {
+                    wallSupport?: "deck" | string;
+                    baseOffset?: number;
                     detached?: boolean;
                     /** Format: uuid */
                     id: string;
@@ -3095,7 +3129,7 @@ export interface operations {
                      *       "physical"
                      *     ]
                      */
-                    sheets?: ("physical" | "mppt" | "strings" | "wiring" | "clean" | "numbering" | "sld" | "panels" | "stringsTable" | "equipment" | "bom" | "electrical" | "energy" | "shade")[];
+                    sheets?: ("physical" | "mppt" | "strings" | "wiring" | "clean" | "numbering" | "mainRoof" | "upperRoofs" | "elevations" | "routing" | "sld" | "panels" | "stringsTable" | "equipment" | "bom" | "electrical" | "energy" | "shade")[];
                     /** @default 0 */
                     scale?: number;
                     /** @default false */

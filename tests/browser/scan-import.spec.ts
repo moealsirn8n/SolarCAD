@@ -400,6 +400,78 @@ if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot vi
   expect(checked.inverters[0].wallMount.wallId).toBe(checked.engineering.boards[0].mount.wallId);
   expect(checked.roofPlan.png).toEqual(updated.roofPlan.png);
 
+  // Fit the 17 + 37 example to the imported footprint on another disposable copy.
+  const doc=randomUUID(),path='/api/v1/drawings/'+doc;
+  const footprint={widthMm:1134,heightMm:2382};
+  const modules=[6,6,5,6,6,6,6,5,4,4].flatMap((n,j)=>Array.from({length:n},(_,i)=>({
+    id:randomUUID(),footprint,x:(j<3?190:j<7?450:780)+i*245,y:j<3?95+j*120:820+(j-3)*120,landscape:true
+  })));
+  // Reference inverter. Leave the extra circuits unconnected for the readiness check.
+  const villa={...checked,name:'Wali Villa · Installation test',structures:[],panels:modules,footprint,
+    ratings:{watts:650,voc:50.28,vmp:41.58,imp:15.64,isc:16.44,vocCoeff:-.25,acKw:10,maxV:1000},
+    strings:[modules.slice(0,17),modules.slice(17,29),modules.slice(29,41),modules.slice(41)].map((row,n)=>({name:'Test circuit '+(n+1),id:randomUUID(),
+      inverter:n<2?inverter.id:null,panels:row.map(p=>p.id),mppt:n%2+1}))};
+  const put=await page.request.put(path,{data:{drawing:villa,version:0}});
+  expect(put.status(),await put.text()).toBe(200);
+  await page.goto('/designs/'+doc+'/layout');
+  await btn('Single-line Diagram').click();
+  await page.locator('[data-part="'+inverter.id+'"]').click();
+  await btn('Locate in 3D').click();
+  await expect(site).toBeVisible();
+  await btn('Analysis').click();
+  await page.getByLabel('Latitude',{exact:true}).fill('25.303695');
+  await page.getByLabel('Longitude',{exact:true}).fill('55.339864');
+  await btn('3D').click();
+  await page.getByLabel('Sun date').fill('2026-12-15');
+  await btn('Shade map').click();
+  const shade=page.getByRole('region',{name:'Shade sources'});
+  await expect(shade).toContainText('Top roof');
+  await shade.getByRole('button',{name:/Top roof/}).click();
+  await page.screenshot({path:info.outputPath('villa-shade.png')});
+  await btn('Analysis').click();
+  await expect(page.getByLabel('Latitude',{exact:true})).toHaveValue('25.303695');
+  await expect(page.getByLabel('Longitude',{exact:true})).toHaveValue('55.339864');
+  await btn('Run simulation').click();
+  await expect(page.locator('.sun-chart')).toBeVisible();
+  await page.getByLabel('Run name',{exact:true}).fill('Without obstacles');
+  await page.getByLabel('Include obstacles and parapets').uncheck();
+  await btn('Run simulation').click();
+  const comparison=page.getByRole('region',{name:'Layout comparison'});
+  await expect(comparison.getByRole('cell',{name:'37',exact:true})).toHaveCount(2);
+  await expect(comparison.getByRole('cell',{name:'17',exact:true})).toHaveCount(2);
+  await page.screenshot({path:info.outputPath('villa-comparison.png')});
+  await btn('Exports').click();
+  await btn('Use installation set').click();
+  await btn('Bill of quantities').click();
+  await expect(page.locator('.output-review')).toContainText('54 ea');
+  await page.screenshot({path:info.outputPath('villa-quantities.png')});
+  await btn('Generate PDF').click();
+  const file=page.locator('.export-center aside article').filter({hasText:'Drawing set'});
+  await expect(file).toContainText('ready',{timeout:20000});
+  const [download]=await Promise.all([page.waitForEvent('download'),file.getByText('Download',{exact:true}).click()]);
+  await download.saveAs(info.outputPath('villa-installation.pdf'));
+  const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdf=await getDocument(info.outputPath('villa-installation.pdf')).promise;
+  try{
+    expect(pdf.numPages).toBe(6);
+    const pages=await Promise.all(Array.from({length:6},async(_,i)=>{
+      const content=await (await pdf.getPage(i+1)).getTextContent();
+      return content.items.map(t=>'str' in t?t.str:'').join(' ').replace(/\s+/g,' ');
+    }));
+    expect(pages[0]).toContain('Main roof');
+    expect(pages[1]).toContain('Top roof');
+    expect(pages[0].match(/\bP\d+\b/g)).toHaveLength(17);
+    expect(pages[1].match(/\bP\d+\b/g)).toHaveLength(37);
+    expect(pages[2]).toContain('Left / right gap');
+    expect(pages[2]).toContain('Solar DB');
+    expect(pages[3]).toContain('35.10 kWp');
+    expect(pages[4]).toContain('PV STRING');
+    expect(pages[5]).toContain('650 W 54 ea');
+  }finally{await pdf.destroy();}
+  const [job]=(await (await page.request.get(path+'/exports')).json()).items;
+  expect(job.manifest.sheets).toEqual(['mainRoof','upperRoofs','elevations','routing','sld','bom']);
+  expect((await (await page.request.get(path)).json()).drawing.roofPlan).toEqual(checked.roofPlan);
+
   // Deliberately straddle both sides of the real top-roof edge on a disposable copy.
   const sampleId=randomUUID(),samplePath='/api/v1/drawings/'+sampleId;
   const upper=final.roof.regions.find((r:{name:string})=>r.name==='Top roof');

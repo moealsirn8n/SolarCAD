@@ -45,6 +45,26 @@ export function jumper(p:Panel,q:Panel,index=0) {
   return [a,{x,y:a.y},{x,y:b.y},b];
 }
 
+// Use the same cable bends and rotated terminals in exports and the editor.
+export function distinct(path:Point[]){
+  return path.filter((p,i)=>!i||p.x!==path[i-1].x||p.y!==path[i-1].y);
+}
+
+export function planRoute(d:Drawing,s:Circuit,a:Panel,b:Panel,index:number,preview?:Point[]){
+  const path=routeFor(s,a,b,index,preview);
+  const first=d.structures?.find(f=>f.id===a.structureId)??{...a,...dimensions(a)},last=d.structures?.find(f=>f.id===b.structureId)??{...b,...dimensions(b)};
+  if(!first?.rotationDeg&&!last?.rotationDeg)return path;
+  const manual=preview||s.jumpers?.some(j=>j.from===a.id&&j.to===b.id);
+  if(first===last&&!manual)return path.map(p=>world(p,first));
+  const start=world(path[0],first),end=world(path[path.length-1],last);
+  return manual?[start,...path.slice(1,-1),end]:[start,{x:start.x,y:end.y},end];
+}
+
+export function routeFor(s:Circuit,a:Panel,b:Panel,index:number,preview?:Point[]){
+  const bends=preview??s.jumpers?.find(j=>j.from===a.id&&j.to===b.id)?.points;
+  return distinct(bends?[terminal(a,'positive'),...bends,terminal(b,'negative')]:jumper(a,b,index));
+}
+
 export function lead(d:Drawing,s:Circuit,pole:Pole) {
   const inv=d.inverters.find(i=>i.id===s.inverter);
   const p=d.panels.find(p=>p.id===s.panels[pole==='positive'?s.panels.length-1:0]);

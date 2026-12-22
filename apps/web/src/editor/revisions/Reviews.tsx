@@ -4,6 +4,7 @@ import type {Drawing} from '../model';
 import {Metrics,RoofPreview,Presentation} from './Presentation';
 import type {Presentation as View} from '../../../../api/src/drawings/presentation';
 import {reportLink} from '../../projects/snapshots';
+import {PlanOverlay} from './Overlay';
 import {differences} from './revisionDiff';
 import {electricalReport} from '../../../../api/src/drawings/engineering';
 
@@ -46,6 +47,7 @@ function Comparison({id,v,selected,history}:{id:string;v:number;selected:Detail;
     <optgroup label="Other designs">{alternatives.map(a=><option key={a.id} value={a.id+'/'+a.version}>{a.name} · v{a.version}</option>)}</optgroup>
   </select></label>
   {!target?<p>Save another revision or create an alternative to compare.</p>:failed?<p>Comparison unavailable.</p>:other?<>
+    <PlanOverlay key={target} before={other.drawing} after={selected.drawing}/>
     <div className="review-pair">{[other,selected].map((r,i)=><section key={i}>
       <strong>{i?'Selected':'Baseline'} · v{r.version}</strong>
       <RoofPreview view={r.presentation}/><small>{r.drawing.name} · {r.presentation.dc.toFixed(2)} kWp · {r.presentation.modules} modules</small>

@@ -7,6 +7,7 @@ import {equipmentName} from '../model';
 import {useRoofWalls,RoofWallForm} from './RoofWalls';
 import {useWallPlan,VillaWallForm} from './VillaWall';
 import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
+import {ShadeSources} from './ShadeSources';
 import {buildScene,shade,solarPosition} from '../../../../api/src/drawings/solar';
 import type {Inputs} from '../../../../api/src/drawings/yield';
 import {validZone,type useStudy} from './useStudy';
@@ -188,7 +189,16 @@ export function SolarStudy(props:Props&{origin:string}){
   },[d,input.obstacles]);
   const bays=useMemo(()=>mountBays(model,new Map(d.structures?.map(f=>[f.id,f.kind]))),[model,d.structures]);
   const sun=usePosition(input,date,time,model.north);
-  const fractions=useMemo(()=>sun?shade(model,sun.direction,true,5):model.panels.map(()=>0),[sun,model]);
+  const {fractions,casters}=useMemo(()=>{
+    const casters=new Map<string,Map<string,number>>();
+    const trace=(id:string,source:string)=>{
+      const row=casters.get(id)??new Map<string,number>();
+      row.set(source,(row.get(source)??0)+1);
+      casters.set(id,row);
+    };
+    const fractions=sun?shade(model,sun.direction,input.obstacles,5,heat?trace:undefined):model.panels.map(()=>0);
+    return {fractions,casters};
+  },[sun,model,heat,input.obstacles]);
   const [pathVisible,setPathVisible]=useState(false);
   const path=useMemo(()=>{
     const samples=[];
@@ -252,7 +262,7 @@ export function SolarStudy(props:Props&{origin:string}){
       fold(false);studio.close();setMode('boards');
       if(inspector.current)inspector.current.scrollTop=0;
     }else if(editCables||mode==='boards'&&ids.length)setMode('orbit');
-    select(annual.kind?ids:expand(d,ids));
+    select(annual.kind||heat?ids:expand(d,ids));
   };
   const index=model.panels.findIndex(p=>selectedIds.has(p.id));
   const panel=model.panels[index];
@@ -411,7 +421,7 @@ export function SolarStudy(props:Props&{origin:string}){
         <option value="">All strings</option>
         {d.strings.map(s=><option key={s.id} value={s.id}>{s.name}{s.inverter?' · M'+s.mppt+' / P'+(s.port??1):''}</option>)}
       </select>}
-      <button aria-pressed={heat} onClick={()=>map(!heat)}>Shade map</button>
+      <button aria-pressed={heat} onClick={()=>{if(!heat){fold(false);if(inspector.current)inspector.current.scrollTop=0;}map(!heat);}}>Shade map</button>
       <button className="sun-primary" onClick={()=>props.switchView(true)}>Energy analysis →</button>
     </div>
     <div className="sun-board">
@@ -421,7 +431,7 @@ export function SolarStudy(props:Props&{origin:string}){
         const b=db.pending!;
         const w=148,h=Math.max(98,52+('ways' in b?b.ways:b.inputs)*16);
         db.apply(put(d,{...b,position:{x:x-w/2,y:y-h/2}}),b.id);
-      }:undefined} turning={mode==='turn'} placingText={mode==='text'} finishText={()=>setMode('orbit')} shadows={shadows} hiddenPanels={hidden} passage={passage} studio={studio} quick={quick} context={(x,y)=>setMenu({x,y})} heightPreview={heightPreview} mountView={mountView} focus={focus} choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={draft?.drawing??d} wiring={wiring} model={previewModel??model} selected={annual.kind?selected:grouped} select={choose}
+      }:undefined} turning={mode==='turn'} placingText={mode==='text'} finishText={()=>setMode('orbit')} shadows={shadows} hiddenPanels={hidden} passage={passage} studio={studio} quick={quick} context={(x,y)=>setMenu({x,y})} heightPreview={heightPreview} mountView={mountView} focus={focus} choice={choice} pick={pick} spacing={props.spacing} editCables={editCables} circuit={circuit} boxSelect={boxSelect} drawing={draft?.drawing??d} wiring={wiring} model={previewModel??model} selected={annual.kind||heat?selected:grouped} select={choose}
         readOnly={readOnly||props.saving||walk||busy||cut.axis!=='None'||!!annual.kind} change={change} message={props.message} step={props.step} heat={heat} fractions={fractions}
         path={pathVisible||playing?directions:undefined} sun={sun?.direction??{x:0,y:0,z:-1}} perspective={perspective} pose={pose} reset={reset}/></Suspense>
       {annual.tint&&!busy&&<div className="map-key" data-production={annual.kind==='Panel production'}>
@@ -446,6 +456,8 @@ export function SolarStudy(props:Props&{origin:string}){
       {walk?<div className="sun-help">WASD to walk · Drag to look · Esc to exit</div>:<div className="sun-help">{heat?'Teal 0% · Red 100% beam shade · ':''}{annual.kind?'Select a panel to inspect its output':cut.axis!=='None'?'Drag to orbit the section':mode==='roofWalls'?'Click a gold edge or number · Drag to orbit':mode==='turn'?'Drag a roof to move · Circular arrow to rotate · Esc cancels':editCables?'Double-click to break · Drag to route · Alt bypasses snap · Esc cancels':positionLocked?'Position locked · Unlock in Structure layout to move':!boxSelect&&!readOnly&&singleFrame?'Drag a structure or gap · Ctrl moves straight · Alt skips snapping':panel&&!readOnly?'Drag selection to move · Ctrl-click toggles · Esc cancels':boxSelect?'Drag over panel centres · Ctrl-drag adds · Ctrl-click toggles':(board?.mount||inv?.wallMount)?'Drag along wall · Ctrl-drag up or down for height · Alt skips snapping':'Drag to orbit · Ctrl-drag objects straight · Ctrl-drag empty space to select'} · Middle-drag to pan · Scroll to zoom</div>}
     </div>
     <aside ref={inspector}>
+      {heat&&!annual.kind&&<ShadeSources model={model} d={d} casters={casters} selected={selected}
+        daylight={!!daylight} obstacles={input.obstacles} focus={ids=>{play(false);orient('Top');setHidden(new Set());props.nav.hide(new Set());select(ids);focusPanels(n=>n+1);}}/>}
       {advanced&&<div className="advanced-properties"><strong>Properties</strong><span>{board?.name??cabinet?.name??mount?.name??solid?.name??'Site'}</span></div>}
       {roofWalls.draft?<RoofWallForm draft={roofWalls.draft} disabled={wallDisabled} change={change} finish={finishWall}/>:
         wallDraft?<VillaWallForm d={d} draft={wallDraft} disabled={props.saving} change={change} finish={finishWall}/>:<>

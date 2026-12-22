@@ -2113,7 +2113,7 @@
                     "default": [
                       "physical"
                     ],
-                    "maxItems": 14,
+                    "maxItems": 18,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -2124,6 +2124,10 @@
                         "wiring",
                         "clean",
                         "numbering",
+                        "mainRoof",
+                        "upperRoofs",
+                        "elevations",
+                        "routing",
                         "sld",
                         "panels",
                         "stringsTable",
@@ -6386,6 +6390,154 @@
       "Drawing": {
         "type": "object",
         "properties": {
+          "views": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "2D"
+                      ]
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 48
+                    },
+                    "x": {
+                      "type": "number",
+                      "minimum": -100000000,
+                      "maximum": 100000000
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": -100000000,
+                      "maximum": 100000000
+                    },
+                    "width": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 100000000
+                    },
+                    "height": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 100000000
+                    },
+                    "angle": {
+                      "type": "number",
+                      "minimum": -100000000,
+                      "maximum": 100000000
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "name",
+                    "x",
+                    "y",
+                    "width",
+                    "height",
+                    "angle"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "3D"
+                      ]
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 48
+                    },
+                    "position": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": -100000000,
+                            "maximum": 100000000
+                          },
+                          {
+                            "type": "number",
+                            "minimum": -100000000,
+                            "maximum": 100000000
+                          },
+                          {
+                            "type": "number",
+                            "minimum": -100000000,
+                            "maximum": 100000000
+                          }
+                        ]
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "target": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": -100000000,
+                            "maximum": 100000000
+                          },
+                          {
+                            "type": "number",
+                            "minimum": -100000000,
+                            "maximum": 100000000
+                          },
+                          {
+                            "type": "number",
+                            "minimum": -100000000,
+                            "maximum": 100000000
+                          }
+                        ]
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "zoom": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 100000000
+                    },
+                    "radius": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 100000000
+                    },
+                    "perspective": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "name",
+                    "position",
+                    "target",
+                    "zoom",
+                    "radius",
+                    "perspective"
+                  ]
+                }
+              ]
+            }
+          },
           "cableSpecs": {
             "maxItems": 10000,
             "type": "array",
@@ -6729,6 +6881,41 @@
           "roofPlan": {
             "type": "object",
             "properties": {
+              "imageRotationDeg": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 360
+              },
+              "cadRotationDeg": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 360
+              },
+              "imageOffset": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": -10000,
+                    "maximum": 10000
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": -10000,
+                    "maximum": 10000
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ]
+              },
+              "paper": {
+                "type": "boolean"
+              },
+              "enhance": {
+                "type": "boolean"
+              },
               "png": {
                 "type": "string",
                 "minLength": 60,
@@ -8656,6 +8843,29 @@
                   "maximum": 100000
                 }
               },
+              "cabinet": {
+                "type": "object",
+                "properties": {
+                  "widthMm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 10000
+                  },
+                  "heightMm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 10000
+                  },
+                  "depthMm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 10000
+                  }
+                }
+              },
               "module": {
                 "type": "object",
                 "properties": {
@@ -9037,6 +9247,26 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "wallSupport": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "deck"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      ]
+                    },
+                    "baseOffset": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
                     "detached": {
                       "type": "boolean"
                     },

@@ -408,19 +408,19 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
         const edges=wallEdges(solid);
         const side=focusSide?.id===solid.id?edges[focusSide.edge]:
           solid.kind==='Parapet'?edges.sort((a,b)=>b.length-a.length)[0]:undefined;
-        if(side)facing=side.normal;
+        if(side&&ids.size===1)facing=side.normal;
         for(const p of side?[side.a,side.b]:solid.top)pts.push(vec(p),vec(p).setZ(solid.base));
       }
       for(const i of model.inverters)if(ids.has(i.id)&&!i.mount)pts.push(vec(i.center),vec(i.center).add(new T.Vector3(0,0,1.4)));
       for(const b of cabinets(props().drawing))if(ids.has(b.id)&&!b.anchor)
         pts.push(deckPoint(b,model.solids),deckPoint({x:b.x+b.w,y:b.y+b.h},model.solids).add(new T.Vector3(0,0,1)));
       for(const i of model.inverters)if(ids.has(i.id)&&i.mount){
-        facing=i.mount.normal;frontOffset=.19;
+        if(ids.size===1){facing=i.mount.normal;frontOffset=.19;}
         pts.push(vec(i.center).add(new T.Vector3(0,0,.38)),vec(i.center).add(new T.Vector3(0,0,1.2)));
       }
       for(const b of cabinets(props().drawing))if(ids.has(b.id)&&b.anchor){
         const a=b.anchor;
-        facing=a.normal;frontOffset=b.h/200;
+        if(ids.size===1){facing=a.normal;frontOffset=b.h/200;}
         pts.push(new T.Vector3(a.x/100,-a.y/100,a.bottom),new T.Vector3(a.x/100,-a.y/100,a.top));
       }
       if(pts.length){
@@ -656,7 +656,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     focusSide=wallAt(e);
     const {select,selected,drawing}=props(),multi=e.shiftKey||e.ctrlKey||e.metaKey;
     if(!id||id==='deck'){if(!multi)select([]);return;}
-    select(mergeSelection(selected,props().studio.annual.kind?[id]:expand(drawing,[id]),false,multi));
+    select(mergeSelection(selected,props().studio.annual.kind||props().heat?[id]:expand(drawing,[id]),false,multi));
   };
   let previewing=false;
   function height(draft?:Drawing){

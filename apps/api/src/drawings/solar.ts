@@ -211,7 +211,7 @@ export function sides(shape:Solid){
   });
 }
 // Parallel ray projection. The plane intersection rejects geometry behind the sample.
-export function shade(scene:Scene,sun:V,obstacles=true,samples=3){
+export function shade(scene:Scene,sun:V,obstacles=true,samples=3,trace?:(panel:string,caster:string)=>void){
   if(sun.z<=0)return scene.panels.map(()=>0);
   const flatten=(p:V)=>v(p.x-p.z*sun.x/sun.z,p.y-p.z*sun.y/sun.z,0);
   const casters:{id:string;poly:V[];n:V;k:number;d:number;l:number;r:number;t:number;b:number}[]=[];
@@ -245,7 +245,17 @@ export function shade(scene:Scene,sun:V,obstacles=true,samples=3){
     for(let i=0;i<samples;i++)for(let j=0;j<samples;j++){
       const q=add(a,add(mul(sub(x,a),(i+.5)/samples),mul(sub(y,a),(j+.5)/samples)));
       const point=flatten(q);
-      if(near.some(c=>(c.d-dot(c.n,q))/c.k>1e-5&&inside(point,c.poly)))hits++;
+      if(!trace){
+        if(near.some(c=>(c.d-dot(c.n,q))/c.k>1e-5&&inside(point,c.poly)))hits++;
+        continue;
+      }
+      // Attribute each blocked sample once, to the first surface on its ray to the sun.
+      let distance=Infinity,blocker:string|undefined;
+      for(const c of near){
+        const depth=(c.d-dot(c.n,q))/c.k;
+        if(depth>1e-5&&depth<distance&&inside(point,c.poly)){distance=depth;blocker=c.id;}
+      }
+      if(blocker!==undefined){hits++;trace(p.id,blocker);}
     }
     return hits/(samples*samples);
   });

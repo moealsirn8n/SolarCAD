@@ -69,6 +69,8 @@ def tables(m, data):
             materials.append([r['label'],None,'m','Missing','Route length or conductor missing'])
         routes.append([r['label'],route.get('length'),applied.get('area'),r['imp'],r['isc'],applied.get('drop'),
                        applied.get('percent'),route.get('source') or 'Missing'])
+    if 'materials' in scene:
+        materials=[[b['item'],b['quantity'],b['unit'],b['basis'],b['source']] for b in scene['materials']]
     result = {
         'panels':('Panel schedule',['Panel','Model','W','X mm','Y mm','Orientation','Frame','String','Order','Panel ID'],panels),
         'stringsTable':('String schedule',['String','Modules','kWp','Inverter','MPPT','Port','Combiner','Input','Panel order'],strings),

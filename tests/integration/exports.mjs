@@ -38,7 +38,7 @@ export async function checkExports(base,cookie,compose){
   assert.equal((await request(out,{format:'handover',version:1})).status,409);
   for(const action of ['In review','Approved'])await call(path+'/revisions',{version:1,action},'POST');
   const formats=['json','dxf','xlsx','report','proposal','pdf','svg','png','handover'];
-  for(const format of formats)await call(out,{version:1,format,sheets:format==='pdf'?['physical','wiring','sld','panels','bom']:['physical'],
+  for(const format of formats)await call(out,{version:1,format,sheets:format==='pdf'?['physical','wiring','mainRoof','upperRoofs','elevations','routing','sld','panels','bom']:['physical'],
     ...format==='proposal'?{logo:'data:image/png;base64,'+content}:{}});
   await call(path,{version:1,drawing:{...drawing,name:'Later draft'}});
   let jobs;
@@ -73,6 +73,7 @@ assert book['String schedule']['I2'].value=='QA-010 > QA-013 > QA-016 > QA-019 >
 assert book['Electrical calculations']['B2'].value==294
 assert book['String schedule']['C2'].value==3
 assert all('Preliminary' in sheet.oddFooter.center.text for sheet in book)
+assert any(row[0]=='Clamp' and row[1]==96 and row[3]=='Model estimate' for row in book['Bill of materials'].values)
 `;
       compose(['exec','-T','exporter','python','-c',verify],data);
     }

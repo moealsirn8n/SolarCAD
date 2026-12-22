@@ -1,9 +1,8 @@
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {scopedFetch} from '../../session';
-import {type Format,type Options,type Section,extensions,formats,layouts,sections} from '../../../../api/src/exports/options';
+import {type Format,type Options,type Section,extensions,formats,layouts,sections,installation} from '../../../../api/src/exports/options';
 import type {Presentation} from '../../../../api/src/drawings/presentation';
-import {RoofPreview} from '../revisions/Presentation';
-import {cabinets} from '../../../../api/src/drawings/plan-geometry';
+import {Review} from './Review';
 import {VoltageInputs} from './VoltageInputs';
 import type {Drawing} from '../model';
 import './exports.css';
@@ -16,7 +15,7 @@ type Job={id:string;name:string;version:number;created:string;expires:string;sta
   message:string;bytes:number;sha:string;manifest:Options&{status:string;layoutHash:string}};
 type Listing={items:Job[];organization:string;color:string};
 type ImportResult={problems:string[];name:string;panels:number;strings:number;dimensions:number;regions:number;attachments:number;id?:string};
-type Props={design:Drawing;change:(next:Drawing)=>boolean;id:string;version:number;dirty:boolean;write:boolean;saving:boolean;save:()=>void;current:string;requested?:number};
+type Props={validate:()=>void;design:Drawing;change:(next:Drawing)=>boolean;id:string;version:number;dirty:boolean;write:boolean;saving:boolean;save:()=>void;current:string;requested?:number};
 const keys=<T extends object>(o:T)=>Object.keys(o) as (keyof T)[];
 const running=(j:Job)=>j.state==='queued'||j.state==='running';
 const date=(s:string)=>new Date(s).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
@@ -42,11 +41,11 @@ function download(blob:Blob,name:string){
   a.href=URL.createObjectURL(blob);a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-export function Exports({design,change,id,version,dirty,write,saving,save,current,requested}:Props){
+export function Exports({validate,design,change,id,version,dirty,write,saving,save,current,requested}:Props){
   const [v,select]=useState(requested||version),[format,choose]=useState<Format>('pdf');
   const base='/api/v1/drawings/'+id,path=base+'/exports';
   const [revs,setRevs]=useState<Revision[]>([]),[studies,setStudies]=useState<Study[]>([]);
-  const [listing,set]=useState<Listing>(),[view,show]=useState<Presentation & {cabinets:ReturnType<typeof cabinets>}>();
+  const [listing,set]=useState<Listing>(),[view,show]=useState<Presentation & {drawing:Drawing}>();
   const [error,fail]=useState(''),[busy,wait]=useState(false),[preview,display]=useState<{url:string;job:Job}>();
   const [tab,open]=useState<'create'|'import'>('create');
   const [archive,load]=useState<unknown>(),[result,inspect]=useState<ImportResult>(),[newName,rename]=useState('');
@@ -83,7 +82,7 @@ export function Exports({design,change,id,version,dirty,write,saving,save,curren
     if(!v)return;
     let live=true;
     show(undefined);
-    request<{presentation:Presentation;drawing:Drawing}>(base+'/revisions/'+v).then(r=>{if(live)show({...r.presentation,cabinets:cabinets(r.drawing)});}).catch(stop);
+    request<{presentation:Presentation;drawing:Drawing}>(base+'/revisions/'+v).then(r=>{if(live)show({...r.presentation,drawing:r.drawing});}).catch(stop);
     return ()=>{live=false;};
   },[id,v]);
   useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview.url);},[preview]);
@@ -136,8 +135,18 @@ export function Exports({design,change,id,version,dirty,write,saving,save,curren
       load(input);inspect(preview);rename((preview.name+' · Imported').slice(0,80));
     });
   }
-  const disabled=busy||!write||!revision||format==='handover'&&revision.status!=='Approved'||format==='pdf'&&!sheets.length;
-  const replaceLayouts=(values:Section[])=>check([...checked.filter(s=>!Object.hasOwn(layouts,s)),...values]);
+  const upper=view?.drawing.roof.regions?.filter(r=>r.kind==='Roof face'&&(r.tilt||r.height||r.detached))??[];
+  const hasCases=!!(view?.drawing.inverters.length||view?.drawing.engineering?.boards?.some(b=>b.mount));
+  const notes:string[]=[];
+  if(dirty)notes.push('Unsaved changes are excluded. Save to update calculations and sheets.');
+  if(v!==version)notes.push('Older revision selected. Changes after v'+v+' are excluded.');
+  if(!runs.length)notes.push(studies.some(r=>!r.archived&&r.version!==v)?'Production results belong to a different revision. Run Analysis again for v'+v+'.':'No saved production study on this revision. Energy and shade results are excluded.');
+  else if(!run&&(report||format==='xlsx'))notes.push('Choose a saved study to include production and shade results.');
+  if(run?.inputs.source.startsWith('Synthetic'))notes.push('Selected study uses example weather.');
+  if(format==='handover'&&revision?.status!=='Approved')notes.push('This revision has no approval for handover.');
+  const unavailable=(s:Section)=>s==='upperRoofs'&&!upper.length||s==='elevations'&&!hasCases;
+  const disabled=busy||!write||!revision||view?.version!==v||format==='handover'&&revision.status!=='Approved'||format==='pdf'&&(!sheets.length||sheets.some(unavailable));
+  const replaceLayouts=(values:Section[])=>check([...checked.filter(s=>!Object.hasOwn(layouts,s)&&!Object.hasOwn(installation,s)),...values]);
   if(!version)return <div className="review-empty">Save this drawing to create a version for reports and exports. {write&&<button disabled={saving} onClick={save}>Save drawing first</button>}</div>;
   return <section className="export-center">
     <header><div><h2>Reports &amp; exports</h2><small>{listing?.organization}　/　Saved design documents</small></div>
@@ -149,7 +158,7 @@ export function Exports({design,change,id,version,dirty,write,saving,save,curren
       <div className="export-options">
       {tab==='create'?<>
         <label>Source revision<select value={v} onChange={e=>{
-          select(+e.target.value);options({study:undefined});check(checked.filter(s=>!['energy','shade'].includes(s)));display(undefined);
+          select(+e.target.value);options({study:undefined});check(checked.filter(s=>!['energy','shade','upperRoofs','elevations'].includes(s)));display(undefined);
         }}>{revs.map(r=><option key={r.version} value={r.version}>v{r.version} · {r.label||r.name} · {r.status}</option>)}</select></label>
         {v===version&&design.strings.length>0&&<VoltageInputs key={v} design={design} change={change} dirty={dirty} editable={write&&!saving}/>}
         {v!==version&&!!v&&<small>To change voltage inputs, select the latest drawing version.</small>}
@@ -167,10 +176,18 @@ export function Exports({design,change,id,version,dirty,write,saving,save,curren
           {run?<small>{run.inputs.source}</small>:<small>Save a study in Analysis to include production and shade results.</small>}</>}
         {format==='pdf'&&<>
           <h3>Export drawing PDF</h3>
-          <div className="export-actions"><button onClick={()=>replaceLayouts(keys(layouts))}>Select all layouts</button>
+          <div className="export-actions">
+            <button className="export-submit" disabled={!view} onClick={()=>{
+              const set:Section[]=['mainRoof'];
+              if(upper.length)set.push('upperRoofs');
+              if(hasCases)set.push('elevations');
+              check([...set,'routing','sld','bom']);
+            }}>Use installation set</button>
+            <small>Main roof{upper.length?' + '+upper.length+' roof levels':''}{hasCases?', elevations':''}, cable routing, SLD and materials.</small>
+            <button onClick={()=>replaceLayouts(keys(layouts))}>Select all layouts</button>
             <button onClick={()=>replaceLayouts([])}>Clear layouts</button><button onClick={()=>replaceLayouts([layout])}>Current layout only</button></div>
           <div className="export-checks">{keys(sections).map(s=><label key={s}>
-            <input type="checkbox" checked={checked.includes(s)} disabled={!run&&(s==='energy'||s==='shade')}
+            <input type="checkbox" checked={checked.includes(s)} disabled={unavailable(s)||!run&&(s==='energy'||s==='shade')}
               onChange={e=>check(e.target.checked?[...checked,s]:checked.filter(t=>t!==s))}/>{sections[s]}</label>)}</div></>}
         {paper&&<>
           <h3>Page setup</h3>
@@ -207,11 +224,12 @@ export function Exports({design,change,id,version,dirty,write,saving,save,curren
       <div className="export-preview">
         {preview?<><header><strong>{preview.job.name}</strong><button onClick={()=>display(undefined)}>Close preview</button></header>
           {preview.job.name.endsWith('.pdf')?<Suspense fallback={<p>Opening preview…</p>}><PdfPages key={preview.url} url={preview.url}/></Suspense>:<img alt="Generated drawing" src={preview.url}/>}</>:
-          view&&<><header><strong>Source plan · v{v}</strong><span>{revision?.status}</span></header>
+          view?.version===v&&<><header><strong>Source plan · v{v}</strong><span>{revision?.status}</span></header>
             <article><div><small>{listing?.organization}　/　SOLAR PV</small><h2>{view.name}</h2></div>
               {settings.logo&&paper&&<img src={settings.logo} alt="Selected logo"/>}
-              <RoofPreview view={view} cabinets={view.cabinets}/><strong>{view.dc.toFixed(2)} kWp　 /　 {view.modules} modules　 /　 {view.strings} strings</strong>
-            </article><p>Generate a file and choose Preview to inspect the finished pages.</p></>}
+              <strong>{view.dc.toFixed(2)} kWp　 /　 {view.modules} modules　 /　 {view.strings} strings</strong>
+            </article>
+            <Review key={v} d={view.drawing} version={v} notes={notes} openChecks={!dirty&&v===version?validate:undefined}/></>}
       </div>
       <aside ref={focused}><header><h3>Export history</h3><button onClick={()=>void action(reload)}>Refresh</button></header>
         {!list.length&&<p>No exports yet. Generated files and progress will appear here.</p>}

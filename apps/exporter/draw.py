@@ -161,18 +161,43 @@ def bounds(points):
     ys=[p['y'] for p in points]
     return min(xs),min(ys),max(xs),max(ys)
 
-def plan(c,data,mode):
+def box_points(p):
+    # Panel coordinates are local to a frame until the frame rotation is applied.
+    w,h=p['w']/2,p['h']/2
+    center=p.get('center',dict(x=p['x']+w,y=p['y']+h))
+    angle=math.radians(p.get('angle',p.get('rotationDeg',0)))
+    cs,sn=math.cos(angle),math.sin(angle)
+    return [dict(x=center['x']+dx*cs-dy*sn,y=center['y']+dx*sn+dy*cs)
+            for dx,dy in [(-w,-h),(w,-h),(w,h),(-w,h)]]
+
+def plan(c,data,mode,deck=None):
     m=c.m
     g=data['scene']
     d=data['archive']['drawing']
     roof=d['roof']
+    routing=mode=='routing'
+    if routing:
+        mode='wiring'
+    label='Cable routing' if routing else titles[mode]
+    frames=d.get('structures',[])
+    trays=d.get('cableTrays',[]) if routing else []
+    if deck:
+        label=deck['name']+' · Panel layout'
+        panels=[p for p in g['panels'] if p.get('level','deck')==deck['id']]
+        frame_ids={p.get('structureId') for p in panels}
+        frames=[f for f in frames if f['id'] in frame_ids]
+        g={**g,'panels':panels,'inverters':[],'cabinets':[],'dimensions':[]}
     w,h=c.w,c.h
     aside=209 if w>900 else 181
     right=w-aside-38
-    c.start(titles[mode],'PV INSTALLATION')
+    c.start(label,'PV INSTALLATION')
     c.rect(26,87,right-26,h-146,white,line)
     geometry=list(g['outline'])
-    for p in g['panels']+g['inverters']+g.get('cabinets',[])+d.get('structures',[]):
+    for p in g['panels']+frames:
+        geometry.extend(box_points(p))
+    for tray in trays:
+        geometry.extend([tray['a'],*tray.get('bends',[]),tray['b']])
+    for p in g['inverters']+g.get('cabinets',[]):
         height=p.get('h',max(96,32+32*len(p.get('inputs',[]))) if mode=='wiring' else 96)
         geometry.extend([p,dict(x=p['x']+p.get('w',100),y=p['y']+height)])
     for r in roof.get('regions',[]):
@@ -201,14 +226,16 @@ def plan(c,data,mode):
             c.shape([(26,87+i*step),(right,87+i*step)],'#E9F0F4',.4)
     c.shape([pt(p) for p in g['outline']],ink,1.1,'#F8FAFC',True)
     for r in roof.get('regions',[]):
-        c.shape([pt(p) for p in r['points']],muted,.8,'#F5EADD' if r['kind']=='Obstacle' else '#E2ECF0',True)
+        highlight=deck and r['id']==deck['id']
+        c.shape([pt(p) for p in r['points']],teal if highlight else muted,1.5 if highlight else .8,
+                '#CEF1E7' if highlight else '#F5EADD' if r['kind']=='Obstacle' else '#E2ECF0',True)
     for z in roof.get('exclusions',[]):
         c.shape([pt(p) for p in z],orange,.9,'#FDEDDC',True,True)
     if mode!='clean':
-        for f in d.get('structures',[]):
-            a,b=pt(f)
-            u,v=f['w']*k,f['h']*k
-            c.shape([(a,b),(a+u,b),(a+u,b+v),(a,b+v)],'#A66A29',.8,None,True,True)
+        for f in frames:
+            c.shape([pt(q) for q in box_points(f)],'#A66A29',.8,None,True,True)
+    for tray in trays:
+        c.shape([pt(q) for q in [tray['a'],*tray.get('bends',[]),tray['b']]],'#8EAFAD',max(4,k*tray['widthMm']/10))
     for p in g['panels']:
         a,b=pt(p)
         u,v=p['w']*k,p['h']*k
@@ -216,8 +243,11 @@ def plan(c,data,mode):
         fill=palette[(index-1)%len(palette)] if index and mode in ('mppt','strings','wiring') else '#245477'
         if mode=='clean':
             fill='#E3EDF3'
-        c.rect(a,b,u,v,fill,ink,.45)
-        if mode in ('physical','wiring') and min(u,v)>12:
+        c.shape([pt(q) for q in box_points(p)],ink,.45,fill,True)
+        if p.get('angle'):
+            cx,cy=pt(p['center'])
+            a,b=cx-u/2,cy-v/2
+        if not p.get('angle') and mode in ('physical','wiring') and min(u,v)>12:
             for n in range(1,4):
                 c.shape([(a+u*n/4,b),(a+u*n/4,b+v)],'#88ADC3',.3)
                 c.shape([(a,b+n*v/4),(a+u,b+n*v/4)],'#88ADC3',.3)
@@ -228,6 +258,10 @@ def plan(c,data,mode):
             label='M'+str(index) if index else '-'
         if mode!='clean' and min(u,v)>8:
             size=min(11,u/3.6,v/3.5)
+            if p.get('angle'):
+                size=min(size,min(u,v)/4)
+                c.text(a+u/2,b+v/2+size*.32,label,size,white,True,'center',min(u,v)-2)
+                continue
             c.text(a+u*.5,b+(size+2 if mode=='wiring' else (v+size*.7)/2),label,size,white,True,'center',u-2)
     for n,inv in enumerate(g['inverters'],1):
         a,b=pt(inv)
@@ -289,12 +323,15 @@ def plan(c,data,mode):
     sx=right+14
     sw=w-26-sx
     c.rect(sx,87,sw,62,ink)
-    c.text(sx+12,105,'SYSTEM CAPACITY',8,'#8BE4CF',True)
-    c.text(sx+12,134,f"{g['kw']:.2f} kWp",18,white,True,span=sw-24)
+    c.text(sx+12,105,'ROOF CAPACITY' if deck else 'SYSTEM CAPACITY',8,'#8BE4CF',True)
+    power=sum(p.get('variant',g['electrical']['ratings'])['watts'] for p in g['panels'])/1000 if deck else g['kw']
+    c.text(sx+12,134,f"{power:.2f} kWp",18,white,True,span=sw-24)
     details=[('Project',info.get('project') or m['name']),('Client',info.get('client')),('Location',info.get('location')),
              ('Area',info.get('area')),('Address',info.get('address')),('System',info.get('system')),
              ('Villa / plot',' / '.join(filter(None,[m['villa'],m['plot']]))),
              ('Modules',str(len(g['panels']))),('Strings',str(len(d['strings']))),('Inverters',str(len(g['inverters'])))]
+    if deck:
+        details=details[:-2]+[('Frames on level',str(len(frames)))]
     y=165
     for title,value in details:
         if value:
@@ -304,10 +341,14 @@ def plan(c,data,mode):
     if m['legend']:
         c.shape([(sx,y-5),(sx+sw,y-5)],line,.5)
         legends=[('#245477','PV module'),(teal,'Inverter'),(orange,'Excluded area')]
+        if deck:
+            legends=[('#245477','Panel on this level'),('#CEF1E7' if deck['id']!='deck' else '#E2ECF0','Roof face'),(orange,'Excluded area')]
         if mode in ('mppt','strings'):
             legends=[(palette[(i-1)%len(palette)],('MPPT ' if mode=='mppt' else 'String ')+str(i)) for i in sorted(set(p.get('mppt' if mode=='mppt' else 'string') or 0 for p in g['panels'])-{0})]
         if mode=='wiring':
             legends=[('#C33927','Positive lead'),('#18456B','Negative lead'),('#CD8B18','Series connection')]
+            if routing:
+                legends.extend([('#7449B5','AC feeder'),('#0E8182','DC pair'),('#8EAFAD','Cable tray')])
         room=max(0,int((h-91-y)/14))
         for i,(color,label) in enumerate(legends[:room]):
             c.rect(sx,y+2,9,8,color)
@@ -315,4 +356,8 @@ def plan(c,data,mode):
             y+=14
     c.text(sx,h-69,'1:'+str(scale)+'   /   mm   /   Print at 100%',8,teal,True,span=sw)
     caption='Wiring is schematic. See the single-line diagram for combiner connections.' if mode=='wiring' else 'Dimensions in mm. Verify site measurements and equipment before installation.'
+    if routing:
+        caption='Plan centre lines and schematic links. Check vertical drops and allowances against the 3D routes.'
+    if deck:
+        caption='Only modules on this level are shown. Overall dimensions refer to the main building. Check site measurements.'
     c.finish(caption)

@@ -1,3 +1,4 @@
+import {cabinets} from '../../../../api/src/drawings/plan-geometry';
 import {scopedFetch} from '../../session';
 import {useFrame} from '../cad/useFrame';
 import {useEffect,useMemo,useRef,useState,type PointerEvent} from 'react';
@@ -10,12 +11,12 @@ import {SheetCanvas} from './SheetCanvas';
 import {exportSheet} from './sheetExport';
 import './sheet.css';
 
-type Props={selected:string[];sync:(id:string)=>void;readOnly:boolean;onSnapshot:(v:boolean)=>void;drawing:Drawing;version:number;doc:string;dirty:boolean;saving:boolean;change:(d:Drawing)=>boolean;
+type Props={locate:(ids:string[],in3D:boolean)=>void;selected:string[];sync:(id:string)=>void;readOnly:boolean;onSnapshot:(v:boolean)=>void;drawing:Drawing;version:number;doc:string;dirty:boolean;saving:boolean;change:(d:Drawing)=>boolean;
   save:()=>void;inspect:(id:string)=>void;message:(m:string)=>void;validate:()=>void};
 type Snapshot={version:number;snapshot:Drawing};
 type Drag={id:string;index?:number;origin:Point;base:Point;matrix:DOMMatrix;pointer:number};
 
-export function SingleLine({selected,sync,readOnly,onSnapshot,drawing,version,doc,dirty,saving,change,save,inspect,message,validate}:Props){
+export function SingleLine({locate,selected,sync,readOnly,onSnapshot,drawing,version,doc,dirty,saving,change,save,inspect,message,validate}:Props){
   const [past,setPast]=useState<Snapshot>();
   const [list,setList]=useState<{version:number;created:string}[]>([]);
   const [loading,setLoading]=useState(false);
@@ -52,6 +53,9 @@ export function SingleLine({selected,sync,readOnly,onSnapshot,drawing,version,do
   const warnings=[...findings(d),...graph.report.findings.map(f=>f.text)];
   const block=graph.blocks.find(b=>b.id===selection);
   const wire=graph.wires.find(l=>l.id===selection);
+  const placed=new Set([...d.inverters,...cabinets(d)].map(x=>x.id));
+  const targets=wire?[wire.from,wire.to]:block?.source?[block.id]:[];
+  const physical=[...new Set(targets.flatMap(id=>placed.has(id)?[id]:d.strings.find(s=>s.id===id)?.panels??[]))];
   const locked=readOnly||!!past||loading;
   const stamp=past?'Saved SLD · v'+past.version:dirty||!version?'Working draft':'Drawing v'+version;
   useEffect(()=>{
@@ -210,6 +214,11 @@ export function SingleLine({selected,sync,readOnly,onSnapshot,drawing,version,do
       </section>
       <aside className="ed-side props">
         <h2>Diagram inspector</h2>
+        {(block||wire)&&!past&&!loading&&(physical.length?<div className="sheet-locate">
+          <button onClick={()=>locate(physical,false)}>Locate in 2D</button>
+          <button onClick={()=>locate(physical,true)}>Locate in 3D</button>
+          {wire&&targets.some(id=>!placed.has(id)&&!d.strings.some(s=>s.id===id&&s.panels.length))&&<small>Only the placed end is shown.</small>}
+        </div>:<small>{block&&!block.source?'Diagram-only symbol.':'No physical placement yet.'}</small>)}
         {block?<><h3>{block.kind}</h3>
           {block.source?<><strong>{block.name}</strong><p>{block.detail}</p>
             {block.kind!=='Inverter'&&!past&&<button onClick={()=>inspect(block.id)}>Edit in Electrical Design</button>}

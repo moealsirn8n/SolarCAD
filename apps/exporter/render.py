@@ -6,6 +6,7 @@ import zipfile
 from io import BytesIO
 import pypdfium2 as pdfium
 from draw import Paper, ExportError, plan, titles, wrap, ink, muted, line, light, teal, orange, white
+from elevations import elevation_sheets
 from schedules import cad, spreadsheet, tables
 
 def sld(c,data):
@@ -213,12 +214,20 @@ def document(m,data,format,progress):
             pages.extend(['routes','findings'])
     for i,code in enumerate(pages):
         progress(12+int(58*i/len(pages)),f'Sheet {i+1} of {len(pages)}')
-        if code in titles:
+        if code in ('mainRoof','upperRoofs'):
+            decks=data['scene']['decks']
+            for deck in (decks[:1] if code=='mainRoof' else decks[1:]):
+                plan(paper,data,'physical',deck)
+        elif code=='elevations':
+            elevation_sheets(paper,data)
+        elif code in titles or code=='routing':
             plan(paper,data,code)
         elif code=='sld':
             sld(paper,data)
         else:
             table(paper,code,available[code],data)
+    if not paper.page:
+        raise ExportError('No matching roof or mounted equipment on this revision. Choose a different sheet.')
     return paper.bytes()
 
 def serialize(value):

@@ -6,10 +6,12 @@ import {activity,versions,locations,projects,clients,simulations,files} from '..
 import type {SiteData,ProjectData,ClientData} from '../projects/fields';
 import {validateSave} from '../drawings/validation';
 import {diagram,blankSheet,pathPoints} from '../drawings/diagram';
-import {cabinetPaths,cabinets,terminal,outline,jumper,lead,sockets,resolve,dimensions} from '../drawings/plan-geometry';
+import {cabinetPaths,cabinets,outline,planRoute,lead,sockets,resolve,dimensions} from '../drawings/plan-geometry';
 import {electricalReport} from '../drawings/engineering';
 import {kw} from '../drawings/sizing';
 import {panelLabels} from '../drawings/numbering';
+import {buildScene} from '../drawings/solar';
+import {elevations,levels,quantities} from './installation';
 import {extensions,type Options} from './options';
 
 export type Doc=ReturnType<typeof validateSave>['drawing'];
@@ -44,12 +46,12 @@ export function scene(d:Doc){
   const byId=new Map(d.panels.map(p=>[p.id,p]));
   const stringInfo=new Map(d.strings.flatMap((s,i)=>s.panels.map((id,n)=>[id,{string:i+1,seq:n+1,mppt:s.inverter?s.mppt:null}] as const)));
   const labels=panelLabels(d.panels,d.numbering);
-  const panels=d.panels.map((p,i)=>({...p,panelLabel:labels.get(p.id),...dimensions(p),...stringInfo.get(p.id),n:i+1,negative:terminal(p,'negative'),positive:terminal(p,'positive')}));
+  const model=buildScene(d),layout=levels(d);
+  const panels=d.panels.map((p,i)=>({...p,panelLabel:labels.get(p.id),...dimensions(p),...stringInfo.get(p.id),n:i+1,...layout.panels[i]}));
   const cables=d.strings.flatMap(s=>{
     const paths=s.panels.slice(1).map((to,i)=>{
       const a=byId.get(s.panels[i])!,b=byId.get(to)!;
-      const route=s.jumpers?.find(j=>j.from===a.id&&j.to===to);
-      return {kind:'series',points:route?.points.length?[terminal(a,'positive'),...route.points,terminal(b,'negative')]:jumper(a,b,i)};
+      return {kind:'series',points:planRoute(d,s,a,b,i)};
     });
     // The drawn series leads are schematic. Combined circuits are documented through the SLD.
     if(!s.combiner||d.engineering?.combiners.find(b=>b.id===s.combiner?.id)?.position)for(const kind of ['positive','negative'] as const){
@@ -59,7 +61,8 @@ export function scene(d:Doc){
     return paths;
   });
   const electrical=electricalReport(d);
-  return {outline:outline(d),panels,cables,cabinets:cabinets(d),cabinetRuns:cabinetPaths(d),dimensions:d.dimensions?.map(m=>({...resolve(d,m),kind:m.kind}))??[],
+  return {decks:layout.decks,elevations:elevations(d,model),materials:quantities(d,electrical,model),
+    outline:outline(d),panels,cables,cabinets:cabinets(d),cabinetRuns:cabinetPaths(d),dimensions:d.dimensions?.map(m=>({...resolve(d,m),kind:m.kind}))??[],
     inverters:d.inverters.map(v=>({...v,inputs:sockets(d,v.id)})),kw:kw(d.panels,d),
     electrical:{...electrical,routes:electrical.routes.map(({candidates,...row})=>row)},
     diagram:{sheet,blocks:g.blocks,wires:g.wires.map(w=>({...w,points:pathPoints(g.blocks,w)})),width:g.width,footer:g.footer,notes:g.notes}};
@@ -73,6 +76,10 @@ export async function prepare(tx:Tx,s:Scope,id:string,options:Options){
   const status=decision?.action??'Draft';
   if(format==='handover'&&status!=='Approved')throw new ConflictException('Approve the selected revision before handover.');
   const d=validateSave({drawing:rev.snapshot,version}).drawing;
+  if(format==='pdf'&&settings.sheets.includes('upperRoofs')&&!d.roof.regions?.some(r=>r.kind==='Roof face'&&(r.tilt||r.height||r.detached)))
+    throw new BadRequestException('This revision has no additional roof levels.');
+  if(format==='pdf'&&settings.sheets.includes('elevations')&&!d.inverters.length&&!d.engineering?.boards?.some(b=>b.mount))
+    throw new BadRequestException('Place an inverter or mount a board to create an elevation.');
   const refs=await references(tx,d);
   const [run]=options.study?await tx.select({id:simulations.id,name:simulations.name,created:simulations.created,inputs:simulations.inputs,result:simulations.result})
     .from(simulations).where(and(eq(simulations.id,options.study),eq(simulations.drawingId,id),eq(simulations.version,version),eq(simulations.archived,false))):[];

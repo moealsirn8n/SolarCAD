@@ -23,6 +23,7 @@ import {useEditing} from './cad/useEditing';
 import {useStudy} from './studies/useStudy';
 import {specKeys,earthLinks,earthIssue,passageIssue,passageOwners} from '../../../api/src/drawings/passages';
 import {siteSolids} from '../../../api/src/drawings/solar';
+import './phase8.css';
 import {cabinetPaths as passageFeeds} from '../../../api/src/drawings/plan-geometry';
 import {buildingIssue} from '../../../api/src/drawings/geometry';
 import {mountIssue} from './installation/geometry';
@@ -546,6 +547,13 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     if(next==='Exports')requestExport(source);
     else setDisplay(next==='Electrical Design'?'wiring':'physical');
   }
+  function locateDiagram(ids:string[],in3D:boolean){
+    setLevelHidden(new Set());setActive('');setMessage('');
+    switchMode(in3D?'3D':'Electrical Design');
+    select(ids);
+    if(in3D)targetStudy('face');
+    else requestAnimationFrame(()=>controls.current?.locate());
+  }
   function resolveCheck(item:LayoutCheck,action:ReviewAction){
     const ids=action==='wall'&&item.reference?[item.reference]:item.ids;
     const circuit=drawing.strings.find(s=>s.id===ids[0]);
@@ -968,7 +976,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       <span>{screening.findings.filter(f=>f.level==='Limit').length} errors</span>
       <span>{issues.length+screening.findings.filter(f=>f.level==='Review').length} warnings</span>
     </div>
-    {mode==='Exports'?<Exports design={drawing} change={change} key={documentId} id={documentId} version={version} dirty={dirty} write={!readOnly} saving={saving} save={()=>void save()} current={display} requested={exportVersion}/>:mode==='Revisions'?<Reviews key={documentId} editingState={editing} onExport={v=>switchMode('Exports',v)} id={documentId} user={user} version={version} archived={archived}
+    {mode==='Exports'?<Exports validate={()=>switchMode('Validation')} design={drawing} change={change} key={documentId} id={documentId} version={version} dirty={dirty} write={!readOnly} saving={saving} save={()=>void save()} current={display} requested={exportVersion}/>:mode==='Revisions'?<Reviews key={documentId} editingState={editing} onExport={v=>switchMode('Exports',v)} id={documentId} user={user} version={version} archived={archived}
       blocked={dirty||saving||!!recovery.pending||conflict} headers={editing.headers} leave={editing.leave}
       restore={(next,v)=>{
         setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);
@@ -979,7 +987,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     mode==='Single-line Diagram'?<>
       <div className="mode-summary"><div><strong>Single-line diagrams (SLD)</strong><small>Generate from your design and edit equipment and cable labels.</small></div>
         <button onClick={()=>switchMode('2D Layout')}>Close single-line designer</button></div>
-    <SingleLine selected={selected} sync={id=>{select(id?[id]:[]);setActive(drawing.strings.some(s=>s.id===id)?id:'');}} readOnly={readOnly} onSnapshot={setSnapshot} drawing={drawing} doc={documentId} version={version} dirty={dirty} saving={saving} change={change}
+    <SingleLine locate={locateDiagram} selected={selected} sync={id=>{select(id?[id]:[]);setActive(drawing.strings.some(s=>s.id===id)?id:'');}} readOnly={readOnly} onSnapshot={setSnapshot} drawing={drawing} doc={documentId} version={version} dirty={dirty} saving={saving} change={change}
       save={()=>void save(false,true)} message={setMessage} inspect={inspectString} validate={()=>setMode('Validation')}/>
     </>:<>
     {compact&&!only&&<StudioToolbar shortcut={bindings.label} precision={openPrecision} precisionOpen={!!precision.page&&right&&mode==='2D Layout'} panels={<PanelToggles {...sides}/>} electrical={mode===modes[1]} placing={!!arrays.area} selection={panels.length} tool={tool} connecting={inputs} choose={next=>{if(next!=='Pan')setActive('');chooseTool(next)}} grid={startArray}

@@ -18,7 +18,7 @@ import {brand,hash,prepare,references} from './source';
 const names=<T extends Record<string,string>>(labels:T)=>z.enum(Object.keys(labels) as [keyof T&string,...(keyof T&string)[]]);
 const options=z.strictObject({
   version:z.int().positive(),format:names(formats),paper:z.enum(['A3','A4']).default('A3'),
-  sheets:z.array(names(sections)).max(14).default(['physical']),scale:z.int().min(0).max(50000).default(0),
+  sheets:z.array(names(sections)).max(Object.keys(sections).length).default(['physical']),scale:z.int().min(0).max(50000).default(0),
   grid:z.boolean().default(false),legend:z.boolean().default(true),villa:z.string().trim().max(100).default(''),
   plot:z.string().trim().max(100).default(''),notes:z.string().trim().max(800).default(''),
   study:z.uuid().optional(),retention:z.int().min(1).max(90).default(30),

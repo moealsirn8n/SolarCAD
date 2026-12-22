@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {type Run,type Weather,type Inputs,months,scope} from '../../../../api/src/drawings/yield';
 import {validZone} from './useStudy';
 import {History} from './History';
+import {CompareRuns} from './CompareRuns';
 import {ReferenceStudy} from './ReferenceStudy';
 import {Geo,type StudyProps} from './SolarStudy';
 import {uid} from '../model';
@@ -132,6 +133,7 @@ export function Analysis({input:i,update,zone,id,d,dirty,version,save,saving,rea
       {current&&result?<><h2>{current.name} <small>{result.method} · v{current.version} · {new Date(current.created).toLocaleString()}</small></h2>
         {(dirty||current.version!==version||!sameInputs(current.inputs,i))&&<p>Saved result. The current drawing or input form may differ. Use the saved assumptions below to reproduce the scenario.</p>}
         <div className="sun-stats">{[['Annual AC',fmt(result.ac)+' kWh'],['Specific yield',fmt(result.specific)+' kWh/kWp'],['Performance ratio',result.pr==null?'—':fmt(100*result.pr)+'%'],['Clipping',fmt(result.clipping)+' kWh'],['DC shade loss',fmt(result.shadeLoss)+' kWh']].map(([key,value])=><div key={key}>{key}<strong>{value}</strong></div>)}</div>
+        {other&&<CompareRuns key={current.id+other.id} id={id} a={current} b={other} same={sameInputs(current.inputs,other.inputs)}/>}
         <ReferenceStudy key={current.id} run={current} download={download}/>
         <h3>Monthly AC energy · kWh</h3>
         {other&&<p>Gold · {other.name} · {fmt(other.result.ac)} kWh · Difference {fmt(result.ac-other.result.ac)} kWh

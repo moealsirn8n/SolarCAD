@@ -6269,5 +6269,99 @@
       "validation-fixes-3",
       "validation-fixes-4"
     ]
+  },
+  {
+    "id": "installation-set",
+    "category": "Reports & reviews",
+    "title": "Review a design and export installation sheets",
+    "path": "Designer / Exports",
+    "intro": "Follow a circuit from the diagram, check the roof and compare saved designs. If you already have a saved layout, start at step 5 to prepare the PDF.",
+    "steps": [
+      [
+        "Find equipment on the drawing",
+        "In **Single-line Diagram**, select a linked symbol or wire. Choose **Locate in 2D** or **Locate in 3D**. A connection shows its placed ends. A diagram-only symbol has no site location."
+      ],
+      [
+        "Find what shades a panel",
+        "In **3D**, set a daylight date and time, then turn on **Shade map**. Choose a shaded panel. Select a source below **Focus panel** to see both from above. The percentage estimates how much of that panel the source blocks at this time."
+      ],
+      [
+        "Compare two saved runs",
+        "In **Analysis**, run a simulation. After changing the layout or tilt, save a revision and run it again. Choose **Compare with** to check both layouts, tilt angles, panels per roof and annual energy. Check whether the weather and other inputs match."
+      ],
+      [
+        "Check changes on one plan",
+        "Open **Revisions**, choose the newer revision and select **Compare**. Choose the earlier version as the baseline. Select **Added**, **Removed** or **Moved** to isolate changes. Dashed lines mark former positions."
+      ],
+      [
+        "Choose the installation sheets",
+        "In **Exports**, choose the source revision and **Drawing set**. Select **Use installation set** for separate roof layouts, available equipment elevations, cable routing, the SLD and materials. Check **Review findings** before issue."
+      ],
+      [
+        "Check quantities and missing inputs",
+        "Open **Bill of quantities**. Check measured tray lengths, model estimates and missing values. Compare the 3D cable lengths with the engineering routes separately to avoid double counting."
+      ],
+      [
+        "Preview the PDF",
+        "Select **Generate PDF**, then **Preview** when the job is ready. Use **Next page** or **Zoom in** to check each sheet and confirm equipment dimensions. Choose **Download** to save the file."
+      ]
+    ],
+    "note": "Exports use the selected saved revision. Save pending changes and rerun Analysis after edits if you need updated production or shade results.",
+    "caption": "The example uses reference equipment. Verify dimensions and cable allowances before ordering.",
+    "boxes": [
+      [
+        83,
+        21,
+        13,
+        6
+      ],
+      [
+        84,
+        9,
+        15,
+        24
+      ],
+      [
+        21,
+        11,
+        70,
+        6
+      ],
+      [
+        27,
+        26,
+        23,
+        6
+      ],
+      [
+        0.8,
+        42,
+        25,
+        4.7
+      ],
+      [
+        42,
+        27,
+        8,
+        4
+      ],
+      [
+        41,
+        84.5,
+        24,
+        5.5
+      ]
+    ],
+    "tags": "SLD locate shade source wall compare energy analysis revision overlay added moved removed installation set drawings upper roof elevations cable routing quantities materials readiness PDF",
+    "img": "outputs-1",
+    "screens": [
+      "outputs-1",
+      "outputs-2",
+      "outputs-3",
+      "outputs-4",
+      "outputs-5",
+      "outputs-6",
+      "outputs-7"
+    ]
   }
 ]
