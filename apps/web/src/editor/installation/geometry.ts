@@ -2,6 +2,7 @@ import type {Drawing} from '../model';
 import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {boardAnchor} from '../../../../api/src/drawings/boardMount';
 import {cabinetPaths} from '../../../../api/src/drawings/plan-geometry';
+import {inverterCase} from '../../../../api/src/drawings/inverterCase';
 import {locateMount,siteSolids,wallEdges} from '../../../../api/src/drawings/solar';
 
 export type Slot={
@@ -23,10 +24,10 @@ export function installation(d:Drawing){
     if(m)items.push({...m,id:b.id,name:b.name,role:b.role??'AC board',locked:b.locked,bottom:m.top-m.height});
   }
   for(const i of d.inverters){
-    const m=i.wallMount,at=m&&locateMount(solids,m);
+    const m=i.wallMount,at=m&&locateMount(solids,m,d.equipment);
     if(at&&m)items.push({id:i.id,name:inverterName(d,i.id),role:'Inverter',locked:i.locked,
       wallId:m.wallId,edge:m.edge,along:m.alongM*100,bottom:(at.base-grade+m.heightM)*100,
-      width:86,height:82,depth:38,flush:false});
+      ...inverterCase(d.equipment),flush:false});
   }
   return {walls,solids,grade,items};
 }
@@ -72,7 +73,7 @@ export function reposition(d:Drawing,shifts:Map<string,Shift>):Draft{
     const a=byId.get(i.id);
     if(!a||!i.wallMount)return i;
     const wallMount={...i.wallMount,alongM:a.along/100};
-    const at=locateMount(solids,wallMount);
+    const at=locateMount(solids,wallMount,d.equipment);
     if(!at){error??=invalid;return i;}
     wallMount.heightM=Math.round((a.bottom/100+grade-at.base)*1e8)/1e8;
     if(wallMount.heightM<.1||wallMount.heightM>at.maxHeight+1e-7)error??=invalid;

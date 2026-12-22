@@ -208,10 +208,11 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
         mesh.position.copy(vec(cabinet.center)).add(new T.Vector3(x,y,z).applyAxisAngle(up,cabinet.angle));
         mesh.userData={id:cabinet.id,color};mesh.receiveShadow=true;group.add(mesh);
       }
+      const cw=cabinet.size.width/100,ch=cabinet.size.height/100,cd=cabinet.size.depth/100;
       if(cabinet.mount){
-        for(const z of [.54,1.04])block(0,.203,z,.74,.09,.075,'#53687d');
+        for(const z of [.38+ch*.2,.38+ch*.8])block(0,cd/2+.013,z,cw*.86,.09,.075,'#53687d');
       }else{
-        for(const x of [-.28,.28]){
+        for(const x of [-cw*.32,cw*.32]){
           const foot=deckPoint({x:(cabinet.center.x+x)*100,y:-cabinet.center.y*100},m.solids);
           const bottom=Math.min(foot.z-cabinet.center.z,0);
           block(x,0,bottom+.022,.16,.23,.044,'#657a8c');
@@ -219,12 +220,12 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
         }
       }
       if(!custom(cabinet.id,vec(cabinet.center),.38,cabinet.angle)){
-        block(0,.014,.79,.86,.352,.82,'#42596a');
-        caseFront('Inverter',(x,z,w,h,r,c)=>block(x*.86,-.162-r/2,.38+z*.82,w*.86,r,h*.82,c));
+        block(0,cd*.037,.38+ch/2,cw,cd*.926,ch,'#42596a');
+        caseFront('Inverter',(x,z,w,h,r,c)=>block(x*cw,-cd*.426-r/2,.38+z*ch,w*cw,r,h*ch,c));
       }
       if(d.cableFit?.inverter===cabinet.id){
-        block(.37,-.215,.37,.085,.095,.12,'#00b45b');
-        block(.37,-.215,.37,.088,.098,.042,'#ffea14');
+        block(cw*.43,-cd/2-.025,.37,.085,.095,.12,'#00b45b');
+        block(cw*.43,-cd/2-.025,.37,.088,.098,.042,'#ffea14');
       }
       const count=sockets(d,cabinet.id).length;
       for(let i=0;i<count;i++)for(const pole of poles){

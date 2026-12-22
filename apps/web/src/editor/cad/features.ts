@@ -4,7 +4,7 @@ import {measureGaps,type Gap} from '../layout/spacing';
 import {uid,type Drawing,type Point} from '../model';
 
 
-export type WallSettings={join?:boolean;height:number;thickness:number;outside:boolean};
+export type WallSettings={startGap?:number;endGap?:number;opening?:{start:number;width:number;height:number};join?:boolean;height:number;thickness:number;outside:boolean};
 export const wallDefaults:WallSettings={height:100,thickness:15,outside:false};
 export const isFeature=(r:Region)=>r.kind==='Parapet'||r.kind==='Obstacle';
 export const fmt=(n:number)=>+n.toFixed(4);

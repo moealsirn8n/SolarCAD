@@ -14,7 +14,7 @@ export const cadActions=['Site geometry','Dimensions','Layers','Panel layout','S
 export type CadEntry={action:typeof cadActions[number];time:number;added:number;removed:number;modified:number};
 export const kinds=['Roof face','Obstacle','Walkway','Parapet','Mounting area'] as const;
 export type WallMount={wallId:string;edge:number;alongM:number;heightM:number};
-export type Region={detached?:boolean;id:string;name:string;kind:typeof kinds[number];points:Vertex[];height:number;tilt:number;azimuth:number;margin:number;layer?:string};
+export type Region={wallSupport?:string;baseOffset?:number;detached?:boolean;id:string;name:string;kind:typeof kinds[number];points:Vertex[];height:number;tilt:number;azimuth:number;margin:number;layer?:string};
 export type Roof = {
   buildingHeightM?:number;
   regions?:Region[];
@@ -122,6 +122,23 @@ export function buildingIssue(r:Roof){
     occupied.push(f.points);
   }
 }
+// In local frame coordinates an edge strictly inside the rectangle is a
+// change of support, even if all four corners miss a notch or small step.
+export function supportFace(roof:Roof,p:Vertex){
+  let face:Region|undefined;
+  for(const f of roof.regions??[]){
+    if(f.kind!=='Roof face'||(!f.height&&!f.tilt&&!f.detached)||!contains(p,f.points))continue;
+    if(!face||f.height>=face.height)face=f;
+  }
+  return face;
+}
+export function crossesLevel(roof:Roof,r:Rect){
+  const inner={x:r.x+1e-6,y:r.y+1e-6,w:r.w-2e-6,h:r.h-2e-6};
+  const face=supportFace(roof,{x:r.x+r.w/2,y:r.y+r.h/2});
+  return roof.regions?.some(f=>f.kind==='Roof face'&&!f.detached&&(f.height>0||f.tilt>0)&&
+    (!face||f===face||f.height>face.height||f.tilt>0)&&
+    f.points.some((a,i)=>entersPanel(a,f.points[(i+1)%f.points.length],inner)));
+}
 // A module must fit entirely on one building, never in the space between them.
 export function placementIssue(roof: Roof, rect: Rect,primaryOnly=false) {
   const { x,y,w,h }=rect;
@@ -130,6 +147,7 @@ export function placementIssue(roof: Roof, rect: Rect,primaryOnly=false) {
     x<setback || y<setback || x+w>width-setback || y+h>height-setback) {
     if(primaryOnly||!roof.regions?.some(f=>f.detached&&f.kind==='Roof face'&&!breaches(rect,f.points,f.margin,true)))return 'boundary';
   }
+  if (crossesLevel(roof,rect)) return 'step';
   if (conflict(roof,rect)||roof.exclusions?.some(zone=>breaches(rect,zone,roof.clearance??0,false))) return 'exclusion';
   return null;
 }

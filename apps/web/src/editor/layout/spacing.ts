@@ -1,5 +1,5 @@
-import {localRoof,intersects,oriented,world} from '../../../../api/src/drawings/rotation';
-import {placementIssue} from '../../../../api/src/drawings/geometry';
+import {localRoof,intersects,middle,oriented,turn,world} from '../../../../api/src/drawings/rotation';
+import {placementIssue,supportFace,crossesLevel} from '../../../../api/src/drawings/geometry';
 import {checkEdit} from '../cad/cad';
 import {roofBox} from '../cad/roofGeometry';
 import {dimensions,prepareObjectMove,type Drawing,type Point,type Structure} from '../model';
@@ -20,9 +20,20 @@ export function chosenFrames(d:Drawing,ids:string[]){
 
 // Clip each wall segment to the side's perpendicular span. The smallest
 // positive horizontal/vertical gap is the limiting distance for that move.
-export function measureGaps(d:Drawing,s:Structure,featuresOnly=false){
-  const walls=[...featuresOnly?[]:[{id:'roof',name:'Roof edge',points:roofBox(d.roof).points}],
-    ...d.roof.regions?.filter(r=>r.kind==='Parapet'||r.kind==='Obstacle')??[]];
+export function measureGaps(d:Drawing,s:Structure,featuresOnly=false):Gap[]{
+  const angle=s.rotationDeg??0;
+  if(angle){
+    const structures=d.structures?.map(f=>{
+      const c=turn(middle(f),middle(s),-angle);
+      return {...f,x:c.x-f.w/2,y:c.y-f.h/2,rotationDeg:(f.rotationDeg??0)-angle};
+    });
+    return measureGaps({...d,structures,roof:localRoof(d.roof,s)},{...s,rotationDeg:0},featuresOnly)
+      .map(g=>({...g,from:world(g.from,s),to:world(g.to,s)}));
+  }
+  const level=supportFace(d.roof,middle(s));
+  const walls=[...featuresOnly?[]:[level??{id:'roof',name:'Roof edge',points:roofBox(d.roof).points}],
+    ...d.roof.regions?.filter(r=>r.kind==='Parapet'&&(!r.wallSupport||r.wallSupport===(level?.id??'deck'))||r.kind==='Obstacle'||
+      !featuresOnly&&r.kind==='Roof face'&&!r.detached&&r.height>(level?.height??0))??[]];
   const corners=(f:Structure)=>[{x:f.x,y:f.y},{x:f.x+f.w,y:f.y},{x:f.x+f.w,y:f.y+f.h},{x:f.x,y:f.y+f.h}].map(p=>world(p,f));
   const source=corners(s);
   const result:Gap[]=[];
@@ -75,7 +86,7 @@ export function measureGaps(d:Drawing,s:Structure,featuresOnly=false){
       }
     });
     for(const f of d.structures??[]){
-      if(f.id===s.id)continue;
+      if(f.id===s.id||supportFace(d.roof,middle(f))?.id!==level?.id)continue;
       if(f.rotationDeg||s.rotationDeg){angled(corners(f),f.id,f.name,true);continue;}
       const left=Math.max(lo,f[v]),right=Math.min(hi,f[v]+(horizontal?f.h:f.w));
       if(right-left<=epsilon)continue;
@@ -105,6 +116,7 @@ function relocate(d:Drawing,positions:Map<string,Point>){
 export function checkFramePlacement(next:Drawing,ids:Set<string>){
   const roof={...next.roof,setback:0,exclusions:[],regions:next.roof.regions?.filter(r=>r.kind==='Parapet')};
   for(const s of next.structures??[])if(ids.has(s.id)){
+    if(crossesLevel(localRoof(next.roof,s),s))throw Error('Keep the whole frame on one roof level.');
     const wall=placementIssue(localRoof(roof,s),s);
     if(wall)throw Error('Keep the frame inside the roof and clear of parapets.');
     for(const f of next.structures??[])if(s!==f&&intersects(oriented(s,s),oriented(f,f)))throw Error('The structures would overlap. Choose a different gap.');
@@ -120,7 +132,8 @@ export function setGap(d:Drawing,s:Structure,gap:Gap,value:number){
   if(!Number.isFinite(value)||value<0)throw Error('Enter a non-negative distance.');
   const by=(value-gap.distance)*(gap.side==='Left'||gap.side==='Top'?1:-1);
   const horizontal=gap.side==='Left'||gap.side==='Right';
-  const next=relocate(d,new Map([[s.id,{x:s.x+(horizontal?by:0),y:s.y+(horizontal?0:by)}]]));
+  const delta=turn({x:horizontal?by:0,y:horizontal?0:by},{x:0,y:0},s.rotationDeg??0);
+  const next=relocate(d,new Map([[s.id,{x:s.x+delta.x,y:s.y+delta.y}]]));
   const updated=next.structures!.find(f=>f.id===s.id)!;
   const measured=measureGaps(next,updated).find(g=>g.side===gap.side&&g.target===gap.target);
   if(!measured||Math.abs(measured.distance-value)>.001)throw Error('Another edge prevents that distance.');

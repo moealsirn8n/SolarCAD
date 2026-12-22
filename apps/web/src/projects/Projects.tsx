@@ -1,3 +1,4 @@
+import {casePin} from '../../../api/src/drawings/inverterCase';
 import {Loading} from '../workspace/Appearance';
 import {CopyProject,Alternatives} from './DesignOptions';
 import {useShortlist} from './Shortlist';
@@ -137,7 +138,7 @@ function NewDrawing({site,models,submit}:{site:Site;models:Model[];submit:Submit
     const {watts,voc,vmp,imp,isc,systemV,vocCoeff,vmpCoeff}=a;
     const {acKw,maxV,minMppt,maxMppt,maxImp,maxIsc,maxKw}=b;
     await put('drawings/'+url,{version:0,drawing:{...drawing,name:text(f,'name'),site:site.id,
-      equipment:{module:pin(mod),inverter:pin(inv),trackers:b.trackers,mpptImp:b.mpptImp,mpptIsc:b.mpptIsc,mpptInputs:b.mpptInputs??Array<number>(b.trackers).fill(1)},
+      equipment:{module:pin(mod),inverter:pin(inv),cabinet:casePin(b),trackers:b.trackers,mpptImp:b.mpptImp,mpptIsc:b.mpptIsc,mpptInputs:b.mpptInputs??Array<number>(b.trackers).fill(1)},
       ratings:{watts,voc,vmp,imp,isc,systemV,vocCoeff,vmpCoeff,acKw,maxV,minMppt,maxMppt,maxImp,maxIsc,maxKw}}});
     location.assign('/designs/'+url+'/layout');
   })}>

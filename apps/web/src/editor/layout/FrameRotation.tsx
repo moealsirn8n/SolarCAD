@@ -28,7 +28,7 @@ export function FrameRotation({d,frame:s,disabled,change}:{d:Drawing;frame:Struc
     </form>
     <small>{s.positionLocked?'Unlock position to rotate.':'Drag the circular arrow to rotate. Snaps parallel within 4°. Hold Alt to rotate freely.'}</small>
     {!!walls.length&&<label>Align long side to<select disabled={disabled||s.positionLocked} value="" onChange={e=>rotate(+e.target.value.split('/')[0])}>
-      <option value="" disabled>Choose wall or obstacle edge…</option>
+      <option value="" disabled>Choose roof, wall or obstacle edge…</option>
       {walls.map(edge=>{
         const nearest=edge.nearest(current);
         return <option key={edge.id+'/'+edge.i} value={nearest+'/'+edge.id+'/'+edge.i}>{edge.name} · {edge.i+1} · {(edge.length/100).toFixed(2)} m · {+norm(nearest).toFixed(2)}°</option>;

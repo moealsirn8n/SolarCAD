@@ -1,4 +1,7 @@
-import type {Drawing,Point,Structure} from '../model';
+import {dimensions,type Drawing,type Point,type Structure} from '../model';
+import {placementIssue} from '../../../../api/src/drawings/geometry';
+import {checkEdit} from '../cad/cad';
+import {turn,localRoof} from '../../../../api/src/drawings/rotation';
 import {checkFramePlacement,mm,type Gap} from './spacing';
 
 export type Axis='x'|'y';
@@ -13,12 +16,21 @@ const labels={x:['Left','Center','Right'],y:['Top','Center','Bottom']};
 // together just because their aisle is narrow.
 export function frameDrag(d:Drawing,members:Set<string>,grip?:Grip){
   const moving=d.structures?.filter(s=>members.has(s.id))??[];
-  if(!moving.length)return;
+  const loose=new Set(d.panels.filter(p=>members.has(p.id)&&!members.has(p.structureId??'')).map(p=>p.id));
+  if(!moving.length&&!loose.size)return;
   const ids=new Set(moving.map(s=>s.id));
-  const fixed=d.structures!.filter(s=>!ids.has(s.id));
+  const fixed=(d.structures??[]).filter(s=>!ids.has(s.id));
   const axis=grip&&gapAxis(grip.gap);
+  const source=moving.find(f=>f.id===grip?.frame);
+  const rotation=source?.rotationDeg??0,origin={x:0,y:0};
   function align(by:Point,tolerance:number,locked?:Axis){
     const guides:Guide[]=[];
+    if(axis&&rotation){
+      const local=turn(by,origin,-rotation);
+      local[axis==='x'?'y':'x']=0;
+      Object.assign(by,turn(local,origin,rotation));
+      return guides;
+    }
     if(axis)by[axis==='x'?'y':'x']=0;
     for(const u of ['x','y'] as const){
       if(!tolerance||axis&&axis!==u||locked&&locked!==u)continue;
@@ -50,11 +62,20 @@ export function frameDrag(d:Drawing,members:Set<string>,grip?:Grip){
     try{
       if(next!==d){
         checkFramePlacement(next,ids);
+        if(loose.size){
+          const frames=new Map(next.structures?.map(s=>[s.id,s]));
+          for(const p of next.panels)if(loose.has(p.id)){
+            const rect={...p,...dimensions(p)};
+            const issue=placementIssue(localRoof(next.roof,frames.get(p.structureId??'')??rect),rect);
+            if(issue==='step')throw Error('Keep each panel on one roof level.');
+          }
+        }
+        checkEdit(d,next);
         if(grip&&axis){
-          const {from,side,distance}=grip.gap;
+          const {side,distance}=grip.gap;
           const s=next.structures!.find(f=>f.id===grip.frame)!;
-          const edge=side==='Left'?s.x:side==='Right'?s.x+s.w:side==='Top'?s.y:s.y+s.h;
-          const change=(edge-from[axis])*(side==='Left'||side==='Top'?1:-1);
+          const delta=turn({x:s.x-source!.x,y:s.y-source!.y},origin,-rotation);
+          const change=delta[axis]*(side==='Left'||side==='Top'?1:-1);
           if(distance+change< -1e-6)throw Error('Keep the structure on this side of the dimension.');
           notes.unshift(side+' gap · '+mm(distance+change)+' mm');
         }

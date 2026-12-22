@@ -6,7 +6,7 @@ import type {EquipmentSelection} from '../../../api/src/projects/catalog';
 import {reference} from '../../../api/src/drawings/ratings';
 import type { Ratings, Climate } from '../../../api/src/drawings/ratings';
 import {oriented,intersects,localRoof} from '../../../api/src/drawings/rotation';
-import { type CadEntry, conflict, placementIssue, type Roof } from '../../../api/src/drawings/geometry';
+import { type CadEntry, conflict, crossesLevel, placementIssue, type Roof } from '../../../api/src/drawings/geometry';
 import { samplePanels } from '../../../../packages/designer-core/src/sample';
 export type Point = { x: number; y: number };
 export type Device = Point & { id: string; locked?: boolean };
@@ -90,6 +90,7 @@ export function findings(d: Drawing) {
     const frame=frames.get(p.structureId??''),body=frame?.s??{...p,w,h},roof=frame?.roof??localRoof(d.roof,body);
     const issue = placementIssue(roof,{x:p.x,y:p.y,w,h});
     if (issue==='boundary') outside++;
+    if (issue==='step') issues.push('Module '+(i+1)+' crosses a roof step. Move it onto one level.');
     if (issue==='exclusion') excluded++;
     const zone=conflict(roof,{...p,w,h});
     if(zone)issues.push('Module '+(i+1)+' · '+zone.kind+' · '+zone.name+' · '+zone.margin+' cm setback');
@@ -102,6 +103,7 @@ export function findings(d: Drawing) {
   });
   for(const s of d.structures??[]) {
     const members=d.panels.filter(p=>p.structureId===s.id);
+    if(crossesLevel(frames.get(s.id)!.roof,s))issues.push(s.name+' crosses a roof step. Keep the frame on one level.');
     if(!members.length) issues.push(s.name+' has no modules');
     if(members.some(p=>p.x<s.x+s.edge || p.y<s.y+s.edge || p.x+dimensions(p).w>s.x+s.w-s.edge || p.y+dimensions(p).h>s.y+s.h-s.edge))
       issues.push(s.name+' has modules outside its usable area');

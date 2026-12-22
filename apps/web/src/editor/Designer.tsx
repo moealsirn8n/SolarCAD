@@ -96,9 +96,12 @@ const noHidden=new Set<string>();
 const RoofPlanImport=lazy(()=>import('./cad/RoofPlanImport'));
 const modes = ['2D Layout','Electrical Design','Single-line Diagram','Validation','3D','Analysis','Revisions','Exports'] as const;
 type Mode = typeof modes[number];
+import {LevelEditor} from './cad/LevelEditor';
 const drawingUrl = (id:string,mode?:Mode) => '/designs/'+id+'/'+(mode==='3D'?'3d':mode==='Analysis'?'analysis':mode==='Revisions'?'revisions':mode==='Exports'?'exports':'layout');
 
 export default function Designer({existing,user}:{existing?:string;user:Account}) {
+  const [levels,showLevels]=useState(false);
+  const [levelHidden,setLevelHidden]=useState(new Set<string>());
   const [full,setFull]=useState(()=>localStorage.getItem('sc.cad.ribbon')==='full');
   const [commandLine,toggleLine]=useState(false);
   const [inputs,showInputs]=useState(false);
@@ -294,6 +297,10 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   }
   function change(next:Drawing,restoring=false) {
     if(readOnly||next===drawing)return false;
+    if(!restoring&&featureLocks.includes('deck')&&['width','height','boundary','buildingHeightM'].some(k=>
+      JSON.stringify(drawing.roof[k as keyof Drawing['roof']])!==JSON.stringify(next.roof[k as keyof Drawing['roof']]))){
+      setMessage('Unlock the main roof outline in Roof levels first.');return false;
+    }
     if(!restoring&&featureLocks.some(id=>{const r=drawing.roof.regions?.find(x=>x.id===id);return r&&JSON.stringify(r)!==JSON.stringify(next.roof.regions?.find(x=>x.id===id))})){setMessage('Unlock the feature first.');return false;}
     if(!restoring&&(next.roof!==drawing.roof||next.inverters!==drawing.inverters)){
       const issue=buildingIssue(next.roof);
@@ -735,7 +742,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     }
     contexts.push('Global');
   }
-  const bindings=useKeys(user.id,contexts,precision,shortcut,!!(prompt||commands||engineering||planning||importing||equipmentKind||menu||loading||blocked||editingLayers||sketching||wire.trace.length||wire.tracing()||cabinet.pending||reviewRows),()=>!!controls.current?.moving());
+  const bindings=useKeys(user.id,contexts,precision,shortcut,!!(levels||prompt||commands||engineering||planning||importing||equipmentKind||menu||loading||blocked||editingLayers||sketching||wire.trace.length||wire.tracing()||cabinet.pending||reviewRows),()=>!!controls.current?.moving());
   palette.push(['Keyboard shortcuts',bindings.launch]);
   function exact(action:KeyAction){
     ask({action,...transform(drawing,selected,action),commit(result){
@@ -874,7 +881,9 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const assigned=drawing.strings.reduce((n,s)=>n+s.panels.length,0);
   return <div className={'editor studio workbench'+(compact?' studio-compact':'')+(only?' canvas-only':'')+(canvasMode||solar||mode==='Revisions'||mode==='Exports'?' in-plan':'')} style={{'--left':localStorage.getItem('sc.panel.left')??(compact?'clamp(204px,16vw,265px)':'222px'),'--right':localStorage.getItem('sc.panel.right')??(compact?'clamp(270px,19.5vw,352px)':'262px')} as React.CSSProperties}>
     {bindings.dialog}{prompt&&<Exact prompt={prompt} paint={paint} close={()=>{ask(undefined);paint(undefined);focusCanvas()}}/>}
-    <DesignBar advanced={advanced} workspace={workspace} compact={compact} expand={toggleRibbon} editing={editing} revisions={()=>switchMode('Revisions')} drawing={drawing} id={documentId} version={version} readOnly={!membership(user).write} archived={archived}
+    {levels&&<LevelEditor d={drawing} selected={selected} locks={featureLocks} lock={setFeatureLocks} hidden={levelHidden}
+      hide={ids=>{setLevelHidden(ids);select([]);}} change={change} close={ids=>{showLevels(false);if(ids)select(ids);}}/>}
+    <DesignBar levels={!readOnly&&!loading&&!blocked&&(canvasMode||mode==='3D')?()=>showLevels(true):undefined} advanced={advanced} workspace={workspace} compact={compact} expand={toggleRibbon} editing={editing} revisions={()=>switchMode('Revisions')} drawing={drawing} id={documentId} version={version} readOnly={!membership(user).write} archived={archived}
       dirty={dirty} loading={loading} disableSave={disabled} onSave={copy=>void save(copy)}
       undo={undo} redo={redo}
       validate={()=>switchMode('Validation')} canvas={canvasMode} only={only} toggle={()=>setOnly(!only)}
@@ -926,7 +935,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       restore={(next,v)=>{
         setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);
         past.current=[];future.current=[];recovery.discard();setMessage('Restored as draft v'+v+'. Earlier revisions are preserved.');
-      }}/>:solar?<SolarStudy locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
+      }}/>:solar?<SolarStudy levelHidden={levelHidden} locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
       id={documentId} version={version} dirty={dirty} d={drawing} selected={selected} select={select}
       readOnly={readOnly||!!recovery.pending||conflict} change={change} save={()=>void save()} saving={saving}/>:
     mode==='Single-line Diagram'?<>
@@ -1063,7 +1072,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
           if(change({...drawing,strings}))inspectString(strings[drawing.strings.length].id);
         }}>Confirm row strings</button><button onClick={()=>review(undefined)}>Cancel rows</button>
       </div>}
-    {(mode===modes[0]||mode===modes[1])?<Plan viewTurns={viewTurns} setViewTurns={setViewTurns} previewEquipment={advanced&&planElevation?previewElevation:undefined} shortcutPreview={ghost?.drawing??elevationDraft?.drawing} cabinet={cabinet} precision={precision} wallSettings={wallSettings} resizeRoof={!disabled&&!conflict&&!recovery.pending} message={setMessage} compact={compact} directional={directional} tracking={tracking} grid={grid} layers={layers} ortho={ortho} polar={polar} coords={coords} context={context} quick={quick} inspect={inspectString} arrays={arrays} weight={weight} labels={labels} ends={ends} map={map} step={step} display={display} edges={edges} sequence={sequence} wire={wire} controls={controls} vertices={vertices} addPoint={point=>{
+    {(mode===modes[0]||mode===modes[1])?<Plan levelHidden={levelHidden} viewTurns={viewTurns} setViewTurns={setViewTurns} previewEquipment={advanced&&planElevation?previewElevation:undefined} shortcutPreview={ghost?.drawing??elevationDraft?.drawing} cabinet={cabinet} precision={precision} wallSettings={wallSettings} resizeRoof={!disabled&&!conflict&&!recovery.pending} message={setMessage} compact={compact} directional={directional} tracking={tracking} grid={grid} layers={layers} ortho={ortho} polar={polar} coords={coords} context={context} quick={quick} inspect={inspectString} arrays={arrays} weight={weight} labels={labels} ends={ends} map={map} step={step} display={display} edges={edges} sequence={sequence} wire={wire} controls={controls} vertices={vertices} addPoint={point=>{
       if(vertices.length>=(measuring&&tool!=='Area'?required:60) || Math.abs(point.x)>10000 || Math.abs(point.y)>10000){
         setMessage('Use up to 60 corners within 100 m of the origin.');return;
       }

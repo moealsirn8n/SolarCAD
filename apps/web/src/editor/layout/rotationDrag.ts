@@ -1,3 +1,4 @@
+import {mainOutline} from '../../../../api/src/drawings/geometry';
 import type {Drawing,Structure} from '../model';
 
 export const normalize=(n:number)=>(n%360+360)%360;
@@ -10,7 +11,8 @@ export function rotateFrame(d:Drawing,s:Structure,angle:number):Drawing{
 
 // A wall defines an axis. Choose the parallel orientation nearest the user's angle.
 export function wallAxes(d:Drawing,s:Structure){
-  return (d.roof.regions??[]).filter(r=>r.kind==='Parapet'||r.kind==='Obstacle')
+  return [...(d.roof.regions??[]).filter(r=>r.kind==='Parapet'||r.kind==='Obstacle'||r.kind==='Roof face'),
+    {id:'deck',name:'Main roof',points:mainOutline(d.roof)}]
     .flatMap(r=>r.points.map((p,i)=>{
       const q=r.points[(i+1)%r.points.length];
       const axis=Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI-(s.h>s.w?90:0);

@@ -67,7 +67,7 @@ const mm=z.number().min(100).max(10000);
 const footprint=z.object({widthMm:mm,heightMm:mm}).optional();
 const anchor=z.object({x:position,y:position,target:id.optional(),fraction:z.number().min(0).max(1).optional(),vertex:z.number().int().min(0).max(59).optional()});
 const title=z.string().trim().min(1).max(60);
-const region=z.object({detached:z.boolean().optional(),id,name:title,kind:z.enum(kinds),points:polygon,height:gap,margin:gap,tilt:z.number().min(0).max(89),azimuth:z.number().min(0).max(360),layer:id.optional()});
+const region=z.object({wallSupport:z.union([z.literal('deck'),id]).optional(),baseOffset:gap.optional(),detached:z.boolean().optional(),id,name:title,kind:z.enum(kinds),points:polygon,height:gap,margin:gap,tilt:z.number().min(0).max(89),azimuth:z.number().min(0).max(360),layer:id.optional()});
 export const settings=z.object({
   clearanceCm,
   surface:z.union([id,z.literal('roof'),z.literal('all')]),orientation:z.enum(orientations),mount:z.enum(mounts),
@@ -174,7 +174,7 @@ export function validateSave(raw:unknown){
     if(doc.inverters.some(i=>i.wallMount)){
       const solids=siteSolids(doc.roof);
       for(const inv of doc.inverters)if(inv.wallMount){
-        const at=locateMount(solids,inv.wallMount);
+        const at=locateMount(solids,inv.wallMount,doc.equipment);
         if(!at||at.maxHeight+1e-7<inv.wallMount.heightM||Math.hypot(at.x-inv.x,at.y-inv.y)>.01)
           throw new BadRequestException('Check the inverter wall position and height.');
       }

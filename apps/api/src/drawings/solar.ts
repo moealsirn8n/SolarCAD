@@ -57,9 +57,10 @@ export function inside(p:V,poly:V[]){
   }
   return hit;
 }
-export type Solid={id:string;name:string;kind:string;top:V[];base:number;normal:V;tilt:number;azimuth:number};
+export type Solid={bottom?:number[];id:string;name:string;kind:string;top:V[];base:number;normal:V;tilt:number;azimuth:number};
 export type Module3D=Solid&{table?:{x:number;y:number;w:number;h:number;clearance:number;layout?:import('./validation').PostLayout};watts:number;mount?:string;surface?:string;feet:V[];center:V;inverter:string|null};
-type Input=Pick<Doc,'roof'|'structures'|'panels'|'strings'|'inverters'|'ratings'>;
+import {inverterCase} from './inverterCase';
+type Input=Pick<Doc,'equipment'|'roof'|'structures'|'panels'|'strings'|'inverters'|'ratings'>;
 // Scene Z is relative to the main roof. Grade is shared by every building.
 export function planeHeight(s:Solid,p:Pick<V,'x'|'y'>){
   const a=s.top[0],n=s.normal;
@@ -92,7 +93,18 @@ export function siteSolids(roof:Roof){
   }
   for(const r of roof.regions??[]){
     if(r.kind==='Roof face')continue;
-    const points=r.points.map(planar),base=Math.max(...points.map(p=>roofAt(solids,p).z));
+    const points=r.points.map(planar);
+    // A shared corner does not support the rest of the parapet. Evaluate
+    // each end on the host plane, including the inside edge of a sloped wall.
+    const support=r.kind==='Parapet'&&r.wallSupport?solids.find(s=>s.id===r.wallSupport&&(s.kind==='Deck'||s.kind==='Roof face')):undefined;
+    if(support){
+      const bottom=points.map(p=>planeHeight(support,p)+(r.baseOffset??0)/100);
+      solids.push({id:r.id,name:r.name,kind:r.kind,bottom,base:Math.min(...bottom),
+        normal:support.normal,tilt:support.tilt,azimuth:support.azimuth,
+        top:points.map((p,i)=>({...p,z:bottom[i]+r.height/100}))});
+      continue;
+    }
+    const base=Math.max(...points.map(p=>roofAt(solids,p).z));
     const physical=r.kind==='Obstacle'||r.kind==='Parapet';
     solids.push({id:r.id,name:r.name,kind:r.kind,normal:v(0,0,1),base,tilt:0,azimuth:0,
       top:points.map(p=>({...p,z:physical?base+r.height/100:roofAt(solids,p).z+.012}))});
@@ -112,16 +124,18 @@ export function wallEdges(s:Solid){
 }
 // Anchor a cabinet by its bottom edge, relative to the exposed base of its wall.
 // Keep the complete case within both ends of the wall and below a sloping eave.
-export function locateMount(solids:Solid[],mount:WallMount){
+export function locateMount(solids:Solid[],mount:WallMount,equipment?:Input['equipment']){
+  const {width,height,depth}=inverterCase(equipment);
+  const half=width/200,margin=half+.02,offset=depth/200+.045;
   const wall=solids.find(s=>s.id===mount.wallId&&['Deck','Roof face','Parapet'].includes(s.kind));
   if(!wall)return;
   const edge=wallEdges(wall)[mount.edge];
-  if(!edge||mount.alongM<.45||mount.alongM>edge.length-.45+1e-7)return;
+  if(!edge||mount.alongM<margin-1e-7||mount.alongM>edge.length-margin+1e-7)return;
   const {a,b,length,normal}=edge;
   const at=(offset:number)=>add(a,mul(sub(b,a),(mount.alongM+offset)/length));
-  const anchor=at(0),point=add(anchor,mul(normal,.235));
-  const base=Math.max(wall.base,...[-.43,0,.43].map(t=>roofAt(solids,add(at(t),mul(normal,.235))).z));
-  const maxHeight=Math.min(at(-.43).z,at(.43).z)-base-.82;
+  const anchor=at(0),point=add(anchor,mul(normal,offset));
+  const base=Math.max(wall.base,...[-half,0,half].map(t=>roofAt(solids,add(at(t),mul(normal,offset))).z));
+  const maxHeight=Math.min(at(-half).z,at(half).z)-base-height/100;
   const center={...point,z:base+mount.heightM-.38};
   return {center,base,maxHeight,normal,angle:Math.atan2(normal.x,-normal.y),anchor,
     x:Math.round((center.x-.5)*1e6)/1e4,y:Math.round((-center.y-.48)*1e6)/1e4};
@@ -182,9 +196,9 @@ export function buildScene(d:Input){
   }
   const inverters=d.inverters.map((inv,i)=>{
     const p=add(planar(inv),v(.5,-.48,0));
-    const mount=inv.wallMount&&locateMount(solids,inv.wallMount);
+    const mount=inv.wallMount&&locateMount(solids,inv.wallMount,d.equipment);
     const angle=mount?.angle??0;
-    return {id:inv.id,name:inverterName(d,i),mount,angle,center:mount?.center??{...p,z:surface(p).z},connected:d.strings.some(s=>s.inverter===inv.id)};
+    return {size:inverterCase(d.equipment),id:inv.id,name:inverterName(d,i),mount,angle,center:mount?.center??{...p,z:surface(p).z},connected:d.strings.some(s=>s.inverter===inv.id)};
   });
   return {north,solids,panels,inverters};
 }
@@ -193,7 +207,7 @@ export function sides(shape:Solid){
   const {top,base}=shape;
   return top.map((a,i)=>{
     const b=top[(i+1)%top.length],dx=b.x-a.x,dy=b.y-a.y;
-    return {points:[a,b,{...b,z:base},{...a,z:base}],n:v(dy,-dx,0)};
+    return {points:[a,b,{...b,z:shape.bottom?.[(i+1)%top.length]??base},{...a,z:shape.bottom?.[i]??base}],n:v(dy,-dx,0)};
   });
 }
 // Parallel ray projection. The plane intersection rejects geometry behind the sample.

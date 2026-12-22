@@ -13,8 +13,8 @@ import type {Drawing} from '../model';
 type Entry={id:string;version:number;name:string;site?:string;primaryFor?:string;archived:boolean};
 type Directory={sites:{id:string;project:string}[];projects:{id:string;data:{name:string}}[];designs:Entry[]};
 import type {useEditing} from '../cad/useEditing';
-export function DesignBar({advanced,workspace,compact,expand,editing,revisions,drawing,id,version,readOnly,archived,dirty,loading,disableSave,onSave,undo,redo,validate,canvas,only,toggle,commands,message,recent}:{
-  advanced:boolean;workspace:(advanced:boolean)=>void;compact:boolean;expand:()=>void;
+export function DesignBar({levels,advanced,workspace,compact,expand,editing,revisions,drawing,id,version,readOnly,archived,dirty,loading,disableSave,onSave,undo,redo,validate,canvas,only,toggle,commands,message,recent}:{
+  levels?:()=>void;advanced:boolean;workspace:(advanced:boolean)=>void;compact:boolean;expand:()=>void;
   editing:ReturnType<typeof useEditing>;revisions:()=>void;drawing:Drawing;id:string;version:number;readOnly:boolean;archived:boolean;dirty:boolean;loading:boolean;disableSave:boolean;
   onSave:(copy?:boolean)=>void;undo?:()=>void;redo?:()=>void;validate:()=>void;canvas:boolean;only:boolean;toggle:()=>void;commands:()=>void;message:(s:string)=>void;recent:string;
 }){
@@ -62,6 +62,7 @@ export function DesignBar({advanced,workspace,compact,expand,editing,revisions,d
       <div className="design-identity"><small>{project?<a href={'/projects/'+project.id}>{project.data.name}</a>:compact?<a href="/drawings">Drawings</a>:'SolarCAD'}{compact?<StudioIcon name="chev" size={15}/>:' / Engineering workspace'}</small>
         <h1 title={drawing.name}>{drawing.name}</h1><small className={dirty?'modified':''}>{loading?'Loading…':archived?'Archived':dirty?'Unsaved changes':version?'Saved · v'+version:'Unsaved drawing'}</small></div>
       <div className="design-buttons">
+        {levels&&<button type="button" onClick={levels}>Roof levels</button>}
         <button type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={()=>window.dispatchEvent(new Event('sc-shortcuts'))}>⌨</button><HelpButton designer/><ThemeButton/>
         {compact?<><button aria-label="File" title="File" onClick={()=>showFiles(!files)} aria-controls="file-strip" aria-expanded={files}><Glyph name="folder"/><span>File</span></button>
           {(!narrow||files)&&<button onClick={commands} aria-label="Commands · Ctrl+K" title="Commands · Ctrl+K"><StudioIcon name="adjust"/></button>}

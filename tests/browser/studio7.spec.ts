@@ -498,6 +498,94 @@ test('join separately placed ground walls and change just the first villa gap in
   expect(errors).toEqual([]);
 });
 
+test('edit a partial roof wall with a gate and retain the opening after save',async({page})=>{
+  const {button,field,save,errors}=await site(page);
+  await page.goto('/designer?blank');
+  await button('3D').click();
+  await button('Roof walls').click();
+  const form=field('Roof wall settings');
+  await form.getByRole('checkbox').first().check();
+  await form.getByLabel('Height (cm)',{exact:true}).first().fill('275');
+  await form.getByText('Shorten wall or add an opening').click();
+  await form.getByLabel('Start gap (cm)').fill('30');
+  await form.getByLabel('End gap (cm)').fill('40');
+  await form.getByLabel('Door or gate').check();
+  await form.getByLabel('From start (cm)').fill('150');
+  await form.getByLabel('Width (cm)').fill('120');
+  await button('Apply roof wall').click();
+  const saved=await save();
+  const walls=saved.roof.regions.filter((r:{wallSupport?:string})=>r.wallSupport==='deck');
+  expect(walls).toHaveLength(3);
+  expect(walls[0].points[0].x).toBe(30);
+  expect(walls[1]).toMatchObject({height:65,baseOffset:210});
+  expect(walls[2].points[1].x).toBeCloseTo(saved.roof.width-40);
+  expect(errors).toEqual([]);
+});
+
+test('raise 37 of 54 villa panels, review both roof levels and fit a row in 3D',async({page},info)=>{
+  const {button,errors,save}=await site(page);
+  const path='/api/v1/drawings/'+randomUUID();
+  const panels=[6,6,5,6,6,6,6,5,4,4].flatMap((n,j)=>Array.from({length:n},(_,i)=>({
+    id:randomUUID(),x:(j<3?190:j<7?540:850)+i*215,y:j<3?95+j*115:820+(j-3)*115,landscape:true
+  })));
+  const drawing={name:'Two-level villa',panels,inverters:[],strings:[],roof:{width:2440,height:2680,buildingHeightM:10.7,setback:0}};
+  const response=await page.request.put(path,{data:{version:0,drawing}});
+  expect(response.status(),await response.text()).toBe(200);
+  await page.goto('/designs/'+path.split('/').pop()+'/layout');
+  const editor=page.getByRole('dialog',{name:'Roof levels and panels'});
+  const capture=async(i:number)=>page.screenshot({path:info.outputPath('raise-area-'+i+'.png')});
+  const point=async(x:number,y:number)=>{
+    const pt=await editor.getByLabel('Roof plan preview').evaluate((svg,[x,y])=>{
+      const p=new DOMPoint(x,y).matrixTransform((svg as SVGSVGElement).getScreenCTM()!);
+      return {x:p.x,y:p.y};
+    },[x,y]);
+    await page.mouse.click(pt.x,pt.y);
+  };
+  await button('Roof levels').click();
+  await expect(editor).toContainText('54 on this level');
+  await capture(1);
+  await editor.locator('nav').getByText('Raise area').click();
+  await button('Rectangle').click();
+  await point(365,740);
+  await capture(2);
+  await point(2080,1775);
+  await editor.getByLabel('Width (m)').fill('17.15');
+  await editor.getByLabel('Depth (m)').fill('10.35');
+  await expect(editor).toContainText('37 raised · 17 unchanged');
+  await capture(3);
+  await editor.locator('footer button').last().click();
+  await button('3D').click();
+  await expect(page.getByLabel('Interactive 3D site')).toBeVisible();
+  await button('Iso').click();
+  await expect(page.getByRole('heading',{name:'Top roof',exact:true})).toBeVisible();
+  await capture(4);
+  const saved=await save();
+  expect(saved.roof.regions[0].height).toBe(400);
+  expect(saved.panels.map((p:{id:string})=>p.id)).toEqual(panels.map(p=>p.id));
+  await button('Roof levels').click();
+  const levels=editor.getByRole('combobox',{name:'Roof level'});
+  await levels.selectOption({index:1});
+  await expect(editor).toContainText('37 on this level');
+  await button('Hide level').click();
+  await button('Show level').click();
+  await button('Lock outline').click();
+  await expect(button('Apply dimensions')).toBeDisabled();
+  await button('Unlock outline').click();
+  await levels.selectOption({index:0});
+  await button('Fit row').click();
+  await point(200,2200);await point(1320,2200);
+  await editor.getByLabel('Suggest column positions').check();
+  await expect(editor).toContainText('10 new panels');
+  await button('Add 10 panels').click();
+  const result=await save();
+  expect(result.panels).toHaveLength(64);
+  expect(result.structures[0].postLayout.posts.length).toBeGreaterThan(2);
+  await page.reload();
+  await button('Roof levels').click();
+  await expect(editor).toContainText('64 total');
+  expect(errors).toEqual([]);
+});
+
 test('fit a short wall and wrap a stepped top roof independently of the main roof',async({page},info)=>{
   const {button,field,errors,save}=await site(page);
   const id=randomUUID(),path='/api/v1/drawings/'+id;

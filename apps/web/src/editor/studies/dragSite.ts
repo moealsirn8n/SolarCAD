@@ -190,7 +190,7 @@ export function dragSite(canvas:HTMLCanvasElement,host:HTMLElement,get:()=>DragP
       }
       if(!move&&!feature)return;
     }
-    const frames=move&&frameDrag(d,move.frames,grip);
+    const frames=move&&frameDrag(d,new Set([...move.frames,...move.ids]),grip);
     const lock:DragLine={},angle=-sheetAngle(d);
     const {delta,unit}=projector(camera,b,point,e);
     function showGuide(g?:Alignment){

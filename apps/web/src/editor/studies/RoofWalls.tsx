@@ -1,3 +1,5 @@
+import {planeHeight,siteSolids} from '../../../../api/src/drawings/solar';
+import type {WallSettings} from '../cad/features';
 import {useMemo,useState} from 'react';
 import {conflict,type Region} from '../../../../api/src/drawings/geometry';
 import {localRoof} from '../../../../api/src/drawings/rotation';
@@ -7,7 +9,7 @@ import {metres,nearestRoofEdge,roofEdges,wallLevels} from '../cad/roofWalls';
 import {RoofSelector,RoofEdgePicker} from '../cad/RoofEdgePicker';
 import {badge} from './VillaWall';
 
-type Plan={levelId:string;edges:number[];fitId?:string;height:number;thickness:number};
+type Plan=Pick<WallSettings,'startGap'|'endGap'|'opening'>&{levelId:string;edges:number[];fitId?:string;height:number;thickness:number};
 const initial:Plan={levelId:'deck',edges:[],height:wallDefaults.height,thickness:wallDefaults.thickness};
 
 export function useRoofWalls(d:Drawing,active:boolean){
@@ -24,11 +26,13 @@ export function useRoofWalls(d:Drawing,active:boolean){
     const fit=d.roof.regions?.find(r=>r.kind==='Parapet'&&r.id===plan.fitId);
     const edges=plan.levelId===level.id?plan.edges.filter(i=>sides[i]):[];
     const choose=(id:string)=>{
-      if(level.id!==id&&levels.some(l=>l.id===id))set({...plan,levelId:id,edges:[]});
+      if(level.id!==id&&levels.some(l=>l.id===id))set({...plan,levelId:id,edges:[],startGap:0,endGap:0,opening:undefined});
     };
-    const pick=(edges:number[])=>set({...plan,levelId:level.id,edges});
+    const pick=(edges:number[])=>set({...plan,levelId:level.id,edges,startGap:0,endGap:0,opening:undefined});
     const toggle=(i:number)=>pick(fit?[i]:edges.includes(i)?edges.filter(j=>j!==i):[...edges,i]);
-    const data={levels,level,sides,edges,plan,fit,choose,pick,toggle,set};
+    const host=siteSolids(d.roof).find(s=>s.id===level.id)!;
+    const elevation=(p:Point)=>planeHeight(host,{x:p.x/100,y:-p.y/100});
+    const data={elevation,levels,level,sides,edges,plan,fit,choose,pick,toggle,set};
     let walls:Region[]=[],next:Drawing|undefined,error='';
     try{
       if(plan.fitId&&!fit)throw Error('The selected wall is no longer available. Cancel and select a wall.');
@@ -43,7 +47,7 @@ export function useRoofWalls(d:Drawing,active:boolean){
       const box={...p,...dimensions(p)};
       return conflict(frames.get(p.structureId??'')??localRoof(roof,box),box);
     }).length:0;
-    return {...data,next,error,hits,walls:walls.slice(0,edges.length),
+    return {...data,next,error,hits,walls,
       updated:walls.slice(0,edges.length).filter(w=>d.roof.regions?.some(r=>r.id===w.id)).length};
   },[active,d,plan]);
   return {draft,open};
@@ -66,6 +70,21 @@ export function RoofWallForm({draft,change,finish,disabled}:{draft:RoofDraft;cha
           onChange={e=>draft.set({...plan,[key]:e.target.valueAsNumber})}/>
       </label>)}</div>
     <RoofEdgePicker level={level} edges={edges} pick={draft.pick} single={!!fit}/>
+    {edges.length===1&&<details>
+      <summary>Shorten wall or add an opening</summary>
+      <small>Measure along edge {edges[0]+1} from its numbered start.</small>
+      <div className="feature-fields">{(['startGap','endGap'] as const).map(k=>
+        <label key={k}>{k==='startGap'?'Start gap':'End gap'} (cm)
+          <input type="number" step="any" min="0" value={plan[k]??0} onChange={e=>draft.set({...plan,[k]:Number(e.target.value)})}/>
+        </label>)}</div>
+      <label><input type="checkbox" checked={!!plan.opening} onChange={e=>draft.set({...plan,opening:e.target.checked?
+        {start:Math.max(0,Math.round(length/2-50)),width:100,height:Math.min(210,plan.height)}:undefined})}/> Door or gate</label>
+      {plan.opening&&<div className="feature-fields">{(['start','width','height'] as const).map(k=>
+        <label key={k}>{{start:'From start',width:'Width',height:'Height'}[k]} (cm)
+          <input type="number" min={k==='start'?0:1} step="any" value={plan.opening![k]} onChange={e=>draft.set({...plan,opening:{...plan.opening!,[k]:Number(e.target.value)}})}/>
+        </label>)}</div>}
+      <small>Wall length · {metres(length-(plan.startGap??0)-(plan.endGap??0)-(plan.opening?.width??0))} at the base</small>
+    </details>}
     <div className="roof-wall-total"><span>{edges.length} selected</span><span>{metres(length)}</span></div>
     {!fit&&updated>0&&<small>{updated} existing {updated===1?'wall':'walls'} will be updated.</small>}
     {draft.hits>0&&<small role="alert">Panels intersecting the proposed walls or setbacks · {draft.hits}. Check the layout before applying.</small>}
@@ -81,7 +100,7 @@ export function RoofWallPreview({draft,project}:{draft:RoofDraft;project:(p:Poin
   const polygon=(points:Screen[])=>points.map(p=>p.x+','+p.y).join(' ');
   return <svg className="site-dimensions" aria-label="Pick roof edges">
     {walls.map(w=>{
-      const top=w.points.map(p=>project(p,level.z+w.height/100)),base=w.points.map(p=>project(p,level.z));
+      const top=w.points.map(p=>project(p,draft.elevation(p)+((w.baseOffset??0)+w.height)/100)),base=w.points.map(p=>project(p,draft.elevation(p)+(w.baseOffset??0)/100));
       if([...top,...base].some(p=>Math.abs(p.z)>1))return null;
       return <g key={w.id} stroke="#69ffea" fill="#02c4ac" fillOpacity=".36">
         {top.map((p,i)=>{
@@ -92,9 +111,9 @@ export function RoofWallPreview({draft,project}:{draft:RoofDraft;project:(p:Poin
       </g>;
     })}
     {sides.map(({a,b,i,length})=>{
-      const p=project(a,level.z),q=project(b,level.z),active=edges.includes(i);
+      const p=project(a,draft.elevation(a)),q=project(b,draft.elevation(b)),active=edges.includes(i);
       if(Math.abs(p.z)>1||Math.abs(q.z)>1)return null;
-      const mid=project({x:(a.x+b.x)/2,y:(a.y+b.y)/2},level.z);
+      const mid=project({x:(a.x+b.x)/2,y:(a.y+b.y)/2},(draft.elevation(a)+draft.elevation(b))/2);
       const text=(i+1)+(Math.hypot(p.x-q.x,p.y-q.y)>108?' · '+metres(length):'');
       const path='M'+p.x+' '+p.y+' L'+q.x+' '+q.y;
       return <g key={i}>

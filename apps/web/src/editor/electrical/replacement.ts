@@ -1,3 +1,4 @@
+import {casePin} from '../../../../api/src/drawings/inverterCase';
 import type {Model} from '../../../../api/src/catalog';
 import {keyOf,pinOf} from '../../../../api/src/projects/catalog-links';
 import {moduleFit,type FitOptions,type ModuleFit} from '../layout/moduleFit';
@@ -31,7 +32,7 @@ export function replacePrimary(d:Drawing,mod:Model|undefined,inv:Model|undefined
   if(d.strings.some(s=>s.inverter&&s.mppt>trackers)||d.engineering?.trackers.some(t=>t.mppt>trackers))
     throw Error('Reassign affected strings and remove tracker profiles above MPPT '+trackers+' first.');
   return {...next,
-    equipment:{...next.equipment,inverter:pinOf(inv),trackers,mpptImp:inv.data.mpptImp,mpptIsc:inv.data.mpptIsc,mpptInputs:inv.data.mpptInputs??Array<number>(trackers).fill(1)},
+    equipment:{...next.equipment,inverter:pinOf(inv),cabinet:casePin(inv.data),trackers,mpptImp:inv.data.mpptImp,mpptIsc:inv.data.mpptIsc,mpptInputs:inv.data.mpptInputs??Array<number>(trackers).fill(1)},
     strings:d.strings.map(s=>s.mppt>trackers?{...s,mppt:1}:s),
     ratings:{...(next.ratings??reference),acKw,maxV,minMppt,maxMppt,maxImp,maxIsc,maxKw}};
 }

@@ -288,4 +288,42 @@ if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot vi
   await page.waitForURL('**/designs/*/layout');await page.reload();
   await expect(plan).toBeVisible();
   await expect(plan).toHaveAttribute('x',String(drawing.roofPlan.imageOffset.x));
+  await btn('Roof levels').click();
+  const editor=page.getByRole('dialog',{name:'Roof levels and panels'});
+  await expect(editor.getByLabel('Roof plan preview').getByLabel('Calibrated roof plan')).toBeVisible();
+  await editor.getByLabel('Building height (m)').fill('10.7');
+  await editor.getByRole('button',{name:'Apply dimensions'}).click();
+  await btn('Roof levels').click();
+  await editor.getByRole('button',{name:'Raise area',exact:true}).first().click();
+  await editor.getByRole('button',{name:'Rectangle'}).click();
+  const preview=editor.getByLabel('Roof plan preview');
+  for(const [x,y] of [[365,740],[2080,1775]]){
+    const pt=await preview.evaluate((svg,[x,y])=>{
+      const point=new DOMPoint(x,y).matrixTransform((svg as SVGSVGElement).getScreenCTM()!);
+      return {x:point.x,y:point.y};
+    },[x,y]);
+    await page.mouse.click(pt.x,pt.y);
+  }
+  await editor.getByLabel('Width (m)').fill('17.15');
+  await editor.getByLabel('Depth (m)').fill('10.35');
+  await page.screenshot({path:info.outputPath('villa-upper-level.png')});
+  await editor.locator('footer button').last().click();
+  await btn('3D').click();
+  await expect(page.getByLabel('Interactive 3D site')).toBeVisible();
+  await btn('Roof levels').click();
+  await editor.getByRole('combobox',{name:'Roof level',exact:true}).selectOption({index:1});
+  await expect(editor).toContainText('14.7 m above ground');
+  await editor.getByRole('button',{name:'Fill roof'}).click();
+  await expect(editor.getByRole('button',{name:/Add [1-9][0-9]* panels/})).toBeEnabled();
+  await page.screenshot({path:info.outputPath('villa-fill.png')});
+  await editor.locator('footer button').last().click();
+  const persisted=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().includes('/api/v1/drawings/'));
+  await btn('Save drawing').click();
+  const result=await persisted;
+  expect(result.status(),await result.text()).toBe(200);
+  const updated=(await (await page.request.get(response.url())).json()).drawing;
+  expect(updated.roof.buildingHeightM).toBe(10.7);
+  expect(updated.roof.regions.find((r:{name:string})=>r.name==='Top roof').height).toBe(400);
+  expect(updated.panels.length).toBeGreaterThan(0);
+  expect(updated.roofPlan.png).toBe(drawing.roofPlan.png);
 });

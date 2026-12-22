@@ -1,0 +1,35 @@
+dialog.level-editor {
+  width: min(1120px,96vw); height: min(740px,94vh); background:#172636; color:#eaf4fd;
+  padding:0; border:1px solid #45617c; border-radius:14px; font:14px/1.4 system-ui,sans-serif;
+  box-shadow:0 22px 64px #040d1b66;
+}
+.level-editor::backdrop {background:#091724a8}
+.level-editor[open] {display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+.level-editor :is(header,footer,nav,.level-switch,section>div) {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.level-editor :is(header,footer,nav) {padding:12px 18px;border-bottom:1px solid #324860}
+.level-editor header {justify-content:space-between;font-size:18px}
+.level-editor nav {background:#122030}
+.level-editor :is(button,input,select) {border:1px solid #45617c;border-radius:6px;color:inherit;background:#24384b;min-height:34px;padding:6px 10px;font:inherit}
+.level-editor button {cursor:pointer}
+.level-editor button:disabled {opacity:.45;cursor:default}
+.level-editor button:hover:not(:disabled) {border-color:#6fe2d0}
+.level-editor button[aria-pressed=true],.level-editor footer button:last-child {background:#127667;color:white;border-color:#4bddc7;font-weight:600}
+.level-body {display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+.level-body section {min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#0b1927}
+.level-editor section>div {justify-content:space-between;padding:10px 18px;color:#75e7da}
+.level-body svg {width:100%;height:100%;touch-action:none;user-select:none}
+.level-body aside {padding:18px;overflow:auto;display:flex;flex-direction:column;gap:12px;border-left:1px solid #324860}
+.level-editor label {display:block;min-width:0;font-weight:500}
+.level-editor :is(input:not([type=checkbox]),select) {display:block;box-sizing:border-box;width:100%;margin-top:4px}
+.level-editor input[type=checkbox] {vertical-align:middle;min-height:0;accent-color:#29b59d}
+.level-editor :is(small,p) {color:#b5cce0;font-size:13px;margin:0}
+.level-editor p[role=status] {color:#ffca78}
+.level-pair {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.level-editor footer {border-top:1px solid #324860;justify-content:flex-end}
+.level-editor footer small {margin-right:auto}
+@media (max-width:740px){
+ .level-body {grid-template-columns:1fr;grid-template-rows:42% minmax(0,1fr)}
+ .level-editor :is(nav,header,footer) {padding:7px;gap:4px}
+ .level-editor nav {flex-wrap:nowrap;overflow:auto;white-space:nowrap}
+ .level-editor footer small {display:none}
+}

@@ -12,10 +12,11 @@ export {equipment,type Equipment};
 export type Model={media?:Media;platformRetired?:boolean;published?:boolean;retired?:boolean;id:string;version:number;global:boolean;data:Equipment};
 export const legacyExample={module:'a0000000-0000-4000-8000-000000000001',inverter:'a0000000-0000-4000-8000-000000000002'};
 export const pin=z.object({id:z.uuid(),version:z.int().positive(),label:z.string().max(210)});
-export const selection=z.object({...trackerCurrents,module:pin.optional(),inverter:pin.optional(),trackers:z.int().min(1).max(maxTrackers),mpptInputs})
+const caseSize=z.number().positive().max(10000).optional();
+export const selection=z.object({...trackerCurrents,cabinet:z.object({widthMm:caseSize,heightMm:caseSize,depthMm:caseSize}).optional(),module:pin.optional(),inverter:pin.optional(),trackers:z.int().min(1).max(maxTrackers),mpptInputs})
   .refine(p=>!!(p.module||p.inverter),'Choose at least one catalog revision')
   // With no inverter revision the drawing uses the original two trackers and per-device profiles.
-  .refine(p=>p.inverter!==undefined||(p.trackers===2&&!p.mpptInputs&&!p.mpptImp&&!p.mpptIsc),'Choose an inverter revision to change physical inputs')
+  .refine(p=>p.inverter!==undefined||(!p.cabinet&&p.trackers===2&&!p.mpptInputs&&!p.mpptImp&&!p.mpptIsc),'Choose an inverter revision to change physical inputs')
   .refine(p=>!p.mpptInputs||p.mpptInputs.length===p.trackers,'Expected one input count per MPPT');
 export type EquipmentSelection=z.infer<typeof selection>;
 export async function models(tx:Tx,org:string):Promise<Model[]>{
@@ -40,8 +41,12 @@ export async function checkSelection(tx:Tx,org:string,pins:EquipmentSelection,ra
     if(requireActive&&selected?.retired)throw new BadRequestException('Choose active equipment for a new drawing.');
     const spec=selected?.data;
     if(!spec)throw new BadRequestException('Unknown equipment revision');
+    if(spec.kind==='inverter'&&pins.cabinet&&(['widthMm','heightMm','depthMm'] as const).some(k=>pins.cabinet![k]!==spec[k]))
+      throw new BadRequestException('Cabinet dimensions differ from the selected inverter revision');
     if(spec.kind==='module'&&spec.vmpCoeff!==ratings?.vmpCoeff)
       throw new BadRequestException('Vmp temperature coefficient differs from the selected revision');
+    if(spec.kind==='inverter'&&pins.cabinet&&(['widthMm','heightMm','depthMm'] as const).some(k=>pins.cabinet![k]!==spec[k]))
+      throw new BadRequestException('Cabinet dimensions differ from the selected inverter revision');
     if(spec.kind==='module'&&(spec.widthMm!==footprint?.widthMm||spec.heightMm!==footprint.heightMm))
       throw new BadRequestException('Module dimensions differ from catalog');
     p.label=spec.manufacturer+' '+spec.model;

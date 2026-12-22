@@ -50,6 +50,37 @@
     ]
   },
   {
+    "id": "raise-area",
+    "category": "Roofs & buildings",
+    "title": "Raise part of a roof with its panels",
+    "img": "raise-area-1",
+    "path": "Drawing / Roof levels / Raise area",
+    "intro": "Split a single roof into two heights while keeping your panel layout. This practice villa starts with 54 panels on the main roof.",
+    "steps": [
+      [
+        "Check the main roof",
+        "Open **Roof levels** in the top bar of 2D Layout or 3D. Choose **Main roof**. Check its width, depth and height above ground. If you change them, choose **Apply dimensions** and reopen Roof levels."
+      ],
+      [
+        "Mark the upper footprint",
+        "Choose **Raise area** and **Rectangle**. Click two opposite corners around the panels on the higher roof. Use **Trace** for a stepped outline, or **Panels** to start from your selection."
+      ],
+      [
+        "Confirm which panels will rise",
+        "Enter the exact **Width**, **Depth** and **Added height** in metres. Here the gold outline encloses 37 teal panels. The other 17 stay blue. Check the counts below the plan, then choose **Raise area** at the bottom."
+      ],
+      [
+        "Inspect both heights",
+        "Open **3D** and choose **Iso**. The example adds 4 m to a 10.7 m main roof. Open **Roof levels** to adjust either level, or use **Roof walls** to follow its edges. Save the drawing."
+      ]
+    ],
+    "note": "The example dimensions are for practice. Use your surveyed heights and actual wall outline. A panel cannot straddle a roof step.",
+    "caption": "The footprint determines which panels move up. String assignments stay attached to the same panels.",
+    "boxes": [[65,25,21.5,11],[65,40.5,16,5.5],[28.6,39.4,20.5,20.6],[29.5,24,25,30]],
+    "tags": "villa upper roof top floor step height split levels main raise dimensions selected panels",
+    "screens": ["raise-area-1","raise-area-2","raise-area-3","raise-area-4"]
+  },
+  {
     "id": "roof-walls",
     "category": "Roofs & buildings",
     "title": "Add walls to the main roof or top roof",

@@ -1,5 +1,4 @@
-import {mainOutline,simplePolygon,type Region,type Roof} from '../../../../api/src/drawings/geometry';
-import {siteSolids} from '../../../../api/src/drawings/solar';
+import {contains,mainOutline,simplePolygon,type Region,type Roof} from '../../../../api/src/drawings/geometry';
 import {uid,type Drawing,type Point} from '../model';
 import type {WallSettings} from './features';
 
@@ -129,20 +128,49 @@ export function followRoofWalls(before:Roof,after:Roof,id='deck'):Roof{
   return {...after,regions:after.regions.map(r=>updates.get(r.id)??r)};
 }
 
+// Split the face a short distance inside its outer edge. Coincident segments
+// and corners shared with an upper floor must not lift an entire lower wall.
+function spans(roof:Roof,level:WallLevel,side:Edge,settings:WallSettings){
+  const {startGap=0,endGap=0,opening}=settings;
+  const end=side.length-endGap;
+  if(!(startGap>=0&&endGap>=0&&end-startGap>=1))throw Error('Leave at least 1 cm of wall between the end gaps.');
+  const breaks=[startGap,end],a=shift(side.a,side.normal,.001);
+  const higher=(roof.regions??[]).filter(r=>r.kind==='Roof face'&&!r.detached&&r.id!==level.id&&r.height>level.z*100+.0001);
+  for(const r of higher)r.points.forEach((p,i)=>{
+    const u=delta(p,r.points[(i+1)%r.points.length]),det=cross(side.u,u);
+    if(Math.abs(det)<1e-9)return;
+    const t=cross(delta(a,p),u)/det,k=cross(delta(a,p),side.u)/det;
+    if(k>=0&&k<=1&&t>startGap&&t<end)breaks.push(t);
+  });
+  if(opening){
+    if(!(opening.start>=startGap&&opening.width>=1&&opening.start+opening.width<=end&&opening.height>=1&&opening.height<=settings.height))
+      throw Error('Fit the opening within the remaining wall length and height.');
+    breaks.push(opening.start,opening.start+opening.width);
+  }
+  breaks.sort((x,y)=>x-y);
+  return breaks.slice(1).flatMap((right,i)=>{
+    const left=breaks[i],mid=(left+right)/2;
+    if(right-left<.0001||higher.some(r=>contains(shift(a,side.u,mid),r.points)))return [];
+    const offset=opening&&mid>opening.start&&mid<opening.start+opening.width?opening.height:0;
+    return offset===settings.height?[]:[{left,right,offset}];
+  });
+}
+
 export function perimeter(d:Drawing,settings:WallSettings,edges:number[],levelId='deck',fit?:Region){
   const level=wallLevels(d.roof).find(l=>l.id===levelId);
   if(!level||!edges.length||fit&&edges.length!==1)throw Error('Choose a roof edge for the wall.');
-  if(level.tilt)throw Error('Choose a flat roof. A level wall would leave a gap on this slope.');
+  if(edges.length!==1&&(settings.startGap||settings.endGap||settings.opening))throw Error('Pick one edge for a partial wall.');
   const {height,thickness,outside}=settings;
   if(!(height>=1&&height<=10000&&thickness>=1&&thickness<=1000))throw Error('Check wall height and thickness.');
   const sides=roofEdges(level),n=sides.length,chosen=new Set(edges);
   const existing=sides.map(s=>edgeWall(d.roof,s));
   const t=outside?-thickness:thickness;
+  const runs=sides.map(s=>chosen.has(s.i)?spans(d.roof,level,s,settings):[]);
   const joins=new Map<string,Region>();
   function end(i:number,atStart:boolean){
     const side=sides[i],j=(i+(atStart?n-1:1))%n,adj=sides[j],p=atStart?side.a:side.b;
     const neighbour=existing[j];
-    if(chosen.has(j))return innerEnd(p,side,t,adj,t);
+    if(chosen.has(j)&&runs[j].some(r=>atStart?r.right>=adj.length-.0001:r.left<.0001))return innerEnd(p,side,t,adj,t);
     const other=neighbour&&fittedDepth(neighbour,adj);
     if(!neighbour||neighbour.id===fit?.id||!other||other*t<=0)
       return innerEnd(p,side,t,adj,undefined);
@@ -156,27 +184,40 @@ export function perimeter(d:Drawing,settings:WallSettings,edges:number[],levelId
     }
     return corner;
   }
-  const walls=[...chosen].map(i=>{
+  const walls=[...chosen].flatMap(i=>{
     const side=sides[i];
     if(!side)throw Error('Choose an edge on this roof.');
     if(fit&&existing[i]&&existing[i]?.id!==fit.id)throw Error('There is already a wall on this edge.');
-    const original=fit??existing[i];
-    const points=[side.a,side.b,end(i,false),end(i,true)];
-    const name=(levelId==='deck'?'Wall':level.label.slice(0,42))+' · '+side.label;
-    const wall:Region=original??{id:uid(),kind:'Parapet',name,margin:0,tilt:0,azimuth:180,height,points};
-    if(original&&(!close(original.points[0],side.a)||!close(original.points[1],side.b)||depth(original,side)*t<0)&&
-      (d.inverters.some(inv=>inv.wallMount?.wallId===wall.id)||d.engineering?.boards?.some(b=>b.mount?.wallId===wall.id)||d.wallPassages?.some(p=>p.wallId===wall.id)))
-      throw Error('Detach equipment and openings before changing this wall’s mounting face.');
-    return {...wall,height,points};
+    const prior=fit??existing[i];
+    const previous=(d.roof.regions??[]).filter(r=>{
+      if(r.kind!=='Parapet'||r.wallSupport!==levelId||r.points.length!==4||r.id===prior?.id)return false;
+      return r.points.slice(0,2).every(p=>{
+        const v=delta(side.a,p),x=dot(v,side.u);
+        return Math.abs(dot(v,side.normal))<.0005&&x>=-.0005&&x<=side.length+.0005;
+      });
+    });
+    return runs[i].map(({left,right,offset},k)=>{
+      const a=shift(side.a,side.u,left),b=shift(side.a,side.u,right);
+      const points=[a,b,right>=side.length-.0001?end(i,false):shift(b,side.normal,t),left<.0001?end(i,true):shift(a,side.normal,t)];
+      const match=previous.find(r=>close(r.points[0],a)&&close(r.points[1],b));
+      const original=k===0&&prior?prior:match;
+      if(previous.some(r=>{
+        if(r===original)return false;
+        const x=r.points.slice(0,2).map(p=>dot(delta(side.a,p),side.u));
+        return Math.max(...x)>left+.0005&&Math.min(...x)<right-.0005;
+      }))throw Error('A partial wall occupies this span. Select it to refit or choose a clear span.');
+      const name=(levelId==='deck'?'Wall':level.label.slice(0,42))+' · '+side.label;
+      const wall:Region=original??{id:uid(),kind:'Parapet',name,margin:0,tilt:0,azimuth:180,height,points};
+      if(original&&(!close(original.points[0],a)||!close(original.points[1],b)||depth(original,side)*t<0||offset!==(original.baseOffset??0))&&
+        (d.inverters.some(inv=>inv.wallMount?.wallId===wall.id)||d.engineering?.boards?.some(b=>b.mount?.wallId===wall.id)||d.wallPassages?.some(p=>p.wallId===wall.id)))
+        throw Error('Detach equipment and openings before changing this wall’s mounting face.');
+      return {...wall,height:height-offset,wallSupport:levelId,baseOffset:offset||undefined,points};
+    });
   });
+  if(!walls.length)throw Error('This edge is covered. Pick the upper roof or another edge.');
   const updates=[...walls,...joins.values()];
   validateWalls(updates);
-  if(chosen.size===n&&!simplePolygon(sides.map((_,i)=>end(i,true))))
+  if(chosen.size===n&&runs.every(r=>r.length===1)&&!simplePolygon(sides.map((_,i)=>end(i,true))))
     throw Error('The wall is too thick for these roof corners.');
-  // The scene bases a wall on its highest support. Avoid silently placing a
-  // lower parapet on a different, overlapping roof.
-  const solids=siteSolids({...d.roof,regions:[...(d.roof.regions??[]).filter(r=>r.kind==='Roof face'),...walls]});
-  if(solids.some(s=>s.kind==='Parapet'&&Math.abs(s.base-level.z)>.00001))
-    throw Error('Another level touches this edge. Choose its roof or a clear edge.');
   return updates;
 }
