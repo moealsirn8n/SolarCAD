@@ -47,7 +47,7 @@ function parseCSV(text:string){
     return {ghi,diffuse,cell};
   });
 }
-export function Analysis({input:i,update,zone,id,d,dirty,version,save,saving,readOnly,origin,switchView,maps}:StudyProps&{maps:()=>void;origin:string;switchView:(analysis:boolean)=>void}){
+export function Analysis({input:i,update,zone,id,d,dirty,version,save,saving,readOnly,origin,switchView,maps,compareRuns}:StudyProps&{compareRuns:boolean;maps:()=>void;origin:string;switchView:(analysis:boolean)=>void}){
   const locationReady=origin!=='Loading site…'&&validZone(i.timezone);
   const [runs,list]=useState<Run[]>([]),[selected,select]=useState(''),[compare,against]=useState('');
   const [name,rename]=useState('Base case'),[busy,wait]=useState(false),[error,fail]=useState(''),[archived,show]=useState(false);
@@ -60,7 +60,11 @@ export function Analysis({input:i,update,zone,id,d,dirty,version,save,saving,rea
   useEffect(()=>{
     if(!version)return;
     let live=true;
-    call<Run[]>(path).then(items=>{if(live)list(items);}).catch(()=>{if(live)fail('Unable to open run history.');});
+    call<Run[]>(path).then(items=>{
+      if(!live)return;
+      list(items);
+      if(compareRuns)against(items.filter(r=>!r.archived)[1]?.id??'');
+    }).catch(()=>{if(live)fail('Unable to open run history.');});
     return ()=>{live=false;};
   },[path,version]);
   async function run(){
@@ -126,6 +130,7 @@ export function Analysis({input:i,update,zone,id,d,dirty,version,save,saving,rea
       {!d.panels.length&&<p>Place modules in 2D Layout to run a study.</p>}
       <div className="sun-actions">
         <label>Saved run<select value={current?.id??''} onChange={e=>select(e.target.value)}>{runs.filter(r=>archived||!r.archived).map(r=><option key={r.id} value={r.id}>{r.name} · v{r.version}{r.archived?' · Archived':''}</option>)}</select></label>
+        {compareRuns&&runs.filter(r=>!r.archived).length<2&&<p>Save another simulation to compare layouts.</p>}
         <label>Compare with<select value={other?.id??''} onChange={e=>against(e.target.value)}><option value="">None</option>
           {runs.filter(x=>x!==current&&!x.archived).map(r=><option key={r.id} value={r.id}>{r.name} · v{r.version}</option>)}</select></label>
         <label className="sun-check"><input type="checkbox" checked={archived} onChange={e=>{show(e.target.checked);select('');}}/>Show archived</label>

@@ -88,7 +88,7 @@ function fit(d: Drawing,studio=false,angle=0): Camera {
   return {x:centre.x-width/2,y:centre.y-height/2,width,height};
 }
 import {captureBlock,insertBlock} from './precision/blocks';
-export type PlanControls = { moving:()=>boolean;constrain:(axis:'x'|'y')=>void;finishMove:()=>void; isDragging:()=>boolean; fit:()=>void; locate:()=>void; cancel:()=>void; zoom:(factor:number)=>void };
+export type PlanControls = { views:()=>void;straighten:()=>void;moving:()=>boolean;constrain:(axis:'x'|'y')=>void;finishMove:()=>void; isDragging:()=>boolean; fit:()=>void; locate:()=>void; cancel:()=>void; zoom:(factor:number)=>void };
 type Props = { nav:Navigation;levelHidden:Set<string>;viewTurns?:number;setViewTurns:(v?:number)=>void;previewEquipment?:(draft?:import('../installation/geometry').Draft)=>void;shortcutPreview?:Drawing;cabinet:Cabinets;precision:Precision;quick?:React.ReactNode;wallSettings:WallSettings;resizeRoof:boolean;message:(s:string)=>void;compact:boolean;directional:boolean;tracking:boolean;grid:boolean;layers:string[];ortho:boolean;polar:boolean;coords:React.RefObject<HTMLOutputElement>;context:(x:number,y:number,id?:string)=>void;inspect:(id:string)=>void;arrays:ReturnType<typeof useArrays>;weight:number;labels:string;ends:boolean;map:boolean;step:number;display:string;sequence:boolean;edges:boolean;wire:Wiring; controls:Ref<PlanControls>; vertices:Point[]; addPoint:(point:Point)=>void; drawing: Drawing; selected: string[]; select: (ids:string[])=>void; change:(d:Drawing)=>boolean; tool:Tool; snap:boolean; electrical:boolean };
 export function Plan({nav,levelHidden,viewTurns,setViewTurns,previewEquipment,shortcutPreview,cabinet,precision,quick,wallSettings,resizeRoof,message,compact:studio,directional,tracking,grid,layers,ortho,polar,coords:readout,context,inspect,arrays,weight,labels,ends,map,step,display,sequence,edges,wire,controls,vertices,addPoint,drawing, selected, select, change, tool, snap, electrical}:Props) {
   const framePaint=useFrame(),pointer=useRef<number>();
@@ -263,6 +263,7 @@ export function Plan({nav,levelHidden,viewTurns,setViewTurns,previewEquipment,sh
     return ()=>{window.removeEventListener('keydown',escape,true);window.removeEventListener('blur',cancel);};
   },[]);
   useImperativeHandle(controls,()=>({
+    views:()=>openViews(true),straighten:()=>roll(-sheetAngle(drawing)),
     moving:()=>!!drag.current?.motion&&!drag.current.grip,
     constrain:axis=>{axisLock.current=axis;if(lastMove.current)update(lastMove.current,false)},
     finishMove:()=>{if(lastMove.current)move(lastMove.current,true);else cancel()},
@@ -814,7 +815,7 @@ export function Plan({nav,levelHidden,viewTurns,setViewTurns,previewEquipment,sh
       {alignLine&&<button onClick={()=>alignTo(undefined)}>{alignLine==='line'?'Click a line':'Pick two points'} · Cancel</button>}
       {isolated&&<button onClick={()=>nav.hide(new Set())}>Show all</button>}
       <button title="Align the view with the imported plan or longest roof edge. Keeps true north and the design unchanged."
-        aria-pressed={viewTurns===0} onClick={()=>{setViewTurns(0);setCamera(fit(drawing,studio,-sheetAngle(drawing)));}}>Straighten view</button>
+        aria-pressed={viewTurns===0} onClick={()=>roll(-sheetAngle(drawing))}>Straighten view</button>
       {viewTurns!==undefined&&<>
         <button aria-label="Turn view left 90°" title="Turn view left 90°" onClick={()=>setViewTurns((viewTurns+3)%4)}>↶</button>
         <button aria-label="Turn view right 90°" title="Turn view right 90°" onClick={()=>setViewTurns((viewTurns+1)%4)}>↷</button>

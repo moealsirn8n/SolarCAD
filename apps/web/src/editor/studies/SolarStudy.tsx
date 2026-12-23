@@ -46,7 +46,8 @@ import {installation,type Draft} from '../installation/geometry';
 import {BoardMount} from '../electrical/BoardMount';
 import {CabinetRoutes} from '../electrical/CabinetInspector';
 import {isBoard} from '../electrical/cabinets';
-type Props=StudyProps&{initialTarget?:'face'|'mount';nav:Navigation;levelHidden:Set<string>;advanced:boolean;locks:string[];setLocks:(ids:string[])=>void;clockRef:ReturnType<typeof useStudy>['clockRef'];sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
+export type StudyTarget='face'|'mount'|'assembly'|'wall'|'roofWalls'|'views'|'shade'|'compare';
+type Props=StudyProps&{initialTarget?:StudyTarget;nav:Navigation;levelHidden:Set<string>;advanced:boolean;locks:string[];setLocks:(ids:string[])=>void;clockRef:ReturnType<typeof useStudy>['clockRef'];sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
 export function Geo({input:i,update,zone}:Pick<StudyProps,'input'|'update'|'zone'>){
   const valid=validZone(i.timezone);
   return <div className="sun-pair">
@@ -112,14 +113,14 @@ export function SolarStudy(props:Props&{origin:string}){
   useEffect(()=>{if(!advanced){setHidden(new Set());preview(undefined);}},[advanced]);
   useEffect(()=>{tab('Mounting');preview(undefined);},[selected[0]]);
   const {walk,busy,annual,cut}=studio;
-  const [views,openViews]=useState(false),[transparent,seeThrough]=useState(false);
+  const [views,openViews]=useState(props.initialTarget==='views'),[transparent,seeThrough]=useState(false);
   const [restoreView,restore]=useState<import('../model').SiteCamera>();
   const [perspective,project]=useState(true),[pose,orient]=useState('Iso'),[reset,fit]=useState(0);
   const heightPreview:HeightPreview=useRef(undefined);
   const [mountView,showMount]=useState<MountView>('Solid');
   const [folded,fold]=useState(false);
   const [menu,setMenu]=useState<{x:number;y:number}>();
-  const [focus,focusPanels]=useState(props.initialTarget?1:0);
+  const [focus,focusPanels]=useState(props.initialTarget==='face'||props.initialTarget==='mount'?1:0);
   useEffect(()=>{
     if(advanced&&focus>0&&selected.length===1&&(d.inverters.some(i=>i.id===selected[0]&&i.wallMount)||
       d.engineering?.boards?.some(b=>b.id===selected[0]&&b.mount)))focusPanels(n=>n+1);
@@ -129,7 +130,8 @@ export function SolarStudy(props:Props&{origin:string}){
   const [choice,pick]=useState<CableChoice>();
   const [filter,setFilter]=useState('');
   const circuit=d.strings.some(s=>s.id===filter)?filter:'';
-  const [mode,setMode]=useState<'turn'|'text'|'orbit'|'box'|'cable'|'boards'|'wall'|'roofWalls'|'assembly'>('orbit');
+  const [mode,setMode]=useState<'turn'|'text'|'orbit'|'box'|'cable'|'boards'|'wall'|'roofWalls'|'assembly'>(()=>
+    !readOnly&&(props.initialTarget==='assembly'||props.initialTarget==='wall')?props.initialTarget:'orbit');
   const [wallHit,pickWall]=useState<WallPick|undefined>(()=>{
     if(props.initialTarget!=='mount'||readOnly)return;
     const {items,walls}=installation(d);
@@ -153,6 +155,12 @@ export function SolarStudy(props:Props&{origin:string}){
     studio.close();fold(false);select([]);setMode('roofWalls');
     if(mountView==='Wiring only')showMount('Solid');
   };
+  useEffect(()=>{
+    if(props.initialTarget==='roofWalls'){
+      const wall=d.roof.regions?.find(r=>r.id===selected[0]&&r.kind==='Parapet'&&r.points.length===4);
+      startRoofWalls(wall);
+    }
+  },[]);
   const finishWall=(id?:string)=>{
     if(id&&!input.obstacles)update({...input,obstacles:true});
     select(id?[id]:[]);setMode('orbit');
@@ -178,7 +186,7 @@ export function SolarStudy(props:Props&{origin:string}){
     focus:id=>{select(id?[id]:[]);fold(false);setMode('boards');}});
   const dbReport=useMemo(()=>mode==='boards'||advanced&&db.selected?electricalReport(d):undefined,[d,mode,advanced,db.selected]);
   useEffect(()=>{if(mode!=='boards')db.cancel();},[mode]);
-  const [heat,map]=useState(false),[time,hour]=useState(props.clockRef.current.time),[playing,play]=useState(false);
+  const [heat,map]=useState(props.initialTarget==='shade'),[time,hour]=useState(props.clockRef.current.time),[playing,play]=useState(false);
   useEffect(()=>{if(heat)annual.show(undefined);},[heat]);
   const [date,day]=useState(props.clockRef.current.date);
   useEffect(()=>{props.clockRef.current={date,time};},[props.clockRef,date,time]);
@@ -249,7 +257,7 @@ export function SolarStudy(props:Props&{origin:string}){
     };
     return ()=>{props.sceneKeys.current=undefined};
   });
-  if(props.analysis)return <Suspense fallback={<p>Opening analysis…</p>}><Analysis {...props} maps={()=>{fold(false);setMode('orbit');studio.open('Energy');annual.show('Panel production');}}/></Suspense>;
+  if(props.analysis)return <Suspense fallback={<p>Opening analysis…</p>}><Analysis {...props} compareRuns={props.initialTarget==='compare'} maps={()=>{fold(false);setMode('orbit');studio.open('Energy');annual.show('Panel production');}}/></Suspense>;
   const selectedIds=new Set(grouped);
   const choose=(ids:string[])=>{
     if(mode==='roofWalls'||mode==='wall'&&!ids.length)return;

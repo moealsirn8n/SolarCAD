@@ -12,14 +12,18 @@ On narrow displays, use **File** for additional drawing actions and **All tools*
 
 | Full ribbon tab | Commands |
 | --- | --- |
-| Home | Select, copy, paste, group, align, distribute and lock |
-| Site | Draw the roof, faces, mounting areas, exclusions and obstacles |
-| Panels | Place panels, preview an array, fill an area and optimize |
-| Structures | Draw frames, browse supports and adjust rows |
-| Electrical | Create strings, place inverters, connect inputs and drag cables |
-| Annotate | Measure distances, angles and areas |
-| View | Navigate, show layers, choose display styles and adjust snapping |
-| Output | Print a layout, save a PNG or open reports and exports |
+| Home | Select, move, copy, paste, group, align, distribute, lock or open **Review & fix** |
+| Site | Import a plan, draw a roof, edit **Roof levels**, **Raise area** or add **Roof walls** and **Villa wall** in 3D |
+| Panels | Place panels, preview an array, fill an area, optimize or choose **Fill roof**, **Fit row** or **Move panels** by level |
+| Structures | Draw frames, adjust rows, choose **Mounting presets**, **Match structure** or **Align to edge** |
+| Electrical | Plan **Strings & MPPTs** and **Routes & cables**, place AC boards and DC boxes, **Mount equipment** in 3D or open the SLD |
+| Annotate | Measure distances, angles and areas, add text or **Edit dimensions** |
+| View | Navigate, manage layers, open **Saved 2D views**, **Straighten** the plan, open **3D views**, inspect the **Shade map** or **Compare runs** |
+| Output | **Review & fix**, **Compare revisions**, check **Export readiness**, review the **Bill of quantities**, prepare an **Installation set** or print and export |
+
+Select the panels you want to work with before opening a tool. **Site → Raise area** and **Panels → Move panels** use that selection. Check the preview and counts before applying. **View → Straighten** changes the view and keeps the drawing in place.
+
+For a wall-mounted board, choose **Electrical → Mount equipment**, then pick the wall in 3D. **Output → Installation set** selects the sheets for the saved revision so you can review them before generating a file. You can also press **Ctrl+K** in the plan and type a command name.
 
 For an exact move, select modules and open **Move by exact distance** in the 2D inspector. Enter signed offsets in centimetres. Moving part of a frame splits its supports. **Undo** reverses the edit. In **3D** open **Mounting geometry** to inspect the modeled height range. The hardware counts describe schematic geometry only.
 

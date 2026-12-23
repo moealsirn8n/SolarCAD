@@ -2,6 +2,87 @@ import {test,expect} from './authenticated';
 
 test.use({ribbon:'default'});
 
+test('ribbon tools open the requested preview and cancel without changing the drawing',async({page},info)=>{
+  await page.setViewportSize({width:1366,height:850});
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const tab=(name:string)=>page.getByRole('navigation',{name:'Ribbon'}).getByRole('button',{name,exact:true}).click();
+  const run=(name:string)=>page.locator('.rb-track').getByRole('button',{name,exact:true}).click();
+  await page.goto('/designer?blank');
+  const levels=page.getByRole('dialog',{name:'Roof levels and panels'});
+  await expect(button('Review & fix')).toBeEnabled();
+  await page.screenshot({path:info.outputPath('Home.png'),clip:{x:0,y:0,width:1366,height:160}});
+  await page.keyboard.press('Control+k');
+  await page.getByLabel('Find command').fill('fit row');
+  await page.keyboard.press('Enter');
+  await expect(levels.getByRole('button',{name:'Fit row',exact:true,pressed:true})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(levels).toHaveCount(0);
+  for(const [group,names] of Object.entries({
+    Site:['Roof levels','Raise area'],
+    Panels:['Fill roof','Fit row','Move panels'],
+    Structures:['Mounting presets','Match structure','Align to edge'],
+    Electrical:['Strings & MPPTs','Routes & cables'],
+    Annotate:['Edit dimensions'],
+    View:['Saved 2D views','Straighten'],
+  })){
+    await tab(group);
+    await page.screenshot({path:info.outputPath(group+'.png'),clip:{x:0,y:0,width:1366,height:160}});
+    for(const name of names){
+      await run(name);
+      if(name==='Straighten'){
+        await expect(button('Straighten view')).toHaveAttribute('aria-pressed','true');
+      }else if(group==='Annotate'){
+        await expect(button('Dimensions')).toBeVisible();
+      }else{
+        if(group==='View')await expect(page.getByRole('dialog',{name:'2D views'})).toBeVisible();
+        else if(group==='Electrical'){
+          const planner=page.getByRole('dialog',{name:'Plan wiring'});
+          await expect(planner.getByRole('button',{name,exact:true})).toHaveAttribute('aria-pressed','true');
+          await expect(planner.locator('footer .primary')).toBeDisabled();
+        }else{
+          const tool=group==='Structures'?['Preset','Match','Align'][names.indexOf(name)]:name==='Roof levels'?'Dimensions':name;
+          await expect(levels.getByRole('button',{name:tool,exact:true,pressed:true})).toBeVisible();
+        }
+        if(name==='Roof levels')await page.keyboard.press('Escape');
+        else await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }
+    }
+  }
+  await tab('Electrical');
+  for(const [name,tag] of [['Place AC board','ACDB-1'],['Place DC box','CB-1']]){
+    await run(name);
+    await expect(page.getByText('Click on the drawing to place '+tag+'.')).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+  await tab('Output');
+  await page.screenshot({path:info.outputPath('Output.png'),clip:{x:0,y:0,width:1366,height:160}});
+  await run('Review & fix');
+  await expect(page.getByRole('region',{name:'Layout and connectivity checks'})).toBeVisible();
+  await expect(page.getByText('Unsaved changes',{exact:true})).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('Site, Electrical and View go directly to the selected 3D tool',async({page})=>{
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await page.goto('/designer?blank');
+  for(const [group,name,selector] of [
+    ['Site','Roof walls','[aria-label="Roof wall settings"]'],
+    ['Site','Villa wall','[aria-label="Add villa wall"]'],
+    ['Electrical','Mount equipment','.db-pick-hint'],
+    ['View','Shade map','[aria-label="Shade sources"]'],
+    ['View','3D views','dialog[aria-label="3D views"]']
+  ]){
+    await button(group).click();
+    await page.locator('.rb-track').getByRole('button',{name,exact:true}).click();
+    await expect(page.locator(selector)).toBeVisible();
+    if(name==='3D views')await page.keyboard.press('Escape');
+    await button('2D Layout').click();
+  }
+});
+
 test('the tabbed ribbon opens in both workspaces and remembers explicit choices',async({page})=>{
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   const ribbon=page.getByRole('navigation',{name:'Ribbon'});

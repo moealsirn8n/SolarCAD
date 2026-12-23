@@ -17,7 +17,7 @@ import {ModelReference,useModelMedia} from '../projects/EquipmentMedia';
 import {ProjectEquipment,EquipmentPicker,type PrimaryKind} from './electrical/ProjectEquipment';
 import {active as membership,scopedFetch,type Account} from '../session';
 import {InverterInspector} from './electrical/Inverter';
-import {Exports} from './exports/Exports';
+import {Exports,type ExportStart} from './exports/Exports';
 import {Reviews} from './revisions/Reviews';
 import {useEditing} from './cad/useEditing';
 import {useStudy} from './studies/useStudy';
@@ -30,7 +30,7 @@ import {mountIssue} from './installation/geometry';
 import {SpacingTools} from './installation/SpacingTools';
 import './installation/advanced.css';
 import {WallMountEditor,anchoredDrawing} from './studies/WallMount';
-import {PlanSun,SolarStudy} from './studies/SolarStudy';
+import {PlanSun,SolarStudy,type StudyTarget} from './studies/SolarStudy';
 import {WiringPlanner} from './electrical/WiringPlanner';
 import {mountChecks,cableChecks} from './validation/siteChecks';
 import type {ReviewAction} from './validation/LayoutReview';
@@ -71,7 +71,7 @@ import './electrical/validation.css';
 import './workspace/studio.css';
 import './cad/advanced.css';
 import {recordEdit} from './revisions/records';
-import {Ribbon} from './workspace/Ribbon';
+import {Ribbon,type RibbonCommands} from './workspace/Ribbon';
 import {ribbonTabsWidth} from './workspace/useRibbonWidth';
 import {Group} from './workspace/RibbonTools';
 import {Glyph} from './workspace/Glyph';
@@ -101,13 +101,14 @@ const noHidden=new Set<string>();
 const RoofPlanImport=lazy(()=>import('./cad/RoofPlanImport'));
 const modes = ['2D Layout','Electrical Design','Single-line Diagram','Validation','3D','Analysis','Revisions','Exports'] as const;
 type Mode = typeof modes[number];
-import {LevelEditor} from './cad/LevelEditor';
+import {LevelEditor,type LevelStart} from './cad/LevelEditor';
 const drawingUrl = (id:string,mode?:Mode) => '/designs/'+id+'/'+(mode==='3D'?'3d':mode==='Analysis'?'analysis':mode==='Revisions'?'revisions':mode==='Exports'?'exports':'layout');
 
 export default function Designer({existing,user}:{existing?:string;user:Account}) {
-  const [wiringOpen,planWiring]=useState(false);
-  const [studyTarget,targetStudy]=useState<'mount'|'face'>();
-  const [levels,showLevels]=useState(false);
+  const [wiringOpen,planWiring]=useState<'auto'|'strings'|'routes'>();
+  const [studyTarget,targetStudy]=useState<StudyTarget>();
+  const [reviewTarget,targetReview]=useState<ExportStart|'Compare'>();
+  const [levels,showLevels]=useState<LevelStart>();
   const [levelHidden,setLevelHidden]=useState(new Set<string>());
   const [full,setFull]=useState(()=>{
     const saved=localStorage.getItem('sc.cad.ribbon');
@@ -540,7 +541,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const names=['Physical geometry and roof layout','Strings, inverter inputs and wiring','Generate and edit saved electrical drawings','Engineering checks and allocation summaries','Site geometry and sun study','Weather, losses and yield','Compare, review and share saved versions','Reports and engineering exports'];
   const tools:Tool[]=mode==='2D Layout'?['Select','Box select','Draw structure','Pan','Module','Inverter','Draw roof','Exclusion zone']:['Select','Box select','Pan','Module','Inverter'];
   function switchMode(next:Mode,source?:number){
-    targetStudy(undefined);
+    targetStudy(undefined);targetReview(undefined);
     if(wire.trace.length&&wire.review){setMessage('Confirm or cancel the pending string first.');return;}
     if((next==='3D'||next==='Analysis'||next==='Revisions'||next==='Exports')&&(wire.trace.length||sketching)){setMessage('Confirm or cancel the pending drawing edit first.');return;}
     const linked=drawing.strings.find(s=>selected.includes(s.id)||s.panels.some(id=>selected.includes(id)));
@@ -567,7 +568,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       requestAnimationFrame(()=>controls.current?.locate());return;
     }
     if(action==='wiring'||action==='route'&&circuit?.inverter){
-      select(circuit?[circuit.id,...circuit.panels]:ids);planWiring(true);return;
+      select(circuit?[circuit.id,...circuit.panels]:ids);planWiring(action==='route'?'routes':'auto');return;
     }
     if(action==='route'){openEngineering();return;}
     if(action==='face'||action==='mount'){
@@ -685,12 +686,53 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   function focusCanvas(){
     requestAnimationFrame(()=>document.querySelector('.planboard')?.scrollIntoView({block:'center',inline:'nearest'}));
   }
+  // Ribbon and command search open the same tools, with the current selection.
+  const idle=!loading&&!blocked&&!wire.trace.length&&!wire.start&&!sketching&&!arrays.area&&!cabinet.pending;
+  const editCommand=(run:()=>void)=>idle&&!equipmentDisabled?run:undefined;
+  const viewCommand=(run:()=>void)=>idle?run:undefined;
+  function openStudy(target:StudyTarget){
+    switchMode(target==='compare'?'Analysis':'3D');
+    targetStudy(target);
+  }
+  function openReview(target:ExportStart|'Compare'){
+    switchMode(target==='Compare'?'Revisions':'Exports');
+    targetReview(target);
+  }
+  const ribbonCommands:RibbonCommands={
+    'Roof levels':editCommand(()=>showLevels({action:'Dimensions'})),
+    'Raise area':editCommand(()=>showLevels({action:'Raise area'})),
+    'Roof walls':editCommand(()=>openStudy('roofWalls')),
+    'Villa wall':editCommand(()=>openStudy('wall')),
+    'Fill roof':editCommand(()=>showLevels({action:'Fill roof'})),
+    'Fit row':editCommand(()=>showLevels({action:'Fit row'})),
+    'Move panels':editCommand(()=>showLevels({action:'Move panels'})),
+    'Mounting presets':editCommand(()=>showLevels({action:'Structures',tool:'Preset'})),
+    'Match structure':editCommand(()=>showLevels({action:'Structures',tool:'Match'})),
+    'Align to edge':editCommand(()=>showLevels({action:'Structures',tool:'Align'})),
+    'Strings & MPPTs':editCommand(()=>planWiring('strings')),
+    'Routes & cables':editCommand(()=>planWiring('routes')),
+    'Mount equipment':editCommand(()=>openStudy('assembly')),
+    'Place AC board':editCommand(()=>cabinet.place('AC')),
+    'Place DC box':editCommand(()=>cabinet.place('DC')),
+    'Edit dimensions':mode==='2D Layout'?editCommand(()=>precision.show('Dimensions')):undefined,
+    'Saved 2D views':viewCommand(()=>controls.current?.views()),
+    'Straighten':viewCommand(()=>controls.current?.straighten()),
+    '3D views':viewCommand(()=>openStudy('views')),
+    'Shade map':viewCommand(()=>openStudy('shade')),
+    'Compare runs':viewCommand(()=>openStudy('compare')),
+    'Review & fix':viewCommand(()=>switchMode('Validation')),
+    'Compare revisions':viewCommand(()=>openReview('Compare')),
+    'Export readiness':viewCommand(()=>openReview('Review findings')),
+    'Bill of quantities':viewCommand(()=>openReview('Bill of quantities')),
+    'Installation set':viewCommand(()=>openReview('Installation set')),
+  };
   const palette:[string,()=>void][]=[
     ...modes.map((m):[string,()=>void]=>[m,()=>switchMode(m)]),
     ...(canvasMode?tools.map((t):[string,()=>void]=>[t,()=>{chooseTool(t);focusCanvas();}]):[]),
     [advanced?'Switch to Classic workspace':'Open Advanced workspace',()=>workspace(!advanced)],
     ['Toggle Explorer',()=>showLeft(!left)],['Toggle inspector',()=>showRight(!right)]
   ];
+  if(canvasMode)for(const [name,run] of Object.entries(ribbonCommands))if(run)palette.push([name,run]);
   if(mode==='2D Layout'&&!equipmentDisabled){
     for(const command of precisionCommands)if(!palette.some(([label])=>label===command))
       palette.push([command,()=>precision.command(command)]);
@@ -789,7 +831,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     }
     contexts.push('Global');
   }
-  const bindings=useKeys(user.id,contexts,precision,shortcut,!!(levels||prompt||commands||engineering||planning||importing||equipmentKind||menu||loading||blocked||editingLayers||sketching||wire.trace.length||wire.tracing()||cabinet.pending||reviewRows),()=>!!controls.current?.moving());
+  const bindings=useKeys(user.id,contexts,precision,shortcut,!!(levels||wiringOpen||prompt||commands||engineering||planning||importing||equipmentKind||menu||loading||blocked||editingLayers||sketching||wire.trace.length||wire.tracing()||cabinet.pending||reviewRows),()=>!!controls.current?.moving());
   palette.push(['Keyboard shortcuts',bindings.launch]);
   function exact(action:KeyAction){
     ask({action,...transform(drawing,selected,action),commit(result){
@@ -928,12 +970,13 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const assigned=drawing.strings.reduce((n,s)=>n+s.panels.length,0);
   return <div className={'editor studio workbench'+(compact?' studio-compact':'')+(only?' canvas-only':'')+(canvasMode||solar||mode==='Revisions'||mode==='Exports'?' in-plan':'')} style={{'--left':localStorage.getItem('sc.panel.left')??(compact?'clamp(204px,16vw,265px)':'222px'),'--right':localStorage.getItem('sc.panel.right')??(compact?'clamp(270px,19.5vw,352px)':'262px')} as React.CSSProperties}>
     {bindings.dialog}{prompt&&<Exact prompt={prompt} paint={paint} close={()=>{ask(undefined);paint(undefined);focusCanvas()}}/>}
-    {levels&&<LevelEditor d={drawing} selected={selected} locks={featureLocks} lock={setFeatureLocks} hidden={levelHidden}
-      hide={ids=>{setLevelHidden(ids);select([]);}} change={change} close={ids=>{showLevels(false);if(ids)select(ids);}}/>}
-    {wiringOpen&&<WiringPlanner d={drawing} selected={selected} close={()=>planWiring(false)}
-      apply={next=>{if(change(next)){planWiring(false);switchMode('Electrical Design');}}}
-      trace={id=>{planWiring(false);inspectString(id);}}/>}
-    <DesignBar planner={!readOnly&&!loading&&!blocked&&!saving&&!wire.trace.length&&!sketching&&(canvasMode||mode==='3D')?()=>planWiring(true):undefined} levels={!readOnly&&!loading&&!blocked&&(canvasMode||mode==='3D')?()=>showLevels(true):undefined} advanced={advanced} workspace={workspace} compact={compact} expand={toggleRibbon} editing={editing} revisions={()=>switchMode('Revisions')} drawing={drawing} id={documentId} version={version} readOnly={!membership(user).write} archived={archived}
+    {levels&&<LevelEditor start={levels} d={drawing} selected={selected} locks={featureLocks} lock={setFeatureLocks} hidden={levelHidden}
+      hide={ids=>{setLevelHidden(ids);select([]);}} change={change} close={ids=>{showLevels(undefined);if(ids)select(ids);}}/>}
+    {wiringOpen&&<WiringPlanner start={wiringOpen} d={drawing} selected={selected} close={()=>planWiring(undefined)}
+      apply={next=>{if(change(next)){planWiring(undefined);switchMode('Electrical Design');}}}
+      trace={id=>{planWiring(undefined);inspectString(id);}}/>}
+    <DesignBar planner={canvasMode||mode==='3D'?editCommand(()=>planWiring('auto')):undefined}
+      levels={canvasMode||mode==='3D'?ribbonCommands['Roof levels']:undefined} advanced={advanced} workspace={workspace} compact={compact} expand={toggleRibbon} editing={editing} revisions={()=>switchMode('Revisions')} drawing={drawing} id={documentId} version={version} readOnly={!membership(user).write} archived={archived}
       dirty={dirty} loading={loading} disableSave={disabled} onSave={copy=>void save(copy)}
       undo={undo} redo={redo}
       validate={()=>switchMode('Validation')} canvas={canvasMode} only={only} toggle={()=>setOnly(!only)}
@@ -980,7 +1023,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       <span>{screening.findings.filter(f=>f.level==='Limit').length} errors</span>
       <span>{issues.length+screening.findings.filter(f=>f.level==='Review').length} warnings</span>
     </div>
-    {mode==='Exports'?<Exports validate={()=>switchMode('Validation')} design={drawing} change={change} key={documentId} id={documentId} version={version} dirty={dirty} write={!readOnly} saving={saving} save={()=>void save()} current={display} requested={exportVersion}/>:mode==='Revisions'?<Reviews key={documentId} editingState={editing} onExport={v=>switchMode('Exports',v)} id={documentId} user={user} version={version} archived={archived}
+    {mode==='Exports'?<Exports start={reviewTarget==='Compare'?undefined:reviewTarget} validate={()=>switchMode('Validation')} design={drawing} change={change} key={documentId} id={documentId} version={version} dirty={dirty} write={!readOnly} saving={saving} save={()=>void save()} current={display} requested={exportVersion}/>:mode==='Revisions'?<Reviews compare={reviewTarget==='Compare'} key={documentId} editingState={editing} onExport={v=>switchMode('Exports',v)} id={documentId} user={user} version={version} archived={archived}
       blocked={dirty||saving||!!recovery.pending||conflict} headers={editing.headers} leave={editing.leave}
       restore={(next,v)=>{
         setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);
@@ -1001,7 +1044,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       fast={fastString} inverter={openInverter} editCable={editCable} undo={undo} redo={redo}
       readOnly={readOnly} locked={readOnly||(!arrays.area&&locked)} hasStrings={!!drawing.strings.length}
       pending={!!wire.trace.length} fit={()=>controls.current?.fit()} toggle={toggleRibbon}/>}
-    {canvasMode&&<Ribbon importRoof={importRoof} engineering={openEngineering} tab={tab} setTab={setTab} electrical={mode===modes[1]} mode={v=>switchMode(modes[v?1:0])} tool={tool} choose={t=>{chooseTool(t);focusCanvas();}}
+    {canvasMode&&<Ribbon commands={ribbonCommands} importRoof={importRoof} engineering={openEngineering} tab={tab} setTab={setTab} electrical={mode===modes[1]} mode={v=>switchMode(modes[v?1:0])} tool={tool} choose={t=>{chooseTool(t);focusCanvas();}}
       wire={wire} locked={disabled} readOnly={readOnly} flip={flip} flipDisabled={readOnly||!panels.length||locked}
       flipOrientation={()=>orient(!panels[0]?.landscape)} fit={()=>controls.current?.fit()} locate={()=>controls.current?.locate()}
       sheet={()=>switchMode('Single-line Diagram')}

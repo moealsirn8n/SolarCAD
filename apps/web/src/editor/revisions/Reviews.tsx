@@ -15,7 +15,7 @@ type History={revisions:Revision[];alternatives:Entry[];templates:Entry[];
   links:{id:string;version:number;expires:string;revoked:boolean}[]};
 type Detail={version:number;drawing:Drawing;presentation:View;
   comments:{id:string;author:string;body:string;created:string;updated?:string;resolved:boolean;mine:boolean}[]};
-type Props={editingState:ReturnType<typeof import('../cad/useEditing').useEditing>;onExport:(v:number)=>void;id:string;user:Account;version:number;blocked:boolean;archived:boolean;headers:()=>Record<string,string>;restore:(d:Drawing,v:number)=>void;leave:()=>Promise<void>};
+type Props={compare?:boolean;editingState:ReturnType<typeof import('../cad/useEditing').useEditing>;onExport:(v:number)=>void;id:string;user:Account;version:number;blocked:boolean;archived:boolean;headers:()=>Record<string,string>;restore:(d:Drawing,v:number)=>void;leave:()=>Promise<void>};
 const date=(s:string)=>new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const url=(id:string)=>'/api/v1/drawings/'+id+'/revisions';
 const tabs=['Overview','Compare','Alternatives','Share','Activity'];
@@ -69,13 +69,13 @@ function PresentRevision({view,close}:{view:View;close:()=>void}){
   </dialog>;
 }
 
-export function Reviews({editingState,onExport,id,user,version,blocked,archived,headers,restore,leave}:Props){
+export function Reviews({compare,editingState,onExport,id,user,version,blocked,archived,headers,restore,leave}:Props){
   const [history,setHistory]=useState<History>(),[detail,setDetail]=useState<Detail>();
   const loadedVersion=useRef(0);
   const [pane,switchPane]=useState('Design');
   const [syncError,setSyncError]=useState('');
   const [openOnly,filterOpen]=useState(false),[thisRevision,filterEvents]=useState(false);
-  const [v,select]=useState(0),[tab,choose]=useState('Overview'),[refresh,update]=useState(0);
+  const [v,select]=useState(0),[tab,choose]=useState(compare?'Compare':'Overview'),[refresh,update]=useState(0);
   const [error,fail]=useState(''),[busy,wait]=useState(false),[present,show]=useState(false);
   const [comment,write]=useState(''),[editing,edit]=useState(''),[reason,note]=useState('');
   const [name,rename]=useState(''),[source,pick]=useState(''),[draft,title]=useState('');

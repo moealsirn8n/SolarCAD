@@ -2,7 +2,7 @@ import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {scopedFetch} from '../../session';
 import {type Format,type Options,type Section,extensions,formats,layouts,sections,installation} from '../../../../api/src/exports/options';
 import type {Presentation} from '../../../../api/src/drawings/presentation';
-import {Review} from './Review';
+import {Review,type ReviewPage} from './Review';
 import {VoltageInputs} from './VoltageInputs';
 import type {Drawing} from '../model';
 import './exports.css';
@@ -15,7 +15,17 @@ type Job={id:string;name:string;version:number;created:string;expires:string;sta
   message:string;bytes:number;sha:string;manifest:Options&{status:string;layoutHash:string}};
 type Listing={items:Job[];organization:string;color:string};
 type ImportResult={problems:string[];name:string;panels:number;strings:number;dimensions:number;regions:number;attachments:number;id?:string};
-type Props={validate:()=>void;design:Drawing;change:(next:Drawing)=>boolean;id:string;version:number;dirty:boolean;write:boolean;saving:boolean;save:()=>void;current:string;requested?:number};
+export type ExportStart=ReviewPage|'Installation set';
+function installationSet(d?:Drawing){
+  const upper=d?.roof.regions?.filter(r=>r.kind==='Roof face'&&(r.tilt||r.height||r.detached))??[];
+  const hasCases=!!(d?.inverters.length||d?.engineering?.boards?.some(b=>b.mount));
+  const sheets:Section[]=['mainRoof'];
+  if(upper.length)sheets.push('upperRoofs');
+  if(hasCases)sheets.push('elevations');
+  sheets.push('routing','sld','bom');
+  return {sheets,upper,hasCases};
+}
+type Props={start?:ExportStart;validate:()=>void;design:Drawing;change:(next:Drawing)=>boolean;id:string;version:number;dirty:boolean;write:boolean;saving:boolean;save:()=>void;current:string;requested?:number};
 const keys=<T extends object>(o:T)=>Object.keys(o) as (keyof T)[];
 const running=(j:Job)=>j.state==='queued'||j.state==='running';
 const date=(s:string)=>new Date(s).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
@@ -41,7 +51,7 @@ function download(blob:Blob,name:string){
   a.href=URL.createObjectURL(blob);a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-export function Exports({validate,design,change,id,version,dirty,write,saving,save,current,requested}:Props){
+export function Exports({start,validate,design,change,id,version,dirty,write,saving,save,current,requested}:Props){
   const [v,select]=useState(requested||version),[format,choose]=useState<Format>('pdf');
   const base='/api/v1/drawings/'+id,path=base+'/exports';
   const [revs,setRevs]=useState<Revision[]>([]),[studies,setStudies]=useState<Study[]>([]);
@@ -52,6 +62,7 @@ export function Exports({validate,design,change,id,version,dirty,write,saving,sa
   const focused=useRef<HTMLDivElement>(null);
   const layout=current==='number'?'numbering':Object.hasOwn(layouts,current)?current as keyof typeof layouts:'physical';
   const [drawing,pick]=useState<Section>(layout);
+  const preset=useRef(start==='Installation set');
   const [checked,check]=useState<Section[]>([layout,...layout==='wiring'?[]:['wiring' as const],'sld','stringsTable','equipment']);
   const [settings,configure]=useState<Omit<Options,'format'|'sheets'|'version'>>({paper:'A3',scale:0,legend:true,grid:false,villa:'',plot:'',notes:'',retention:30});
   const options=(values:Partial<typeof settings>)=>configure(old=>({...old,...values}));
@@ -82,7 +93,14 @@ export function Exports({validate,design,change,id,version,dirty,write,saving,sa
     if(!v)return;
     let live=true;
     show(undefined);
-    request<{presentation:Presentation;drawing:Drawing}>(base+'/revisions/'+v).then(r=>{if(live)show({...r.presentation,drawing:r.drawing});}).catch(stop);
+    request<{presentation:Presentation;drawing:Drawing}>(base+'/revisions/'+v).then(r=>{
+      if(!live)return;
+      show({...r.presentation,drawing:r.drawing});
+      if(preset.current){
+        check(installationSet(r.drawing).sheets);
+        preset.current=false;
+      }
+    }).catch(stop);
     return ()=>{live=false;};
   },[id,v]);
   useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview.url);},[preview]);
@@ -135,8 +153,7 @@ export function Exports({validate,design,change,id,version,dirty,write,saving,sa
       load(input);inspect(preview);rename((preview.name+' · Imported').slice(0,80));
     });
   }
-  const upper=view?.drawing.roof.regions?.filter(r=>r.kind==='Roof face'&&(r.tilt||r.height||r.detached))??[];
-  const hasCases=!!(view?.drawing.inverters.length||view?.drawing.engineering?.boards?.some(b=>b.mount));
+  const {upper,hasCases,sheets:installation}=installationSet(view?.drawing);
   const notes:string[]=[];
   if(dirty)notes.push('Unsaved changes are excluded. Save to update calculations and sheets.');
   if(v!==version)notes.push('Older revision selected. Changes after v'+v+' are excluded.');
@@ -177,12 +194,7 @@ export function Exports({validate,design,change,id,version,dirty,write,saving,sa
         {format==='pdf'&&<>
           <h3>Export drawing PDF</h3>
           <div className="export-actions">
-            <button className="export-submit" disabled={!view} onClick={()=>{
-              const set:Section[]=['mainRoof'];
-              if(upper.length)set.push('upperRoofs');
-              if(hasCases)set.push('elevations');
-              check([...set,'routing','sld','bom']);
-            }}>Use installation set</button>
+            <button className="export-submit" disabled={!view} onClick={()=>check(installation)}>Use installation set</button>
             <small>Main roof{upper.length?' + '+upper.length+' roof levels':''}{hasCases?', elevations':''}, cable routing, SLD and materials.</small>
             <button onClick={()=>replaceLayouts(keys(layouts))}>Select all layouts</button>
             <button onClick={()=>replaceLayouts([])}>Clear layouts</button><button onClick={()=>replaceLayouts([layout])}>Current layout only</button></div>
@@ -229,7 +241,7 @@ export function Exports({validate,design,change,id,version,dirty,write,saving,sa
               {settings.logo&&paper&&<img src={settings.logo} alt="Selected logo"/>}
               <strong>{view.dc.toFixed(2)} kWp　 /　 {view.modules} modules　 /　 {view.strings} strings</strong>
             </article>
-            <Review key={v} d={view.drawing} version={v} notes={notes} openChecks={!dirty&&v===version?validate:undefined}/></>}
+            <Review key={v} start={start==='Installation set'?undefined:start} d={view.drawing} version={v} notes={notes} openChecks={!dirty&&v===version?validate:undefined}/></>}
       </div>
       <aside ref={focused}><header><h3>Export history</h3><button onClick={()=>void action(reload)}>Refresh</button></header>
         {!list.length&&<p>No exports yet. Generated files and progress will appear here.</p>}

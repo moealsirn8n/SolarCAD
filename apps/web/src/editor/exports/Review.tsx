@@ -26,12 +26,14 @@ function CableLengths({d}:{d:Drawing}){
       <tbody>{report.groups.map((g,i)=><tr key={i}><td>{g.area} mm² · {g.color}</td><td>{g.count}</td><td>{g.actual.toFixed(2)} m</td><td>{g.required.toFixed(2)} m</td></tr>)}</tbody>
     </table>{!report.list.length&&<p>No 3D cable routes.</p>}</>;
 }
-export function Review({d,version,notes,openChecks}:{d:Drawing;version:number;notes:string[];openChecks?:()=>void}){
-  const [page,choose]=useState('Source plan');
+const pages=['Source plan','Review findings','Bill of quantities'] as const;
+export type ReviewPage=typeof pages[number];
+export function Review({d,version,notes,openChecks,start='Source plan'}:{start?:ReviewPage;d:Drawing;version:number;notes:string[];openChecks?:()=>void}){
+  const [page,choose]=useState<ReviewPage>(start);
   const {items,issues}=useMemo(()=>reviewSource(d),[d]);
   const warnings=[...notes,...issues];
   return <section className="output-review" aria-label="Export readiness">
-    <div className="output-tabs">{['Source plan','Review findings','Bill of quantities'].map(t=>
+    <div className="output-tabs">{pages.map(t=>
       <button key={t} aria-pressed={page===t} onClick={()=>choose(t)}>{t}{t==='Review findings'?' ('+warnings.length+')':''}</button>)}</div>
     <div className="output-readiness" data-review={!!warnings.length}>
       <strong>Export readiness · v{version}</strong>

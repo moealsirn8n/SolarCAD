@@ -8,12 +8,14 @@ import {sizing} from '../sizing';
 import {propose,circuitPath} from './proposal';
 import {batchCables,routeChoices} from './routeChoices';
 
-export function WiringPlanner({d,selected,close,apply,trace}:{d:Drawing;selected:string[];close:()=>void;
+export function WiringPlanner({d,selected,close,apply,trace,start}:{d:Drawing;selected:string[];close:()=>void;start:'auto'|'strings'|'routes';
   apply:(next:Drawing)=>void;trace:(id:string)=>void}){
   const picked=d.panels.filter(p=>selected.includes(p.id)||selected.includes(p.structureId??'')).map(p=>p.id);
   const connected=d.strings.filter(s=>s.inverter&&s.panels.length);
   const chosen=connected.filter(s=>selected.includes(s.id)||s.panels.some(id=>picked.includes(id)));
-  const [route,show]=useState(!!chosen.length||!!connected.length&&d.strings.reduce((a,s)=>a+s.panels.length,0)===d.panels.length);
+  const [route,show]=useState(()=>start==='auto'
+    ?!!chosen.length||!!connected.length&&d.strings.reduce((a,s)=>a+s.panels.length,0)===d.panels.length
+    :start==='routes');
   const shapes=useMemo(()=>panelShapes(d),[d]);
   const [scope,only]=useState(!!picked.length),[cap,limit]=useState('');
   const [ids,check]=useState((chosen.length?chosen:connected).map(s=>s.id));

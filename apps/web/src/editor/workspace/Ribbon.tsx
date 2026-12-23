@@ -7,7 +7,13 @@ import type {Tool} from '../cad/Plan';
 import {WireBar} from '../electrical/ElectricalControls';
 import type {Wiring} from '../electrical/useWiring';
 
+type CommandName='Roof levels'|'Raise area'|'Roof walls'|'Villa wall'|'Fill roof'|'Fit row'|'Move panels'
+  |'Mounting presets'|'Match structure'|'Align to edge'|'Strings & MPPTs'|'Routes & cables'|'Mount equipment'
+  |'Place AC board'|'Place DC box'|'Edit dimensions'|'Saved 2D views'|'Straighten'|'3D views'|'Shade map'
+  |'Compare runs'|'Review & fix'|'Compare revisions'|'Export readiness'|'Bill of quantities'|'Installation set';
+export type RibbonCommands=Record<CommandName,(()=>void)|undefined>;
 type Props={
+  commands:RibbonCommands;
   tab:string;setTab:(t:string)=>void;electrical:boolean;mode:(electrical:boolean)=>void;
   tool:Tool;choose:(t:Tool)=>void;wire:Wiring;locked:boolean;flip:()=>void;flipDisabled:boolean;
   importRoof:()=>void;grid:(area:boolean)=>void;planner:()=>void;site:()=>void;roof:()=>void;
@@ -31,6 +37,8 @@ export function Ribbon(p:Props){
     return ()=>resize.disconnect();
   },[p.tab,p.electrical,fold,p.wire.enabled]);
   const act=(t:Tool)=>()=>p.choose(t);
+  const command=(name:CommandName,icon:SymbolName,color=blue,large=false)=>
+    <Key icon={icon} color={color} large={large} text={name} disabled={!p.commands[name]} run={()=>p.commands[name]?.()}/>;
   const tool=(t:Tool,icon:SymbolName,text:string,large=false,color=blue)=><Key icon={icon} text={text} label={t==='Module'||t==='Inverter'?'+ '+t:t} active={p.tool===t} run={act(t)} large={large} color={color} disabled={p.readOnly&&!['Select','Box select','Brush select','Pan','Ruler'].includes(t)}/>;
   const draw=<Group name="Draw">{tool('Draw roof','roof','Roof boundary',true)}
     <div>{tool('Roof face','line','Roof face',false,green)}{tool('Mounting area','rect','Mounting area')}{tool('Exclusion zone','poly','Exclusion',false,gold)}</div></Group>;
@@ -62,14 +70,24 @@ export function Ribbon(p:Props){
   const select=<Group name="Selection"><div>{tool('Select','cursor','Select')}{tool('Box select','rect','Box select',false,green)}{tool('Brush select','panel','Brush select',false,gold)}</div></Group>;
   const wiring=<Group name="String tools"><WireBar wire={p.wire} choose={p.choose}/></Group>;
   const contents:Record<string,ReactNode>={
-    Home:select,
-    Site:<><Group name="Plan"><Key large icon="roof" text="Import roof plan" run={p.importRoof} disabled={p.readOnly} color={green}/></Group>{draw}{site}</>,
-    Panels:<>{panels}<Group name="Array"><Key icon="grid" text="Panel layout" large run={()=>p.focus('arrays')}/></Group></>,
-    Structures:structures,
-    Electrical:<>{wiring}{electric}</>,
-    Annotate:annotations,
-    View:<>{view}<Group name="Layers"><Key icon="layers" text="Layers" run={()=>p.focus('layers')} large/></Group>{p.views}{p.extra}</>,
-    Output:p.output
+    Home:<>{select}<Group name="Validation">{command('Review & fix','check',green,true)}</Group></>,
+    Site:<><Group name="Plan"><Key large icon="roof" text="Import roof plan" run={p.importRoof} disabled={p.readOnly} color={green}/></Group>
+      <Group name="Building">{command('Roof levels','layers',blue,true)}{command('Raise area','raise',green,true)}</Group>
+      {draw}<Group name="3D walls"><div>{command('Roof walls','wall',green)}{command('Villa wall','wall')}</div></Group>{site}</>,
+    Panels:<>{panels}<Group name="By roof level">{command('Fill roof','grid',green,true)}
+      <div>{command('Fit row','row')}{command('Move panels','move')}</div></Group>
+      <Group name="Array"><Key icon="grid" text="Panel layout" large run={()=>p.focus('arrays')}/></Group></>,
+    Structures:<>{structures}<Group name="Adjust structures">{command('Mounting presets','frame',green,true)}
+      <div>{command('Match structure','copy')}{command('Align to edge','axis')}</div></Group></>,
+    Electrical:<><Group name="Plan wiring"><div>{command('Strings & MPPTs','wire',green)}{command('Routes & cables','route')}</div></Group>
+      {wiring}{electric}<Group name="Equipment">{command('Mount equipment','mount',green,true)}
+      <div>{command('Place AC board','bolt',gold)}{command('Place DC box','rect')}</div></Group></>,
+    Annotate:<>{annotations}<Group name="Dimensions">{command('Edit dimensions','dim',green,true)}</Group></>,
+    View:<>{view}<Group name="Views & isolation"><div>{command('Saved 2D views','save')}{command('Straighten','axis')}{command('3D views','cube',green)}</div></Group>
+      <Group name="Analysis"><div>{command('Shade map','sun',gold)}{command('Compare runs','compare')}</div></Group>
+      <Group name="Layers"><Key icon="layers" text="Layers" run={()=>p.focus('layers')} large/></Group>{p.views}{p.extra}</>,
+    Output:<><Group name="Review"><div>{command('Review & fix','check',green)}{command('Compare revisions','compare')}{command('Export readiness','check',gold)}</div></Group>
+      <Group name="Installation">{command('Installation set','sheets',green,true)}{command('Bill of quantities','list',blue,true)}</Group>{p.output}</>
   };
   function activate(t:string){
     collapse(false);

@@ -55,12 +55,25 @@ test('follow a diagram, inspect shade, compare saved layouts and review a drawin
   await expect(compare).toContainText('15°');
   await expect(compare.getByText('0°',{exact:true})).toBeVisible();
   await shot(3);
-  await button('Revisions').click();
-  await button('Compare').click();
+  await button('2D Layout').click();
+  await button('All tools').click();
+  await button('View').click();
+  await button('Compare runs').click();
+  await expect(compare).toContainText('15°');
+  await button('2D Layout').click();
+  await button('Output').click();
+  await button('Compare revisions').click();
   await expect(page.getByRole('button',{name:/Moved · 2/})).toBeVisible();
   await shot(4);
-  await button('Exports').click();
-  await button('Use installation set').click();
+  for(const [name,panel] of [['Export readiness',/^Review findings/],['Bill of quantities',/^Bill of quantities$/]] as const){
+    await button('2D Layout').click();
+    await button('Output').click();
+    await button(name).click();
+    await expect(page.locator('.output-review').getByRole('button',{name:panel,pressed:true})).toBeVisible();
+  }
+  await button('2D Layout').click();
+  await button('Output').click();
+  await button('Installation set').click();
   await expect(page.getByLabel('Equipment elevations',{exact:true})).toBeChecked();
   await expect(page.getByLabel('Upper roofs · one per level')).not.toBeChecked();
   await shot(5);

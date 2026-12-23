@@ -10,10 +10,11 @@ import {PlanLayers} from './import/PlanLayers';
 import {boundsOf,conflicts,corners,editLevel,heading,levelBox,moveToLevel,panelShapes,planOutlines,selectedOutline} from './levels';
 import './levels.css';
 
-type Props={d:Drawing;selected:string[];locks:string[];lock:(ids:string[])=>void;hidden:Set<string>;hide:(ids:Set<string>)=>void;
+type Props={start:LevelStart;d:Drawing;selected:string[];locks:string[];lock:(ids:string[])=>void;hidden:Set<string>;hide:(ids:Set<string>)=>void;
   change:(d:Drawing)=>boolean;close:(ids?:string[])=>void};
 const actions=['Dimensions','Raise area','Move panels','Fill roof','Fit row','Structures'] as const;
 type Action=typeof actions[number];
+export type LevelStart={action:Exclude<Action,'Structures'>;tool?:never}|{action:'Structures';tool:'Preset'|'Match'|'Align'};
 const coords=(points:Point[])=>points.map(p=>p.x+','+p.y).join(' ');
 const round=(n:number)=>+n.toFixed(4);
 const instructions:Record<Action,string>={
@@ -24,7 +25,7 @@ const instructions:Record<Action,string>={
   'Fit row':'Pick the start and end of the row centreline. The first point marks the end of the first panel.',
   Structures:'Pick framed panels to select structures. Review changes in the plan before applying.'
 };
-export function LevelEditor({d,selected,locks,lock,hidden,hide,change,close}:Props){
+export function LevelEditor({start,d,selected,locks,lock,hidden,hide,change,close}:Props){
   const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const node=dialog.current!;node.showModal();return ()=>node.close();},[]);
   const levels=useMemo(()=>wallLevels(d.roof),[d]),shapes=useMemo(()=>panelShapes(d),[d]);
@@ -33,8 +34,8 @@ export function LevelEditor({d,selected,locks,lock,hidden,hide,change,close}:Pro
     shapes.find(s=>selected.includes(s.p.id)||s.frame&&selected.includes(s.frame.id))?.level??'deck');
   const level=levels.find(l=>l.id===levelId)!;
   const [ids,pick]=useState(selected);
-  const [action,mode]=useState<Action>('Dimensions');
-  const [tool,setTool]=useState('Panels'),[points,draw]=useState<Point[]>([]);
+  const [action,mode]=useState<Action>(start.action);
+  const [tool,setTool]=useState<string>(start.tool??'Panels'),[points,draw]=useState<Point[]>([]);
   const [candidate,trace]=useState(0),[kind,feature]=useState<Region['kind']>('Roof face');
   const [newId]=useState(uid),[padding,pad]=useState(20),[rise,lift]=useState(4);
   const [name,rename]=useState('Top roof'),[height,setHeight]=useState<number>();
@@ -109,7 +110,11 @@ export function LevelEditor({d,selected,locks,lock,hidden,hide,change,close}:Pro
   const newFrames=next?.structures?.filter(s=>!d.structures?.some(f=>f.id===s.id)||structure&&chosen.has(s.id))??[];
   const columns=newFrames.flatMap(f=>f.postLayout?.posts.map(p=>world({x:f.x+p.x*f.w,y:f.y+p.y*f.h},f))??[]);
   const locked=locks.includes(levelId);
-  return createPortal(<dialog ref={dialog} className="level-editor" aria-label="Roof levels and panels" onCancel={()=>close()}>
+  return createPortal(<dialog ref={dialog} className="level-editor" aria-label="Roof levels and panels"
+    onCancel={e=>{e.preventDefault();close();}} onKeyDown={e=>{
+      e.stopPropagation();
+      if(e.key==='Escape'&&!e.nativeEvent.isComposing){e.preventDefault();close();}
+    }}>
     <header><strong>Roof levels and panels</strong><button aria-label="Close roof levels" onClick={()=>close()}>×</button></header>
     <nav>{actions.map(a=><button key={a} aria-pressed={action===a} onClick={()=>{
       reset();mode(a);setTool(a==='Structures'?'Preset':'Panels');feature('Roof face');
