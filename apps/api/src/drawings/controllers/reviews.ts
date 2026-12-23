@@ -10,6 +10,7 @@ import {activity,discussion,drawings,leases,shares,versions} from '../schema';
 import {DrawingRepository} from '../persistence/repository';
 import {validateSave} from '../validation';
 import {holder,keyFor,lockDesign,record} from '../persistence/coordination';
+import {electricalReport} from '../engineering';
 import {present} from '../presentation';
 
 const statuses=['In review','Changes requested','Approved'] as const;
@@ -158,6 +159,11 @@ export class ReviewsController {
       const row=await lockDesign(tx,id);
       if(row.archived&&action!=='Revoke')throw new ConflictException('Restore the archived drawing first.');
       const rev=await snapshot(tx,id,v);
+      if(action==='Approved'||action==='Publish'){
+        const result=electricalReport(validateSave({drawing:rev.snapshot,version:v}).drawing);
+        const issue=result.findings.find(f=>f.level==='Limit');
+        if(issue)throw new ConflictException('Resolve electrical limits in Validation before approval or sharing. '+issue.text);
+      }
       let detail='',keyText:string|undefined;
       if(action==='Name'||action==='Template'){
         await tx.update(versions).set(action==='Name'?{label:c.label}:{template:c.enabled}).where(revision(id,v));

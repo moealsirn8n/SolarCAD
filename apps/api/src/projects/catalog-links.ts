@@ -29,6 +29,8 @@ export function checkSchedule(e:Engineering,models:Model[],requireActive=false){
     const m=index.get(keyOf(row.catalog));
     if(!m||scheduleGroup(m.data.kind)!==group||requireActive&&m.retired)
       return 'Equipment revision unavailable. Choose an active model in this organization.';
+    if('circuit' in m.data&&m.data.circuit&&'circuit' in row&&row.circuit&&row.circuit!==m.data.circuit)
+      return 'Circuit differs from the pinned equipment revision.';
     for(const [key,v] of Object.entries(ratingsFor(m))){
       if(v!==undefined&&Reflect.get(row,key)!==v)return 'Ratings differ from '+pinOf(m).label+' R'+m.version+'. Change revision or unlink the equipment first.';
     }

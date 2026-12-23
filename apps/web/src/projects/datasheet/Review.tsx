@@ -89,7 +89,7 @@ function ReviewForm({sheet,kind,current,hybrid,apply,toggle,batch,busy,lock,save
   const ns=values.mpptInputs?.split(/[\s,/;+]+/).map(Number);
   const trackers=+(values.trackers??current);
   const invalid=selected.some(({key:k})=>!values[k]||(currentFields.includes(k)?!validCurrent(values[k],trackers):!choices[k]&&!words.includes(k)&&!['manufacturer','model','mpptInputs'].includes(k)&&!Number.isFinite(+values[k])));
-  const ports=kind==='inverter'&&(!Number.isInteger(trackers)||trackers<1||trackers>16||
+  const ports=kind==='inverter'&&(!!ns||!!values.trackers)&&(!Number.isInteger(trackers)||trackers<1||trackers>16||
     ns&&(ns.length!==1&&ns.length!==trackers||ns.some(v=>!Number.isInteger(v)||v<1||v>32)));
   const count=selected.length+(picture?1:0);
   const picker=<label>Datasheet model<select value={which} onChange={e=>{

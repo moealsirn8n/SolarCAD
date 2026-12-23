@@ -1,4 +1,5 @@
 import {useMemo,useState} from 'react';
+import {ConnectionTotals} from '../electrical/Capacity';
 import {electricalReport} from '../../../../api/src/drawings/engineering';
 import {resolve} from '../../../../api/src/drawings/plan-geometry';
 import {quantities} from '../../../../api/src/exports/installation';
@@ -17,7 +18,7 @@ export function reviewSource(d:Drawing){
   if(d.engineering?.boards?.some(b=>!b.mount))issues.push('Only mounted boards have wall elevations.');
   if(d.inverters.length&&(!d.equipment?.cabinet?.widthMm||!d.equipment.cabinet.heightMm||!d.equipment.cabinet.depthMm))
     issues.push('Inverter elevations use one or more reference dimensions.');
-  return {items,issues:[...new Set(issues)]};
+  return {capacity:report.capacity,blocked:report.findings.some(f=>f.level==='Limit'),items,issues:[...new Set(issues)]};
 }
 function CableLengths({d}:{d:Drawing}){
   const report=useMemo(()=>cableReport(cableSchedule(d),d.installationSlack??{dc:0,earth:0}),[d]);
@@ -30,13 +31,13 @@ const pages=['Source plan','Review findings','Bill of quantities'] as const;
 export type ReviewPage=typeof pages[number];
 export function Review({d,version,notes,openChecks,start='Source plan'}:{start?:ReviewPage;d:Drawing;version:number;notes:string[];openChecks?:()=>void}){
   const [page,choose]=useState<ReviewPage>(start);
-  const {items,issues}=useMemo(()=>reviewSource(d),[d]);
+  const {capacity,blocked,items,issues}=useMemo(()=>reviewSource(d),[d]);
   const warnings=[...notes,...issues];
   return <section className="output-review" aria-label="Export readiness">
     <div className="output-tabs">{pages.map(t=>
       <button key={t} aria-pressed={page===t} onClick={()=>choose(t)}>{t}{t==='Review findings'?' ('+warnings.length+')':''}</button>)}</div>
     <div className="output-readiness" data-review={!!warnings.length}>
-      <strong>Export readiness · v{version}</strong>
+      <strong>Export readiness · v{version}{blocked?' · Blocked for issue · Draft only':''}</strong><ConnectionTotals c={capacity}/>
       <p>{warnings[0]??'No issues detected by these checks. Verify the saved design before issue.'}</p>
       {warnings.length>1&&page!=='Review findings'&&<button onClick={()=>choose('Review findings')}>Review all {warnings.length} items</button>}
     </div>

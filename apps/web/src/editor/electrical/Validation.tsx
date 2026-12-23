@@ -3,7 +3,10 @@ import {useState} from 'react';
 import {ratingError,reference,type Ratings} from '../../../../api/src/drawings/ratings';
 import type {Drawing} from '../model';
 import {electricalReport} from '../../../../api/src/drawings/engineering';
-import {kw,type Sizing} from '../sizing';
+import {ConnectionTotals} from './Capacity';
+import {shadeChecks} from './checks';
+import {trackerCount} from '../../../../api/src/drawings/topology';
+import {kw,severityOf,type Sizing} from '../sizing';
 import {LayoutReview,type ReviewProps} from '../validation/LayoutReview';
 
 type Props={drawing:Drawing;change:(next:Drawing)=>boolean;message:(value:string)=>void};
@@ -38,7 +41,7 @@ export function RatingEditor({drawing:d,change,message}:Props) {
     <p>One module and inverter profile applies to this drawing. Use datasheet values. Blank fields skip checks.</p>
     <h3>Module · STC</h3>
     {inputs(fields.slice(0,8))}
-    <h3>Inverter · {d.equipment?.trackers??2} MPPTs</h3>
+    <h3>Inverter · {trackerCount(d)} MPPTs</h3>
     {d.equipment?.mpptImp||d.equipment?.mpptIsc?<small>Catalog limits by MPPT (A) · Imp {d.equipment.mpptImp?.join(' / ')??r.maxImp} · Isc {d.equipment.mpptIsc?.join(' / ')??r.maxIsc}. Manual ratings below use the lowest limit for all trackers.</small>:<small>Current limits apply to each tracker.</small>}
     {inputs(fields.slice(8))}
     <button className="apply">Apply ratings</button>
@@ -56,14 +59,20 @@ export function StringReadout({row}:{row:Sizing['rows'][number]}) {
     {row.issues.map(issue=><div className="rating-alert" key={issue.text}>{issue.text}</div>)}
   </div>;
 }
-export function Validation({drawing:d,change,report,layout,open,showRatings,engineering,disabled,act}:Props&ReviewProps&{
-  engineering:()=>void;report:Sizing;open:(id:string)=>void;showRatings:()=>void
+export function Validation({preview,shade,locate,drawing:d,change,report,layout,open,showRatings,engineering,disabled,act}:Props&ReviewProps&{
+  preview:()=>void;shade?:Map<string,number>;locate:(ids:string[])=>void;engineering:()=>void;report:Sizing;open:(id:string)=>void;showRatings:()=>void
 }) {
   const {r,rows,inverters,range}=report;
-  const {findings}=electricalReport(d,report);
+  const checks=electricalReport(d,report);
+  const findings=[...checks.findings,...shadeChecks(report,shade)];
+  const c=checks.capacity;
+  if(c.free.length||c.loose.length)findings.push({level:'Review',severity:'Recommendation',
+    text:'Preview compatible assignments for '+(c.free.length+c.loose.length)+' disconnected or unassigned panels.',
+    fix:'Open Electrical → Strings & MPPTs. Review the preview before applying.'});
   const [filter,setFilter]=useState('All');
-  const connected=inverters.reduce((total,i)=>total+i.power,0);
-  const ac=d.inverters.length*r.acKw;
+  const passed=rows.filter(row=>row.n&&row.inv>=0&&row.cold!=null&&row.hot!=null&&row.upper!=null&&range?.thermal&&r.systemV&&
+    !row.issues.some(f=>f.unit==='V'||f.level==='Limit'||f.text.includes('system voltage'))&&
+    !findings.some(f=>f.stringId===row.s.id&&f.unit==='V'));
   const count=findings.filter(f=>f.level==='Limit').length;
   return <div className="report validation">
     <h2>Validation center</h2>
@@ -71,15 +80,15 @@ export function Validation({drawing:d,change,report,layout,open,showRatings,engi
     <p>Design screening only. Missing inputs remain unchecked.</p>
     <LayoutReview drawing={d} change={change} layout={layout} disabled={disabled} act={act}/>
     <h3>Electrical findings · {count} limit violations</h3>
-    <div className="check-filters">{['All','Limit','Review','Missing'].map((key,i)=><button key={key} aria-pressed={filter===key}
-      onClick={()=>setFilter(key)}>{['All','Error','Warning','Unknown'][i]} ({findings.filter(f=>!i||f.level===key).length})</button>)}</div>
+    <div className="check-filters">{['All','Critical','Error','Warning','Recommendation','Not verified','Passed'].map((key,i)=><button key={key} aria-pressed={filter===key}
+      onClick={()=>setFilter(key)}>{['','🔴 ','🟠 ','🟡 ','🔵 ','⚪ ','🟢 '][i]}{key} ({key==='Passed'?passed.length:findings.filter(f=>!i||severityOf(f)===key).length})</button>)}</div>
     <div className="validation-heading"><h2>Electrical sizing</h2><button onClick={showRatings}>Edit ratings</button></div>
-    <p>{!d.ratings?'Synthetic reference ratings':fields.every(([key])=>r[key]===example[key])?'Synthetic example ratings':'Drawing ratings'} · {r.watts} W modules · {r.acKw} kW inverters · {d.equipment?.trackers??2} MPPTs</p>
+    <p>{!d.ratings?'Synthetic reference ratings':fields.every(([key])=>r[key]===example[key])?'Synthetic example ratings':'Drawing ratings'} · {r.watts} W modules · {r.acKw} kW inverters · {trackerCount(d)} MPPTs</p>
     <div className="sizing-stats">
       <div>Installed DC<b>{number(kw(d.panels,d),3)} kWp</b></div>
-      <div>Connected DC<b>{number(connected,3)} kWp</b></div>
-      <div>AC rating<b>{number(ac)} kW</b></div>
-      <div>Connected DC/AC<b>{ac?number(connected/ac):'—'}</b></div>
+      <div>Connected DC<b>{number(c.connectedDc,3)} kWp</b></div>
+      <div>AC rating<b>{number(c.installedAc)} kW</b></div>
+      <div>Connected DC/AC<b>{number(c.connectedRatio)}</b></div>
     </div>
     <h3>Design temperatures</h3>
     <form key={JSON.stringify(d.climate)} className="climate" onSubmit={e=>{
@@ -95,10 +104,18 @@ export function Validation({drawing:d,change,report,layout,open,showRatings,engi
     <p>Use cell temperatures. Voltage estimates use linear coefficients relative to 25 °C. A dash means a result is unavailable.</p>
     {range&&<p className="range"><strong>Voltage window · {range.min<=range.max?range.min+'–'+range.max+' modules in series':'No feasible string length'}</strong><br/>
       {range.thermal?'Includes temperature adjustments.':'Preliminary only. Missing thermal inputs use STC voltages.'} {r.systemV?'':'Module system limit unchecked.'} Current and power limits are checked separately.</p>}
-    {findings.filter(f=>filter==='All'||filter===f.level).map((f,i)=><div className={'finding '+f.level} key={i}>
-      <b>{f.level}</b><span>{f.text}</span>{f.stringId?<button onClick={()=>open(f.stringId!)}>Inspect</button>:
+    <ConnectionTotals c={c}/>
+    {filter==='Passed'&&passed.map(r=><p key={r.s.id}>🟢 Passed · {r.s.name} · STC and thermal voltage checks within the entered limits. Other checks remain separate.</p>)}
+    {findings.filter(f=>filter==='All'||filter===severityOf(f)).map((f,i)=><div className={'finding '+f.level} key={i}>
+      <b data-grade={severityOf(f)}>{severityOf(f)}</b><span className="check-detail">{f.text}
+        {(f.actual!=null||f.fix||f.source)&&<details><summary>{f.actual==null?'Details':'View calculation'}</summary>
+          {f.actual!=null&&f.limit!=null&&<p>Actual {number(f.actual,3)} {f.unit} · Limit {number(f.limit,3)} {f.unit} · Difference {number(f.actual-f.limit,3)} {f.unit}</p>}
+          {f.source&&<p>Source · {f.source}</p>}
+          <p>{f.fix??(f.level==='Limit'?'Check the connected equipment and reduce the load before issue.':'Review operating current and possible clipping against manufacturer limits.')}</p>
+        </details>}</span>{f.severity==='Recommendation'?<button disabled={disabled} onClick={preview}>Preview fix</button>:f.stringId?<button onClick={()=>open(f.stringId!)}>Inspect</button>:
         report.findings.includes(f)||f.text.includes('ratings')&&f.text.includes('datasheet')?
           <button onClick={showRatings}>View ratings</button>:<button onClick={engineering}>Review in engineering</button>}
+      {(f.strings?.length||f.stringId)&&<button onClick={()=>locate(rows.filter(r=>f.strings?.includes(r.s.id)||f.stringId===r.s.id).flatMap(r=>r.s.panels))}>Highlight</button>}
     </div>)}
     {!findings.length&&<p>{rows.length?'No exceptions in the electrical checks performed.':'No strings to evaluate.'}</p>}
     <h3>String sizing · STC</h3>
@@ -121,8 +138,9 @@ export function Validation({drawing:d,change,report,layout,open,showRatings,engi
     <h3>MPPT allocation and validation</h3>
     {inverters.map(v=><div key={v.id}><p><strong>{v.name}</strong> · {number(v.power,3)} kWp · DC/AC {number(v.ratio)}</p>
       <div className="results"><table><thead><tr><th>MPPT</th><th>Inputs</th><th>Strings</th><th>Total Imp (A)</th><th>Total Isc (A)</th><th>Current checks</th></tr></thead>
-      <tbody>{v.inputs.map(input=><tr key={input.mppt}><td>{input.mppt}</td><td>{input.limit.ports}</td><td>{input.group.map(g=>g.s.name).join(', ')||'Free'}</td>
-        <td>{number(input.imp)}</td><td>{number(input.isc)}</td><td>{!input.group.length?'—':input.issues.length?'Review':!input.limit.maxImp||!input.limit.maxIsc?'Incomplete':'Within limits'}</td>
+      <tbody>{v.inputs.map(input=><tr key={input.mppt}><td>{input.mppt}</td><td>{input.limit.sockets.map(s=><div key={s.name}>{s.name} · {s.imp??'—'} / {s.isc??'—'} A</div>)}</td><td>{input.group.map(g=>g.s.name).join(', ')||'Free'}</td>
+        <td>{number(input.imp)}</td><td>{number(input.isc)}</td><td>{!input.group.length?'—':input.issues.some(f=>f.unit==='A')?'Review':!input.limit.maxImp||!input.limit.maxIsc||
+          input.limit.sockets.some(p=>(!p.imp||!p.isc)&&input.group.some(r=>(r.s.port??1)===p.port))?'Incomplete':'Within limits'}</td>
       </tr>)}</tbody></table></div></div>)}
     <p>Screening only. Verify equipment data, local design factors, protection, cable sizing and site conditions separately.</p>
   </div>;

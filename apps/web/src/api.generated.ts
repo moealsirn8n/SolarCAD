@@ -1555,12 +1555,15 @@ export interface components {
                     protection: number;
                     source: string;
                 };
+                trackerCount?: number;
                 trackers: {
                     /** Format: uuid */
                     inverter: string;
                     mppt: number;
-                    ports: number;
+                    ports?: number;
                     source: string;
+                    inputImp?: (number | null)[];
+                    inputIsc?: (number | null)[];
                     maxImp?: number;
                     maxIsc?: number;
                     minMppt?: number;
@@ -1700,6 +1703,8 @@ export interface components {
                     };
                     /** @enum {string} */
                     kind: "DC isolator" | "AC protection" | "Transformer" | "Battery" | "Optimizer" | "Breaker" | "Fuse" | "Isolator" | "SPD" | "Mounting structure" | "Other";
+                    /** @enum {string} */
+                    circuit?: "AC" | "DC" | "AC/DC";
                     quantity: number;
                     volts?: number;
                     amps?: number;
@@ -1844,8 +1849,23 @@ export interface components {
             /** Format: uuid */
             site?: string;
             equipment?: {
+                startupV?: number;
+                inputImp?: (number | null)[];
+                inputIsc?: (number | null)[];
+                /** @enum {string} */
+                gridMode?: "On-grid" | "Off-grid" | "Grid and backup";
+                /** @enum {string} */
+                pvDesign?: "String" | "Optimizer";
+                minSeries?: number;
+                maxSeries?: number;
+                seriesKw?: number;
+                /** @enum {string} */
+                unequalAllowed?: "Yes" | "No";
+                ruleSource?: string;
+                maxRatio?: number;
                 mpptImp?: number[];
                 mpptIsc?: number[];
+                technology?: string;
                 cabinet?: {
                     widthMm?: number;
                     heightMm?: number;
@@ -2026,6 +2046,7 @@ export interface components {
                 variant?: {
                     /** Format: uuid */
                     id: string;
+                    technology?: string;
                     version: number;
                     label: string;
                     watts: number;
@@ -2790,6 +2811,7 @@ export interface operations {
                         };
                         /** @enum {string} */
                         kind: "module";
+                        technology?: string;
                         performanceYears?: number;
                         powerCoeff?: number;
                         watts: number;
@@ -2818,6 +2840,20 @@ export interface operations {
                         batteryMaxV?: number;
                         chargeA?: number;
                         dischargeA?: number;
+                        startupV?: number;
+                        inputImp?: (number | null)[];
+                        inputIsc?: (number | null)[];
+                        /** @enum {string} */
+                        gridMode?: "On-grid" | "Off-grid" | "Grid and backup";
+                        /** @enum {string} */
+                        pvDesign?: "String" | "Optimizer";
+                        minSeries?: number;
+                        maxSeries?: number;
+                        seriesKw?: number;
+                        /** @enum {string} */
+                        unequalAllowed?: "Yes" | "No";
+                        ruleSource?: string;
+                        maxRatio?: number;
                         mpptImp?: number[];
                         mpptIsc?: number[];
                         hybrid?: boolean;
@@ -4180,6 +4216,7 @@ export interface operations {
                         };
                         /** @enum {string} */
                         kind: "module";
+                        technology?: string;
                         performanceYears?: number;
                         powerCoeff?: number;
                         watts: number;
@@ -4208,6 +4245,20 @@ export interface operations {
                         batteryMaxV?: number;
                         chargeA?: number;
                         dischargeA?: number;
+                        startupV?: number;
+                        inputImp?: (number | null)[];
+                        inputIsc?: (number | null)[];
+                        /** @enum {string} */
+                        gridMode?: "On-grid" | "Off-grid" | "Grid and backup";
+                        /** @enum {string} */
+                        pvDesign?: "String" | "Optimizer";
+                        minSeries?: number;
+                        maxSeries?: number;
+                        seriesKw?: number;
+                        /** @enum {string} */
+                        unequalAllowed?: "Yes" | "No";
+                        ruleSource?: string;
+                        maxRatio?: number;
                         mpptImp?: number[];
                         mpptIsc?: number[];
                         hybrid?: boolean;

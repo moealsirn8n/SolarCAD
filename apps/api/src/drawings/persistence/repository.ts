@@ -93,7 +93,7 @@ export class DrawingRepository {
         if(!version&&!source&&entry?.retired)throw new ConflictException('Choose active modules for a new drawing.');
         const spec=entry?.data;
         if(!spec||spec.kind!=='module'||spec.widthMm!==p.footprint?.widthMm||spec.heightMm!==p.footprint.heightMm||
-          (['watts','voc','vmp','isc','imp','systemV','vocCoeff','vmpCoeff'] as const).some(k=>v[k]!==spec[k]))
+          (['watts','voc','vmp','isc','imp','systemV','vocCoeff','vmpCoeff','technology'] as const).some(k=>v[k]!==spec[k]))
           throw new ConflictException('Module revision differs from the catalog.');
         v.label=spec.manufacturer+' '+spec.model;
       }

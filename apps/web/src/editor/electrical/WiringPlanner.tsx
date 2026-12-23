@@ -1,14 +1,21 @@
 import {useMemo,useState} from 'react';
+import {scopedFetch} from '../../session';
+import type {Model} from '../../../../api/src/catalog';
+import {currentModels} from '../../projects/EquipmentFilters';
+import {replacePrimary} from './replacement';
+import {ConnectionTotals} from './Capacity';
+import {shadeChecks} from './checks';
 import {jacketPalette} from '../../../../api/src/drawings/passages';
 import {mainOutline} from '../../../../api/src/drawings/geometry';
 import {Workflow} from '../Workflow';
 import type {Drawing} from '../model';
 import {panelShapes} from '../cad/levels';
-import {sizing} from '../sizing';
+import {sizing,severityOf} from '../sizing';
+import {electricalReport} from '../../../../api/src/drawings/engineering';
 import {propose,circuitPath} from './proposal';
 import {batchCables,routeChoices} from './routeChoices';
 
-export function WiringPlanner({d,selected,close,apply,trace,start}:{d:Drawing;selected:string[];close:()=>void;start:'auto'|'strings'|'routes';
+export function WiringPlanner({d,selected,close,apply,trace,start,manual,shade}:{shade?:Map<string,number>;manual:()=>void;d:Drawing;selected:string[];close:()=>void;start:'auto'|'strings'|'routes';
   apply:(next:Drawing)=>void;trace:(id:string)=>void}){
   const picked=d.panels.filter(p=>selected.includes(p.id)||selected.includes(p.structureId??'')).map(p=>p.id);
   const connected=d.strings.filter(s=>s.inverter&&s.panels.length);
@@ -21,33 +28,74 @@ export function WiringPlanner({d,selected,close,apply,trace,start}:{d:Drawing;se
   const [ids,check]=useState((chosen.length?chosen:connected).map(s=>s.id));
   const [replace,overwrite]=useState(false),[choice,pick]=useState('Keep routes');
   const [area,size]=useState(''),[color,paint]=useState(''),[ack,accept]=useState(false);
-  const plan=useMemo(()=>propose(d,scope?picked:[],+cap||500),[d,scope,selected,cap]);
+  const [assisted,assist]=useState(false),[inverter,target]=useState(''),[rebalance,allow]=useState(false);
+  const [alternates,suggest]=useState<string[]>([]),[busy,wait]=useState(false);
+  const plan=useMemo(()=>propose(d,scope?picked:[],+cap||500,{inverter,rebalance,shade}),[d,scope,selected,cap,inverter,rebalance,shade]);
+  async function alternatives(){
+    wait(true);
+    try{
+      const response=await scopedFetch('/api/v1/catalog');
+      if(!response.ok)throw Error();
+      const models:Model[]=(await response.json()).models;
+      const found:string[]=[];
+      for(const m of currentModels(models)){
+        if(m.retired||m.data.kind!=='inverter'||!m.data.mpptInputs||m.data.pvDesign==='Optimizer'||m.id===d.equipment?.inverter?.id)continue;
+        try{
+          const candidate=replacePrimary(d,undefined,m);
+          const option=propose(candidate,scope?picked:[],+cap||500,{rebalance,inverter,shade});
+          if(!option.error&&option.review.capacity.connectedCount>plan.review.capacity.connectedCount&&
+             !electricalReport(option.next,option.review).findings.some(f=>f.level==='Limit'||f.actual!=null)){
+            found.push(m.data.manufacturer+' '+m.data.model+' R'+m.version+' · '+option.review.capacity.connectedCount+' connected');
+          }
+        }catch{continue;}
+        if(found.length===5)break;
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+      suggest(found.length?found:['No active inverter improved the connected count with the current constraints.']);
+    }catch{suggest(['Equipment library unavailable. Check connectivity and try again.']);}
+    finally{wait(false);}
+  }
   const comparison=useMemo(()=>route?routeChoices(d,ids,replace):undefined,[route,d,ids,replace]);
   const option=comparison?.options.find(o=>o.label===choice)??comparison?.options[0];
   const obstacles=d.roof.regions?.filter(r=>r.kind==='Obstacle'&&r.height>0)??[];
   const suggestion=comparison?.options[0]?.obstacles.length?comparison.options.filter(x=>!x.obstacles.length).sort((a,b)=>a.metres-b.metres)[0]:undefined;
   const review=route?sizing(d):plan.review;
+  const checks=useMemo(()=>{
+    const fs=electricalReport(route?d:plan.next,review).findings;
+    return [...fs,...shadeChecks(review,shade)].sort((a,b)=>Number(b.level==='Limit')-Number(a.level==='Limit'));
+  },[route,d,plan,review,shade]);
   const outline=mainOutline(d.roof),points=[...outline,...d.roof.regions?.flatMap(r=>r.points)??[],...option?.paths.flat()??[]];
   const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
   const lowX=Math.min(...xs)-50,lowY=Math.min(...ys)-50;
   const rows=review.rows.filter(r=>route?ids.includes(r.s.id):plan.changed.has(r.s.id));
   const invalid=route?!ids.length||!option||option.next===d&&!area&&!color||!!area&&!(+area>=.01&&+area<=2500):
     !rows.length||!!plan.error||!!cap&&(!Number.isInteger(+cap)||+cap<1||+cap>500)||
-    review.findings.some(f=>f.level==='Limit'&&f.stringId&&plan.changed.has(f.stringId));
-  const edit=()=>accept(false);
+    checks.some(f=>f.level==='Limit'&&(f.strings??[f.stringId??'']).some(id=>plan.changed.has(id)));
+  const edit=()=>{accept(false);suggest([]);};
   const {r}=review;
   return <Workflow title="Plan wiring" close={close} footer={<button className="primary" disabled={invalid||!ack}
     onClick={()=>apply(route?batchCables(option!.next,ids,+area,color):plan.next)}>
     {route?'Apply to '+ids.length+(ids.length===1?' circuit':' circuits'):'Apply '+rows.length+(rows.length===1?' string':' strings')}</button>}>
     <div className="row">{['Strings & MPPTs','Routes & cables'].map((label,i)=>
       <button key={label} aria-pressed={route===!!i} onClick={()=>{show(!!i);edit();}}>{label}</button>)}</div>
-    {!route?<><div className="row">
-      <label>Maximum panels per string<input style={{width:92}} type="number" min={1} max={500} placeholder="Auto" value={cap} onChange={e=>{limit(e.target.value);edit();}}/></label>
+    {!route?<><div className="row" aria-label="Stringing mode">
+      <button aria-pressed={!assisted} onClick={()=>{assist(false);target('');limit('');allow(false);edit();}}>Automatic</button>
+      <button aria-pressed={assisted} onClick={()=>{assist(true);edit();}}>Assisted</button>
+      <button onClick={manual}>Manual</button>
+      {assisted&&<label>Target inverter<select value={inverter} onChange={e=>{target(e.target.value);allow(false);edit();}}>
+        <option value="">All inverters</option>{plan.review.inverters.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></label>}
+    </div><div className="row">
+      <label>Maximum panels per string<input style={{width:92}} type="number" min={1} max={500} placeholder="Auto" value={cap} onChange={e=>{assist(true);limit(e.target.value);edit();}}/></label>
       {!!picked.length&&<label><input type="checkbox" checked={scope} onChange={()=>{only(!scope);edit();}}/>Only selected panels</label>}</div>
-      <p className="flow-hint">Balances free panels by roof, module and orientation. Keeps existing connections. Unassigned strings can receive free inputs. Parallel strings must match.</p>
+      {assisted&&!!connected.length&&!inverter&&<label><input type="checkbox" checked={rebalance} onChange={e=>{allow(e.target.checked);edit();}}/>Preview reassignment of existing direct strings. Keep routed circuits and combiners locked.</label>}
+      <p className="flow-hint">Groups by module and orientation. {rebalance&&!inverter?'Review every changed input before applying.':'Existing connections stay fixed.'} Parallel strings share tracker limits.</p>
+      <ConnectionTotals c={plan.review.capacity}/>
+      {plan.review.capacity.connectedCount<d.panels.length&&!!d.inverters.length&&<div>
+        <button disabled={busy} onClick={alternatives}>{busy?'Checking library…':'Check library alternatives'}</button>
+        {!!alternates.length&&<p>Preliminary replacements for the current inverter fleet. Verify ratings in Project Equipment. {alternates.join(' · ')}</p>}</div>}
       {!rows.length&&<p>No new strings or assignments available.</p>}
       {!!rows.length&&<div className="scroll"><table><thead><tr><th>String</th><th>Level</th><th>Panels</th><th>Cold Voc / hot Vmp</th><th>Input</th></tr></thead>
-        <tbody>{rows.map(({s,n,cold,hot})=><tr key={s.id}><td>{s.name}</td><td>{plan.labels.get(s.panels[0])}</td><td>{n}</td>
+        <tbody>{rows.map(({s,n,cold,hot})=><tr key={s.id}><td>{s.name}{rebalance&&d.strings.find(x=>x.id===s.id)?.inverter&&<small> · was {circuitPath(d,d.strings.find(x=>x.id===s.id)!)[1]?.name}</small>}</td><td>{plan.labels.get(s.panels[0])}</td><td>{n}</td>
           <td>{cold?.toFixed(1)??'—'} / {hot?.toFixed(1)??'—'} V</td>
           <td className={s.inverter?'ok':'warn'}>{circuitPath(plan.next,s)[1]?.name??'Unassigned'}</td></tr>)}</tbody></table></div>}
       {!!plan.notes.length&&<div className="warn">{plan.notes.map(n=><p key={n}>{n}</p>)}</div>}
@@ -89,9 +137,9 @@ export function WiringPlanner({d,selected,close,apply,trace,start}:{d:Drawing;se
         <small>Schedule overrides only. Verify conductor sizing separately.</small>
       </>}</>}
     <div className="checks"><strong>Checks before applying</strong>
-      <p>{d.ratings?'Drawing ratings':'Reference ratings'} · {r.watts} W · {r.maxV} V max · {d.equipment?.trackers??'2 assumed'} MPPTs per inverter · {d.climate?d.climate.coldC+' to '+d.climate.hotC+' °C':'STC only'}</p>
-      <div className="scroll">{review.findings.map((f,i)=><p className="warn" key={i}>{f.level} · {f.text}</p>)}
-      {!review.findings.length&&<p className="ok">No findings in the available rating checks.</p>}</div>
+      <p>{d.ratings?'Drawing ratings':'Reference ratings'} · {r.watts} W · {d.equipment?.gridMode&&d.equipment.gridMode+' · '}{r.maxV} V max · {d.equipment?.inverter?d.equipment.trackers:d.engineering?.trackerCount??'2 reference'} MPPTs per inverter · {d.climate?d.climate.coldC+' to '+d.climate.hotC+' °C':'STC only'}</p>
+      <div className="scroll">{checks.map((f,i)=><p className="warn" key={i}>{severityOf(f)} · {f.text}</p>)}
+      {!checks.length&&<p className="ok">No findings in the available rating checks.</p>}</div>
     </div>
     <label><input type="checkbox" checked={ack} onChange={()=>accept(!ack)}/>I reviewed the assumptions, missing data and checks. This is a design draft.</label>
   </Workflow>;

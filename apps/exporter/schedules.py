@@ -15,7 +15,8 @@ def tables(m, data):
     d = data['archive']['drawing']
     scene = data['scene']
     e = scene['electrical']
-    def pin(model, default):
+    default = 'Manual - unverified' if d.get('ratings') else 'Reference example'
+    def pin(model, default=default):
         return f"{model['label']} R{model['version']}" if model else default
     equipment = d.get('equipment', {})
     panels, strings, devices, materials, routes = [], [], [], [], []
@@ -24,7 +25,7 @@ def tables(m, data):
     boxes = {b['id']:b['name'] for b in e['combiners']}
     for p in scene['panels']:
         s = p.get('string')
-        panels.append([panel_label(p), pin(p.get('variant',equipment.get('module')), 'Reference'),
+        panels.append([panel_label(p), pin(p.get('variant',equipment.get('module'))),
                        p.get('variant',e['ratings'])['watts'],round(p['x']*10,3),round(p['y']*10,3),
                        'Landscape' if p['landscape'] else 'Portrait',frames.get(p.get('structureId'),'Free'),
                        d['strings'][s-1]['name'] if s else 'Unassigned',p.get('seq'),p['id']])
@@ -36,7 +37,7 @@ def tables(m, data):
                         s['mppt'] if inv>=0 else None,s.get('port',1) if inv>=0 else None,
                         boxes.get(box.get('id'),'Direct' if inv>=0 else 'Unassigned'),box.get('input','-'),' > '.join(index[n] for n in s['panels'])])
     for t in e['trackers']:
-        devices.append([t['name'],pin(equipment.get('inverter'),'Reference inverter'),1,
+        devices.append([t['name'],pin(equipment.get('inverter')),1,
                         str(e['ratings']['acKw'])+' kW AC',str(len(t['inputs']))+' MPPT'])
     for b in e['combiners']:
         devices.append([b['name'],b['mode']+' combiner',1,str(b['inputs'])+' inputs',b['source'] or 'Missing'])
@@ -98,13 +99,28 @@ def spreadsheet(m,data):
           ['Modules',len(scene['panels'])],['DC kWp',scene['kw']],['Strings',len(data['archive']['drawing']['strings'])],
           ['Inverters',len(scene['inverters'])],['Coordinates','mm from drawing origin, positive Y down'],
           ['Scope','Preliminary. Missing quantities are not zero. Check source data.']]
+    e=scene['electrical']
+    c=e.get('capacity')
+    if c:
+        rows.extend([[name,c.get(key)] for name,key in [
+            ('Installed DC kWp','installedDc'),('Connected DC kWp','connectedDc'),
+            ('Disconnected strings kWp','disconnectedDc'),('Unassigned kWp','unassignedDc'),
+            ('Installed AC kW','installedAc'),('Connected AC kW','connectedAc'),
+            ('Installed DC/AC','installedRatio'),('Connected DC/AC','connectedRatio'),('Connection %','completion')]])
+        rows.extend([['Unassigned panels',len(c['free'])],['Disconnected panels',len(c['loose'])],
+                     ['Issue status','Draft - limits exceeded' if any(f['level']=='Limit' for f in e['findings']) else 'Preliminary - review required']])
     climate=data['scene']['electrical'].get('climate') or {}
     rows.extend([['Cold cell °C',climate.get('coldC')],['Hot cell °C',climate.get('hotC')]])
     for entry in (data['scene']['electrical'].get('assumptions') or {}).get('thermal',[]):
         rows.append(['Voltage coefficient source',entry['source']])
     if data.get('run'):
+        rows.append(['Energy basis','Electrically connected model' if data['run']['result']['method']=='SC-Y2' else 'Preliminary whole-array potential'])
         rows.extend([['Study',data['run']['name']],['Weather',data['run']['inputs']['source']],['AC kWh',data['run']['result']['ac']]])
     sheets={'summary':('Summary',['Design record','Value'],rows),**tables(m,data)}
+    if c:
+        sheets['inputs']=('PV inputs',['Inverter','MPPT','Input','Tracker Imp A','Tracker Isc A','Input Imp A','Input Isc A','DC max V','MPPT min V','MPPT max V'],
+            [[inv['name'],t['mppt'],p['name'],l.get('maxImp'),l.get('maxIsc'),p.get('imp'),p.get('isc'),l.get('maxV'),l.get('minMppt'),l.get('maxMppt')]
+             for inv in e['trackers'] for t in inv['inputs'] for l in [t['limit']] for p in l['sockets']])
     for code,(name,headers,records) in sheets.items():
         ws=book.create_sheet(name)
         ws.freeze_panes='B2'

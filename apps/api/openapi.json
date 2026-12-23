@@ -1047,6 +1047,11 @@
                                   "module"
                                 ]
                               },
+                              "technology": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
                               "performanceYears": {
                                 "type": "number",
                                 "minimum": 0.001,
@@ -1191,6 +1196,80 @@
                                 "maximum": 100000
                               },
                               "dischargeA": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "startupV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "inputImp": {
+                                "minItems": 1,
+                                "maxItems": 512,
+                                "type": "array",
+                                "items": {
+                                  "nullable": true,
+                                  "type": "number",
+                                  "minimum": 0.001,
+                                  "maximum": 100000
+                                }
+                              },
+                              "inputIsc": {
+                                "minItems": 1,
+                                "maxItems": 512,
+                                "type": "array",
+                                "items": {
+                                  "nullable": true,
+                                  "type": "number",
+                                  "minimum": 0.001,
+                                  "maximum": 100000
+                                }
+                              },
+                              "gridMode": {
+                                "type": "string",
+                                "enum": [
+                                  "On-grid",
+                                  "Off-grid",
+                                  "Grid and backup"
+                                ]
+                              },
+                              "pvDesign": {
+                                "type": "string",
+                                "enum": [
+                                  "String",
+                                  "Optimizer"
+                                ]
+                              },
+                              "minSeries": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 500
+                              },
+                              "maxSeries": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 500
+                              },
+                              "seriesKw": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "unequalAllowed": {
+                                "type": "string",
+                                "enum": [
+                                  "Yes",
+                                  "No"
+                                ]
+                              },
+                              "ruleSource": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "maxRatio": {
                                 "type": "number",
                                 "minimum": 0.001,
                                 "maximum": 100000
@@ -4677,6 +4756,11 @@
                               "module"
                             ]
                           },
+                          "technology": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
                           "performanceYears": {
                             "type": "number",
                             "minimum": 0.001,
@@ -4821,6 +4905,80 @@
                             "maximum": 100000
                           },
                           "dischargeA": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "startupV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "inputImp": {
+                            "minItems": 1,
+                            "maxItems": 512,
+                            "type": "array",
+                            "items": {
+                              "nullable": true,
+                              "type": "number",
+                              "minimum": 0.001,
+                              "maximum": 100000
+                            }
+                          },
+                          "inputIsc": {
+                            "minItems": 1,
+                            "maxItems": 512,
+                            "type": "array",
+                            "items": {
+                              "nullable": true,
+                              "type": "number",
+                              "minimum": 0.001,
+                              "maximum": 100000
+                            }
+                          },
+                          "gridMode": {
+                            "type": "string",
+                            "enum": [
+                              "On-grid",
+                              "Off-grid",
+                              "Grid and backup"
+                            ]
+                          },
+                          "pvDesign": {
+                            "type": "string",
+                            "enum": [
+                              "String",
+                              "Optimizer"
+                            ]
+                          },
+                          "minSeries": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "maxSeries": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "seriesKw": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "unequalAllowed": {
+                            "type": "string",
+                            "enum": [
+                              "Yes",
+                              "No"
+                            ]
+                          },
+                          "ruleSource": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "maxRatio": {
                             "type": "number",
                             "minimum": 0.001,
                             "maximum": 100000
@@ -7398,6 +7556,11 @@
                   "source"
                 ]
               },
+              "trackerCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16
+              },
               "trackers": {
                 "maxItems": 100,
                 "type": "array",
@@ -7422,6 +7585,26 @@
                     "source": {
                       "type": "string",
                       "maxLength": 160
+                    },
+                    "inputImp": {
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "nullable": true,
+                        "type": "number",
+                        "minimum": 0.000001,
+                        "maximum": 1000000
+                      }
+                    },
+                    "inputIsc": {
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "nullable": true,
+                        "type": "number",
+                        "minimum": 0.000001,
+                        "maximum": 1000000
+                      }
                     },
                     "maxImp": {
                       "type": "number",
@@ -7452,7 +7635,6 @@
                   "required": [
                     "inverter",
                     "mppt",
-                    "ports",
                     "source"
                   ]
                 }
@@ -8096,6 +8278,14 @@
                         "SPD",
                         "Mounting structure",
                         "Other"
+                      ]
+                    },
+                    "circuit": {
+                      "type": "string",
+                      "enum": [
+                        "AC",
+                        "DC",
+                        "AC/DC"
                       ]
                     },
                     "quantity": {
@@ -8823,6 +9013,80 @@
           "equipment": {
             "type": "object",
             "properties": {
+              "startupV": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "inputImp": {
+                "minItems": 1,
+                "maxItems": 512,
+                "type": "array",
+                "items": {
+                  "nullable": true,
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 100000
+                }
+              },
+              "inputIsc": {
+                "minItems": 1,
+                "maxItems": 512,
+                "type": "array",
+                "items": {
+                  "nullable": true,
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 100000
+                }
+              },
+              "gridMode": {
+                "type": "string",
+                "enum": [
+                  "On-grid",
+                  "Off-grid",
+                  "Grid and backup"
+                ]
+              },
+              "pvDesign": {
+                "type": "string",
+                "enum": [
+                  "String",
+                  "Optimizer"
+                ]
+              },
+              "minSeries": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500
+              },
+              "maxSeries": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500
+              },
+              "seriesKw": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "unequalAllowed": {
+                "type": "string",
+                "enum": [
+                  "Yes",
+                  "No"
+                ]
+              },
+              "ruleSource": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "maxRatio": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
               "mpptImp": {
                 "minItems": 1,
                 "maxItems": 16,
@@ -8842,6 +9106,10 @@
                   "minimum": 0.001,
                   "maximum": 100000
                 }
+              },
+              "technology": {
+                "type": "string",
+                "maxLength": 100
               },
               "cabinet": {
                 "type": "object",
@@ -9714,6 +9982,10 @@
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "technology": {
+                      "type": "string",
+                      "maxLength": 100
                     },
                     "version": {
                       "type": "integer",

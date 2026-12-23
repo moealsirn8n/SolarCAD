@@ -105,7 +105,7 @@ export class ExportController{
         if(!p.variant)continue;
         const m=catalog.find(m=>m.id===p.variant!.id&&m.version===p.variant!.version)?.data;
         if(m?.kind!=='module'||m.widthMm!==p.footprint?.widthMm||m.heightMm!==p.footprint.heightMm||
-          (['watts','voc','vmp','isc','imp','systemV','vocCoeff','vmpCoeff'] as const).some(k=>m[k]!==p.variant![k]))
+          (['watts','voc','vmp','isc','imp','systemV','vocCoeff','vmpCoeff','technology'] as const).some(k=>m[k]!==p.variant![k]))
           errors.push('Module unavailable or changed: '+p.variant.label+' R'+p.variant.version);
       }
       const available=await references(tx,d);

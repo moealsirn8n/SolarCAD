@@ -14,10 +14,10 @@ type Props={model?:Entry;kind:Kind;records:Entry[];change:(kind:Kind)=>void;file
 export function EquipmentFields({model,records,kind,change,files,shared=false,publishNew}:Props){
   const inverter=model?.data.kind==='inverter'?model.data:undefined;
   const [hybrid,mode]=useState<boolean|undefined>(inverter?inverter.hybrid:false);
-  const [trackers,setTrackers]=useState(inverter?.trackers??2);
-  const [counts,setCounts]=useState(()=>Array.from({length:maxTrackers},(_,i)=>String(inverter?.mpptInputs?.[i]??1)));
+  const [trackers,setTrackers]=useState(inverter?.trackers??0);
+  const [counts,setCounts]=useState(()=>Array.from({length:maxTrackers},(_,i)=>String(inverter?.mpptInputs?.[i]??'')));
   const [fields,set]=useState<Record<string,string>>(()=>Object.fromEntries(['manufacturer','model','source',...specifications(kind).map(s=>s.key)]
-    .map(k=>[k,String(specValue(model?.data,k)??(k==='trackers'?2:''))])));
+    .map(k=>[k,String(specValue(model?.data,k)??'')])));
   const [pages,mark]=useState(model?.data.sourcePages??{});
   const [review,open]=useState(false);
   const pdf=files.changes.datasheet,old=model?.media?.datasheet;
@@ -54,8 +54,8 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
   function categorize(next:string){
     const k=next==='legacy'||next==='hybrid'?'inverter':next as Kind;
     if(k!==kind){
-      set({manufacturer:fields.manufacturer,model:fields.model,source:fields.source,trackers:'2'});
-      mark({});setTrackers(2);setCounts(Array(maxTrackers).fill('1'));change(k);
+      set({manufacturer:fields.manufacturer,model:fields.model,source:fields.source,trackers:''});
+      mark({});setTrackers(0);setCounts(Array(maxTrackers).fill(''));change(k);
     }
     mode(next==='legacy'?undefined:next==='hybrid');
   }
@@ -101,22 +101,35 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
     <section><div className="eq-section"><strong>Specifications</strong>{!standard&&<small>Optional reference values</small>}</div>
       {kind==='inverter'&&hybrid&&<small>Battery limits are catalog specifications. Storage is configured separately in Analysis.</small>}
       <div className="eq-specs" key={kind}>
-        {enabled.map(({key:k,label})=>{
+        {[false,true].map(extra=>{
+          const optionalPV=['gridMode','pvDesign','minSeries','maxSeries','seriesKw','maxRatio','unequalAllowed','ruleSource'];
+          if(extra&&kind!=='inverter')return null;
+          const inputs=enabled.filter(f=>extra===optionalPV.includes(f.key)).map(({key:k,label})=>{
           const control={name:k,value:fields[k]??'',onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>)=>update(k,e.target.value)};
           if(kind==='inverter'&&currentFields.includes(k))return <label key={k}>{label}<input {...control} required maxLength={160}
             ref={el=>el?.setCustomValidity(validCurrent(control.value,trackers)?'':'Enter a positive current, or separate each tracker limit with / .')}/>
             <small>One limit or {trackers} values separated by /</small></label>;
+          if(k==='inputImp'||k==='inputIsc'){
+            const n=counts.slice(0,trackers).reduce((n,v)=>n+Number(v),0);
+            const vals=control.value.split(/\s*[/,;]\s*/);
+            const valid=!control.value||((vals.length===1||vals.length===n)&&vals.every(v=>v==='?'||+v>0&&+v<=100000)&&vals.some(v=>+v>0));
+            return <label key={k}>{label}<input {...control} placeholder="Optional" ref={el=>el?.setCustomValidity(valid?'':'Enter one shared value or one per input, separated by /. Use ? for unknown.')}/>
+              <small>One common limit or A1 / A2 / B1 … · ? for unknown</small></label>;
+          }
           if(k==='description')return <label className="eq-wide" key={k}>{label}<textarea {...control} rows={2} maxLength={400}/></label>;
           if(words.includes(k))return <label key={k}>{label}<input {...control} maxLength={100} placeholder="Optional"/></label>;
-          if(choices[k]||k==='trackers'&&!shared)return <label key={k}>{label}<select {...control}>
+          if(choices[k]||k==='trackers'&&!shared)return <label key={k}>{label}<select {...control} required={k==='trackers'}>{k==='trackers'&&<option value="">Select count</option>}
             {choices[k]?<><option value="">Unspecified</option>{choices[k].map(v=><option key={v}>{v}</option>)}</>:Array.from({length:maxTrackers},(_,i)=><option key={i}>{i+1}</option>)}</select></label>;
           const optional=!requiredRatings.includes(k)&&!(kind==='module'&&['widthMm','heightMm'].includes(k));
-          const integer=['trackers','inputs','poles','cycles','cores'].includes(k),coeff=k.endsWith('Coeff'),dimension=k.endsWith('Mm');
+          const integer=['minSeries','maxSeries','trackers','inputs','poles','cycles','cores'].includes(k),coeff=k.endsWith('Coeff'),dimension=k.endsWith('Mm');
           const limits:Record<string,number>={trackers:maxTrackers,inputs:32,poles:16,cycles:1000000,cores:1000,efficiency:100,warrantyYears:100,performanceYears:100,maxTempC:1000};
           return <label key={k}>{label}<input {...control} type="number" required={!optional} placeholder={optional?'Optional':undefined} step={integer?1:'any'}
             min={integer?1:coeff?-1:k==='alpha'?0:dimension&&!optional?100:k==='resistance'?.000001:.001}
             ref={el=>{if(k==='vmpCoeff'&&el)el.setCustomValidity(el.valueAsNumber>0?'Check the coefficient label on the datasheet. Enter Isc in its own field. Leave Vmp blank if unknown.':'');}}
             max={limits[k]??(k==='iscCoeff'?1:coeff?0:k==='alpha'?.01:dimension?10000:100000)}/></label>;
+        });
+          return extra?<details className="eq-wide" key="rules"><summary>Manufacturer restrictions and optimizer rules</summary>
+            <small>Use the exact inverter and optimizer design document. Leave unpublished limits blank.</small><div className="eq-specs">{inputs}</div></details>:inputs;
         })}
       </div>
       {kind==='module'&&<div className="eq-datasheet-help">

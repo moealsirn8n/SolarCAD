@@ -82,6 +82,7 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
     hints[key]={...row,value,uncertain};
   }
   if(variant)put('model',variant.name,variant.row);
+  let batterySection=false;
   let columns=variant?.count??1,index=variant?.index??0,skip=false,dual=0;
   for(const [i,row] of lines.entries()){
     if(variant?.table&&variant.row.ocr&&kind==='inverter'&&row.page!==variant.row.page)continue;
@@ -103,6 +104,12 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
     }
     if(!skip&&kind==='inverter'&&/\b(?:non[- ]?hybrid|hybrid) (?:solar |pv )?inverter/i.test(s))
       hints.hybrid??={...row,value:/non[- ]?hybrid/i.test(s)?'no':'yes',uncertain:true};
+    if(!skip&&kind==='inverter'&&/\b(?:on|off)[ -]grid (?:solar |pv )?inverter\b/i.test(s))
+      put('gridMode',/off[ -]grid/i.test(s)?'Off-grid':'On-grid',row,true);
+    if(!skip&&kind==='module'&&/(?:cell type|solar cells|module technology)/i.test(s)){
+      const tech=s.match(/\b(TOPCon|HJT|PERC|IBC|CdTe|CIGS|heterojunction)\b/i);
+      if(tech)put('technology',tech[0],row,true);
+    }
     // Keep the STC column when operating-temperature values are interleaved.
     if(kind==='module'&&/\bSTC\b/i.test(s)&&/\b(?:NMOT|NOCT)\b/i.test(s)){
       dual=/STC.*(?:NMOT|NOCT)/i.test(s)?1:2;continue;
@@ -112,6 +119,27 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
       if(ns.length===1)return ns[0];
       if(ns.length===columns)return ns[index];
       if(dual&&ns.length===2*columns)return ns[2*index+dual-1];
+    }
+    if(kind==='inverter'){
+      if(/^(?:battery(?: input| data| specifications?| parameters?| side)?|ac charger(?: mode)?|input data \(battery\))\s*[:|]?\s*$/i.test(s))batterySection=true;
+      else if(/\b(?:pv|mppt|solar charger|solar input|inverter mode|ac output)\b/i.test(s))batterySection=false;
+      if(batterySection&&!/battery|discharg|charg(?:ing|e) current/i.test(s)&&/current|voltage|power|inputs?/i.test(s))continue;
+      // Battery and AC charger ratings must never populate the PV input side.
+      if(/battery|discharg|charging current|charge current/i.test(s)&&!/\bpv\b|mppt/i.test(s)){
+        const range=s.match(/(\d+(?:\.\d+)?)\s*V?\s*(?:-|~|to)\s*(\d+(?:\.\d+)?)/i);
+        if(/volt/i.test(s)&&range){put('batteryMinV',+range[1],row);put('batteryMaxV',+range[2],row);}
+        else if(/current/i.test(s))put(/discharg/i.test(s)?'dischargeA':'chargeA',pick(numbers(s)),row,true);
+        else if(/volt/i.test(s)&&/min|max/i.test(s))put(/min/i.test(s)?'batteryMinV':'batteryMaxV',pick(numbers(s)),row,true);
+        continue;
+      }
+      if(/\bstart(?:[\s-]?up|ing)? (?:pv |dc |input )*voltage\b/i.test(s)){
+        put('startupV',pick(numbers(s)),row,true);continue;
+      }
+      if(/current|\bisc\b|\bimp\b/i.test(s)&&/(?:per|\/|each)\s*(?:physical |pv |dc |string )*(?:input|connector|socket|string)\b/i.test(s)&&!/per mppt/i.test(s)){
+        const ns=numbers(s);
+        put(/short|isc/i.test(s)?'inputIsc':'inputImp',columns===1?ns.join(' / '):pick(ns),row,true);continue;
+      }
+      if(/power optimiz(?:er|ers)|optimizer.based/i.test(s))put('pvDesign','Optimizer',row,true);
     }
     if(kind==='inverter'&&/(?:mppts?(?: trackers?)?|mpp trackers?)\s*\//i.test(s)&&/strings?|inputs?/i.test(s)&&!/(current|voltage|power)/i.test(s)){
       const pairs=Array.from(s.matchAll(/(\d+)\s*\/\s*(\d+(?:\s*\+\s*\d+)*)/g));
@@ -145,6 +173,10 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
         continue;
       }
       if(/apparent (?:AC )?power|nominal (?:AC )?voltage/i.test(s))continue;
+      if(columns===1&&/(?:operating input|short.circuit(?: input)?|per mppt|mppt) current|current (?:per|\/)\s*mppt/i.test(s)&&/\d\s*A?\s*\/\s*\d/i.test(s)){
+        put(/short|isc/i.test(s)?'maxIsc':'maxImp',numbers(s).join(' / '),row,true);
+        continue;
+      }
       if(/(?:operating input|short.circuit(?: input)?) current/i.test(s)){
         const pairs=Array.from(s.matchAll(/(\d+(?:\.\d+)?)\s*A\s*\/\s*(\d+(?:\.\d+)?)\s*A\b/gi));
         const pair=pairs.length===columns?pairs[index]:pairs.length===1?pairs[0]:null;

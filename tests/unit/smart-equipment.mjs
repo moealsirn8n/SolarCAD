@@ -16,7 +16,7 @@ test('a photographed off-grid nameplate keeps AC, PV and battery readings separa
   expect(variantsFound.map(v=>v.name)).toEqual(['12KL1']);
   const hints=extract('inverter',rows,variantsFound[0]);
   expect(Object.fromEntries(Object.entries(hints).map(([key,h])=>[key,h.value]))).toEqual(
-    {model:'12KL1',acKw:'12',maxKw:'16',maxV:'500',maxImp:'27 / 27'});
+    {model:'12KL1',gridMode:'Off-grid',acKw:'12',maxKw:'16',maxV:'500',maxImp:'27 / 27'});
   expect(Object.values(hints).every(h=>h.uncertain)).toBe(true);
   expect(hints.maxV.y).toBe(rows[13].y);
 });

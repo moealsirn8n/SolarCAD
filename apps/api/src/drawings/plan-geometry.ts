@@ -2,7 +2,7 @@ import {inverterName} from './inverterName';
 import {boardAnchor} from './boardMount';
 import {siteSolids} from './solar';
 import {world} from './rotation';
-import {acFeed,earthFeed,inputCount,outputId} from './topology';
+import {acFeed,earthFeed,trackerCount,inputCount,outputId} from './topology';
 type Drawing=ReturnType<typeof import('./validation').validateSave>['drawing'];
 type Point={x:number;y:number};
 type Panel=Drawing['panels'][number];
@@ -19,7 +19,7 @@ export function terminal(p:Panel,pole:Pole) {
   return {x:p.x+(p.landscape?w/2:right?w-21:21),y:p.y+(p.landscape?(right?h-20:20):h/2)};
 }
 export function sockets(d:Drawing,id:string){
-  return Array.from({length:d.equipment?.trackers??2},(_,i)=>i+1).flatMap(mppt=>{
+  return Array.from({length:trackerCount(d)},(_,i)=>i+1).flatMap(mppt=>{
     const count=inputCount(d,id,mppt);
     return Array.from({length:count},(_,index)=>({mppt,slot:index+1,count}));
   });
@@ -238,4 +238,3 @@ export function invalidDistanceLock(d:Drawing){
     return result.broken||Math.abs(m.lockedCm-result.dist)>.00001;
   });
 }
-

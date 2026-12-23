@@ -1,5 +1,271 @@
 [
   {
+    "id": "connections",
+    "category": "Electrical",
+    "title": "Connect remaining panels without losing manual wiring",
+    "path": "Electrical / Strings & MPPTs",
+    "intro": "In this 50-panel example, two strings of 17 are connected. One string of 16 still needs a suitable input. Find it and review a new assignment before applying changes.",
+    "steps": [
+      [
+        "Find the disconnected string",
+        "Select **16 disconnected** in the bottom bar. The drawing highlights those panels. **Unassigned** means a panel still needs a string. **Disconnected** means it belongs to a string without an inverter input."
+      ],
+      [
+        "Open the wiring preview",
+        "Choose **Electrical** and **Strings & MPPTs**. The same tool is on the ribbon in both workspaces."
+      ],
+      [
+        "Check Automatic first",
+        "Read the proposed totals and remaining restrictions. Existing connections stay fixed. A third string of 16 cannot share either tracker with a string of 17. Use **Check library alternatives** if you need other equipment."
+      ],
+      [
+        "Review an alternative in Assisted",
+        "Choose **Assisted**. Set a maximum of **18** for this example and enable **Preview reassignment of existing direct strings**. The two 17s can share one MPPT, freeing the other for 16. Review the targets, unknowns and warnings. Confirm your review and select **Apply 2 strings** only if you accept both changes."
+      ],
+      [
+        "Confirm the result and save",
+        "Check that **Connected** has risen from 20.23 to 29.75 kWp. **100%** measures the share of installed DC watts connected to inverter inputs. Check Validation before issue. Use **Undo** to revert, **Redo** to repeat and **Save drawing** to keep the result."
+      ]
+    ],
+    "note": "Reassignment is optional. Routed circuits and combiners stay in place. Always verify the remaining limits, even at 100% connected.",
+    "caption": "SC-02 with three existing strings",
+    "boxes": [
+      [
+        18,
+        27,
+        62,
+        46
+      ],
+      [
+        0,
+        6,
+        13,
+        9
+      ],
+      [
+        20,
+        15,
+        60,
+        38
+      ],
+      [
+        20,
+        16,
+        60,
+        36
+      ],
+      [
+        54,
+        94,
+        42,
+        6
+      ]
+    ],
+    "tags": "automatic assisted planning rebalance strings inverter ports missing unconnected DC capacity disconnected panels",
+    "img": "connections-1",
+    "screens": [
+      "connections-1",
+      "connections-2",
+      "connections-3",
+      "connections-4",
+      "connections-5"
+    ]
+  },
+  {
+    "id": "voltage-review",
+    "category": "Electrical",
+    "title": "Check inverter inputs and voltage limits",
+    "path": "Validation / Electrical engineering / Strings & MPPT",
+    "intro": "Use the manufacturer sheet to fill gaps in a manually specified drawing. For a pinned model, review the catalog revision and the impact of a replacement.",
+    "steps": [
+      [
+        "Find missing data",
+        "Select the capacity summary to open **Validation**. Choose **Not verified** and read which limits are missing. Open **Electrical engineering**."
+      ],
+      [
+        "Check the tracker count",
+        "Under **Strings & MPPT**, enter the documented number of independent trackers for a manual profile. This example has two. Select **Set MPPT count**."
+      ],
+      [
+        "Check each input",
+        "Choose **INV-1 / MPPT 1**. Check **Physical inputs** and enter the specified input currents in port order. Here Imp is **18 / 18** and Isc is **22 / 22** A. Use **?** for an unknown port. Record the source and select **Apply tracker**. Repeat for each MPPT."
+      ],
+      [
+        "Compare the totals",
+        "Open **Review findings**. Compare installed and connected capacity with the string list and the bill of materials. Save the drawing before creating a revision."
+      ],
+      [
+        "Investigate a known violation",
+        "Back in Validation, select **Critical** and **View calculation**. In this separate 15-panel example, 754.20 V exceeds the module limit of 600 V by 154.20 V. Choose **Inspect** to see the string. Check a shorter string or a suitable higher-rated model and rerun the checks."
+      ]
+    ],
+    "note": "A missing coefficient leaves a temperature calculation unverified. A known violation at standard test conditions still blocks approval.",
+    "caption": "Manual MPPT limits and a separate example of an STC violation",
+    "boxes": [
+      [
+        1,
+        9,
+        27,
+        8
+      ],
+      [
+        13,
+        58,
+        74,
+        14
+      ],
+      [
+        13.5,
+        59,
+        73,
+        20
+      ],
+      [
+        13,
+        24,
+        74,
+        19
+      ],
+      [
+        1,
+        76,
+        80,
+        15
+      ]
+    ],
+    "tags": "engineering check voltage cold hot temperature coefficients missing values STC Voc Vmp critical verify limits MPPT inputs",
+    "img": "connections-6",
+    "screens": [
+      "connections-6",
+      "connections-7",
+      "connections-8",
+      "connections-9",
+      "connections-10"
+    ]
+  },
+  {
+    "id": "pv-inputs",
+    "category": "Equipment",
+    "title": "Add a hybrid inverter with 2 / 2 / 1 inputs",
+    "path": "Equipment / Hybrid inverter",
+    "intro": "This training model has three independent MPPTs and five physical inputs. Replace the example values with ratings for your exact model and revision.",
+    "steps": [
+      [
+        "Enter the three tracker ratings",
+        "Choose the hybrid category. Enter manufacturer, model and source. Set **MPPT trackers** to **3**. Enter the PV voltage and power limits. In this example the tracker Imp limits are **36 / 25 / 18** A and Isc limits are **44 / 35 / 20** A."
+      ],
+      [
+        "Map the five sockets",
+        "Enter **2**, **2**, **1** under **String inputs per MPPT**. Enter input limits in A1, A2, B1, B2, C1 order. Here operating limits are **19 / 19 / 18 / 18 / 17** A. Enter one value only when it applies to every socket. Keep battery and charger values in their own fields."
+      ],
+      [
+        "Check manufacturer restrictions",
+        "Open **Manufacturer restrictions and optimizer rules**. Select the operation and PV architecture. This example uses **Grid and backup** and **String** with a 15 kWp string limit. Leave optional undocumented limits blank."
+      ],
+      [
+        "Verify the published profile",
+        "Choose **Publish model** and read the port list. MPPT 1 and 2 each have two ports. MPPT 3 has one. Check the revision before choosing this model in Project Equipment."
+      ]
+    ],
+    "note": "Use optimizer rules only with the applicable manufacturer documentation. Check regulated output limits separately using the vendor design method.",
+    "caption": "Illustrative 30 kW hybrid profile",
+    "boxes": [
+      [
+        65,
+        48,
+        33,
+        45
+      ],
+      [
+        65,
+        77,
+        33,
+        23
+      ],
+      [
+        65,
+        72,
+        33,
+        28
+      ],
+      [
+        17,
+        34,
+        45,
+        20
+      ]
+    ],
+    "tags": "equipment inverter hybrid PV current input port count A1 B2 tracker asymmetric optimizer off-grid battery",
+    "img": "connections-11",
+    "screens": [
+      "connections-11",
+      "connections-12",
+      "connections-13",
+      "connections-14"
+    ]
+  },
+  {
+    "id": "manual-mppt",
+    "category": "Electrical",
+    "title": "Resolve unequal parallel strings manually",
+    "path": "Electrical / Strings & MPPTs / Manual",
+    "intro": "A spare socket on the same MPPT shares its tracker. Use a different independent tracker when a conventional string has a different panel count.",
+    "steps": [
+      [
+        "Start a manual connection",
+        "Choose **Electrical**, **Strings & MPPTs** and **Manual** to open Quick connect. For an existing string, press **Esc**, then open **Validation** and **Electrical engineering**."
+      ],
+      [
+        "Read the conflict",
+        "In **Strings & MPPT**, select **String 3**. The example shows why the second socket of MPPT 1 was rejected. String 1 has 17 panels and String 3 has 16. The existing connection stays in place."
+      ],
+      [
+        "Pick an independent MPPT",
+        "Choose **INV-1 / MPPT 2 / P1** as the target. Check the string voltages, tracker limits and current for the port. Choose **Apply connection**."
+      ],
+      [
+        "Check the string list",
+        "Confirm the new assignment beside String 3. Check remaining findings and close the editor. The bottom bar lists any other panels still without a string. Save when ready."
+      ]
+    ],
+    "note": "For parallel strings also compare module type, orientation, shading and combined operating and short-circuit currents.",
+    "caption": "Separate inputs on two independent MPPTs",
+    "boxes": [
+      [
+        0,
+        6,
+        18,
+        9
+      ],
+      [
+        20,
+        84,
+        58,
+        7
+      ],
+      [
+        14,
+        40,
+        71,
+        9
+      ],
+      [
+        14,
+        22,
+        72,
+        20
+      ]
+    ],
+    "tags": "manual wiring incompatible string length parallel mismatched module equal panels tracker quick connect",
+    "img": "connections-15",
+    "screens": [
+      "connections-15",
+      "connections-16",
+      "connections-17",
+      "connections-18"
+    ]
+  },
+  {
     "id": "two-roofs",
     "category": "Roofs & buildings",
     "title": "Two roofs at 6 m and 9 m",

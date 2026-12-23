@@ -78,6 +78,11 @@ import {Glyph} from './workspace/Glyph';
 import {LayerList,CommandLine,Inspector,ContextMenu} from './workspace/WorkspaceParts';
 import {EngineeringDesk} from './electrical/EngineeringDesk';
 import {electricalReport} from '../../../api/src/drawings/engineering';
+import {connectionConflict} from './sizing';
+import {trackerCount} from '../../../api/src/drawings/topology';
+import {CapacityBar} from './electrical/Capacity';
+import {exposure} from './electrical/checks';
+import './electrical/reliability.css';
 import {networkError,pruneNetwork} from '../../../api/src/drawings/topology';
 import {Planner} from './layout/Planner';
 import {useRecovery} from './revisions/useRecovery';
@@ -283,6 +288,15 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   },[drawing]);
   const report=useMemo(()=>sizing(drawing),[drawing]);
   const screening=useMemo(()=>electricalReport(drawing,report),[drawing,report]);
+  const sunSample=useMemo(()=>mode==='Validation'||wiringOpen?
+    exposure(drawing,{site:study.input,...study.clockRef.current}):undefined,[drawing,mode,wiringOpen,study.input]);
+  function locatePanels(ids:string[]){
+    if(!ids.length||wire.trace.length||sketching)return;
+    switchMode('2D Layout');
+    setLayers(l=>l.filter(k=>k!=='PV modules'));
+    setLevelHidden(new Set());select(ids);
+    requestAnimationFrame(()=>controls.current?.locate());
+  }
   function inspectString(id:string){
     if(cabinetList(drawing).some(b=>b.id===id)){cabinet.pick(id);return;}
     setLayers(prev=>prev.filter(l=>l!=='DC wiring'&&l!=='PV modules'));
@@ -332,6 +346,13 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     }
     if(!restoring&&next.cableTrays?.length){
       try{next=reconcileTrays(drawing,next);}catch(e){setMessage((e as Error).message);return false;}
+    }
+    if(!restoring&&next.strings!==drawing.strings){
+      const issue=connectionConflict(drawing,next);
+      if(issue){
+        const ids=next.strings.filter(s=>issue.strings?.includes(s.id)||issue.stringId===s.id).flatMap(s=>s.panels);
+        select(ids);setMessage(issue.text+' '+(issue.fix??'Review manufacturer limits.'));return false;
+      }
     }
     if(!restoring&&next.engineering){
       try{
@@ -972,7 +993,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {bindings.dialog}{prompt&&<Exact prompt={prompt} paint={paint} close={()=>{ask(undefined);paint(undefined);focusCanvas()}}/>}
     {levels&&<LevelEditor start={levels} d={drawing} selected={selected} locks={featureLocks} lock={setFeatureLocks} hidden={levelHidden}
       hide={ids=>{setLevelHidden(ids);select([]);}} change={change} close={ids=>{showLevels(undefined);if(ids)select(ids);}}/>}
-    {wiringOpen&&<WiringPlanner start={wiringOpen} d={drawing} selected={selected} close={()=>planWiring(undefined)}
+    {wiringOpen&&<WiringPlanner manual={()=>{planWiring(undefined);fastString();}} shade={sunSample} start={wiringOpen} d={drawing} selected={selected} close={()=>planWiring(undefined)}
       apply={next=>{if(change(next)){planWiring(undefined);switchMode('Electrical Design');}}}
       trace={id=>{planWiring(undefined);inspectString(id);}}/>}
     <DesignBar planner={canvasMode||mode==='3D'?editCommand(()=>planWiring('auto')):undefined}
@@ -1032,7 +1053,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       id={documentId} version={version} dirty={dirty} d={drawing} selected={selected} select={select}
       readOnly={readOnly||!!recovery.pending||conflict} change={change} save={()=>void save()} saving={saving}/>:
     mode==='Single-line Diagram'?<>
-      <div className="mode-summary"><div><strong>Single-line diagrams (SLD)</strong><small>Generate from your design and edit equipment and cable labels.</small></div>
+      <div className="mode-summary"><div><strong>Single-line diagrams (SLD)</strong><small>{report.capacity.connectedDc.toFixed(2)} of {report.capacity.installedDc.toFixed(2)} kWp connected · Generate and edit equipment and cable labels.</small></div>
         <button onClick={()=>switchMode('2D Layout')}>Close single-line designer</button></div>
     <SingleLine locate={locateDiagram} selected={selected} sync={id=>{select(id?[id]:[]);setActive(drawing.strings.some(s=>s.id===id)?id:'');}} readOnly={readOnly} onSnapshot={setSnapshot} drawing={drawing} doc={documentId} version={version} dirty={dirty} saving={saving} change={change}
       save={()=>void save(false,true)} message={setMessage} inspect={inspectString} validate={()=>setMode('Validation')}/>
@@ -1171,7 +1192,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       }
       setVertices([...vertices,point]);setMessage('');
     }} drawing={drawing} selected={selected} select={ids=>{if(tool==='Wall'||tool==='Box obstacle'){chooseTool('Select');inspectFeature(ids);return;}if(drawing.roof.regions?.some(r=>isFeature(r)&&r.id===ids[0])){inspectFeature(ids);return;}select(ids);setActive('');if(tool==='Draw structure'){chooseTool('Select');showRight(true);}}} change={edit} tool={tool} snap={snap} electrical={mode===modes[1]}/>:
-    <Validation disabled={!!(disabled||conflict||recovery.pending||wire.trace.length)} act={resolveCheck} engineering={openEngineering} drawing={drawing} change={change} message={setMessage} layout={issues} report={report}
+    <Validation preview={()=>{select([]);switchMode('Electrical Design');planWiring('strings');}} shade={sunSample} locate={locatePanels} disabled={!!(disabled||conflict||recovery.pending||wire.trace.length)} act={resolveCheck} engineering={openEngineering} drawing={drawing} change={change} message={setMessage} layout={issues} report={report}
       open={id=>resolveCheck({kind:'string',text:'',ids:[id]},'inspect')} showRatings={()=>{showRight(true);requestAnimationFrame(()=>document.querySelector('.ratings input')?.scrollIntoView({block:'nearest'}));}}/>}
     {canvasMode&&advanced&&planElevation&&!only&&<div className="plan-elevation" data-large={largeElevation}>
       <Suspense fallback={null}><WallElevation drawing={drawing} selected={selected} select={ids=>{
@@ -1253,7 +1274,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {mode==='Electrical Design'&&<ElectricalControls compact={compact} report={report} drawing={drawing} wire={wire} panels={panels} change={change}/>}
     <PanelSize/>
     <RoofControls editLayers={()=>{if(!equipmentDisabled){setEditingLayers(true);showImport(true);}}} importRoof={mode===modes[0]&&!readOnly?importRoof:undefined} drawing={drawing} change={change} message={setMessage} fit={()=>controls.current?.fit()}/>
-    <h3>Equipment library</h3>{drawing.equipment?.module&&<ModelReference kind="module" pin={drawing.equipment.module} media={moduleMedia??{}}/>}{drawing.equipment?.inverter&&<ModelReference kind="inverter" pin={drawing.equipment.inverter} media={inverterMedia??{}}/>}<p>{drawing.ratings?'Module':'P500'} · {report.r.watts} W · {(drawing.footprint?.widthMm??1000)/1000} × {(drawing.footprint?.heightMm??2000)/1000} m<br/>{drawing.ratings?'Inverter':'I10'} · {report.r.acKw} kW · {drawing.equipment?.trackers??2} MPPT</p></>}</aside>}
+    <h3>Equipment library</h3>{drawing.equipment?.module&&<ModelReference kind="module" pin={drawing.equipment.module} media={moduleMedia??{}}/>}{drawing.equipment?.inverter&&<ModelReference kind="inverter" pin={drawing.equipment.inverter} media={inverterMedia??{}}/>}<p>{drawing.ratings?'Module':'P500'} · {report.r.watts} W · {(drawing.footprint?.widthMm??1000)/1000} × {(drawing.footprint?.heightMm??2000)/1000} m<br/>{drawing.ratings?'Inverter':'I10'} · {report.r.acKw} kW · {trackerCount(drawing)} MPPT</p></>}</aside>}
     </div></>}{bindings.hints}<footer className="ed-status">
       {canvasMode&&<><output ref={coords}>0.00, 0.00, 0.00</output>
       {compact&&<nav aria-label="Designer workspace" className="studio-pages">{modes.slice(2).map((m,i)=>
@@ -1265,6 +1286,6 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       <button aria-pressed={polar} onClick={()=>{setPolar(!polar);setOrtho(false)}}><Glyph name="rotate"/>Polar</button>
       <button aria-pressed={edges} onClick={()=>setEdges(!edges)}><Glyph name="fit"/>Object snap</button>
       <button aria-pressed={tracking} onClick={()=>setTracking(!tracking)}><Glyph name="line"/>Tracking</button>
-      <span>mm</span></>}<b>{drawing.panels.length} modules</b><span>{dcCapacity.toFixed(3)} kWp DC</span><span>{drawing.inverters.length} inverters</span><span>{drawing.strings.length} strings</span><button onClick={()=>switchMode('Validation')}>{issues.length+screening.findings.length} findings</button></footer></>}
+      <span>mm</span></>}<b>{drawing.panels.length} modules</b><CapacityBar c={report.capacity} locate={locatePanels} open={()=>switchMode('Validation')}/><span>{drawing.inverters.length} inverters</span><span>{drawing.strings.length} strings</span><button onClick={()=>switchMode('Validation')}>{screening.findings.some(f=>f.level==='Limit')?'Blocked':screening.findings.length||issues.length?'Review':'Checks'} · {issues.length+screening.findings.length} findings</button></footer></>}
   </div>;
 }

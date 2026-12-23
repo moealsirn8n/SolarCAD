@@ -136,6 +136,7 @@ export function Analysis({input:i,update,zone,id,d,dirty,version,save,saving,rea
         <label className="sun-check"><input type="checkbox" checked={archived} onChange={e=>{show(e.target.checked);select('');}}/>Show archived</label>
       </div>
       {current&&result?<><h2>{current.name} <small>{result.method} · v{current.version} · {new Date(current.created).toLocaleString()}</small></h2>
+        <p>{result.method==='SC-Y2'?'Production estimate for electrically connected strings.':'Preliminary potential for all installed panels, including any without a connection.'} Recalculate after design changes.</p>
         {(dirty||current.version!==version||!sameInputs(current.inputs,i))&&<p>Saved result. The current drawing or input form may differ. Use the saved assumptions below to reproduce the scenario.</p>}
         <div className="sun-stats">{[['Annual AC',fmt(result.ac)+' kWh'],['Specific yield',fmt(result.specific)+' kWh/kWp'],['Performance ratio',result.pr==null?'—':fmt(100*result.pr)+'%'],['Clipping',fmt(result.clipping)+' kWh'],['DC shade loss',fmt(result.shadeLoss)+' kWh']].map(([key,value])=><div key={key}>{key}<strong>{value}</strong></div>)}</div>
         {other&&<CompareRuns key={current.id+other.id} id={id} a={current} b={other} same={sameInputs(current.inputs,other.inputs)}/>}

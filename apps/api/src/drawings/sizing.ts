@@ -1,19 +1,50 @@
 import {inverterName} from './inverterName';
-import {inputCount} from './topology';
-import {moduleAngles} from './inclination';
+import {capacity} from './capacity';
+import {inputCount,trackerCount} from './topology';
+import {panelDirections} from './solar';
 import {reference} from './ratings';
 import type {validateSave} from './validation';
-type Drawing=Pick<ReturnType<typeof validateSave>['drawing'],'ratings'|'panels'|'strings'|'inverters'|'structures'|'equipment'|'engineering'|'climate'> & {roof?:{loosePanelAzimuth?:number;north?:number}};
+type Drawing=Pick<ReturnType<typeof validateSave>['drawing'],'ratings'|'panels'|'strings'|'inverters'|'structures'|'equipment'|'engineering'|'climate'> & {roof?:Partial<import('./geometry').Roof>};
 function cap(a?:number,b?:number){return a===undefined?b:b===undefined?a:Math.min(a,b);}
 function limits(d:Drawing,inverter:string|null,mppt:number){
   const r=d.ratings??reference;
   const t=d.engineering?.trackers.find(t=>t.inverter===inverter&&t.mppt===mppt);
-  return {maxV:cap(r.maxV,t?.maxV),maxImp:cap(d.equipment?.mpptImp?.[mppt-1]??r.maxImp,t?.maxImp),
+  const ports=inputCount(d,inverter,mppt);
+  const start=d.equipment?.mpptInputs?.slice(0,mppt-1).reduce((n,v)=>n+v,0)??0;
+  const read=(a:(number|null)[]|undefined,index:number)=>a?.[a.length===1?0:index]??undefined;
+  const sockets=Array.from({length:ports},(_,index)=>({
+    port:index+1,name:String.fromCharCode(64+mppt)+(index+1),
+    imp:cap(read(d.equipment?.inputImp,start+index),read(t?.inputImp,index)),
+    isc:cap(read(d.equipment?.inputIsc,start+index),read(t?.inputIsc,index))
+  }));
+  return {sockets,maxV:cap(r.maxV,t?.maxV),maxImp:cap(d.equipment?.mpptImp?.[mppt-1]??r.maxImp,t?.maxImp),
     maxIsc:cap(d.equipment?.mpptIsc?.[mppt-1]??r.maxIsc,t?.maxIsc),
-    minMppt:Math.max(r.minMppt??0,t?.minMppt??0)||undefined,maxMppt:cap(r.maxMppt,t?.maxMppt),ports:inputCount(d,inverter,mppt),source:t?.source};
+    minMppt:Math.max(r.minMppt??0,t?.minMppt??0)||undefined,maxMppt:cap(r.maxMppt,t?.maxMppt),ports,source:t?.source};
 }
 
-export type Finding={level:'Limit'|'Review'|'Missing';text:string;stringId?:string};
+export type Severity='Critical'|'Error'|'Warning'|'Recommendation'|'Passed'|'Not verified';
+export type Finding={level:'Limit'|'Review'|'Missing';text:string;stringId?:string;strings?:string[];
+  severity?:Severity;source?:string;fix?:string;actual?:number;limit?:number;unit?:string;blockConnection?:boolean};
+export function severityOf(f:Finding):Severity{
+  return f.severity??(f.level==='Limit'?'Critical':f.level==='Missing'?'Not verified':'Warning');
+}
+export function delta(actual:number,limit:number,unit:string){
+  return {actual,limit,unit};
+}
+// Until a device has a specific PV path, screen each string against its declared DC limit.
+export function scheduledDc(a:NonNullable<Drawing['engineering']>['equipment'][number]){
+  return a.kind==='DC isolator'||(!['Battery','Optimizer','AC protection','Transformer','Mounting structure'].includes(a.kind)
+    &&(a.circuit==='DC'||a.circuit==='AC/DC'));
+}
+export function scheduledVoltage(d:Drawing){
+  return Math.min(...(d.engineering?.equipment??[]).filter(scheduledDc).map(a=>a.volts??Infinity));
+}
+export function optimizerProfile(d:Drawing){
+  const e=d.equipment;
+  const active=e?.pvDesign==='Optimizer'||!e?.pvDesign&&(/solar\s*edge/i.test(e?.inverter?.label??'')||d.engineering?.equipment.some(a=>a.kind==='Optimizer'));
+  const documented=!!(e?.pvDesign==='Optimizer'&&e.ruleSource&&e.minSeries&&e.maxSeries&&e.seriesKw);
+  return {active:!!active,documented,unequal:documented&&e?.unequalAllowed==='Yes'};
+}
 export function kw(modules:number|string[]|Drawing['panels'],d:Drawing){
   const watts=(d.ratings??reference).watts;
   if(typeof modules==='number')return modules*watts/1000;
@@ -43,6 +74,19 @@ export function thermalModels(d:Drawing){
   }
   return [...models.values()];
 }
+// Block a new incompatible assignment without locking legacy drawings out of draft saves.
+export function connectionConflict(before:Drawing,next:Drawing){
+  if(next.strings===before.strings)return;
+  const changed=new Set(next.strings.filter(s=>{
+    if(!s.inverter||!s.panels.length)return false;
+    const previous=before.strings.find(x=>x.id===s.id);
+    return !previous||previous.inverter!==s.inverter||previous.mppt!==s.mppt||
+      (previous.port??1)!==(s.port??1)||previous.panels.length!==s.panels.length||
+      s.panels.some(id=>!previous.panels.includes(id));
+  }).map(s=>s.id));
+  if(!changed.size)return;
+  return sizing(next).findings.find(f=>f.blockConnection&&(f.strings??[f.stringId??'']).some(id=>changed.has(id)));
+}
 export function sizing(d:Drawing) {
   const extra=new Map(d.engineering?.thermal?.map(t=>[t.model,t]));
   const withCoefficients=<T extends {vocCoeff?:number;vmpCoeff?:number}>(spec:T,key:string)=>{
@@ -67,12 +111,17 @@ export function sizing(d:Drawing) {
   // This is a data consistency flag, not an electrical design tolerance.
   if(d.panels.length&&Math.abs(r.imp*r.vmp-r.watts)>r.watts*.01)
     findings.push({level:'Review',text:`Vmp × Imp gives ${(r.imp*r.vmp).toFixed(2)} W versus ${r.watts} W rated. Check the module data.`});
-  const frames=new Map(d.structures?.map(s=>[s.id,s]));
-  const orientation=new Map(d.panels.map(p=>{
-    const {tilt,azimuth}=moduleAngles(p,p.structureId?frames.get(p.structureId):{tilt:0,azimuth:((d.roof?.loosePanelAzimuth??180)+(p.rotationDeg??0))%360});
-    return [p.id,p.structureId||p.inclination?tilt+'/'+(tilt?azimuth%360:0):undefined];
-  }));
+  const orientation=panelDirections(d);
   const byId=new Map(d.panels.map(p=>[p.id,p]));
+  const optimizer=optimizerProfile(d);
+  const eq=d.equipment;
+  const source=eq?.inverter?eq.inverter.label+' R'+eq.inverter.version:d.ratings?'Drawing inverter ratings':'Reference example';
+  const identity=(id:string)=>thermalKey(d,byId.get(id)?.variant);
+  const electrical=(id:string)=>{
+    const v=byId.get(id)?.variant,spec=v?withCoefficients(v,thermalKey(d,v)):r;
+    return [spec.watts,spec.voc,spec.vmp,spec.imp,spec.isc,spec.vocCoeff,spec.vmpCoeff].join('/');
+  };
+  const technology=(id:string)=>{const v=byId.get(id)?.variant;return (v?v.technology:eq?.technology)?.trim().toLowerCase();};
   const rows=d.strings.map(s=>{
     const n=s.panels.length;
     const limit=limits(d,s.inverter,s.mppt);
@@ -87,20 +136,40 @@ export function sizing(d:Drawing) {
       return !n||values.includes(undefined)?undefined:(values as number[]).reduce((a,b)=>a+b,0);
     };
     const cold=thermal('voc',d.climate?.coldC),hot=thermal('vmp',d.climate?.hotC),upper=thermal('vmp',d.climate?.coldC);
-    const system=specs.every(m=>m.systemV)?Math.min(...specs.map(m=>m.systemV!)):undefined;
+    const known=specs.flatMap(m=>m.systemV?[m.systemV]:[]);
+    const system=known.length?Math.min(...known):undefined;
+    const limiting=specs.find(m=>m.systemV===system);
+    const moduleSource=limiting&&'label' in limiting?limiting.label+' R'+limiting.version:
+      eq?.module?eq.module.label+' R'+eq.module.version:'Drawing module ratings';
     const issues:Finding[]=[];
-    function warn(text:string,level:Finding['level']='Review'){
-      issues.push({level,text:s.name+(inv>=0?' · '+inverterName(d,inv)+' / MPPT '+s.mppt:'')+' · '+text,stringId:s.id});
+    function warn(text:string,level:Finding['level']='Review',data:Partial<Finding>={}){
+      issues.push({level,...data,text:s.name+(inv>=0?' · '+inverterName(d,inv)+' / MPPT '+s.mppt:'')+' · '+text,stringId:s.id});
     }
     function check(label:string,value:number|undefined,limit:number|undefined,min=false,absolute=false) {
       if(value===undefined||limit===undefined)return;
       if(min?exceeds(limit,value):exceeds(value,limit))
-        warn(`${label} ${value.toFixed(2)} V ${min?'below':'above'} ${limit} V`,absolute?'Limit':'Review');
+        warn(`${label} ${value.toFixed(2)} V ${min?'below':'above'} ${limit} V`,absolute?'Limit':'Review',
+          {...delta(value,limit,'V'),source:label.includes('module')?moduleSource:source,
+           fix:min?'Increase series length within all voltage limits.':'Try a shorter string or equipment with an adequate voltage rating.'});
     }
     if(n) {
       if(inv>=0&&d.climate&&specs.some(m=>m.vmpCoeff===undefined))warn('Vmp temperature coefficient missing. Hot and cold MPPT voltage checks skipped.','Missing');
-      if(new Set(specs.map(m=>'id' in m?m.id:'base')).size>1)warn('Mixed module revisions · verify compatibility before wiring.');
+      if(known.length<n&&(inv>=0||known.length))warn('Module system voltage missing for '+(n-known.length)+' module(s). Known limits still apply.','Missing');
+      if(cold===undefined&&inv>=0)warn('Cold Voc not verified. Enter cell temperature and each Voc coefficient.','Missing');
+      if(new Set(s.panels.map(identity)).size>1)warn('Mixed module revisions · verify compatibility before wiring.');
+      if(!optimizer.active&&(new Set(s.panels.map(electrical)).size>1||new Set(s.panels.map(technology).filter(Boolean)).size>1))
+        warn('Incompatible module technology or electrical ratings. Group matching modules.','Limit',{severity:'Error',blockConnection:true});
+      if(inv>=0){
+        const countLimit=eq?.minSeries&&n<eq.minSeries?eq.minSeries:eq?.maxSeries&&n>eq.maxSeries?eq.maxSeries:undefined;
+        if(eq&&countLimit!==undefined)
+          warn('Series count '+n+' outside manufacturer range '+(eq.minSeries??'—')+' to '+(eq.maxSeries??'—'),'Limit',{source:eq?.ruleSource??source,severity:'Error',blockConnection:true,...delta(n,countLimit,'modules'),fix:'Use a manufacturer-permitted series length or choose a different inverter.'});
+        const power=specs.reduce((sum,m)=>sum+m.watts,0)/1000;
+        if(eq?.seriesKw&&exceeds(power,eq.seriesKw))warn('String power '+power.toFixed(3)+' kWp above '+eq.seriesKw+' kWp','Limit',
+          {...delta(power,eq.seriesKw,'kWp'),source:eq.ruleSource??source,blockConnection:true});
+        if(optimizer.active)warn('Optimizer output requires vendor verification. Raw module voltages are illustrative. '+(eq?.ruleSource??'Add the design rule document.'),'Missing');
+      }
       if(new Set(s.panels.map(id=>orientation.get(id))).size>1)warn('Mixed or unknown mounting orientations.');
+      if(!optimizer.active){
       check('STC Voc / module',voc,system,false,true);
       check('Cold Voc / module',cold,system,false,true);
       if(inv>=0) {
@@ -110,6 +179,8 @@ export function sizing(d:Drawing) {
         check('STC Vmp',vmp,limit.maxMppt);
         check('Hot Vmp',hot,limit.minMppt,true);
         check('Cold Vmp',upper,limit.maxMppt);
+        check('Startup Voc',voc,eq?.startupV,true);
+      }
       }
     }
     findings.push(...issues);
@@ -124,8 +195,11 @@ export function sizing(d:Drawing) {
     const power=connected.reduce((sum,row)=>sum+row.power,0);
     const name=inverterName(d,i);
     if(!connected.length)findings.push({text:name+' · No connected strings.',level:'Review'});
-    if(r.maxKw&&exceeds(power,r.maxKw))findings.push({text:`${name} · ${power.toFixed(3)} kWp above ${r.maxKw} kWp PV rating`,level:'Limit'});
-    const inputs=Array.from({length:d.equipment?.trackers??2},(_,i)=>i+1).map(mppt=>{
+    const members=connected.map(x=>'MPPT '+x.s.mppt+' / '+x.s.name).join(', ');
+    if(eq?.maxRatio&&exceeds(power/r.acKw,eq.maxRatio))findings.push({text:name+' · DC/AC '+(power/r.acKw).toFixed(3)+' above '+eq.maxRatio+' · '+members,fix:'Redistribute DC power within the documented DC/AC ratio.',
+      level:'Limit',severity:'Error',source:eq.ruleSource??source,...delta(power/r.acKw,eq.maxRatio,'ratio'),strings:connected.map(x=>x.s.id)});
+    if(r.maxKw&&exceeds(power,r.maxKw))findings.push({strings:connected.map(x=>x.s.id),...delta(power,r.maxKw,'kWp'),source,text:`${name} · ${power.toFixed(3)} kWp above ${r.maxKw} kWp PV rating · ${members}`,level:'Limit',fix:'Move strings to another compatible inverter or increase the permitted PV capacity.'});
+    const inputs=Array.from({length:trackerCount(d)},(_,i)=>i+1).map(mppt=>{
       const group=connected.filter(row=>row.s.mppt===mppt);
       const imp=group.reduce((sum,row)=>sum+row.imp,0);
       const isc=group.reduce((sum,row)=>sum+row.isc,0);
@@ -133,29 +207,51 @@ export function sizing(d:Drawing) {
       const issues:Finding[]=[];
       const limit=limits(d,v.id,mppt);
       if(group.length>1){
+        const ids=group.flatMap(row=>row.s.panels);
+        const incompatible=(why:string)=>issues.push({level:'Limit',severity:'Error',blockConnection:true,source:eq?.ruleSource??'Parallel string design rule',
+          text:label+' · '+why+' · '+group.map(r=>r.s.name+' ('+r.n+')').join(', '),
+          fix:'Use matching strings or move a string to a separate compatible MPPT.'});
+        if(!optimizer.active&&new Set(group.map(r=>r.n)).size>1)incompatible('Equal panel counts required on a shared MPPT');
+        if(optimizer.active&&optimizer.documented&&!optimizer.unequal&&new Set(group.map(r=>r.n)).size>1)incompatible('Optimizer profile requires equal string lengths');
+        if(!optimizer.active&&(new Set(ids.map(electrical)).size>1||new Set(ids.map(technology).filter(Boolean)).size>1))
+          incompatible('Module electrical characteristics or technologies differ');
+        if(ids.some(id=>!technology(id)))issues.push({level:'Missing',text:label+' · Module technology not verified. Confirm compatibility from the module datasheets.'});
+        if(new Set(ids.map(identity)).size>1)issues.push({level:'Review',text:label+' · Different model or revision. Check datasheet compatibility.'});
         const directions=new Set(group.flatMap(row=>row.s.panels.map(id=>orientation.get(id))).filter(Boolean));
-        if(directions.size>1)issues.push({level:'Review',text:label+' · Different mounting orientations across parallel strings. Review '+group.map(row=>row.s.name).join(', ')+'.'});
+        if(directions.size>1)issues.push({level:'Review',text:label+' · Different mounting orientations across parallel strings.',source:'Panel tilt and azimuth',fix:'Place unlike roof orientations on independent MPPTs.'});
       }
-      if(group.length>1&&new Set(group.map(r=>r.vmp.toFixed(6))).size>1)
+      if(!optimizer.active&&group.length>1&&new Set(group.map(r=>r.vmp.toFixed(6))).size>1)
         issues.push({level:'Review',text:label+' · Parallel strings have different STC operating voltages.'});
       if(group.length&&limit.minMppt&&limit.maxMppt&&limit.minMppt>=limit.maxMppt)
         issues.push({level:'Limit',text:label+' · No common MPPT voltage range.'});
-      if(limit.maxImp&&exceeds(imp,limit.maxImp))issues.push({level:'Review',text:`${label} · Imp ${imp.toFixed(2)} A above ${limit.maxImp} A operating limit`});
-      if(limit.maxIsc&&exceeds(isc,limit.maxIsc))issues.push({level:'Limit',text:`${label} · Isc ${isc.toFixed(2)} A above ${limit.maxIsc} A short-circuit limit`});
+      if(!optimizer.active)for(const socket of limit.sockets){
+        const members=group.filter(row=>(row.s.port??1)===socket.port);
+        if(!members.length)continue;
+        for(const k of ['imp','isc'] as const){
+          const load=members.reduce((n,row)=>n+row[k],0),max=socket[k];
+          if(max&&exceeds(load,max))issues.push({level:k==='isc'?'Limit':'Review',...delta(load,max,'A'),
+            source:limit.source||source,strings:members.map(r=>r.s.id),text:label+' · Input '+socket.name+' '+k+' '+load.toFixed(2)+' A above '+max+' A',
+            fix:'Use a compatible input. Check the total current of combined outputs.'});
+        }
+      }
+      if(!optimizer.active&&limit.maxImp&&exceeds(imp,limit.maxImp))issues.push({level:'Review',source:limit.source||source,...delta(imp,limit.maxImp,'A'),text:`${label} · Imp ${imp.toFixed(2)} A above ${limit.maxImp} A operating limit`});
+      if(!optimizer.active&&limit.maxIsc&&exceeds(isc,limit.maxIsc))issues.push({level:'Limit',source:limit.source||source,...delta(isc,limit.maxIsc,'A'),text:`${label} · Isc ${isc.toFixed(2)} A above ${limit.maxIsc} A short-circuit limit`});
       for(const issue of issues) {
-        issue.stringId=group[0]?.s.id;
+        issue.strings??=group.map(row=>row.s.id);
+        issue.stringId=issue.strings[0];
+        if(!issue.blockConnection)issue.text+=' · '+group.filter(row=>issue.strings!.includes(row.s.id)).map(row=>row.s.name).join(', ');
         findings.push(issue);
-        for(const row of group)row.issues.push(issue);
+        for(const row of group)if(issue.strings.includes(row.s.id))row.issues.push(issue);
       }
       return {mppt,group,imp,isc,issues,limit};
     });
     return {id:v.id,name,power,ratio:power/r.acKw,inputs};
   });
   const range=r.minMppt&&r.maxMppt?{
-    min:Math.ceil(r.minMppt/(hotVmp??r.vmp)-1e-10),
-    max:Math.floor(Math.min(Math.min(r.maxV,r.systemV??Infinity)/(coldVoc??r.voc),r.maxMppt/(coldVmp??r.vmp))+1e-10),
+    min:Math.ceil(Math.max(r.minMppt/Math.min(hotVmp??r.vmp,r.vmp),(eq?.startupV??0)/r.voc,eq?.minSeries??1)-1e-10),
+    max:Math.floor(Math.min(Math.min(r.maxV,r.systemV??Infinity,scheduledVoltage(d))/Math.max(coldVoc??r.voc,r.voc),r.maxMppt/Math.max(coldVmp??r.vmp,r.vmp),eq?.maxSeries??Infinity)+1e-10),
     thermal:hotVmp!==undefined&&coldVoc!==undefined
   }:undefined;
-  return {r,rows,inverters,findings,range,missing};
+  return {r,rows,inverters,findings,range:optimizer.active?undefined:range,missing,capacity:capacity(d)};
 }
 export type Sizing=ReturnType<typeof sizing>;

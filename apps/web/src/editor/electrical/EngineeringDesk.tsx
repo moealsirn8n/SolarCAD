@@ -1,3 +1,5 @@
+import {ConnectionTotals} from './Capacity';
+import {connectionConflict,severityOf} from '../sizing';
 import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {PrimaryEquipment,replacePrimary} from './PrimaryEquipment';
 import {ScheduleFields} from './ScheduleFields';
@@ -104,6 +106,8 @@ export function EngineeringDesk(props:Props){
     if(issue)return fail(issue);
     if(doc.engineering.equipment.length>100||doc.engineering.combiners.length>50||doc.engineering.conductors.length>100)
       return fail('Equipment limit reached.');
+    const conflict=connectionConflict(d,doc);
+    if(conflict)return fail(conflict.text+' '+(conflict.fix??'Check the manufacturer restrictions.'));
     if(!change(doc))return fail('Resolve pending drawing edits first.');
     choose(key);info('Applied to drawing · Save to retain this revision');
   }
@@ -137,15 +141,27 @@ export function EngineeringDesk(props:Props){
         [['','Unconnected'],...slots.flatMap(t=>Array.from({length:t.limit.ports},(_,i):[string,string]=>[t.key+'/'+(i+1),t.name+' · P'+(i+1)]))])}
         {select('Combiner input','box',s.combiner?s.combiner.id+'/'+s.combiner.input:'',[['','Direct'],...e.combiners.flatMap(b=>Array.from({length:b.inputs},(_,i):[string,string]=>[b.id+'/'+(i+1),b.name+' · IN '+(i+1)]))])}</>)}
       <h3>MPPT configurations</h3>
+      {!d.equipment?.inverter&&form('manual-profile','Set MPPT count',f=>{
+        const n=num(f,'trackerCount')!;
+        if(d.strings.some(s=>s.mppt>n)||e.trackers.some(t=>t.mppt>n))return fail('Remove unused profiles and reassign affected strings first.');
+        apply({trackerCount:n});
+      },<>{field('Independent MPPTs per inverter','trackerCount',e.trackerCount,1,16,true,'1')}
+        <small>{e.trackerCount?'Manual profile':'Reference layout only. Confirm the manufacturer count.'}</small></>)}
       {table(['Tracker','Ports','Strings','Imp / limit (A)','Isc / limit (A)','MPPT window (V)','DC max (V)'],slots.map(t=>[
         edit(t.key,t.name),t.limit.ports,t.strings.map(id=>d.strings.find(s=>s.id===id)?.name).join(', ')||'Free',
         show(t.imp)+' / '+show(t.limit.maxImp),show(t.isc)+' / '+show(t.limit.maxIsc),show(t.limit.minMppt)+' – '+show(t.limit.maxMppt),show(t.limit.maxV)
       ]))}
       {t&&form(t.key,'Apply tracker',f=>{
-        const row={inverter:t.inverter,mppt:t.mppt,ports:t.limit.ports,maxV:num(f,'maxV'),minMppt:num(f,'minMppt'),maxMppt:num(f,'maxMppt'),
+        const contacts=(k:string)=>value(f,k)?value(f,k).split(/\s*[/,;]\s*/).map(n=>n==='?'?null:+n):undefined;
+        const inputImp=contacts('socketImp'),inputIsc=contacts('socketIsc');
+        if([inputImp,inputIsc].some(a=>a?.some(v=>v!==null&&!(v>0&&v<=100000))))return fail('Check the input current limits.');
+        const row={inverter:t.inverter,mppt:t.mppt,ports:num(f,'ports')??track?.ports,inputImp,inputIsc,maxV:num(f,'maxV'),minMppt:num(f,'minMppt'),maxMppt:num(f,'maxMppt'),
           maxImp:num(f,'maxImp'),maxIsc:num(f,'maxIsc'),source:value(f,'source')};
         apply({trackers:[...e.trackers.filter(x=>x!==track),row]});
-      },<><strong>{t.name}</strong><small>{t.limit.ports} physical input{t.limit.ports===1?'':'s'} · Inverter specification</small>{field('DC max (V)','maxV',track?.maxV)}
+      },<><strong>{t.name}</strong>{d.equipment?.mpptInputs?<small>{t.limit.ports} physical input{t.limit.ports===1?'':'s'} · Inverter specification</small>:field('Physical inputs','ports',track?.ports,1,32,false,'1')}
+        {line('Input Imp (A)','socketImp',track?.inputImp?.map(x=>x??'?').join(' / '))}
+        {line('Input Isc (A)','socketIsc',track?.inputIsc?.map(x=>x??'?').join(' / '))}
+        <small>One value or one per socket separated by / · ? for unknown. Catalog limits still apply.</small>{field('DC max (V)','maxV',track?.maxV)}
         {field('MPPT min (V)','minMppt',track?.minMppt)}{field('MPPT max (V)','maxMppt',track?.maxMppt)}
         {field('Operating limit (A)','maxImp',track?.maxImp)}{field('Short circuit limit (A)','maxIsc',track?.maxIsc)}{source(track?.source)}</>,
         track?()=>apply({trackers:e.trackers.filter(x=>x!==track)}):undefined)}
@@ -246,13 +262,13 @@ export function EngineeringDesk(props:Props){
       {chosen&&<ModelReference kind={chosen.data.kind} media={chosen.media} pin={{id:chosen.id,version:chosen.version,label:chosen.data.manufacturer+' '+chosen.data.model}}/>}
       <div className="eng-stats"><span>Storage <b>{r.summary.batteryUnits} · {show(r.summary.nominalKwh," kWh nominal")}</b></span><span>Optimizers <b>{r.summary.optimizers}</b></span><span>Mounting units <b>{r.summary.mountingUnits} · {r.summary.drawnFrames} drawn frames</b></span></div>
       <h3>Equipment schedule {edit('','New device')}</h3>
-      <p>Each AC device is screened against full plant load. DC isolators use peak route Isc and highest cold Voc. Battery capacity is nominal. Optimizers and mounts are scheduled quantities.</p>
+      <p>Each AC device is screened against full plant load. DC isolators use peak route Isc, STC and cold Voc. Battery capacity is nominal. Optimizers and mounts are scheduled quantities.</p>
       {table(['Equipment','Type','Qty','Voltage (V)','Current (A)','Capacity','Source'],e.equipment.map(x=>[
         <>{edit(x.id,x.name)}{x.catalog&&<small> R{x.catalog.version}</small>}</>,x.kind,x.quantity,show(x.volts),show(x.amps),show(x.capacity,x.kind==='Transformer'?' kVA':x.kind==='Battery'?' kWh':' kW'),x.source||'—'
       ]))}
       {form(selected,c?'Update device':'Add device',f=>{
         const id=c?.id??uid();
-        apply({equipment:replace(e.equipment,{id,catalog:link(f,c),name:value(f,'name'),kind:value(f,'kind') as Engineering['equipment'][number]['kind'],
+        apply({equipment:replace(e.equipment,{id,circuit:value(f,'circuit') as 'AC'|'DC'|'AC/DC'||undefined,catalog:link(f,c),name:value(f,'name'),kind:value(f,'kind') as Engineering['equipment'][number]['kind'],
           quantity:num(f,'quantity')!,volts:num(f,'volts'),amps:num(f,'amps'),capacity:num(f,'capacity'),source:value(f,'source')})},d,id);
       },<ScheduleFields group="equipment" entry={c} models={catalog} frames={d.structures?.length??0}/>,
       c?()=>apply({equipment:e.equipment.filter(x=>x!==c)},d,''):undefined)}</>;
@@ -301,11 +317,11 @@ export function EngineeringDesk(props:Props){
     </>;
   }
   function review(){
-    return <><h3>Bill of materials <button onClick={()=>download({id,version,dirty,name:d.name,...r})}>Export report · JSON</button></h3>
+    return <><ConnectionTotals c={r.capacity}/><h3>Bill of materials <button onClick={()=>download({id,version,dirty,name:d.name,...r})}>Export report · JSON</button></h3>
       {table(['Item','Quantity','Unit','Reference'],r.bom.map(b=>[b.item,Number(b.quantity.toFixed(5)),b.unit,b.source||'Unknown']))}
       <h3>Approval checks <button onClick={()=>fail('Approval blocked · '+r.approval.reasons[0]+(r.findings.length?' Independent review required.':''))}>Request approval</button></h3>
       <p>{r.scope}</p><p>Design basis · {e.basis||'Unknown'} · {d.equipment?.module&&d.equipment.inverter?'Pinned catalog revisions':d.equipment?'One catalog revision · Check remaining ratings':d.ratings?'Manual ratings':'Reference data'}</p>
-      {r.findings.map((f,i)=><div className="eng-issue" key={i}><b data-kind={f.level}>{f.level}</b><span>{f.text}</span>
+      {r.findings.map((f,i)=><div className="eng-issue" key={i}><b data-kind={f.level}>{severityOf(f)}</b><span>{f.text}</span>
         {!past&&f.stringId&&<button onClick={()=>{close();inspect(f.stringId!);}}>Inspect</button>}</div>)}
     </>;
   }

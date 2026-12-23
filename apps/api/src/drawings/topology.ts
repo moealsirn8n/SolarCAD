@@ -41,11 +41,16 @@ export function feeds(d:Network){
   return ids;
 }
 // Older snapshots stored counts on per-device profiles. New revisions pin the physical sockets to the inverter.
+// Preserve the two-channel reference layout on old, unprofiled drafts only.
+export function trackerCount(d:Pick<Network,'equipment'|'engineering'>){
+  return d.equipment?.trackers&&('inverter' in d.equipment&&d.equipment.inverter||!d.engineering?.trackerCount)
+    ?d.equipment.trackers:d.engineering?.trackerCount??2;
+}
 export function inputCount(d:Pick<Network,'equipment'|'engineering'>,inverter:string|null,mppt:number){
   return d.equipment?.mpptInputs?.[mppt-1]??d.engineering?.trackers.find(t=>t.inverter===inverter&&t.mppt===mppt)?.ports??1;
 }
 export function networkError(d:Network){
-  const e=d.engineering,hosts=new Set(d.inverters.map(i=>i.id)),n=d.equipment?.trackers??2;
+  const e=d.engineering,hosts=new Set(d.inverters.map(i=>i.id)),n=trackerCount(d);
   const slots=new Set<string>(),inputs=new Set<string>(),outputs=new Map<string,string>(),used=new Map<string,string>();
   const ac=new Set<string>();
   const linked=e?.boards?.flatMap(b=>b.upstream?[b.upstream]:[])??[];
@@ -73,6 +78,7 @@ export function networkError(d:Network){
     const slot=t.inverter+'/'+t.mppt;
     if(slots.has(slot)||!hosts.has(t.inverter)||t.mppt>n)return 'Invalid or duplicate MPPT profile.';
     slots.add(slot);
+    if([t.inputImp,t.inputIsc].some(a=>a&&a.length!==1&&a.length!==inputCount(d,t.inverter,t.mppt)))return 'Enter a common rating or one rating for each physical input.';
     if(t.minMppt&&t.maxMppt&&t.minMppt>=t.maxMppt)return 'Minimum MPPT voltage must be below the maximum.';
   }
   for(const s of d.strings){
@@ -112,5 +118,5 @@ export function pruneNetwork<T extends Network>(doc:T):T {
   const valid=cabinetFeeds({...doc,strings,engineering:{...e,boards}});
   return {...doc,strings,engineering:{...e,boards,runs:e.runs?.filter(r=>valid.has(r.feed)),
     routes:e.routes.filter(r=>edges.has(r.feed)),
-    trackers:e.trackers.filter(t=>doc.inverters.some(v=>v.id===t.inverter)&&t.mppt<=(doc.equipment?.trackers??2))}};
+    trackers:e.trackers.filter(t=>doc.inverters.some(v=>v.id===t.inverter)&&t.mppt<=trackerCount(doc))}};
 }

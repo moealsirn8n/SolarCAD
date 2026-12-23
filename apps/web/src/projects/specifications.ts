@@ -2,11 +2,14 @@ import type {Equipment} from '../../../api/src/catalog';
 import {protectionKinds,type Kind} from '../../../api/src/projects/equipment-types';
 export const batteryInputs=['batteryMinV','batteryMaxV','chargeA','dischargeA'];
 export const requiredRatings=['watts','voc','vmp','imp','isc','systemV','vocCoeff','trackers','acKw','maxV','minMppt','maxMppt','maxImp','maxIsc','maxKw'];
-export const words=['description','chemistry','deviceClass','insulation'];
+export const words=['technology','ruleSource','inputImp','inputIsc','description','chemistry','deviceClass','insulation'];
 export const choices:Record<string,string[]>={
-  material:['Copper','Aluminium'],circuit:['AC','DC','AC/DC']
+  gridMode:['On-grid','Off-grid','Grid and backup'],pvDesign:['String','Optimizer'],unequalAllowed:['Yes','No'],material:['Copper','Aluminium'],circuit:['AC','DC','AC/DC']
 };
 export const labels:Record<string,string>={
+  technology:'Module technology',startupV:'PV startup (V)',inputImp:'Operating limit per input (A)',inputIsc:'Short-circuit limit per input (A)',
+  gridMode:'Inverter operation',pvDesign:'PV architecture',minSeries:'Minimum modules per string',maxSeries:'Maximum modules per string',seriesKw:'Maximum string power (kWp)',
+  unequalAllowed:'Unequal optimizer strings permitted',ruleSource:'Design rule document and model',maxRatio:'Maximum DC/AC ratio',
   manufacturer:'Manufacturer',model:'Model',mpptInputs:'String inputs per MPPT',hybrid:'Hybrid inverter',
   depthMm:'Depth (mm)',weightKg:'Weight (kg)',efficiency:'Efficiency (%)',warrantyYears:'Product warranty (years)',
   performanceYears:'Performance warranty (years)',powerCoeff:'Pmax (%/°C)',
@@ -24,8 +27,8 @@ export const labels:Record<string,string>={
 export function specifications(kind:Kind,hybrid=true){
   const storage=batteryInputs.join(' ');
   const physical='widthMm heightMm depthMm weightKg';
-  const keys=kind==='module'?'widthMm heightMm watts voc vmp imp isc systemV vocCoeff vmpCoeff iscCoeff powerCoeff depthMm weightKg efficiency performanceYears':
-    kind==='inverter'?'trackers acKw maxV minMppt maxMppt maxImp maxIsc maxKw efficiency '+storage+' '+physical:
+  const keys=kind==='module'?'widthMm heightMm watts voc vmp imp isc systemV vocCoeff vmpCoeff iscCoeff powerCoeff technology depthMm weightKg efficiency performanceYears':
+    kind==='inverter'?'trackers acKw maxV minMppt maxMppt maxImp maxIsc maxKw startupV inputImp inputIsc gridMode pvDesign minSeries maxSeries seriesKw maxRatio unequalAllowed ruleSource efficiency '+storage+' '+physical:
     kind==='Battery'?'volts amps capacity usableKwh chemistry cycles '+storage+' efficiency '+physical+' description':
     kind==='Optimizer'?'volts amps capacity maxInputV maxInputA maxOutputV efficiency '+physical+' description':
     protectionKinds.some(k=>k===kind)?'circuit volts amps poles deviceClass '+(kind==='SPD'?'surgeKa protectionKv ':kind==='Isolator'?'':'interruptKa ')+physical+' description':
@@ -43,10 +46,11 @@ export function validCurrent(s:string,n:number){
 }
 
 export function specValue(data:Equipment|undefined,key:string){
+  if(data?.kind==='inverter'&&(key==='inputImp'||key==='inputIsc'))return data[key]?.map(x=>x??'?').join(' / ');
   if(data?.kind==='inverter'&&key==='maxImp'&&data.mpptImp)return data.mpptImp.join(' / ');
   if(data?.kind==='inverter'&&key==='maxIsc'&&data.mpptIsc)return data.mpptIsc.join(' / ');
   if(key==='hybrid'&&data?.kind==='inverter')return data.hybrid==null?'Unclassified':data.hybrid?'Hybrid':'Non-hybrid';
-  if(key==='mpptInputs'&&data?.kind==='inverter')return (data.mpptInputs??Array(data.trackers).fill(1)).join(' / ');
+  if(key==='mpptInputs'&&data?.kind==='inverter')return data.mpptInputs?.join(' / ');
   return data?Reflect.get(data,key) as string|number|undefined:undefined;}
 export function rating(data:Equipment){
   if(data.kind==='module')return data.watts+' W';
@@ -57,8 +61,10 @@ export function rating(data:Equipment){
 
 export function equipmentValues(f:FormData,kind:Kind){
   const str=(k:string)=>String(f.get(k)??'').trim();
-  const specs:[string,string|number|number[]][]=specifications(kind,str('hybrid')==='yes').filter(({key})=>str(key)).map(({key})=>[key,words.includes(key)||choices[key]?str(key):Number(str(key))]);
+  const specs:[string,string|number|(number|null)[]][]=specifications(kind,str('hybrid')==='yes').filter(({key})=>str(key)).map(({key})=>[key,words.includes(key)||choices[key]?str(key):Number(str(key))]);
   if(kind==='inverter'){
+    for(const k of ['inputImp','inputIsc'])if(str(k))
+      specs.push([k,str(k).split(/\s*[/,;]\s*/).map(n=>n==='?'?null:Number(n))]);
     for(const [k,perMppt] of [['maxImp','mpptImp'],['maxIsc','mpptIsc']]){
       const values=trackerValues(str(k));
       if(values.length>1){

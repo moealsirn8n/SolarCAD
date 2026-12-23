@@ -134,7 +134,8 @@ def table(c,code,content,data):
     if code in ('energy','shade'):
         for j,t in enumerate(wrap(data['run']['result']['scope'],w-52,8)):
             c.text(26,y+17+j*12,t,8,muted)
-        footer=data['run']['result']['method']+' / Preliminary energy model. Review the weather and loss assumptions independently.'
+        method=data['run']['result']['method']
+        footer=method+(' / Electrically connected model.' if method=='SC-Y2' else ' / Preliminary whole-array potential.')+' Review weather and losses.'
     c.finish(footer)
 
 def cover(c,data,proposal):
@@ -162,8 +163,9 @@ def cover(c,data,proposal):
     y=290
     c.text(26,y,'Design basis',12,ink,True)
     specs=d.get('equipment',{})
-    rows=[('Module',specs.get('module',{}).get('label') or 'Reference ratings'),
-          ('Inverter',specs.get('inverter',{}).get('label') or 'Reference ratings'),
+    fallback='Manual - unverified' if d.get('ratings') else 'Reference example'
+    rows=[('Module',specs.get('module',{}).get('label') or fallback),
+          ('Inverter',specs.get('inverter',{}).get('label') or fallback),
           ('Structures',str(len(d.get('structures',[])))),('Review',m['status']+' / '+str(len(e['findings']))+' engineering findings'),
           ('Villa / plot',' / '.join(filter(None,[m['villa'],m['plot']])) or 'Not supplied')]
     for key,val in rows:
@@ -171,7 +173,7 @@ def cover(c,data,proposal):
         c.text(26,y,key,9,muted)
         c.text(125,y,val,9,ink,span=x-143)
         c.shape([(26,y+6),(x-24,y+6)],line,.5)
-    c.text(x,290,'Estimated AC production',12,ink,True)
+    c.text(x,290,'Connected AC estimate' if run and run['result']['method']=='SC-Y2' else 'Preliminary AC potential',12,ink,True)
     if run:
         r=run['result']
         c.text(x,313,f"{r['ac']:,.0f} kWh/year",14,teal,True)
@@ -198,7 +200,11 @@ def cover(c,data,proposal):
     c.finish('Preliminary design for review. Workspace approval does not certify the installation.')
 
 def document(m,data,format,progress):
+    e=data['scene']['electrical']
+    if any(f['level']=='Limit' for f in e['findings']):
+        m={**m,'status':'Draft - limits exceeded'}
     paper=Paper(m,data.get('logo'),format=='svg')
+    paper.capacity=e.get('capacity')
     available=tables(m,data)
     chosen=m['sheets'][:]
     if format in ('report','proposal','handover'):

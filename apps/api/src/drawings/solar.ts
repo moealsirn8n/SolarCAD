@@ -140,6 +140,19 @@ export function locateMount(solids:Solid[],mount:WallMount,equipment?:Input['equ
   return {center,base,maxHeight,normal,angle:Math.atan2(normal.x,-normal.y),anchor,
     x:Math.round((center.x-.5)*1e6)/1e4,y:Math.round((-center.y-.48)*1e6)/1e4};
 }
+// Resolve the same supporting face at the module centre for both electrical and 3D checks.
+export function panelDirections(d:Pick<Input,'panels'|'structures'> & {roof?:Partial<Roof>}){
+  const solids=d.roof?.regions?.some(f=>f.kind==='Roof face')?siteSolids(d.roof as Roof):[];
+  const frames=new Map(d.structures?.map(s=>[s.id,s]));
+  return new Map(d.panels.map(p=>{
+    const frame=frames.get(p.structureId??'');
+    const w=(p.footprint?.widthMm??1000)/2000,h=(p.footprint?.heightMm??2000)/2000;
+    const center=add(planar(p),v(p.landscape?h:w,p.landscape?-w:-h,0));
+    const face=!frame&&solids.length?roofAt(solids,center).face:undefined;
+    const {tilt,azimuth}=moduleAngles(p,frame??(face?.kind==='Roof face'?face:{tilt:0,azimuth:((d.roof?.loosePanelAzimuth??180)+(p.rotationDeg??0))%360}));
+    return [p.id,tilt+'/'+(tilt?azimuth%360:0)];
+  }));
+}
 export function buildScene(d:Input){
   const {roof}=d,north=roof.north??0,solids=siteSolids(roof);
   const surface=(p:V)=>roofAt(solids,p);

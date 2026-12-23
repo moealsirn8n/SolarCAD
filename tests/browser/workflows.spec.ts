@@ -79,6 +79,8 @@ test('mount a row, save views, balance circuits and compare both leads',async({p
   await button('Apply 2 strings').click();
   await expect(dialog).toBeHidden();
   await button('Plan wiring').click();
+  // Long lists of missing electrical limits must leave space for both interactive lists.
+  await expect.poll(()=>dialog.locator('article > .scroll').evaluateAll(nodes=>nodes.filter(n=>n.clientHeight>30).length)).toBe(2);
   await dialog.getByText('Roof edge',{exact:true}).click();
   await dialog.getByLabel('Area (mm²)').fill('6');
   await dialog.getByLabel(/I reviewed/).check();

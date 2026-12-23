@@ -108,6 +108,11 @@ test('private two-tracker inverter, revision comparison and search',async({page}
   await page.getByLabel('Model',{exact:true}).fill('X10');
   for(const [k,v] of Object.entries({acKw:10,maxV:1000,minMppt:200,maxMppt:850,maxImp:16,maxIsc:20,maxKw:15}))
     await page.locator('input[name="'+k+'"]').fill(String(v));
+  // A new inverter now requires the engineer to specify its PV inputs.
+  await expect(page.getByLabel('MPPT trackers')).toHaveValue('');
+  await page.getByLabel('MPPT trackers').selectOption('2');
+  await page.getByLabel('MPPT 1 inputs').fill('1');
+  await page.getByLabel('MPPT 2 inputs').fill('1');
   await page.getByRole('button',{name:'Publish model'}).click();
   await expect(page.getByText(/MPPT 2.*Port 1/)).toBeVisible();
   await expect(page.locator('.eq-detail').getByRole('button',{name:'Preview unit.jpg'})).toBeVisible();

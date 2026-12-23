@@ -1,3 +1,4 @@
+import {pvProfile} from '../../../api/src/projects/equipment-types';
 import {casePin} from '../../../api/src/drawings/inverterCase';
 import {Loading} from '../workspace/Appearance';
 import {CopyProject,Alternatives} from './DesignOptions';
@@ -138,7 +139,7 @@ function NewDrawing({site,models,submit}:{site:Site;models:Model[];submit:Submit
     const {watts,voc,vmp,imp,isc,systemV,vocCoeff,vmpCoeff}=a;
     const {acKw,maxV,minMppt,maxMppt,maxImp,maxIsc,maxKw}=b;
     await put('drawings/'+url,{version:0,drawing:{...drawing,name:text(f,'name'),site:site.id,
-      equipment:{module:pin(mod),inverter:pin(inv),cabinet:casePin(b),trackers:b.trackers,mpptImp:b.mpptImp,mpptIsc:b.mpptIsc,mpptInputs:b.mpptInputs??Array<number>(b.trackers).fill(1)},
+      equipment:{...pvProfile(b),technology:a.technology,module:pin(mod),inverter:pin(inv),cabinet:casePin(b),trackers:b.trackers,mpptImp:b.mpptImp,mpptIsc:b.mpptIsc,mpptInputs:b.mpptInputs},
       ratings:{watts,voc,vmp,imp,isc,systemV,vocCoeff,vmpCoeff,acKw,maxV,minMppt,maxMppt,maxImp,maxIsc,maxKw}}});
     location.assign('/designs/'+url+'/layout');
   })}>
@@ -215,7 +216,7 @@ function Catalog({library,submit,write,search,q,user}:{user:Account;q:string;lib
         })}</tbody></table>
       {versions.length>1&&<details><summary>Revision files</summary>{versions.map(m=><div className="eq-name" key={m.version}><Thumbnail kind={kind} file={m.media?.thumbnail}/><a href={'?revision='+m.version}>{title(m)}</a><Datasheet file={m.media?.datasheet}/>{!m.media?.thumbnail&&!m.media?.datasheet&&<small>No files</small>}</div>)}</details>}
       <EquipmentUsage id={id}/>
-      {kind==='inverter'&&<p>{data.kind==='inverter'&&Array.from({length:data.trackers},(_,i)=>'MPPT '+(i+1)+' / Port 1'+((data.mpptInputs?.[i]??1)>1?'–'+data.mpptInputs![i]:'')).join(' · ')}</p>}
+      {kind==='inverter'&&<p>{data.kind==='inverter'&&Array.from({length:data.trackers},(_,i)=>'MPPT '+(i+1)+(data.mpptInputs?' / Port 1'+(data.mpptInputs[i]>1?'–'+data.mpptInputs[i]:''):' / Inputs not verified')).join(' · ')}</p>}
     </>:<><div className="bar"><h2>{deleted?'Deleted equipment':'Equipment catalog'}</h2>{view.switcher}</div>{search}{controls}
       <div className="bar"><small role="status">{shown.length} {shown.length===1?'model':'models'}</small><div className="actions">
         {!deleted&&shortlist.favorites.button}<UsageMatrix/><button type="button" disabled={!shown.length} onClick={()=>exportCatalog(shown)}>Export CSV</button></div></div>

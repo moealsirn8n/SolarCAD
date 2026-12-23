@@ -125,7 +125,8 @@ export function ElectricalControls({compact,drawing:d,wire:w,panels,change,repor
     </>}
     {!!panels.length&&<button onClick={()=>change({...d,panels:d.panels.map(p=>panels.includes(p)?{...p,flipped:!p.flipped}:p)})}>Flip panel terminals</button>}
 {!compact&&<InverterInputs drawing={d} wire={w} report={report}/>}
-    <h3>Auto string</h3>
+    <h3>Manual string groups</h3>
+    <small>Creates unconnected strings. For checked input assignments use Electrical → Strings &amp; MPPTs.</small>
     <p>{loose.length} unassigned modules {panels.length?'in selection':'in drawing'}</p>
     <label>Modules per string<input type="number" min="1" max="500" defaultValue="12" onChange={e=>setCount(e.target.valueAsNumber)}/></label>
     {range?<div className="string-readout">

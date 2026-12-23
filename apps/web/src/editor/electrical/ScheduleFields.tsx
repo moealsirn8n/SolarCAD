@@ -2,7 +2,7 @@ import {useState} from 'react';
 import type {Model} from '../../../../api/src/catalog';
 import type {Engineering} from '../../../../api/src/drawings/engineering-schema';
 import {keyOf,pinOf,ratingsFor,scheduleGroup,type Group} from '../../../../api/src/projects/catalog-links';
-import {accessoryKinds} from '../../../../api/src/projects/equipment-types';
+import {accessoryKinds,protectionKinds} from '../../../../api/src/projects/equipment-types';
 import {ModelReference} from '../../projects/EquipmentMedia';
 
 type Entry=Engineering[Group][number];
@@ -62,6 +62,8 @@ export function ScheduleFields({group,entry,models,frames}:{group:Group;entry?:E
       {group==='combiners'&&menu('Output mode','mode',['Combined','Separate'],manualValue('mode')??String(entry&&'mode' in entry?entry.mode:'Combined'),false)}
       {group==='equipment'&&<label>Quantity<input name="quantity" type="number" min={1} max={10000} required
         defaultValue={manualValue('quantity')??(entry&&'quantity' in entry?entry.quantity:kind==='Mounting structure'?Math.max(1,frames):1)}/></label>}
+      {protectionKinds.some(k=>k===kind)&&menu('Protective device circuit','circuit',['','AC','DC','AC/DC'],
+        String(m?.data&&'circuit' in m.data?m.data.circuit??'':initial('circuit')??''),!!(m?.data&&'circuit' in m.data&&m.data.circuit))}
       {specs.map(number)}
       <label>Source / revision<input name="source" maxLength={160} defaultValue={source.slice(0,160)} placeholder="Document or reference"/></label>
     </div>

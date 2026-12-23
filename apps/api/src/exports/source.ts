@@ -76,6 +76,8 @@ export async function prepare(tx:Tx,s:Scope,id:string,options:Options){
   const status=decision?.action??'Draft';
   if(format==='handover'&&status!=='Approved')throw new ConflictException('Approve the selected revision before handover.');
   const d=validateSave({drawing:rev.snapshot,version}).drawing;
+  if(format==='handover'&&electricalReport(d).findings.some(f=>f.level==='Limit'))
+    throw new ConflictException('Resolve electrical limits in Validation before handover.');
   if(format==='pdf'&&settings.sheets.includes('upperRoofs')&&!d.roof.regions?.some(r=>r.kind==='Roof face'&&(r.tilt||r.height||r.detached)))
     throw new BadRequestException('This revision has no additional roof levels.');
   if(format==='pdf'&&settings.sheets.includes('elevations')&&!d.inverters.length&&!d.engineering?.boards?.some(b=>b.mount))

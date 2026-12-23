@@ -1,6 +1,11 @@
 // The first two categories participate in array sizing. Additional records
 // supply references for the engineering schedule without changing its equations.
 export const maxTrackers=16;
+export const pvKeys=['startupV','inputImp','inputIsc','gridMode','pvDesign','minSeries','maxSeries','seriesKw','unequalAllowed','ruleSource','maxRatio'] as const;
+export function pvProfile(data:Extract<import('./equipment-schema').Equipment,{kind:'inverter'}>){
+  const {startupV,inputImp,inputIsc,gridMode,pvDesign,minSeries,maxSeries,seriesKw,unequalAllowed,ruleSource,maxRatio}=data;
+  return {startupV,inputImp,inputIsc,gridMode,pvDesign,minSeries,maxSeries,seriesKw,unequalAllowed,ruleSource,maxRatio};
+}
 export const protectionKinds=['Breaker','Fuse','Isolator','SPD'] as const;
 export const devices=['DC isolator','AC protection','Transformer','Battery','Optimizer',...protectionKinds] as const;
 export const accessoryKinds=['Combiner','Conductor',...devices,'Mounting structure','Other'] as const;

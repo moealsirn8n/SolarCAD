@@ -1,0 +1,16 @@
+.workbench .ed-status .capacity-bar{display:flex;align-items:center;gap:3px;flex:none;white-space:nowrap}
+.workbench .ed-status .capacity-bar button{font:inherit;min-height:0;padding:2px 5px}
+.workbench .ed-status .capacity-bar .unwired{color:#ffcf75;background:#463317;border-radius:3px}
+.connection-totals{line-height:1.55;overflow-wrap:anywhere}
+.report .finding{flex-wrap:wrap}
+.report .finding .check-detail{display:block;min-width:0;flex:1 1 260px;overflow-wrap:anywhere}
+.report .finding button+button{margin-left:0}
+.report .finding .check-detail summary{cursor:pointer;text-decoration:underline}
+.report .finding .check-detail p{margin:3px 0}
+.report .finding [data-grade]{font-weight:650;white-space:normal}
+.report .finding [data-grade="Critical"]{color:#f65a58}
+.report .finding [data-grade="Error"]{color:#fc9538}
+.report .finding [data-grade="Warning"]{color:#e5b932}
+.report .finding [data-grade="Not verified"]{color:inherit}
+.check-filters button{white-space:nowrap}
+.check-filters{flex-wrap:wrap}

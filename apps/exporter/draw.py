@@ -147,6 +147,13 @@ class Paper:
         self.shape([(26,h-43),(w-26,h-43)],line,.8)
         self.text(26,h-26,caption,8,muted,span=w-241)
         self.text(w-26,h-26,'SolarCAD   /   '+m['layoutHash'][:10]+'   /   '+str(self.page).zfill(2),8,ink,True,'right')
+        c=getattr(self,'capacity',None)
+        if c:
+            ratio=lambda key: f"{c[key]:.3f}" if key in c else '-'
+            self.text(26,h-11,f"DC kWp   Installed {c['installedDc']:g}   Connected {c['connectedDc']:g} ({c['completion']:.1f}%)   "
+                      f"Disconnected strings {c['disconnectedDc']:g}   Unassigned {c['unassignedDc']:g}     /     "
+                      f"Installed / connected   AC kW {c['installedAc']:g} / {c['connectedAc']:g}   DC/AC {ratio('installedRatio')} / {ratio('connectedRatio')}",
+                      7,muted,span=w-52)
         self.pdf.showPage()
     def bytes(self):
         if self.svg:

@@ -525,4 +525,48 @@ if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot vi
   await btn('2D Layout').click();
   await btn('Fit drawing').click();
   await page.screenshot({path:info.outputPath('villa-repaired.png')});
+
+  await test.step('Wire all 54 panels with a synthetic three-tracker profile',async()=>{
+    // Electrical regression on a fresh, unconnected copy of the calibrated 17 + 37 layout.
+    // These are synthetic test constraints, not a specification for the installed inverter.
+    const wiringId=randomUUID(),wiringPath='/api/v1/drawings/'+wiringId;
+    const preview={...villa,strings:[],climate:{coldC:5,hotC:70},
+      ratings:{...villa.ratings,vmpCoeff:-.32,systemV:1500,acKw:33,maxV:1100,minMppt:200,maxMppt:1000,maxImp:36,maxIsc:44,maxKw:45},
+      engineering:{...villa.engineering,trackerCount:3,trackers:[2,2,1].map((ports,n)=>({
+        inverter:inverter.id,mppt:n+1,ports,inputImp:[18],inputIsc:[22],source:'Synthetic regression case'
+      }))}};
+    const fixture=await page.request.put(wiringPath,{data:{version:0,drawing:preview}});
+    expect(fixture.status(),await fixture.text()).toBe(200);
+    await page.goto('/designs/'+wiringId+'/layout');
+    const capacity=page.getByRole('group',{name:'Electrical capacity'});
+    await expect(capacity).toContainText('54 unassigned');
+    await btn('All tools').click();
+    await btn('Electrical').click();
+    await btn('Strings & MPPTs').click();
+    await wiring.getByLabel('Maximum panels per string').fill('18');
+    await expect(wiring).toContainText('Connected 35.10 kWp');
+    await wiring.getByLabel(/I reviewed/).check();
+    await page.screenshot({path:info.outputPath('villa-connections.png')});
+    await wiring.getByRole('button',{name:/Apply 4 strings/}).click();
+    await expect(capacity).toContainText('100.0%');
+    await btn('Undo').click();
+    await expect(capacity).toContainText('54 unassigned');
+    await btn('Redo').click();
+    const stored=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith(wiringPath));
+    await btn('Save drawing').click();
+    expect((await stored).ok()).toBe(true);
+    await page.reload();
+    await expect(capacity).toContainText('100.0%');
+    const wired=(await (await page.request.get(wiringPath)).json()).drawing;
+    expect(wired.roofPlan).toEqual(checked.roofPlan);
+    expect(wired.roof).toEqual(checked.roof);
+    expect(wired.engineering.boards).toEqual(checked.engineering.boards);
+    expect(wired.strings.map((s:{panels:string[]})=>s.panels.length).sort()).toEqual([12,12,13,17]);
+    expect(wired.strings.every((s:{inverter:string})=>s.inverter===inverter.id)).toBe(true);
+    expect(new Set(wired.strings.flatMap((s:{panels:string[]})=>s.panels)).size).toBe(54);
+    for(const mppt of [1,2,3]){
+      const group=wired.strings.filter((s:{mppt:number})=>s.mppt===mppt);
+      expect(new Set(group.map((s:{panels:string[]})=>s.panels.length)).size).toBe(1);
+    }
+  });
 });

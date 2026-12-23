@@ -1,3 +1,4 @@
+import {trackerCount} from '../../../../api/src/drawings/topology';
 import {useMemo,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {Model} from '../../../../api/src/catalog';
@@ -33,7 +34,7 @@ export function ProjectEquipment({drawing,media,open,disabled}:{
     {expanded&&kinds.map(kind=>{
       const pin=drawing.equipment?.[kind];
       const name=equipmentName(drawing,kind);
-      const specs=kind==='module'?r.watts+' W':r.acKw+' kW · '+(drawing.equipment?.trackers??2)+' MPPT';
+      const specs=kind==='module'?r.watts+' W':r.acKw+' kW · '+trackerCount(drawing)+' MPPT';
       return <div className="pe-slot" key={kind}>
         <Thumbnail kind={kind} file={media[kind]?.thumbnail}/>
         <button className="pe-model" title={name+(pin?' · R'+pin.version:'')+' · '+specs}
@@ -52,7 +53,7 @@ const power=(m:Model)=>m.data.kind==='module'?m.data.watts:m.data.kind==='invert
 const spec=(m:Model)=>{
   const v=m.data;
   if(v.kind==='module')return v.watts+' W · '+v.widthMm+' × '+v.heightMm+' mm';
-  if(v.kind==='inverter')return (v.hybrid==null?'':v.hybrid?'Hybrid · ':'Non-hybrid · ')+v.acKw+' kW AC · '+v.trackers+' MPPT · '+(v.mpptInputs?.reduce((a,b)=>a+b,0)??v.trackers)+' inputs';
+  if(v.kind==='inverter')return (v.hybrid==null?'':v.hybrid?'Hybrid · ':'Non-hybrid · ')+v.acKw+' kW AC · '+v.trackers+' MPPT · '+(v.mpptInputs?v.mpptInputs.reduce((a,b)=>a+b,0)+' inputs':'Inputs not verified');
   return '';
 };
 function Filter({name,values,value,set,unit=''}:{

@@ -9,7 +9,7 @@ import {minMountHeight,maxMountHeight} from './mounting';
 import {maxTrackers} from '../projects/equipment-types';
 import {panelLimit} from './spatial';
 import {engineering,terminal} from './engineering-schema';
-import {networkError} from './topology';
+import {networkError,trackerCount} from './topology';
 import {mounts,orientations} from './layout-types';
 import {selection} from '../projects/catalog';
 import {BadRequestException} from '@nestjs/common';
@@ -75,7 +75,7 @@ export const settings=z.object({
   tilt:z.number().min(0).max(89),azimuth:z.number().min(0).max(360),
   secondary:z.object({id,version:z.int().positive()}).optional()
 });
-const variant=z.object({id,version:z.int().positive(),label:z.string().max(210),watts:rating,voc:rating,vmp:rating,imp:rating,isc:rating,systemV:rating,vocCoeff:z.number().min(-1).max(0),vmpCoeff:coefficient});
+const variant=z.object({id,technology:z.string().max(100).optional(),version:z.int().positive(),label:z.string().max(210),watts:rating,voc:rating,vmp:rating,imp:rating,isc:rating,systemV:rating,vocCoeff:z.number().min(-1).max(0),vmpCoeff:coefficient});
 const accepted=z.object({id,version:z.int().nonnegative(),option:z.int().min(0).max(1),options:settings,added:z.array(id).max(panelLimit),
   structures:z.array(id).max(500),usable:z.number().nonnegative(),kw:z.number().nonnegative(),excluded:z.array(z.string().max(110)).max(80),
   approximate:z.boolean(),limit:z.int(),checks:z.int(),tries:z.int(),limited:z.boolean()});
@@ -191,7 +191,7 @@ export function validateSave(raw:unknown){
     if(doc.roofPlan?.png)attachmentBytes('roof-plan.png',doc.roofPlan.png);
     if(doc.panels.some(p=>p.variant?!p.footprint:(p.footprint?.widthMm!==doc.footprint?.widthMm||p.footprint?.heightMm!==doc.footprint?.heightMm)))
       throw new BadRequestException('Inconsistent module dimensions');
-    if(doc.strings.some(s=>s.mppt>(doc.equipment?.trackers??2)))throw new BadRequestException("Tracker unavailable");
+    if(doc.strings.some(s=>s.mppt>trackerCount(doc)))throw new BadRequestException("Tracker unavailable");
     if([...doc.panels,...doc.roof.regions??[]].some(p=>p.layer&&!doc.layers?.some(l=>l.id===p.layer)))throw new BadRequestException('Unknown drawing layer');
     const assignedRuns=new Set<string>();
     const mounted=new Map(doc.panels.map(p=>[p.id,p.structureId]));

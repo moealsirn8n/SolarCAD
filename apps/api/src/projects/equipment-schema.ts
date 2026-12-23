@@ -7,7 +7,17 @@ export const modelBatch=z.array(z.strictObject({id:z.uuid(),version:z.int().posi
   .refine(items=>new Set(items.map(m=>m.id.toLowerCase())).size===items.length,'Choose each model once.');
 const value=z.number().min(.001).max(100000);
 const coefficient=z.number().min(-1).max(0);
+// Connector arrays run A1, A2, B1, ... . A single value applies to every input.
+const contacts=z.array(value.nullable()).min(1).max(maxTrackers*32).optional();
+export const pvLimits={
+  startupV:value.optional(),inputImp:contacts,inputIsc:contacts,
+  gridMode:z.enum(['On-grid','Off-grid','Grid and backup']).optional(),pvDesign:z.enum(['String','Optimizer']).optional(),minSeries:z.int().min(1).max(500).optional(),
+  maxSeries:z.int().min(1).max(500).optional(),seriesKw:value.optional(),
+  unequalAllowed:z.enum(['Yes','No']).optional(),ruleSource:label.optional(),
+  maxRatio:value.optional()
+};
 export const trackerCurrents={
+  ...pvLimits,
   mpptImp:z.array(value).min(1).max(maxTrackers).optional(),
   mpptIsc:z.array(value).min(1).max(maxTrackers).optional()
 };
@@ -19,7 +29,7 @@ const base={manufacturer:label,model:label,source:z.string().trim().max(240),
   sourcePages:z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,35}$/),z.int().min(1).max(40)).optional()};
 const storage={batteryMinV:value.optional(),batteryMaxV:value.optional(),chargeA:value.optional(),dischargeA:value.optional()};
 export const equipment=z.discriminatedUnion('kind',[
-  z.strictObject({...base,kind:z.literal('module'),widthMm:value.min(100).max(10000),heightMm:value.min(100).max(10000),
+  z.strictObject({...base,kind:z.literal('module'),technology:label.optional(),widthMm:value.min(100).max(10000),heightMm:value.min(100).max(10000),
     performanceYears:value.max(100).optional(),powerCoeff:coefficient.optional(),watts:value,voc:value,vmp:value,imp:value,isc:value,systemV:value,vocCoeff:coefficient,vmpCoeff:coefficient.optional(),iscCoeff:z.number().min(-1).max(1).optional()}),
   z.strictObject({...base,...storage,...trackerCurrents,hybrid:z.boolean().optional(),kind:z.literal('inverter'),trackers:z.int().min(1).max(maxTrackers),mpptInputs,
     acKw:value,maxV:value,minMppt:value,maxMppt:value,maxImp:value,maxIsc:value,maxKw:value}),
@@ -42,6 +52,16 @@ export const equipment=z.discriminatedUnion('kind',[
     ctx.addIssue({code:'custom',message:'Enter the input count for every MPPT.',path:['mpptInputs']});
   // Legacy clients and manual profiles use a single conservative limit.
   if(spec.kind==='inverter'){
+    for(const key of ['inputImp','inputIsc'] as const){
+      const a=spec[key],count=spec.mpptInputs?.reduce((n,v)=>n+v,0);
+      if(a&&(!a.some(Boolean)||a.length!==1&&a.length!==count))
+        ctx.addIssue({code:'custom',message:'Use one common limit or one per physical input in MPPT order.',path:[key]});
+    }
+    if(spec.minSeries&&spec.maxSeries&&spec.minSeries>spec.maxSeries)
+      ctx.addIssue({code:'custom',message:'Minimum string length exceeds maximum.',path:['maxSeries']});
+    if(spec.startupV&&spec.startupV>spec.maxV)ctx.addIssue({code:'custom',message:'Startup exceeds DC max.',path:['startupV']});
+    if(spec.unequalAllowed==='Yes'&&(spec.pvDesign!=='Optimizer'||!spec.ruleSource||!spec.minSeries||!spec.maxSeries||!spec.seriesKw))
+      ctx.addIssue({code:'custom',message:'Unequal strings require a documented optimizer profile with series and power limits.',path:['unequalAllowed']});
     for(const [values,limit,key] of [[spec.mpptImp,spec.maxImp,'maxImp'],[spec.mpptIsc,spec.maxIsc,'maxIsc']] as const){
       if(values&&(values.length!==spec.trackers||Math.min(...values)!==limit))
         ctx.addIssue({code:'custom',message:'Enter one limit for all MPPTs or one per tracker.',path:[key]});

@@ -21,9 +21,18 @@ export function portfolio(index:Index,status:string):Table[]{
   return [{title:'Projects',heads:['Reference','Project','State','Drawing','Version','Selection','DC kWp','AC kW'],rows}];
 }
 
+function totals(r:ElectricalReport):Table[]{
+  const c=r.capacity;
+  return c?[{title:'PV connections',heads:['Capacity','Installed','Connected'],rows:[
+    ['DC kWp',c.installedDc,c.connectedDc],['AC kW',c.installedAc,c.connectedAc],
+    ['DC/AC',c.installedRatio,c.connectedRatio],['Connection %',100,c.completion],
+    ['Disconnected strings kWp',c.disconnectedDc,null],['Unassigned kWp',c.unassignedDc,null]
+  ]}]:[];
+}
+
 export function engineering(r:ElectricalReport,materials:boolean):Table[]{
   const bom:Table={title:'Materials',heads:['Item','Quantity','Unit','Source'],rows:r.bom.map(b=>[b.item,b.quantity,b.unit,b.source])};
-  if(materials)return [bom];
+  if(materials)return [bom,...totals(r)];
   return [
     {title:'Design basis',heads:['Parameter','Value'],rows:[['Basis',r.assumptions?.basis],['PV module',r.equipment?.module?.label],
       ['Inverter',r.equipment?.inverter?.label],['Plant AC kW',r.ac.acKw],['AC current A',r.ac.acA],
@@ -39,13 +48,13 @@ export function engineering(r:ElectricalReport,materials:boolean):Table[]{
       rows:r.combiners.map(b=>[b.name,b.mode,b.used,b.inputs,b.isc,b.cold,b.maxA,b.maxV,b.source])}]:[]),
     {title:'Cable schedule',heads:['Circuit','One way m','Area mm²','Drop %','Corrected A','Source'],
       rows:r.routes.map(a=>[a.label,a.route?.length,a.applied?.area,a.applied?.percent,a.applied?.ampacity,a.route?.source])},
-    {title:'Findings',heads:['Level','Finding'],rows:r.findings.map(v=>[v.level,v.text])},bom
+    {title:'Findings',heads:['Level','Finding'],rows:r.findings.map(v=>[v.level,v.text])},bom,...totals(r)
   ];
 }
 export function production(run:Run):Table[]{
   const r=run.result,f=r.flow;
   const sections:Table[]=[
-    {title:'Study',heads:['Parameter','Value'],rows:[['Run',run.name],['Method',r.method],['Weather',run.inputs.source],['Year',run.inputs.year],['Annual AC kWh',r.ac],
+    {title:'Study',heads:['Parameter','Value'],rows:[['Run',run.name],['Method',r.method],['Energy basis',r.method==='SC-Y2'?'Electrically connected model':'Preliminary whole-array potential'],['Weather',run.inputs.source],['Year',run.inputs.year],['Annual AC kWh',r.ac],
       ['Specific yield kWh/kWp',r.specific],['Performance ratio %',r.pr==null?null:r.pr*100],['AC limit kW',run.inputs.ac],['Other loss %',run.inputs.loss],['Efficiency %',run.inputs.efficiency]]},
     {title:'Monthly production',heads:['Month','POA kWh/m²','DC kWh','AC kWh','Shade kWh','Clipping kWh'],rows:r.monthly.map(m=>[m.month,m.poa,m.dc,m.ac,m.shadeLoss,m.clipping])}
   ];
@@ -84,14 +93,14 @@ export function sourceTables(d:Drawing,version:number,r:ElectricalReport):Table[
       ['Modules',d.panels.length],['Strings',d.strings.length],['Primary PV module',pin('module')],
       ['Primary size (mm)',(d.footprint?.widthMm??1000)+' × '+(d.footprint?.heightMm??2000)],
       ['Inverters',d.inverters.length],['Inverter',pin('inverter')],['Per inverter (kW AC)',a.acKw],
-      ['MPPTs per inverter',d.equipment?.trackers??2],['DC maximum (V)',a.maxV],
+      ['MPPTs per inverter',(d.equipment?.inverter?d.equipment.trackers:d.engineering?.trackerCount)??'Not verified'],['DC maximum (V)',a.maxV],
       ['MPPT minimum (V)',a.minMppt],['MPPT maximum (V)',a.maxMppt],
       ['Cold module (°C)',r.climate?.coldC],['Hot module (°C)',r.climate?.hotC],
       ['Engineering screening',r.method+' · '+r.findings.length+' findings · '+r.findings.filter(f=>f.level==='Limit').length+' limits']
     ]},
     {title:'Module ratings',heads:['Model','Quantity','W','Voc V','Vmp V','Imp A','Isc A','System max V','Voc %/°C','Vmp %/°C'],
       rows:[{...a,key:'primary',model:pin('module')},...r.variants.map(v=>({...v,key:v.id+'/'+v.version,model:v.label+' · R'+v.version}))]
-        .map(m=>[m.model,counts.get(m.key)??0,m.watts,m.voc,m.vmp,m.imp,m.isc,m.systemV,m.vocCoeff,m.vmpCoeff])}
+        .map(m=>[m.model,counts.get(m.key)??0,m.watts,m.voc,m.vmp,m.imp,m.isc,m.systemV,m.vocCoeff,m.vmpCoeff])},...totals(r)
   ];
 }
 
