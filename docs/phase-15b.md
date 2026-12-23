@@ -1,6 +1,6 @@
 # Visual Designer and CAD tools
 
-Open a project drawing or the [local example](http://localhost:4180/). The compact toolbar opens by default. **All tools** opens the full ribbon, and **Compact ribbon** brings back the new layout. The browser remembers your choice. **File** contains saved designs and revision controls. The bottom bar opens the SLD, validation, 3D, analysis, revisions and exports. Press **Ctrl+K** to search commands.
+Open a project drawing or the [local example](http://localhost:4180/). Both Classic and Advanced open with the full ribbon on desktop. Select **Compact ribbon** for a smaller toolbar or **All tools** to bring back the tabs. The browser remembers your choice. Phones start with the compact toolbar. **File** contains saved designs and revision controls. The bottom bar opens the SLD, validation, 3D, analysis, revisions and exports. Press **Ctrl+K** to search commands.
 
 ## Contextual ribbon (15B.1)
 

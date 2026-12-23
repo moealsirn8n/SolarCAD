@@ -4,12 +4,12 @@ import {mailCode} from '../integration/identity.mjs';
 export type {Page} from '@playwright/test';
 export {expect};
 export const mail=process.env.SOLARCAD_MAIL_URL||'http://127.0.0.1:'+(process.env.MAIL_PORT||4182);
-export const test=base.extend<{signedIn:void; ribbon:'compact'|'full'}>({
+export const test=base.extend<{signedIn:void; ribbon:'default'|'compact'|'full'}>({
   ribbon:['compact',{option:true}],
   signedIn:[async({context,ribbon},use)=>{
-    if(ribbon==='full')await context.addInitScript(()=>{
-      if(!localStorage.getItem('sc.cad.ribbon'))localStorage.setItem('sc.cad.ribbon','full');
-    });
+    if(ribbon!=='default')await context.addInitScript(choice=>{
+      if(!localStorage.getItem('sc.cad.ribbon'))localStorage.setItem('sc.cad.ribbon',choice);
+    },ribbon);
     const email=randomUUID()+'@example.test',password=randomUUID();
     const send=async(path:string,data:object)=>{
       let result=await context.request.post('/api/v1/auth/'+path,{data});

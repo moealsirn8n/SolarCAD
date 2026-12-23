@@ -11,11 +11,11 @@
   }
   :root .workbench :is(button,select,input,textarea){font-family:var(--ui-font)}
   :root .editor.workbench.studio-compact .design-mast{
-    height:64px;min-height:64px;gap:12px;padding-inline:3%;background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)
+    min-height:64px;column-gap:12px;padding-inline:3%;background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)
   }
   :root .workbench.studio-compact .design-mast .design-identity{flex:1;min-width:0;color:var(--ui-ink)}
   :root .workbench.studio-compact .design-mast .design-identity :is(a,h1){color:var(--ui-ink)}
-  :root .workbench.studio-compact .design-mast .design-buttons{margin-left:auto}
+  :root .workbench.studio-compact .design-mast .design-buttons{margin-left:auto;flex-wrap:wrap;max-width:100%}
   :root .editor.workbench.studio-compact .design-buttons :is(a,button){
     background:none;color:var(--ui-ink);border:1px solid transparent;min-height:36px;display:flex;align-items:center;gap:6px
   }
@@ -24,7 +24,7 @@
   :root .editor.workbench .design-buttons button.sc-theme{order:4;font-weight:600;padding-inline:8px}
   :root .workbench:not(.studio-compact) .design-buttons button.sc-theme{background:transparent;color:inherit;padding:2px;min-height:25px}
   :root .workbench:not(.studio-compact) .sc-theme span{display:none}
-  :root .editor.workbench .studio-toolbar{background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line);min-height:56px;align-items:center;flex-wrap:wrap;overflow-x:auto;overflow-y:hidden}
+  :root .editor.workbench .studio-toolbar{background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line);height:auto;min-height:56px;align-items:center;flex-wrap:wrap;overflow-x:auto;overflow-y:hidden}
   :root .editor.workbench .studio-toolbar>div{border-color:var(--ui-line);--icon:var(--ui-sub)}
   :root .editor.workbench .studio-toolbar button{
     border-radius:7px;align-items:center;justify-content:center;flex-direction:row;min-height:38px;height:38px;
@@ -80,14 +80,22 @@
   :root .editor.workbench .cad-panel-size button{flex:1;justify-content:center;background:var(--ui-second)}
   :root .editor.workbench :is(.cad-quick,.cad-context,.cad-toggles) button:focus-visible{outline:2px solid var(--ui-blue)}
 }
-@media screen and (max-width:1320px){
-  :root .editor.workbench.studio-compact .design-mast{padding-inline:12px;gap:7px;height:54px;min-height:54px}
+/* Leave room for the drawing name and let extra commands wrap above the ribbon. */
+@media screen {
+  :root .editor.workbench .design-mast{flex-wrap:wrap;height:auto;flex-shrink:0;row-gap:2px}
+  :root .editor.workbench:not(.studio-compact) .design-mast:not(.narrow-mast) .design-identity{min-width:150px}
+  .workbench:not(.studio-compact) .design-identity small:first-child{max-width:45%;overflow:hidden;text-overflow:ellipsis}
+}
+@media screen and (max-width:1650px){
+  .editor.workbench:not(.studio-compact) .design-mast:not(.narrow-mast){column-gap:8px}
+}
+@media screen and (max-width:1499px){
+  .editor.workbench:not(.studio-compact) .design-identity small:first-child{display:none}
+  :root .editor.workbench.studio-compact .design-mast{padding-inline:12px;column-gap:7px;min-height:54px}
   :root .editor.workbench.studio-compact .design-mast .sc-product-nav .sc-wordmark{margin-right:7px}
   :root .editor.workbench.studio-compact .design-mast .design-buttons{gap:1px}
   :root .editor.workbench .studio-toolbar>div{gap:1px;padding:0 4px}
   :root .editor.workbench .studio-toolbar button{font-size:12px;padding-inline:6px}
-}
-@media screen and (max-width:1289px){
   :root .editor.workbench .studio-toolbar .cad-toggles span,.workbench .sc-product-nav>a:not(.sc-wordmark) span,.workbench .sc-product-nav>span span{display:none}
   :root .editor.workbench .studio-toolbar .cad-toggles button{min-width:35px}
 }
@@ -96,6 +104,7 @@
   :root .editor.workbench.studio-compact .design-mast .sc-product-nav .sc-wordmark b{display:none}
 }
 @media screen and (max-width:960px){
+  :root .editor.workbench.studio-compact .design-mast .design-buttons button{padding-inline:5px}
   :root .editor.workbench.in-plan:has(.planboard){display:flex;flex-direction:column;min-height:0;height:100dvh;overflow:hidden}
   :root .editor.workbench.in-plan:has(.planboard) .ed-body{position:relative;display:flex;flex-wrap:nowrap;flex:1;min-height:0;overflow:hidden}
   :root .editor.workbench.in-plan .ed-body:has(.planboard) .ed-center{min-width:0;flex:1;min-height:0;height:100%;overflow:hidden}
@@ -114,12 +123,10 @@
   :root .editor.workbench.studio-compact .design-mast{padding-inline:4px;gap:2px}
   :root .editor.workbench.studio-compact .design-mast .sc-product-nav .sc-wordmark{display:none}
   :root .editor.workbench.studio-compact .design-mast .sc-product-nav>:is(a,span){padding:7px 5px}
-  :root .editor.workbench.studio-compact .design-mast .design-buttons button{padding-inline:5px}
   :root .editor.workbench .studio-toolbar>div{flex:none;gap:0;justify-content:flex-start}
 }
 @media screen and (max-width:420px){
-  :root .editor.workbench.studio-compact .design-mast{flex-wrap:wrap;height:auto;flex-shrink:0;padding-block:4px}
-  :root .editor.workbench.studio-compact .design-mast .design-buttons{flex-wrap:wrap;max-width:100%}
+  :root .editor.workbench.studio-compact .design-mast{padding-block:4px}
   :root .editor.workbench.studio-compact .design-mast .design-buttons :is([aria-controls="file-strip"],[aria-label="Save drawing"])>span{display:none}
   :root .editor.workbench.studio-compact .design-mast .design-buttons button{min-width:36px;justify-content:center}
 }

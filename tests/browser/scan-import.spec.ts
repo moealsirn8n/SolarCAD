@@ -414,6 +414,12 @@ if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot vi
   const put=await page.request.put(path,{data:{drawing:villa,version:0}});
   expect(put.status(),await put.text()).toBe(200);
   await page.goto('/designs/'+doc+'/layout');
+  await expect(page.getByLabel('Calibrated roof plan')).toBeVisible();
+  await btn('All tools').click();
+  await btn('Site').click();
+  await expect(btn('Roof settings')).toBeInViewport();
+  await page.screenshot({path:info.outputPath('villa-ribbon.png')});
+  await btn('Compact ribbon').click();
   await btn('Single-line Diagram').click();
   await page.locator('[data-part="'+inverter.id+'"]').click();
   await btn('Locate in 3D').click();

@@ -1,10 +1,44 @@
 import {test,expect} from './authenticated';
 
+test.use({ribbon:'default'});
+
+test('the tabbed ribbon opens in both workspaces and remembers explicit choices',async({page})=>{
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const ribbon=page.getByRole('navigation',{name:'Ribbon'});
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/designer?blank');
+  await expect(ribbon.locator('button[aria-pressed]'))
+    .toHaveText(['Home','Site','Panels','Structures','Electrical','Annotate','View','Output']);
+  for(const width of [960,1280,1366,1440]){
+    await page.setViewportSize({width,height:900});
+    await expect(button('Output')).toBeInViewport();
+    await expect(page.getByRole('heading',{name:'Untitled rooftop'})).toBeInViewport();
+    await expect.poll(()=>page.locator('.design-mast').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await button('Site').click();
+  await expect(button('Draw roof')).toBeInViewport();
+  await page.getByRole('combobox',{name:'Designer workspace'}).selectOption('Advanced');
+  await button('2D Layout').click();
+  await button('Structures').click();
+  await expect(button('Draw structure')).toBeInViewport();
+  await button('Compact ribbon').click();
+  await page.reload();
+  await expect(ribbon).toBeHidden();
+  await button('All tools').click();
+  await page.reload();
+  await expect(button('Panels')).toBeInViewport();
+});
+
+test('phones start with the compact toolbar',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/designer?blank');
+  await expect(page.getByRole('button',{name:'All tools',exact:true})).toBeInViewport();
+});
+
 test('roof dimensions remain accessible with the full ribbon or a hidden inspector',async({page})=>{
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   await page.setViewportSize({width:1600,height:940});
   await page.goto('/designer?blank');
-  await button('All tools').click();
   await button('Collapse inspector').click();
   await expect(button('Roof dimensions')).toBeInViewport();
   await button('Roof dimensions').click();
@@ -20,7 +54,6 @@ test('roof dimensions remain accessible with the full ribbon or a hidden inspect
 test('CAD ribbon, coordinates, toggles, command entry and context actions',async({page})=>{
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   await page.goto('/designer?blank');
-  await button('All tools').click();
   await button('Site').click();
   await expect(button('Draw roof')).toBeVisible();
   await expect(button('Draw structure')).toHaveCount(0);
@@ -67,6 +100,7 @@ test('CAD ribbon, coordinates, toggles, command entry and context actions',async
 test('compact tools follow selection and stay within the phone viewport',async({page})=>{
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   await page.goto('/designer?blank');
+  await button('Compact ribbon').click();
   await expect(button('Orientation')).toBeHidden();
   await button('Panel array').click();
   await expect(button('Orientation')).toBeVisible();
@@ -77,6 +111,7 @@ test('compact tools follow selection and stay within the phone viewport',async({
   await expect(button('Brush select')).toBeFocused();
   for(const width of [1366,960,768,390,320]){
     await page.setViewportSize({width,height:844});
+    await expect(button('All tools')).toBeInViewport();
     for(const selector of ['.design-mast','.studio-toolbar']){
       await expect.poll(()=>page.locator(selector).evaluate(el=>el.scrollWidth-el.clientWidth),{message:selector+" overflow at "+width+"px"}).toBeLessThanOrEqual(1);
     }

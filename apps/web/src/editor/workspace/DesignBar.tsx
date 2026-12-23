@@ -79,7 +79,7 @@ export function DesignBar({planner,levels,advanced,workspace,compact,expand,edit
         <button onClick={fullscreen}>Fullscreen / exit</button></>}
         {!readOnly&&(!compact||files)&&<a href={fresh} title="New drawing" aria-label="New drawing"><Glyph name="new"/></a>}
         <button disabled={disableSave} onClick={()=>onSave()} aria-label="Save drawing" title="Save draft · Ctrl+S"><Glyph name="save" color="#81caff"/>{compact&&<span>Save</span>}</button>
-        {(!compact||projectId)&&(!narrow||files)&&<button className="use-design" disabled={busy||disableSave||dirty||!projectId||!drawing.panels.length||!version||!!current?.primaryFor}
+        {projectId&&(!narrow||files)&&<button className="use-design" disabled={busy||disableSave||dirty||!drawing.panels.length||!version||!!current?.primaryFor}
           onClick={()=>apply('primary')}>{current?.primaryFor?'Project design':'Set as project design'}</button>}
       </div>
     </header>

@@ -72,6 +72,7 @@ import './workspace/studio.css';
 import './cad/advanced.css';
 import {recordEdit} from './revisions/records';
 import {Ribbon} from './workspace/Ribbon';
+import {ribbonTabsWidth} from './workspace/useRibbonWidth';
 import {Group} from './workspace/RibbonTools';
 import {Glyph} from './workspace/Glyph';
 import {LayerList,CommandLine,Inspector,ContextMenu} from './workspace/WorkspaceParts';
@@ -108,7 +109,10 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const [studyTarget,targetStudy]=useState<'mount'|'face'>();
   const [levels,showLevels]=useState(false);
   const [levelHidden,setLevelHidden]=useState(new Set<string>());
-  const [full,setFull]=useState(()=>localStorage.getItem('sc.cad.ribbon')==='full');
+  const [full,setFull]=useState(()=>{
+    const saved=localStorage.getItem('sc.cad.ribbon');
+    return saved===null?window.innerWidth>=ribbonTabsWidth:saved==='full';
+  });
   const [commandLine,toggleLine]=useState(false);
   const [inputs,showInputs]=useState(false);
   const [search,showSearch]=useState(false);

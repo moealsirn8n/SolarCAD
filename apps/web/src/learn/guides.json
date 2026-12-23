@@ -457,7 +457,7 @@
     "steps": [
       [
         "Choose the tool",
-        "Open **All tools → Site** and choose **Roof face**. Start on the plan where the new face should begin."
+        "Choose **Site → Roof face**. If you use the compact toolbar, click **All tools** first. Start on the plan where the new face should begin."
       ],
       [
         "Mark the corners",

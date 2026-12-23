@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef,type ReactNode} from 'react';
 import './ribbon-tabs.css';
-import {useRibbonWidth} from './useRibbonWidth';
+import {ribbonTabsWidth,useRibbonWidth} from './useRibbonWidth';
 import type {SymbolName} from './Glyph';
 import {Key,Group,blue,gold,green} from './RibbonTools';
 import type {Tool} from '../cad/Plan';
@@ -16,7 +16,7 @@ type Props={
   engineering:()=>void;fit:()=>void;locate:()=>void;sheet:()=>void;flipOrientation:()=>void;
 };
 export function Ribbon(p:Props){
-  const narrow=useRibbonWidth()<620;
+  const narrow=useRibbonWidth()<ribbonTabsWidth;
   const track=useRef<HTMLDivElement>(null);
 
   const [fold,collapse]=useState(false);
