@@ -1,5 +1,149 @@
 [
   {
+    "id": "trace-circuits",
+    "category": "Electrical",
+    "title": "Trace a string to its AC destination",
+    "path": "Electrical / Trace circuits",
+    "intro": "Follow the actual connections from modules to boards. In this example all 15 panels reach the main board, but the assigned switch is rated below the string voltage.",
+    "steps": [
+      [
+        "Open Trace circuits",
+        "Select **Electrical** and choose **Trace circuits** in the Checks group. Use the same ribbon in Classic and Advanced."
+      ],
+      [
+        "Follow the boards",
+        "Select a string and read down from its modules through the PV input to each board. **Open paths only** shows gaps. For a final design, select the required **AC destination**. A missing link then blocks issue."
+      ],
+      [
+        "Assign the switch",
+        "Under **Devices on circuits**, choose the actual DC circuit next to the scheduled PV switch. If the device is missing, use **Add device** first. Keep unrelated branches separate."
+      ],
+      [
+        "Check the voltage",
+        "Open the **Critical** result on this path. A string at 754.20 V exceeds the 600 V switch rating by 154.20 V. Verify the other ratings, including cold Voc."
+      ],
+      [
+        "Review all affected circuits",
+        "Choose **Checks**, filter by **Critical** and use **View calculation** for the source, difference and correction. Choose **Highlight** to inspect the modules."
+      ],
+      [
+        "Inspect the selected modules",
+        "Review the highlighted modules on the drawing. After correcting the circuit or selecting a suitable device, recheck the path. Use **Undo** to reverse an edit or **Save drawing** to keep it."
+      ]
+    ],
+    "note": "Linked confirms connectivity only. Traced kWp is the DC nameplate capacity on linked paths. A linked path may still have a critical electrical finding.",
+    "caption": "15 modules and three linked boards",
+    "boxes": [
+      [
+        9,
+        6,
+        10,
+        4
+      ],
+      [
+        1,
+        17,
+        81,
+        17
+      ],
+      [
+        1,
+        74,
+        42,
+        15
+      ],
+      [
+        42,
+        44,
+        40,
+        14
+      ],
+      [
+        1,
+        77,
+        81,
+        14
+      ],
+      [
+        29,
+        19,
+        40,
+        62
+      ]
+    ],
+    "tags": "validation center trace DC AC path board output MPPT circuit solar DB meter DB main DB protection isolator switch unassigned device optimizers",
+    "img": "circuits-1",
+    "screens": [
+      "circuits-1",
+      "circuits-2",
+      "circuits-10",
+      "circuits-3",
+      "circuits-4",
+      "circuits-5"
+    ]
+  },
+  {
+    "id": "find-inverter",
+    "category": "Electrical",
+    "title": "Compare inverters before changing equipment",
+    "path": "Electrical / Find inverter",
+    "intro": "Check active library revisions against your modules, existing wiring and project settings. This example compares two 10 kW models with different DC limits.",
+    "steps": [
+      [
+        "Open Find inverter",
+        "Select **Electrical** and choose **Find inverter** in the Checks group. The comparison keeps existing inverter positions and string connections."
+      ],
+      [
+        "Compare coverage and limits",
+        "Read the panel count and kWp. Expand **Checks and limits** to review missing data and blocked options. Choose **Preview** on the model you want to inspect."
+      ],
+      [
+        "Review the equipment change",
+        "Read **Engineering impact** in Project Equipment. Select **Apply equipment** only if the exact revision and ratings are correct. **Cancel** leaves the design unchanged."
+      ],
+      [
+        "Check the updated design",
+        "Confirm the **Current** label. Recheck **Trace circuits** and **Checks**. Use **Strings & MPPTs** separately if you need new connections. **Undo** reverses the replacement."
+      ]
+    ],
+    "note": "When no inverters are drawn, the suggested quantity is a planning estimate. Confirm equipment locations and wiring separately. Optimizer systems require the manufacturer’s design check.",
+    "caption": "Comparing revisions for a 15-panel example",
+    "boxes": [
+      [
+        9,
+        9,
+        10,
+        4
+      ],
+      [
+        1,
+        25,
+        81,
+        13
+      ],
+      [
+        25,
+        69,
+        50,
+        14
+      ],
+      [
+        1,
+        25,
+        81,
+        12
+      ]
+    ],
+    "tags": "suggestions compatibility recommendations inverter alternative blocked AC phase power MPPT manufacturer selection revision replace upgrade",
+    "img": "circuits-6",
+    "screens": [
+      "circuits-6",
+      "circuits-7",
+      "circuits-8",
+      "circuits-9"
+    ]
+  },
+  {
     "id": "connections",
     "category": "Electrical",
     "title": "Connect remaining panels without losing manual wiring",

@@ -568,5 +568,84 @@ if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot vi
       const group=wired.strings.filter((s:{mppt:number})=>s.mppt===mppt);
       expect(new Set(group.map((s:{panels:string[]})=>s.panels.length)).size).toBe(1);
     }
+    // Trace a known AC chain on a separate copy. The roof, mounts and wiring stay intact.
+    const traceId=randomUUID(),tracePath='/api/v1/drawings/'+traceId;
+    const solar={...wired.engineering.boards[0],inlets:[{inverter:inverter.id,way:1}]};
+    const meter={id:randomUUID(),name:'Villa meter',role:'Meter DB',position:{x:300,y:50},ways:1,inlets:[],source:'Test',upstream:solar.id};
+    const main={...meter,id:randomUUID(),name:'Villa main',role:'Main DB',position:{x:400,y:50},upstream:meter.id};
+    const traced={...wired,engineering:{...wired.engineering,boards:[solar,meter,main]}};
+    const storedPath=await page.request.put(tracePath,{data:{version:0,drawing:traced}});
+    expect(storedPath.status(),await storedPath.text()).toBe(200);
+    await page.goto('/designs/'+traceId+'/layout');
+    await btn('Electrical').click();
+    await page.locator('.rb-track').getByRole('button',{name:'Trace circuits'}).click();
+    await expect(page.locator('.path-summary')).toContainText('54 / 54 panels');
+    await page.getByRole('combobox',{name:'AC destination',exact:true}).selectOption('Main DB');
+    for(let i=0;i<4;i++){
+      await page.getByLabel('Trace string').selectOption({index:i});
+      const legs=page.locator('.electrical-legs');
+      await expect(legs).toContainText('Villa inverter → Solar DB');
+      await expect(legs).toContainText('Solar DB → Villa meter');
+      await expect(legs).toContainText('Villa meter → Villa main');
+      await expect(legs).toContainText('Linked to Main DB');
+    }
+    await page.screenshot({path:info.outputPath('villa-circuits.png')});
+    await btn('Undo').click();
+    await expect(page.getByRole('combobox',{name:'AC destination',exact:true})).toHaveValue('');
+    await btn('Redo').click();
+    await expect(page.getByRole('combobox',{name:'AC destination',exact:true})).toHaveValue('Main DB');
+    const savedTrace=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith(tracePath));
+    await btn('Save drawing').click();
+    expect((await savedTrace).status()).toBe(200);
+    const reopened=(await (await page.request.get(tracePath)).json()).drawing;
+    expect(reopened.engineering.delivery).toBe('Main DB');
+    expect(reopened.strings).toEqual(wired.strings);
+    expect(reopened.engineering.boards[0].mount).toEqual(solar.mount);
+    expect(reopened.roofPlan).toEqual(wired.roofPlan);
+
+    await test.step('Screen a synthetic 33 kW optimizer profile without inferring any physical wiring',async()=>{
+      const opId=randomUUID(),opPath='/api/v1/drawings/'+opId,modelId=randomUUID(),unitId=randomUUID();
+      const training='Synthetic example only';
+      const rules={pvDesign:'Optimizer',ruleSource:training,optimizerModel:'Training Unit',minSeries:10,maxSeries:18,
+        seriesKw:12,modulesPerOptimizer:1,optimizerInputV:60,optimizerInputW:700,optimizerInputIsc:18,trackers:3,mpptInputs:[2,2,1]};
+      const data={...rules,kind:'inverter',manufacturer:'Training',model:'Example 33',source:training,
+        acKw:33,maxV:1100,minMppt:200,maxMppt:1000,maxImp:36,maxIsc:44,maxKw:45};
+      const unit={kind:'Optimizer',manufacturer:'Training',model:'Unit',source:training};
+      for(const [key,profile] of [[modelId,data],[unitId,unit]] as const){
+        const result=await page.request.put('/api/v1/catalog/'+key,{data:{version:0,data:profile}});
+        expect(result.status(),await result.text()).toBe(200);
+      }
+      const sample={...reopened,name:'Villa · Synthetic optimizer example',equipment:{...rules,inverter:{id:modelId,version:1,label:'Training Example 33'}}};
+      const added=await page.request.put(opPath,{data:{version:0,drawing:sample}});
+      expect(added.status(),await added.text()).toBe(200);
+      await page.goto('/designs/'+opId+'/layout');
+      await btn('Electrical').click();
+      await page.locator('.rb-track').getByRole('button',{name:'Trace circuits'}).click();
+      const summary=page.locator('.optimizer-summary');
+      await expect(summary).toContainText('0 scheduled / 54 required');
+      await summary.getByText('Add to schedule').click();
+      const desk=page.getByRole('dialog',{name:'Electrical engineering'});
+      await expect(desk.getByLabel('Quantity',{exact:true})).toHaveValue('54');
+      await desk.locator('select[name=catalog]').selectOption(unitId+'/1');
+      await expect(desk.getByLabel('Quantity',{exact:true})).toHaveValue('54');
+      await desk.getByRole('button',{name:'Add device',exact:true}).click();
+      await desk.getByRole('button',{name:'Close',exact:true}).click();
+      await expect(summary).toContainText('54 scheduled / 54 required');
+      await expect(page.locator('.electrical-legs')).toContainText('Optimizer output · Not verified');
+      await expect(page.locator('.path-summary')).toContainText('35.1 kWp · 54 / 54 panels');
+      await page.screenshot({path:info.outputPath('villa-optimizer-screening.png')});
+      await btn('Undo').click();
+      await expect(summary).toContainText('0 scheduled');
+      await btn('Redo').click();
+      const pending=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith(opPath));
+      await btn('Save drawing').click();
+      expect((await pending).status()).toBe(200);
+      const savedExample=(await (await page.request.get(opPath)).json()).drawing;
+      expect(savedExample.strings).toEqual(reopened.strings);
+      expect(savedExample.panels).toEqual(reopened.panels);
+      expect(savedExample.ratings.acKw).toBe(33);
+      expect(savedExample.engineering.equipment).toContainEqual(expect.objectContaining({kind:'Optimizer',quantity:54,catalog:expect.objectContaining({id:unitId})}));
+      expect((await (await page.request.get(tracePath)).json()).drawing).toEqual(reopened);
+    });
   });
 });

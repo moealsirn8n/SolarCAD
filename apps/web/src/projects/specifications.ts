@@ -2,11 +2,15 @@ import type {Equipment} from '../../../api/src/catalog';
 import {protectionKinds,type Kind} from '../../../api/src/projects/equipment-types';
 export const batteryInputs=['batteryMinV','batteryMaxV','chargeA','dischargeA'];
 export const requiredRatings=['watts','voc','vmp','imp','isc','systemV','vocCoeff','trackers','acKw','maxV','minMppt','maxMppt','maxImp','maxIsc','maxKw'];
-export const words=['technology','ruleSource','inputImp','inputIsc','description','chemistry','deviceClass','insulation'];
+export const words=['technology','optimizerModel','ruleSource','inputImp','inputIsc','description','chemistry','deviceClass','insulation'];
 export const choices:Record<string,string[]>={
-  gridMode:['On-grid','Off-grid','Grid and backup'],pvDesign:['String','Optimizer'],unequalAllowed:['Yes','No'],material:['Copper','Aluminium'],circuit:['AC','DC','AC/DC']
+  acPhase:['Single-phase','Three-phase'],sameFacing:['Required','Advisory'],gridMode:['On-grid','Off-grid','Grid and backup'],pvDesign:['String','Optimizer'],unequalAllowed:['Yes','No'],material:['Copper','Aluminium'],circuit:['AC','DC','AC/DC']
 };
 export const labels:Record<string,string>={
+  parallelLimit:'Max parallel strings per MPPT',trackerKw:'Max PV per MPPT (kWp)',totalIsc:'Total PV short-circuit limit (A)',
+  acPhase:'AC output phases',acMinV:'AC minimum (V)',acMaxV:'AC maximum (V)',sameFacing:'Matching tilt and azimuth per MPPT',
+  modulesPerOptimizer:'Exact modules per optimizer (if fixed)',optimizerInputIsc:'Max Isc per optimizer module input (A)',
+  optimizerModel:'Required optimizer (manufacturer and model)',optimizerInputV:'Max Voc per optimizer module input (V)',optimizerInputW:'Max watts per optimizer module input (W)',
   technology:'Module technology',startupV:'PV startup (V)',inputImp:'Operating limit per input (A)',inputIsc:'Short-circuit limit per input (A)',
   gridMode:'Inverter operation',pvDesign:'PV architecture',minSeries:'Minimum modules per string',maxSeries:'Maximum modules per string',seriesKw:'Maximum string power (kWp)',
   unequalAllowed:'Unequal optimizer strings permitted',ruleSource:'Design rule document and model',maxRatio:'Maximum DC/AC ratio',
@@ -28,7 +32,7 @@ export function specifications(kind:Kind,hybrid=true){
   const storage=batteryInputs.join(' ');
   const physical='widthMm heightMm depthMm weightKg';
   const keys=kind==='module'?'widthMm heightMm watts voc vmp imp isc systemV vocCoeff vmpCoeff iscCoeff powerCoeff technology depthMm weightKg efficiency performanceYears':
-    kind==='inverter'?'trackers acKw maxV minMppt maxMppt maxImp maxIsc maxKw startupV inputImp inputIsc gridMode pvDesign minSeries maxSeries seriesKw maxRatio unequalAllowed ruleSource efficiency '+storage+' '+physical:
+    kind==='inverter'?'trackers acKw maxV minMppt maxMppt maxImp maxIsc maxKw startupV inputImp inputIsc gridMode pvDesign minSeries maxSeries seriesKw maxRatio unequalAllowed ruleSource parallelLimit trackerKw totalIsc sameFacing acPhase acMinV acMaxV optimizerModel modulesPerOptimizer optimizerInputV optimizerInputW optimizerInputIsc efficiency '+storage+' '+physical:
     kind==='Battery'?'volts amps capacity usableKwh chemistry cycles '+storage+' efficiency '+physical+' description':
     kind==='Optimizer'?'volts amps capacity maxInputV maxInputA maxOutputV efficiency '+physical+' description':
     protectionKinds.some(k=>k===kind)?'circuit volts amps poles deviceClass '+(kind==='SPD'?'surgeKa protectionKv ':kind==='Isolator'?'':'interruptKa ')+physical+' description':

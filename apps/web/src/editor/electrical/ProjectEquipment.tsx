@@ -122,7 +122,8 @@ function Browser({kind,models,selected,choose,current}:{
   </>;
 }
 
-export function EquipmentPicker({drawing,initial,disabled,change,close,spacing,editMessage}:{
+export function EquipmentPicker({drawing,initial,disabled,change,close,spacing,editMessage,preferred}:{
+  preferred?:string;
   editMessage?:string;
   spacing:Spacing;
   drawing:Drawing;initial:PrimaryKind;disabled:boolean;change:(d:Drawing)=>boolean;close:()=>void;
@@ -133,7 +134,7 @@ export function EquipmentPicker({drawing,initial,disabled,change,close,spacing,e
   const [error,report]=useState('');
   const pins=drawing.equipment;
   const current=primaryKeys(drawing);
-  const [choice,pick]=useState(current);
+  const [choice,pick]=useState(preferred?{...current,inverter:preferred}:current);
   const module=models?.find(m=>keyOf(m)===choice.module&&m.data.kind==='module');
   const inverter=models?.find(m=>keyOf(m)===choice.inverter&&m.data.kind==='inverter');
   const panelChanged=choice.module!==current.module,inverterChanged=choice.inverter!==current.inverter;

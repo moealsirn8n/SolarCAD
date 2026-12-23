@@ -205,6 +205,7 @@ def document(m,data,format,progress):
         m={**m,'status':'Draft - limits exceeded'}
     paper=Paper(m,data.get('logo'),format=='svg')
     paper.capacity=e.get('capacity')
+    paper.network=e.get('network')
     available=tables(m,data)
     chosen=m['sheets'][:]
     if format in ('report','proposal','handover'):

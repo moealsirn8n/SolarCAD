@@ -102,7 +102,7 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
       {kind==='inverter'&&hybrid&&<small>Battery limits are catalog specifications. Storage is configured separately in Analysis.</small>}
       <div className="eq-specs" key={kind}>
         {[false,true].map(extra=>{
-          const optionalPV=['gridMode','pvDesign','minSeries','maxSeries','seriesKw','maxRatio','unequalAllowed','ruleSource'];
+          const optionalPV=['gridMode','pvDesign','minSeries','maxSeries','seriesKw','maxRatio','unequalAllowed','ruleSource','parallelLimit','trackerKw','totalIsc','sameFacing','acPhase','acMinV','acMaxV','optimizerModel','modulesPerOptimizer','optimizerInputV','optimizerInputW','optimizerInputIsc'];
           if(extra&&kind!=='inverter')return null;
           const inputs=enabled.filter(f=>extra===optionalPV.includes(f.key)).map(({key:k,label})=>{
           const control={name:k,value:fields[k]??'',onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>)=>update(k,e.target.value)};
@@ -117,12 +117,12 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
               <small>One common limit or A1 / A2 / B1 … · ? for unknown</small></label>;
           }
           if(k==='description')return <label className="eq-wide" key={k}>{label}<textarea {...control} rows={2} maxLength={400}/></label>;
-          if(words.includes(k))return <label key={k}>{label}<input {...control} maxLength={100} placeholder="Optional"/></label>;
+          if(words.includes(k))return <label key={k}>{label}<input {...control} maxLength={k==='optimizerModel'?210:100} placeholder="Optional"/></label>;
           if(choices[k]||k==='trackers'&&!shared)return <label key={k}>{label}<select {...control} required={k==='trackers'}>{k==='trackers'&&<option value="">Select count</option>}
             {choices[k]?<><option value="">Unspecified</option>{choices[k].map(v=><option key={v}>{v}</option>)}</>:Array.from({length:maxTrackers},(_,i)=><option key={i}>{i+1}</option>)}</select></label>;
           const optional=!requiredRatings.includes(k)&&!(kind==='module'&&['widthMm','heightMm'].includes(k));
-          const integer=['minSeries','maxSeries','trackers','inputs','poles','cycles','cores'].includes(k),coeff=k.endsWith('Coeff'),dimension=k.endsWith('Mm');
-          const limits:Record<string,number>={trackers:maxTrackers,inputs:32,poles:16,cycles:1000000,cores:1000,efficiency:100,warrantyYears:100,performanceYears:100,maxTempC:1000};
+          const integer=['modulesPerOptimizer','parallelLimit','minSeries','maxSeries','trackers','inputs','poles','cycles','cores'].includes(k),coeff=k.endsWith('Coeff'),dimension=k.endsWith('Mm');
+          const limits:Record<string,number>={modulesPerOptimizer:32,parallelLimit:100,trackers:maxTrackers,inputs:32,poles:16,cycles:1000000,cores:1000,efficiency:100,warrantyYears:100,performanceYears:100,maxTempC:1000};
           return <label key={k}>{label}<input {...control} type="number" required={!optional} placeholder={optional?'Optional':undefined} step={integer?1:'any'}
             min={integer?1:coeff?-1:k==='alpha'?0:dimension&&!optional?100:k==='resistance'?.000001:.001}
             ref={el=>{if(k==='vmpCoeff'&&el)el.setCustomValidity(el.valueAsNumber>0?'Check the coefficient label on the datasheet. Enter Isc in its own field. Leave Vmp blank if unknown.':'');}}

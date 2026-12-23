@@ -2,6 +2,8 @@
 
 This release covers the PV input side of the design. It preserves the Classic and Advanced workspaces and the Home, Site, Panels, Structures, Electrical, Annotate, View and Output ribbon tabs. Existing drawings open without rewiring. Preview changes and use Undo or Redo before saving a drawing.
 
+For circuit checks, manufacturer profiles and inverter comparisons, see [Release 2 · Intelligent electrical validation](electrical-validation.md).
+
 ## Working in the designer
 
 Open Help and search for the following illustrated guides. Each step has an expandable screenshot taken in a disposable project. These links point to the local testing site.

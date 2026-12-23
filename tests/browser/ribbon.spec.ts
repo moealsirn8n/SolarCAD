@@ -52,6 +52,8 @@ test('ribbon tools open the requested preview and cancel without changing the dr
     }
   }
   await tab('Electrical');
+  for(const name of ['Trace circuits','Find inverter','Validation center'])
+    await expect(page.locator('.rb-track').getByRole('button',{name,exact:true})).toBeVisible();
   for(const [name,tag] of [['Place AC board','ACDB-1'],['Place DC box','CB-1']]){
     await run(name);
     await expect(page.getByText('Click on the drawing to place '+tag+'.')).toBeVisible();

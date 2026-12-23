@@ -16,6 +16,7 @@ export function propose(original:Drawing,selection:string[]=[],cap=500,options:P
   // Rebalancing is an explicit opt-in. Never detach routed strings or combiner feeds.
   const d=options.rebalance?{...original,strings:original.strings.map(s=>
     s.inverter&&!s.combiner&&!s.positive?.length&&!s.negative?.length&&!s.jumpers?.length&&
+    !original.engineering?.equipment.some(a=>a.feed?.startsWith(s.id+'/'))&&
     !original.engineering?.routes.some(route=>route.feed.startsWith(s.id+'/'))&&
     (!selection.length||s.panels.some(id=>selection.includes(id)))?{...s,inverter:null,port:undefined}:s)}:original;
   cap=Number.isInteger(cap)&&cap>0?Math.min(500,cap):500;
@@ -54,7 +55,7 @@ export function propose(original:Drawing,selection:string[]=[],cap=500,options:P
     const bounds=trackers.filter(t=>t.group.length<t.limit.ports).map(t=>t.limit);
     const maxima=(bounds.length?bounds:[r]).map(t=>Math.floor(Math.min(
       Math.min(t.maxV??r.maxV,m.systemV??Infinity,dcLimit)/voc,(t.maxMppt??Infinity)/vmp,
-      Math.min(r.maxKw??Infinity,eq?.seriesKw??Infinity,(eq?.maxRatio??Infinity)*r.acKw)*1000/m.watts,cap,eq?.maxSeries??500)+1e-9));
+      Math.min(r.maxKw??Infinity,eq?.trackerKw??Infinity,eq?.seriesKw??Infinity,(eq?.maxRatio??Infinity)*r.acKw)*1000/m.watts,cap,eq?.maxSeries??500)+1e-9));
     const maximum=Math.max(...maxima);
     if(!maximum){notes.add(group.length+' panels cannot fit the voltage or power limits.');continue;}
     batches.push({ids:snake(group,false),max:maximum,alternatives:[...new Set(maxima.filter(n=>n>0&&n<maximum))]});
@@ -112,7 +113,7 @@ export function propose(original:Drawing,selection:string[]=[],cap=500,options:P
   });
   const next={...original,strings},review=sizing(next);
   if(!d.equipment?.mpptInputs&&result.pending.length&&trackers.some(t=>!d.engineering?.trackers.some(p=>p.inverter===t.id&&p.mppt===t.mppt&&p.ports)))notes.add('Check manual MPPT profiles. Unspecified socket counts use the legacy one-input draft layout.');
-  if(dcLimit<Infinity)notes.add('Scheduled DC device limit '+dcLimit+' V applied to every proposed string. Verify the actual DC paths.');
+  if(dcLimit<Infinity)notes.add('Unassigned DC device limit '+dcLimit+' V applied to every proposed string. Verify the actual DC paths.');
   if(!d.inverters.length&&result.pending.length)notes.add('Add an inverter to assign inputs.');
   if(result.overflow)notes.add('100-string drawing limit reached. Remaining panels left free.');
   const left=review.capacity.loose.length+review.capacity.free.length;

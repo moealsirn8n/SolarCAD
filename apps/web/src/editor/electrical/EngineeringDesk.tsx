@@ -1,5 +1,5 @@
 import {ConnectionTotals} from './Capacity';
-import {connectionConflict,severityOf} from '../sizing';
+import {connectionConflict,optimizerProfile,severityOf} from '../sizing';
 import {inverterName} from '../../../../api/src/drawings/inverterName';
 import {PrimaryEquipment,replacePrimary} from './PrimaryEquipment';
 import {ScheduleFields} from './ScheduleFields';
@@ -15,7 +15,7 @@ import {uid,type Drawing} from '../model';
 import './engineering.css';
 
 const tabs=['Strings & MPPT','Combiners','Conductors','DC routes','Equipment','Review & BOM','Power flow'];
-type Props={save:(revision:boolean)=>void;saving:boolean;message:string;d:Drawing;report:ElectricalReport;readOnly:boolean;change:(d:Drawing)=>boolean;close:()=>void;inspect:(id:string)=>void;id:string;version:number;dirty:boolean};
+type Props={focusDevice?:string;focusString?:string;save:(revision:boolean)=>void;saving:boolean;message:string;d:Drawing;report:ElectricalReport;readOnly:boolean;change:(d:Drawing)=>boolean;close:()=>void;inspect:(id:string)=>void;id:string;version:number;dirty:boolean};
 const value=(f:FormData,k:string)=>String(f.get(k)??'').trim();
 const num=(f:FormData,k:string)=>value(f,k)?Number(value(f,k)):undefined;
 const show=(v?:number,unit='')=>v===undefined?'—':v.toFixed(2)+unit;
@@ -69,7 +69,7 @@ export function EngineeringDesk(props:Props){
   const version=past?.version??props.version;
   const dirty=!past&&props.dirty;
   const ref=useRef<HTMLDialogElement>(null);
-  const [tab,go]=useState(0),[selected,pick]=useState(''),[error,fail]=useState(''),[notice,info]=useState('');
+  const [tab,go]=useState(props.focusDevice!==undefined?4:0),[selected,pick]=useState(props.focusDevice??props.focusString??''),[error,fail]=useState(''),[notice,info]=useState('');
   const [catalog,setModels]=useState<Model[]>([]),[libraryError,setLibraryError]=useState(false);
   const [reference,chooseReference]=useState('');
   const active=catalog.filter(m=>!m.retired);
@@ -262,15 +262,15 @@ export function EngineeringDesk(props:Props){
       {chosen&&<ModelReference kind={chosen.data.kind} media={chosen.media} pin={{id:chosen.id,version:chosen.version,label:chosen.data.manufacturer+' '+chosen.data.model}}/>}
       <div className="eng-stats"><span>Storage <b>{r.summary.batteryUnits} · {show(r.summary.nominalKwh," kWh nominal")}</b></span><span>Optimizers <b>{r.summary.optimizers}</b></span><span>Mounting units <b>{r.summary.mountingUnits} · {r.summary.drawnFrames} drawn frames</b></span></div>
       <h3>Equipment schedule {edit('','New device')}</h3>
-      <p>Each AC device is screened against full plant load. DC isolators use peak route Isc, STC and cold Voc. Battery capacity is nominal. Optimizers and mounts are scheduled quantities.</p>
+      <p>Assign a device to one circuit to check that branch. Leave it unassigned for plant screening. Use a separate row for each circuit.</p>
       {table(['Equipment','Type','Qty','Voltage (V)','Current (A)','Capacity','Source'],e.equipment.map(x=>[
         <>{edit(x.id,x.name)}{x.catalog&&<small> R{x.catalog.version}</small>}</>,x.kind,x.quantity,show(x.volts),show(x.amps),show(x.capacity,x.kind==='Transformer'?' kVA':x.kind==='Battery'?' kWh':' kW'),x.source||'—'
       ]))}
       {form(selected,c?'Update device':'Add device',f=>{
         const id=c?.id??uid();
-        apply({equipment:replace(e.equipment,{id,circuit:value(f,'circuit') as 'AC'|'DC'|'AC/DC'||undefined,catalog:link(f,c),name:value(f,'name'),kind:value(f,'kind') as Engineering['equipment'][number]['kind'],
+        apply({equipment:replace(e.equipment,{id,feed:value(f,'feed')||undefined,circuit:value(f,'circuit') as 'AC'|'DC'|'AC/DC'||undefined,catalog:link(f,c),name:value(f,'name'),kind:value(f,'kind') as Engineering['equipment'][number]['kind'],
           quantity:num(f,'quantity')!,volts:num(f,'volts'),amps:num(f,'amps'),capacity:num(f,'capacity'),source:value(f,'source')})},d,id);
-      },<ScheduleFields group="equipment" entry={c} models={catalog} frames={d.structures?.length??0}/>,
+      },<ScheduleFields group="equipment" optimizer={selected==='new-optimizer'?optimizerProfile(d):undefined} legs={r.network.legs} entry={c} models={catalog} frames={d.structures?.length??0}/>,
       c?()=>apply({equipment:e.equipment.filter(x=>x!==c)},d,''):undefined)}</>;
   }
   function powerFlow(){

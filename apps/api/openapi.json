@@ -1274,6 +1274,70 @@
                                 "minimum": 0.001,
                                 "maximum": 100000
                               },
+                              "parallelLimit": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              },
+                              "trackerKw": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "totalIsc": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "sameFacing": {
+                                "type": "string",
+                                "enum": [
+                                  "Required",
+                                  "Advisory"
+                                ]
+                              },
+                              "acPhase": {
+                                "type": "string",
+                                "enum": [
+                                  "Single-phase",
+                                  "Three-phase"
+                                ]
+                              },
+                              "acMinV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "acMaxV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "optimizerModel": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 210
+                              },
+                              "modulesPerOptimizer": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 32
+                              },
+                              "optimizerInputV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "optimizerInputW": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "optimizerInputIsc": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
                               "mpptImp": {
                                 "minItems": 1,
                                 "maxItems": 16,
@@ -4983,6 +5047,70 @@
                             "minimum": 0.001,
                             "maximum": 100000
                           },
+                          "parallelLimit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "trackerKw": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "totalIsc": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "sameFacing": {
+                            "type": "string",
+                            "enum": [
+                              "Required",
+                              "Advisory"
+                            ]
+                          },
+                          "acPhase": {
+                            "type": "string",
+                            "enum": [
+                              "Single-phase",
+                              "Three-phase"
+                            ]
+                          },
+                          "acMinV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "acMaxV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "optimizerModel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 210
+                          },
+                          "modulesPerOptimizer": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 32
+                          },
+                          "optimizerInputV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "optimizerInputW": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "optimizerInputIsc": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
                           "mpptImp": {
                             "minItems": 1,
                             "maxItems": 16,
@@ -7556,6 +7684,14 @@
                   "source"
                 ]
               },
+              "delivery": {
+                "type": "string",
+                "enum": [
+                  "Solar DB",
+                  "Meter DB",
+                  "Main DB"
+                ]
+              },
               "trackerCount": {
                 "type": "integer",
                 "minimum": 1,
@@ -8263,6 +8399,11 @@
                         "version",
                         "label"
                       ]
+                    },
+                    "feed": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
                     },
                     "kind": {
                       "type": "string",
@@ -9083,6 +9224,70 @@
                 "maxLength": 100
               },
               "maxRatio": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "parallelLimit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "trackerKw": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "totalIsc": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "sameFacing": {
+                "type": "string",
+                "enum": [
+                  "Required",
+                  "Advisory"
+                ]
+              },
+              "acPhase": {
+                "type": "string",
+                "enum": [
+                  "Single-phase",
+                  "Three-phase"
+                ]
+              },
+              "acMinV": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "acMaxV": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "optimizerModel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 210
+              },
+              "modulesPerOptimizer": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32
+              },
+              "optimizerInputV": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "optimizerInputW": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "optimizerInputIsc": {
                 "type": "number",
                 "minimum": 0.001,
                 "maximum": 100000

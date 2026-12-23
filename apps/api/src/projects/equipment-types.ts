@@ -1,10 +1,10 @@
 // The first two categories participate in array sizing. Additional records
 // supply references for the engineering schedule without changing its equations.
 export const maxTrackers=16;
-export const pvKeys=['startupV','inputImp','inputIsc','gridMode','pvDesign','minSeries','maxSeries','seriesKw','unequalAllowed','ruleSource','maxRatio'] as const;
+export const pvKeys=['startupV','inputImp','inputIsc','gridMode','pvDesign','minSeries','maxSeries','seriesKw','unequalAllowed','ruleSource','maxRatio','parallelLimit','trackerKw','totalIsc','sameFacing','acPhase','acMinV','acMaxV','optimizerModel','modulesPerOptimizer','optimizerInputV','optimizerInputW','optimizerInputIsc'] as const;
 export function pvProfile(data:Extract<import('./equipment-schema').Equipment,{kind:'inverter'}>){
-  const {startupV,inputImp,inputIsc,gridMode,pvDesign,minSeries,maxSeries,seriesKw,unequalAllowed,ruleSource,maxRatio}=data;
-  return {startupV,inputImp,inputIsc,gridMode,pvDesign,minSeries,maxSeries,seriesKw,unequalAllowed,ruleSource,maxRatio};
+  // Include undefined values so a replacement clears the previous revision's optional limits.
+  return Object.fromEntries(pvKeys.map(k=>[k,data[k]])) as Pick<typeof data,typeof pvKeys[number]>;
 }
 export const protectionKinds=['Breaker','Fuse','Isolator','SPD'] as const;
 export const devices=['DC isolator','AC protection','Transformer','Battery','Optimizer',...protectionKinds] as const;

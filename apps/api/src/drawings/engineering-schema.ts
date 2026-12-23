@@ -21,6 +21,8 @@ export const engineering=z.object({
   acV:opt, phases:z.union([z.literal(1),z.literal(3)]).optional(), pf:z.number().min(.01).max(1).optional(),
   feeder:z.object({conductor:id,length:rating,temperature:z.number().min(-50).max(120),factor:z.number().min(.001).max(1),
     reactance:z.number().min(0).max(1000),maxDrop:z.number().min(.001).max(100),protection:rating,source:text.min(1)}).optional(),
+  // An explicit design boundary is optional for legacy and preliminary drawings.
+  delivery:z.enum(['Solar DB','Meter DB','Main DB']).optional(),
   trackerCount:z.int().min(1).max(maxTrackers).optional(),
   trackers:z.array(z.object({inverter:id,mppt:z.int().min(1).max(maxTrackers),ports:count.optional(),source:text,
     inputImp:z.array(rating.nullable()).max(32).optional(),inputIsc:z.array(rating.nullable()).max(32).optional(),
@@ -34,7 +36,7 @@ export const engineering=z.object({
   thermal:z.array(z.object({model:text.min(1),source:text.min(1),vocCoeff:coefficient,vmpCoeff:coefficient})
     .refine(t=>t.vocCoeff!=null||t.vmpCoeff!=null)).max(100).optional(),
   combiners:z.array(z.object({id,name,catalog,position:position.optional(),mode:z.enum(['Combined','Separate']),inputs:count,source:text,maxV:opt,maxA:opt})).max(50),
-  equipment:z.array(z.object({id,name,catalog,kind:z.enum([...devices,'Mounting structure','Other']),
+  equipment:z.array(z.object({id,name,catalog,feed:z.string().trim().min(1).max(120).optional(),kind:z.enum([...devices,'Mounting structure','Other']),
     circuit:z.enum(['AC','DC','AC/DC']).optional(),quantity:z.int().min(1).max(10000),volts:opt,amps:opt,capacity:opt,source:text})).max(100),
   conductors:z.array(z.object({id,name,catalog,material:z.enum(['Copper','Aluminium']),area:rating,
     resistance:opt,alpha:z.number().min(0).max(.01).optional(),amps:opt,source:text})).max(100),

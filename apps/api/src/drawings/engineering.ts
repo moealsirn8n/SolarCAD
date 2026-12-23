@@ -1,3 +1,4 @@
+import {electricalPaths,acCompatibility} from './electrical-paths';
 import {inverterName} from './inverterName';
 import {protectionKinds} from '../projects/equipment-types';
 import {acFeeder,trackerMargins} from './power-flow';
@@ -49,7 +50,7 @@ function routeResult(f:Feed,e:Engineering,findings:Finding[]){
   const {id,label,rows}=f;
   const route=e.routes.find(r=>r.feed===id);
   const imp=total(rows,'imp'),isc=total(rows,'isc'),vmp=Math.min(...rows.map(r=>r.vmp));
-  const warn=(level:Finding['level'],text:string)=>findings.push({level,text:label+' · '+text,stringId:rows[0].s.id});
+  const warn=(level:Finding['level'],text:string)=>findings.push({level,text:label+' · '+text,stringId:rows[0].s.id,strings:rows.map(r=>r.s.id)});
   const candidates=e.conductors.map(c=>route&&evaluateCable(c,route,imp,isc,vmp))
     .filter(c=>c!==undefined).sort((a,b)=>a.area-b.area);
   const proposed=candidates.find(c=>!c.errors.length);
@@ -65,7 +66,8 @@ function routeResult(f:Feed,e:Engineering,findings:Finding[]){
 }
 export function electricalReport(d:Doc,base=sizing(d)){
   const e=d.engineering??newEngineering();
-  const findings=[...base.findings];
+  const network=electricalPaths(e,base);
+  const findings=[...base.findings,...network.issues,...acCompatibility(d.equipment,e)];
   const flag=(level:Finding['level'],text:string)=>findings.push({level,text});
   const provenance=(a:{catalog?:{label:string;version:number};source:string})=>a.catalog?[a.catalog.label+' R'+a.catalog.version,a.source].filter(Boolean).join(' · '):a.source;
   const bom:{item:string;quantity:number;unit:string;source:string}[]=[];
@@ -125,7 +127,7 @@ export function electricalReport(d:Doc,base=sizing(d)){
     const cold=rows.length&&rows.every(r=>r.cold!==undefined)?Math.max(...rows.map(r=>r.cold!)):undefined;
     if(!rows.length)flag('Review',b.name+' · No connected strings.');
     if(!b.source||!b.maxA||!b.maxV||cold===undefined)flag('Missing',b.name+' · Incomplete ratings, cold voltage or source.');
-    if(b.maxA&&above(isc,b.maxA))findings.push({level:'Limit',source:provenance(b)||b.name,...delta(isc,b.maxA,'A'),
+    if(!optimized&&b.maxA&&above(isc,b.maxA))findings.push({level:'Limit',source:provenance(b)||b.name,...delta(isc,b.maxA,'A'),
       strings:rows.map(row=>row.s.id),text:b.name+' · Output Isc exceeds current rating. '+isc.toFixed(2)+' A above '+b.maxA+' A · '+
         rows.map(r=>r.s.name+(r.inv>=0?' / '+base.inverters[r.inv].name+' / MPPT '+r.s.mppt:'')).join(', '),
       fix:'Reduce the parallel load or verify a higher rated combiner.'});
@@ -139,20 +141,26 @@ export function electricalReport(d:Doc,base=sizing(d)){
   if(acA===undefined)flag('Missing','AC output current unknown. Enter line voltage, phase count and power factor.');
   const boards=(e.boards??[]).map(b=>{
     const parent=e.boards?.find(v=>v.id===b.upstream);
-    const origin=parent?.role==='Meter DB'?e.boards?.find(v=>v.id===parent.upstream):parent;
-    const count=(origin??b).inlets.length;
+    const incoming=network.outputs.filter(o=>o.legs.some(key=>key.startsWith('ac/'+b.id+'/')));
+    const count=incoming.length;
+    const strings=incoming.flatMap(o=>o.strings);
+    const checkBoard=(condition:string,actual:number,rating:number,unit:string)=>{
+      if(above(actual,rating))findings.push({level:'Limit',source:b.source||b.name,strings,stringId:strings[0],...delta(actual,rating,unit),
+        text:b.name+' · '+condition+' · '+actual.toFixed(2)+' '+unit+' above '+rating+' '+unit+' · '+incoming.map(o=>o.name).join(', '),
+        fix:'Check assigned inverter outputs, AC basis and board ratings before issue.'});
+    };
     const current=acA==null||!d.inverters.length?undefined:acA*count/d.inverters.length;
     if(b.role==='Solar DB'||b.role==='Main DB'){
       if(!b.solarBreaker)flag('Missing',b.name+' · Enter the solar breaker rating.');
       else{
         add('Solar breaker · '+b.name+' · '+b.solarBreaker+' A',1,b.source);
-        if(current!=null&&above(current,b.solarBreaker))flag('Limit',b.name+' · Connected AC current exceeds solar breaker rating.');
+        if(current!=null)checkBoard('Connected AC current exceeds solar breaker rating.',current,b.solarBreaker,'A');
       }
     }
     if(!count)flag('Review',b.name+' · No connected inverter outputs.');
     if(!b.source||!b.volts||!b.amps||current==null)flag('Missing',b.name+' · Check AC basis, voltage, current rating and source.');
-    if(e.acV&&b.volts&&above(e.acV,b.volts))flag('Limit',b.name+' · AC voltage exceeds board rating.');
-    if(current!=null&&b.amps&&above(current,b.amps))flag('Limit',b.name+' · Connected AC current exceeds board rating.');
+    if(e.acV&&b.volts)checkBoard('AC voltage exceeds board rating.',e.acV,b.volts,'V');
+    if(current!=null&&b.amps)checkBoard('Connected AC current exceeds board rating.',current,b.amps,'A');
     add('AC distribution board · '+b.name,1,b.source);
     return {...b,current,used:parent?1:b.inlets.length,kw:count*base.r.acKw};
   });
@@ -176,14 +184,39 @@ export function electricalReport(d:Doc,base=sizing(d)){
   };
   for(const a of e.equipment){
     add(a.kind+' · '+a.name,a.quantity,provenance(a));
+    const edge=network.legs.find(l=>l.devices.includes(a.id));
+    if(edge){
+      const members=connected.filter(r=>edge.strings.includes(r.s.id));
+      const dc=edge.side==='DC';
+      const amps=dc?(optimized?undefined:total(members,'isc')):
+        acA!=null&&d.inverters.length?acA*edge.inverters.length/d.inverters.length:undefined;
+      const context=a.name+' · '+edge.label;
+      const check=(key:string,actual:number|undefined,limit:number|undefined,unit:string)=>{
+        if(actual==null||limit==null){
+          findings.push({level:'Missing',strings:edge.strings,text:context+' · '+key+' not verified.',fix:'Check the circuit and documented equipment ratings.'});
+        }else if(above(actual,limit))findings.push({level:'Limit',strings:edge.strings,stringId:edge.strings[0],
+          ...delta(actual,limit,unit),source:provenance(a)||a.name,text:context+' · '+key+' '+actual.toFixed(2)+' '+unit+' above '+limit+' '+unit,
+          fix:'Verify the assigned circuit, load and rating. Select a suitable device before issue.'});
+      };
+      if(dc)dcVoltage(a.name,provenance(a),a.volts,members);
+      else check('AC voltage',e.acV,a.volts,'V');
+      // SPD discharge ratings are not continuous circuit current ratings.
+      if(a.kind!=='SPD')check(dc?'Circuit Isc':'AC current',amps,a.amps,'A');
+      if(a.kind==='Transformer')check('Apparent power',e.pf?base.r.acKw*edge.inverters.length/e.pf:undefined,a.capacity,'kVA');
+      if(!a.source&&!a.catalog)flag('Missing',context+' · Missing rating source.');
+      if(protectionKinds.some(k=>k===a.kind)||a.kind==='AC protection')
+        flag('Review',context+' · Verify protection coordination separately.');
+      continue;
+    }
     const ac=a.kind==='AC protection'||a.kind==='Transformer';
+    if(!a.feed&&(ac||protectionKinds.some(k=>k===a.kind)))flag('Missing',a.name+' · Circuit assignment not verified. Choose the actual circuit in Trace circuits.');
     const dc=scheduledDc(a);
     if(dc){
       dcVoltage(a.name,provenance(a),a.volts,connected);
       flag('Review',a.name+' · Screened against connected strings. Confirm actual circuit assignment.');
     }
     const voltage=ac?e.acV:undefined;
-    const current=ac?acA:peakDc;
+    const current=ac?acA:optimized?undefined:peakDc;
     if(!a.source)flag('Missing',a.name+' · Missing rating source.');
     if(a.kind==='Mounting structure'||a.kind==='Other'){
       if(a.kind==='Mounting structure'&&summary.mountingUnits!==summary.drawnFrames)flag('Review','Scheduled mounting units and drawn frames differ. Check kit coverage.');
@@ -205,7 +238,7 @@ export function electricalReport(d:Doc,base=sizing(d)){
     if(a.kind==='Transformer'&&kva&&a.capacity&&above(kva,a.capacity))flag('Limit',a.name+' · AC demand exceeds transformer kVA.');
   }
   for(const kind of ['AC protection','DC isolator'])if(!e.equipment.some(a=>a.kind===kind))flag('Missing',kind+' · No equipment recorded.');
-  return {capacity:base.capacity,method:'SC-E1',assumptions:d.engineering,climate:d.climate,equipment:d.equipment,ratings:base.r,
+  return {network,capacity:base.capacity,method:'SC-E1',assumptions:d.engineering,climate:d.climate,equipment:d.equipment,ratings:base.r,
     variants:[...new Map(d.panels.filter(p=>p.variant).map(p=>[p.variant!.id+'/'+p.variant!.version,p.variant!])).values()],
     strings:base.rows,trackers:base.inverters.map(v=>({...v,inputs:v.inputs.map(({group,...t})=>({...t,strings:group.map(r=>r.s.id)}))})),
     margins:trackerMargins(base),feeder,routes,combiners,boards,summary,ac:{acKw,kva,acA},bom,findings,scope:scopeNote,

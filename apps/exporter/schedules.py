@@ -121,6 +121,21 @@ def spreadsheet(m,data):
         sheets['inputs']=('PV inputs',['Inverter','MPPT','Input','Tracker Imp A','Tracker Isc A','Input Imp A','Input Isc A','DC max V','MPPT min V','MPPT max V'],
             [[inv['name'],t['mppt'],p['name'],l.get('maxImp'),l.get('maxIsc'),p.get('imp'),p.get('isc'),l.get('maxV'),l.get('minMppt'),l.get('maxMppt')]
              for inv in e['trackers'] for t in inv['inputs'] for l in [t['limit']] for p in l['sockets']])
+    graph=e.get('network')
+    if graph:
+        rows.extend([['AC trace destination',graph['boundary']],['DC kWp traced to destination',graph['atDestination']],
+                     ['Panels traced to destination',graph['panels']]])
+        by_id={v['id']:v['name'] for v in (e.get('assumptions') or {}).get('equipment',[])}
+        legs={v['id']:v for v in graph['legs']}
+        # Keep module count and nameplate capacity additive, even on multi-board paths.
+        paths=[]
+        for path in graph['paths']:
+            route=[legs[key] for key in path['legs']]
+            names=' / '.join(leg['label'] for leg in route) or path['stop']
+            devices=' / '.join(f"{leg['label']} · {by_id[i]}" for leg in route for i in leg['devices'])
+            paths.append([path['name'],path['modules'],path.get('input'),graph['boundary'],
+                          'Yes' if path['reached'] else 'No',path['kw'],names,devices])
+        sheets['paths']=('Circuit paths',['String','Modules','PV input','Destination','Linked','DC kWp','Circuit','Assigned devices'],paths)
     for code,(name,headers,records) in sheets.items():
         ws=book.create_sheet(name)
         ws.freeze_panes='B2'

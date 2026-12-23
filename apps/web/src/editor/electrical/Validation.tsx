@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {ratingError,reference,type Ratings} from '../../../../api/src/drawings/ratings';
 import type {Drawing} from '../model';
 import {electricalReport} from '../../../../api/src/drawings/engineering';
+import {CircuitReview,InverterReview,type ReviewActions} from './PathReview';
 import {ConnectionTotals} from './Capacity';
 import {shadeChecks} from './checks';
 import {trackerCount} from '../../../../api/src/drawings/topology';
@@ -59,7 +60,7 @@ export function StringReadout({row}:{row:Sizing['rows'][number]}) {
     {row.issues.map(issue=><div className="rating-alert" key={issue.text}>{issue.text}</div>)}
   </div>;
 }
-export function Validation({preview,shade,locate,drawing:d,change,report,layout,open,showRatings,engineering,disabled,act}:Props&ReviewProps&{
+export function Validation({preview,shade,locate,drawing:d,change,report,layout,open,showRatings,engineering,disabled,act,...actions}:Props&ReviewProps&ReviewActions&{
   preview:()=>void;shade?:Map<string,number>;locate:(ids:string[])=>void;engineering:()=>void;report:Sizing;open:(id:string)=>void;showRatings:()=>void
 }) {
   const {r,rows,inverters,range}=report;
@@ -73,10 +74,19 @@ export function Validation({preview,shade,locate,drawing:d,change,report,layout,
   const passed=rows.filter(row=>row.n&&row.inv>=0&&row.cold!=null&&row.hot!=null&&row.upper!=null&&range?.thermal&&r.systemV&&
     !row.issues.some(f=>f.unit==='V'||f.level==='Limit'||f.text.includes('system voltage'))&&
     !findings.some(f=>f.stringId===row.s.id&&f.unit==='V'));
+  const ordered=findings.slice().sort((a,b)=>{
+    const order=['Critical','Error','Warning','Recommendation','Not verified','Passed'];
+    return order.indexOf(severityOf(a))-order.indexOf(severityOf(b));
+  });
   const count=findings.filter(f=>f.level==='Limit').length;
   return <div className="report validation">
     <h2>Validation center</h2>
-    <button className="apply" onClick={engineering}>Electrical engineering</button>
+    <nav className="path-nav" aria-label="Electrical review">
+      {(['Checks','Trace circuits','Find inverter'] as const).map(v=><button key={v} aria-pressed={actions.view===v} onClick={()=>actions.choose(v)}>{v}</button>)}
+      <button className="apply" onClick={engineering}>Electrical engineering</button>
+    </nav>
+    {actions.view==='Trace circuits'?<CircuitReview {...actions} d={d} report={checks} change={change} open={open} locate={locate} disabled={disabled}/>:
+      actions.view==='Find inverter'?<InverterReview d={d} disabled={disabled} previewInverter={actions.previewInverter}/>:<>
     <p>Design screening only. Missing inputs remain unchecked.</p>
     <LayoutReview drawing={d} change={change} layout={layout} disabled={disabled} act={act}/>
     <h3>Electrical findings · {count} limit violations</h3>
@@ -106,7 +116,7 @@ export function Validation({preview,shade,locate,drawing:d,change,report,layout,
       {range.thermal?'Includes temperature adjustments.':'Preliminary only. Missing thermal inputs use STC voltages.'} {r.systemV?'':'Module system limit unchecked.'} Current and power limits are checked separately.</p>}
     <ConnectionTotals c={c}/>
     {filter==='Passed'&&passed.map(r=><p key={r.s.id}>🟢 Passed · {r.s.name} · STC and thermal voltage checks within the entered limits. Other checks remain separate.</p>)}
-    {findings.filter(f=>filter==='All'||filter===severityOf(f)).map((f,i)=><div className={'finding '+f.level} key={i}>
+    {ordered.filter(f=>filter==='All'||filter===severityOf(f)).map((f,i)=><div className={'finding '+f.level} key={i}>
       <b data-grade={severityOf(f)}>{severityOf(f)}</b><span className="check-detail">{f.text}
         {(f.actual!=null||f.fix||f.source)&&<details><summary>{f.actual==null?'Details':'View calculation'}</summary>
           {f.actual!=null&&f.limit!=null&&<p>Actual {number(f.actual,3)} {f.unit} · Limit {number(f.limit,3)} {f.unit} · Difference {number(f.actual-f.limit,3)} {f.unit}</p>}
@@ -142,6 +152,8 @@ export function Validation({preview,shade,locate,drawing:d,change,report,layout,
         <td>{number(input.imp)}</td><td>{number(input.isc)}</td><td>{!input.group.length?'—':input.issues.some(f=>f.unit==='A')?'Review':!input.limit.maxImp||!input.limit.maxIsc||
           input.limit.sockets.some(p=>(!p.imp||!p.isc)&&input.group.some(r=>(r.s.port??1)===p.port))?'Incomplete':'Within limits'}</td>
       </tr>)}</tbody></table></div></div>)}
+    </>
+    }
     <p>Screening only. Verify equipment data, local design factors, protection, cable sizing and site conditions separately.</p>
   </div>;
 }

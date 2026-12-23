@@ -1,0 +1,26 @@
+.validation .path-actions,.validation .path-summary,.validation .path-nav,.validation .module-order{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.validation .path-nav{margin:12px 0}
+.validation .path-nav button[aria-pressed=true],.validation .path-actions button.apply{background:#14685a;border-color:#14685a;color:white}
+.validation .path-summary{background:#edf5f1;color:#25483f;border:1px solid #cbded4;padding:14px;gap:14px 32px;border-radius:7px}
+.validation .path-summary strong,.validation .path-summary small{display:block}
+.validation .path-summary strong{font-size:17px}
+.validation .path-actions{margin:9px 0}
+.validation .circuit-review select{color:#1f393e;font:inherit;border-radius:5px;border:1px solid #aabfbd;background:white;padding:7px;max-width:100%;margin:3px}
+.validation .circuit-review label{max-width:100%}
+.validation .optimizer-summary{padding:12px;background:#fff6df;color:#443411;border-left:3px solid #bd7d26}
+.validation .optimizer-summary p{margin:5px 0}
+.validation .path-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:24px}
+.validation .path-grid>div{min-width:0}
+.validation .electrical-legs{list-style:none;padding:0 0 0 8px;margin:0 0 0 6px;border-left:2px solid #96c5bc}
+.validation .electrical-legs li{position:relative;background:#eff6f8;padding:10px 14px;margin-bottom:7px;border-radius:5px;color:#163446}
+.validation .electrical-legs li:before{position:absolute;left:-15px;top:15px;border-radius:100%;background:#117766;content:'';width:11px;height:11px}
+.validation .electrical-legs span{display:block}
+.validation .electrical-legs li.linked{background:#dcf5ed}
+.validation .electrical-legs li.missing{background:#ffefd5}
+.validation .path-issue,.validation .inverter-match{padding:10px 12px;border:1px solid #c7dadc;border-radius:6px;margin-bottom:8px;overflow-wrap:anywhere}
+.validation .path-issue{max-height:220px;overflow:auto}
+.validation .circuit-review summary{cursor:pointer}
+.validation .module-order{margin-top:6px}
+.validation .inverter-match strong{font-size:15px}
+.validation .inverter-match .validation-heading span{background:#e8eff4;padding:4px 8px;border-radius:4px;color:#223f54}
+.validation .circuit-review h3{margin-top:14px}

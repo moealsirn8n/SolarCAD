@@ -14,6 +14,7 @@ import {assemble,onePlanePerFrame,withFrameLock,reverseMounts} from './layout/as
 import {SeriesTools} from './electrical/SeriesTools';
 import {PanelLabels} from './cad/PanelLabels';
 import {ModelReference,useModelMedia} from '../projects/EquipmentMedia';
+import type {ReviewView} from './electrical/PathReview';
 import {ProjectEquipment,EquipmentPicker,type PrimaryKind} from './electrical/ProjectEquipment';
 import {active as membership,scopedFetch,type Account} from '../session';
 import {InverterInspector} from './electrical/Inverter';
@@ -126,6 +127,9 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   function toggleRibbon(){
     setFull(!full);localStorage.setItem('sc.cad.ribbon',full?'compact':'full');
   }
+  const [reviewView,setReviewView]=useState<ReviewView>('Checks');
+  const [recommended,recommend]=useState<string>();
+  const [deskFocus,focusDesk]=useState<{focusString?:string;focusDevice?:string}>({});
   const [equipmentKind,pickEquipment]=useState<PrimaryKind>();
   const [engineering,showEngineering]=useState(false);
   const [planning,plan]=useState(false);
@@ -568,6 +572,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     const linked=drawing.strings.find(s=>selected.includes(s.id)||s.panels.some(id=>selected.includes(id)));
     if(next==='Electrical Design'&&linked)setActive(linked.id);
     if(next==='Electrical Design')setLayers(prev=>prev.filter(l=>l!=='DC wiring'&&l!=='PV modules'));
+    if(next==='Validation')setReviewView('Checks');
     if(next===modes[2]||next===modes[3])requestAnimationFrame(()=>window.scrollTo(0,0));
     setTab(next===modes[1]?'Electrical':'Home');setMode(next);chooseTool('Select');setOnly(false);
     if(next==='Exports')requestExport(source);
@@ -730,6 +735,9 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     'Mounting presets':editCommand(()=>showLevels({action:'Structures',tool:'Preset'})),
     'Match structure':editCommand(()=>showLevels({action:'Structures',tool:'Match'})),
     'Align to edge':editCommand(()=>showLevels({action:'Structures',tool:'Align'})),
+    'Trace circuits':viewCommand(()=>{switchMode('Validation');setReviewView('Trace circuits');}),
+    'Find inverter':viewCommand(()=>{switchMode('Validation');setReviewView('Find inverter');}),
+    'Validation center':viewCommand(()=>switchMode('Validation')),
     'Strings & MPPTs':editCommand(()=>planWiring('strings')),
     'Routes & cables':editCommand(()=>planWiring('routes')),
     'Mount equipment':editCommand(()=>openStudy('assembly')),
@@ -1011,14 +1019,14 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
         return true;
       }}/>
     </Suspense>}
-    {equipmentKind&&<EquipmentPicker drawing={drawing} editMessage={message} initial={equipmentKind} disabled={equipmentDisabled} spacing={arrays.o}
+    {equipmentKind&&<EquipmentPicker preferred={recommended} drawing={drawing} editMessage={message} initial={equipmentKind} disabled={equipmentDisabled} spacing={arrays.o}
       change={next=>{
         if(!change(next))return false;
         if(next.roof!==drawing.roof)requestAnimationFrame(()=>controls.current?.fit());
         return true;
-      }} close={()=>pickEquipment(undefined)}/>}
-    {engineering&&<EngineeringDesk save={revision=>void save(false,revision)} saving={saving} message={message} d={drawing} report={screening} readOnly={readOnly}
-      change={change} close={()=>{showEngineering(false);
+      }} close={()=>{pickEquipment(undefined);recommend(undefined);}}/>}
+    {engineering&&<EngineeringDesk {...deskFocus} save={revision=>void save(false,revision)} saving={saving} message={message} d={drawing} report={screening} readOnly={readOnly}
+      change={change} close={()=>{showEngineering(false);focusDesk({});
         if(location.search==='?view=engineering')window.history.replaceState(null,'',location.pathname);}} inspect={inspectString} id={documentId} version={version} dirty={dirty}/>}
     {planning&&<Planner headers={editing.headers} weather={study.input} d={drawing} version={version} dirty={dirty} saving={saving} id={documentId} save={()=>void save()} message={message} close={()=>plan(false)} accept={(next,v)=>{
       change(next,true);setVersion(v);setSaved(next);recovery.discard();plan(false);
@@ -1192,7 +1200,9 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       }
       setVertices([...vertices,point]);setMessage('');
     }} drawing={drawing} selected={selected} select={ids=>{if(tool==='Wall'||tool==='Box obstacle'){chooseTool('Select');inspectFeature(ids);return;}if(drawing.roof.regions?.some(r=>isFeature(r)&&r.id===ids[0])){inspectFeature(ids);return;}select(ids);setActive('');if(tool==='Draw structure'){chooseTool('Select');showRight(true);}}} change={edit} tool={tool} snap={snap} electrical={mode===modes[1]}/>:
-    <Validation preview={()=>{select([]);switchMode('Electrical Design');planWiring('strings');}} shade={sunSample} locate={locatePanels} disabled={!!(disabled||conflict||recovery.pending||wire.trace.length)} act={resolveCheck} engineering={openEngineering} drawing={drawing} change={change} message={setMessage} layout={issues} report={report}
+    <Validation view={reviewView} choose={setReviewView} initialString={drawing.strings.find(s=>selected.includes(s.id)||s.panels.some(id=>selected.includes(id)))?.id??active}
+      previewInverter={key=>{recommend(key);pickEquipment('inverter');}} editDevice={id=>{focusDesk({focusDevice:id});openEngineering();}}
+      editString={id=>{focusDesk({focusString:id});openEngineering();}} preview={()=>{select([]);switchMode('Electrical Design');planWiring('strings');}} shade={sunSample} locate={locatePanels} disabled={!!(disabled||conflict||recovery.pending||wire.trace.length)} act={resolveCheck} engineering={openEngineering} drawing={drawing} change={change} message={setMessage} layout={issues} report={report}
       open={id=>resolveCheck({kind:'string',text:'',ids:[id]},'inspect')} showRatings={()=>{showRight(true);requestAnimationFrame(()=>document.querySelector('.ratings input')?.scrollIntoView({block:'nearest'}));}}/>}
     {canvasMode&&advanced&&planElevation&&!only&&<div className="plan-elevation" data-large={largeElevation}>
       <Suspense fallback={null}><WallElevation drawing={drawing} selected={selected} select={ids=>{

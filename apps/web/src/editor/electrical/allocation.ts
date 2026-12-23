@@ -14,6 +14,7 @@ export function allocate(d:Drawing,pending:Circuit[],keys:Map<string,string>,opt
   const report=sizing(d),{r}=report,eq=d.equipment;
   const optimized=optimizerProfile(d).active,dcLimit=scheduledVoltage(d);
   const power=new Map(report.inverters.map(v=>[v.id,v.power]));
+  const currents=new Map(report.inverters.map(v=>[v.id,v.inputs.reduce((sum,t)=>sum+t.isc,0)]));
   const maxPower=Math.min(r.maxKw??Infinity,(eq?.maxRatio??Infinity)*r.acKw);
   const panels=new Map(d.panels.map(p=>[p.id,p]));
   const slots:Slot[]=report.inverters.flatMap((v,i)=>options.inverter&&options.inverter!==v.id?[]:v.inputs.map(input=>({
@@ -71,6 +72,9 @@ export function allocate(d:Drawing,pending:Circuit[],keys:Map<string,string>,opt
       if(rows.some(v=>v.n!==row.n||v.s.combiner||!uniform(v,key(row)))){
         problems('shared MPPT length, module or orientation mismatch');return [];
       }
+      if(rows.length>=(eq?.parallelLimit??Infinity)){problems('manufacturer parallel string count');return [];}
+      if(rows.reduce((sum,r)=>sum+r.power,row.power)>(eq?.trackerKw??Infinity)+epsilon){problems('MPPT power limit');return [];}
+      if(currents.get(id)!+row.isc>(eq?.totalIsc??Infinity)+epsilon){problems('inverter total short-circuit current');return [];}
       if(power.get(id)!+row.power>maxPower+epsilon){problems('inverter PV power or DC/AC limit');return [];}
       if(rows.reduce((n,t)=>n+t.imp,row.imp)>(l.maxImp??Infinity)+epsilon||
         rows.reduce((n,t)=>n+t.isc,row.isc)>(l.maxIsc??Infinity)+epsilon){problems('combined MPPT current');return [];}
@@ -90,10 +94,12 @@ export function allocate(d:Drawing,pending:Circuit[],keys:Map<string,string>,opt
         slots.filter(t=>t.id===id).map(t=>[t.input.mppt,t.input.limit,[...t.used],t.rows.map(kind)])]);
       if(seen.has(signature))continue;
       seen.add(signature);
+      const amps=currents.get(id)!;
+      currents.set(id,amps+row.isc);
       used.add(port);rows.push(row);power.set(id,previous+row.power);
       picks.set(row.s.id,{inverter:id,mppt:input.mppt,port});
       search(i+1,connected+row.n,left-row.n);
-      picks.delete(row.s.id);power.set(id,previous);rows.pop();used.delete(port);
+      currents.set(id,amps);picks.delete(row.s.id);power.set(id,previous);rows.pop();used.delete(port);
       if(stopped||count===total)return;
     }
     search(i+1,connected,left-row.n);

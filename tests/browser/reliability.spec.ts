@@ -155,6 +155,8 @@ test('catalog keeps three hybrid MPPTs, five physical input limits and battery v
   await form.getByLabel('Inverter operation').selectOption('Grid and backup');
   await form.getByLabel('PV architecture').selectOption('String');
   await form.getByLabel('Maximum string power (kWp)').fill('15');
+  await fill({parallelLimit:'2',trackerKw:'25',totalIsc:'88',acMinV:'350',acMaxV:'440'});
+  await form.getByLabel('AC output phases').selectOption('Three-phase');
   await form.getByLabel('PV architecture').scrollIntoViewIfNeeded();
   await shot(13);
   await page.getByRole('button',{name:'Publish model'}).click();
@@ -165,7 +167,7 @@ test('catalog keeps three hybrid MPPTs, five physical input limits and battery v
   const entry=models.find((m:{data:{model:string}})=>m.data.model==='Hybrid 30');
   expect(entry.data).toMatchObject({trackers:3,mpptInputs:[2,2,1],mpptImp:[36,25,18],mpptIsc:[44,35,20],
     hybrid:true,gridMode:'Grid and backup',pvDesign:'String',batteryMinV:40,batteryMaxV:60,chargeA:100,seriesKw:15,startupV:250,
-    inputImp:[19,19,18,18,17],inputIsc:[22],minMppt:180,maxMppt:900,maxV:1000});
+    inputImp:[19,19,18,18,17],inputIsc:[22],parallelLimit:2,trackerKw:25,totalIsc:88,acPhase:'Three-phase',minMppt:180,maxMppt:900,maxV:1000});
   const drawing=structuredClone(cases[1]);
   drawing.engineering!.trackers=[];
   const {id,path}=await save(page,drawing);
@@ -180,20 +182,152 @@ test('catalog keeps three hybrid MPPTs, five physical input limits and battery v
   const stored=(await (await page.request.get(path)).json()).drawing;
   expect(stored.equipment).toMatchObject({inputImp:entry.data.inputImp,mpptInputs:[2,2,1],mpptImp:[36,25,18]});
   expect(stored.ratings.maxV).toBe(1000);
+  const wrongRule=structuredClone(stored);
+  wrongRule.equipment.parallelLimit=5;
+  expect((await page.request.put(path,{data:{version:2,drawing:wrongRule}})).status()).toBe(400);
   stored.equipment.inputImp=[1000];
   const forged=await page.request.put(path,{data:{version:2,drawing:stored}});
   expect(forged.status()).toBe(400);
+});
+
+test('an open required AC path is visible in both workspaces and blocks approval of a saved draft',async({page})=>{
+  const d=structuredClone(cases[0]);
+  d.engineering!.delivery='Main DB';
+  const {id,path}=await save(page,d);
+  const reviews=path+'/revisions';
+  expect((await page.request.post(reviews,{data:{version:1,action:'In review'}})).ok()).toBe(true);
+  const blocked=await page.request.post(reviews,{data:{version:1,action:'Approved'}});
+  expect(blocked.status()).toBe(409);
+  expect(await blocked.text()).toContain('Main DB not reached');
+  await page.goto('/designs/'+id+'/layout');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  for(const mode of ['Classic','Advanced']){
+    await page.getByRole('combobox',{name:'Designer workspace'}).selectOption(mode);
+    await button('2D Layout').click();
+    await button('Electrical').click();
+    for(const name of ['Trace circuits','Validation center','Find inverter'])
+      await expect(page.locator('.rb-track').getByRole('button',{name,exact:true})).toBeInViewport();
+    await button('Trace circuits').click();
+    await expect(page.locator('.path-summary')).toContainText('0 / 15 panels');
+    await page.getByLabel('Open paths only').check();
+    await expect(page.locator('.electrical-legs')).toContainText('Open');
+    await button('Checks').click();
+    await page.getByRole('button',{name:/Error \(/}).click();
+    await expect(page.locator('.finding.Limit')).toContainText('Main DB not reached');
+  }
+});
+
+test('trace a circuit to the main board, assign an isolator and reopen without changing the wiring',async({page},info)=>{
+  await page.setViewportSize({width:1580,height:980});
+  const d=structuredClone(cases[0]),e=d.engineering!;
+  const solar=randomUUID(),meter=randomUUID(),main=randomUUID();
+  const board={ways:2,position:{x:200,y:-100},source:'Example',inlets:[]};
+  e.boards=[{...board,id:solar,name:'Solar DB',role:'Solar DB',inlets:[{inverter:d.inverters[0].id,way:1}]},
+    {...board,id:meter,name:'Meter DB',role:'Meter DB',position:{x:350,y:-100},upstream:solar},
+    {...board,id:main,name:'Main DB',role:'Main DB',position:{x:500,y:-100},upstream:meter}];
+  e.equipment=[{id:randomUUID(),name:'PV switch',kind:'DC isolator',quantity:1,source:'Example',volts:600,amps:30}];
+  const {id,path}=await save(page,d),button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const shot=(n:number)=>page.screenshot({path:info.outputPath('circuits-'+n+'.png')});
+  await page.goto('/designs/'+id+'/layout');
+  await button('Electrical').click();
+  await expect(button('Trace circuits')).toBeVisible();
+  await shot(1);
+  await button('Trace circuits').click();
+  await expect(page.locator('.path-summary')).toContainText('15 / 15 panels');
+  await page.getByRole('combobox',{name:'AC destination',exact:true}).selectOption('Main DB');
+  await expect(page.locator('.electrical-legs')).toContainText('Meter DB → Main DB');
+  await shot(2);
+  await page.getByLabel('Circuit for PV switch').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await expect(page.getByLabel('Circuit for PV switch')).toBeInViewport({ratio:1});
+  await shot(10);
+  await page.getByLabel('Circuit for PV switch').selectOption({index:1});
+  await expect(page.locator('.electrical-legs')).toContainText('PV switch');
+  await expect(page.locator('.path-issue').filter({hasText:'754.20 V'})).toHaveCount(1);
+  await page.locator('.path-issue').filter({hasText:'754.20 V'}).locator('summary').click();
+  await expect(page.locator('.path-issue').filter({hasText:'754.20 V'})).toContainText('154.2 V');
+  await page.getByRole('heading',{name:'Validation center'}).scrollIntoViewIfNeeded();
+  await shot(3);
+  await button('Checks').click();
+  await page.getByRole('button',{name:/Critical \(/}).click();
+  const finding=page.locator('.finding.Limit').filter({hasText:'754.20 V'});
+  await finding.getByText('View calculation').click();
+  await shot(4);
+  await finding.getByText('Highlight').click();
+  await expect(page.locator('svg.plan')).toBeVisible();
+  await shot(5);
+  const saved=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith(path));
+  await button('Save drawing').click();
+  expect((await saved).status()).toBe(200);
+  await page.reload();
+  await button('Electrical').click();
+  await button('Trace circuits').click();
+  await expect(page.locator('.electrical-legs')).toContainText('PV switch');
+  const stored=(await (await page.request.get(path)).json()).drawing;
+  expect(stored.strings).toEqual(d.strings);
+  expect(stored.engineering.equipment[0].feed).toContain(d.strings[0].id);
+  await page.locator('.electrical-legs').getByRole('button',{name:'PV switch'}).click();
+  await expect(page.getByLabel('Assigned circuit')).toHaveValue(stored.engineering.equipment[0].feed);
+});
+
+test('rank active inverter revisions, preview a replacement, undo it and preserve manual circuits',async({page},info)=>{
+  await page.setViewportSize({width:1580,height:980});
+  const d=structuredClone(cases[0]);
+  const base={kind:'inverter',manufacturer:'Training',source:'Example',trackers:2,mpptInputs:[1,1],acKw:10,maxV:1000,
+    minMppt:170,maxMppt:900,maxImp:19,maxIsc:22,maxKw:14,inputImp:[19],inputIsc:[22],pvDesign:'String',gridMode:'On-grid',
+    acMinV:350,acMaxV:440,acPhase:'Three-phase',parallelLimit:1,trackerKw:12,totalIsc:44};
+  for(const [name,maxV] of [['Bright 10',1000],['Compact 10',600]] as const){
+    const resp=await page.request.put('/api/v1/catalog/'+randomUUID(),{data:{version:0,data:{...base,model:name,maxV,maxMppt:maxV-50}}});
+    expect(resp.status(),await resp.text()).toBe(200);
+  }
+  Object.assign(d.engineering!,{acV:400,phases:3,pf:1});
+  const {id,path}=await save(page,d),button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const shot=(n:number)=>page.screenshot({path:info.outputPath('circuits-'+n+'.png')});
+  await page.goto('/designs/'+id+'/layout');
+  await button('Electrical').click();
+  await expect(button('Find inverter')).toBeVisible();
+  await shot(6);
+  await button('Find inverter').click();
+  const best=page.locator('.inverter-match').filter({hasText:'Training Bright 10'});
+  const blocked=page.locator('.inverter-match').filter({hasText:'Training Compact 10'});
+  await expect(best).toContainText('15 / 15 panels');
+  await expect(blocked).toContainText('Blocked');
+  await expect(blocked).toContainText('600 V');
+  await expect(blocked.getByRole('button')).toHaveCount(0);
+  await shot(7);
+  await best.getByRole('button',{name:/Preview/}).click();
+  const picker=page.getByRole('dialog',{name:'Project Equipment'});
+  await expect(picker.getByRole('button',{name:'Apply equipment'})).toBeEnabled();
+  await shot(8);
+  await picker.getByRole('button',{name:'Apply equipment'}).click();
+  await expect(picker).toBeHidden();
+  await expect(best).toContainText('Current');
+  await button('Undo').click();
+  await expect(best).toBeVisible();
+  await expect(best).not.toContainText('Current');
+  await button('Redo').click();
+  await expect(best).toContainText('Current');
+  await shot(9);
+  const saved=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith(path));
+  await button('Save drawing').click();
+  expect((await saved).status()).toBe(200);
+  const stored=(await (await page.request.get(path)).json()).drawing;
+  expect(stored.strings).toEqual(d.strings);
+  expect(stored.equipment.inverter.label).toBe('Training Bright 10');
 });
 
 test('compare the downloaded PDFs and Excel workbooks across the audited plants',async({page})=>{
   test.setTimeout(240000);
   const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
   const totals=[9.75,29.75,49.77,50.05,99.96,100.17,250.25,499.8,800.1,999.7];
-  for(const [i,original] of [...cases,cases[9]].entries()){
+  const linked=structuredClone(cases[0]);
+  linked.engineering!.delivery='Solar DB';
+  linked.engineering!.boards=[{id:randomUUID(),name:'Solar DB',role:'Solar DB',ways:2,position:{x:200,y:-100},source:'Example',
+    inlets:[{inverter:linked.inverters[0].id,way:1}]}];
+  for(const [i,original] of [...cases,cases[9],linked].entries()){
     const drawing=i===10?original:propose(original,[],18,{rebalance:true}).next;
     const {path}=await save(page,drawing);
     const base=path+'/exports';
-    const connected=i===10?889.2:totals[i],total=totals[Math.min(i,9)];
+    const total=i===11?9.75:totals[Math.min(i,9)],connected=i===10?889.2:total;
     for(const format of ['xlsx','pdf']){
       const response=await page.request.put(base,{data:{version:1,format,sheets:['electrical','bom']}});
       expect(response.ok(),await response.text()).toBe(true);
@@ -210,17 +344,28 @@ test('compare the downloaded PDFs and Excel workbooks across the audited plants'
         const sheets=unzipSync(artifact);
         const summary=strFromU8(sheets['xl/worksheets/sheet1.xml']);
         const number=(key:string)=>Number(summary.split(key+'</t>')[1]?.split('<v>')[1]?.split('</v>')[0]);
+        expect(number('DC kWp traced to destination')).toBe(i===11?9.75:0);
+        expect(number('Panels traced to destination')).toBe(i===11?15:0);
         expect(number('Installed DC kWp')).toBeCloseTo(total,6);
         expect(number('Connected DC kWp')).toBeCloseTo(connected,6);
         expect(number('Disconnected strings kWp')).toBeCloseTo(total-connected,6);
         expect(number('Connection %')).toBeCloseTo(100*connected/total,6);
         expect(strFromU8(sheets['xl/workbook.xml'])).toContain('PV inputs');
+        const sheetIndex=strFromU8(sheets['xl/workbook.xml']).match(/name="Circuit paths" sheetId="(\d+)"/)?.[1];
+        expect(sheetIndex).toBeDefined();
+        const paths=strFromU8(sheets['xl/worksheets/sheet'+sheetIndex+'.xml']);
+        const sum=(column:string)=>[...paths.matchAll(new RegExp('<c r="'+column+'[0-9]+"[^>]*><v>([^<]+)</v>', 'g'))]
+          .reduce((value,match)=>value+Number(match[1]),0);
+        expect(sum('B')).toBe(drawing.strings.reduce((n,s)=>n+s.panels.length,0));
+        expect(sum('F')).toBeCloseTo(total,6);
+        if(i===11)expect(paths).toContain('Solar DB');
       }else{
         const pdf=await getDocument({data:new Uint8Array(artifact)}).promise;
         try{
           for(let p=1;p<=pdf.numPages;p++){
             const content=await (await pdf.getPage(p)).getTextContent();
             const text=content.items.map(t=>'str' in t?t.str:'').join(' ').replace(/\s+/g,' ');
+            expect(text).toContain('DC traced to '+(i===11?'Solar DB 9.75':'Main DB 0')+' kWp');
             expect(text).toContain('Installed '+total+' Connected '+connected);
             expect(text).toContain('Disconnected strings '+(i===10?'110.5':'0'));
           }

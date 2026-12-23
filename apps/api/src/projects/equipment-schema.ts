@@ -14,7 +14,11 @@ export const pvLimits={
   gridMode:z.enum(['On-grid','Off-grid','Grid and backup']).optional(),pvDesign:z.enum(['String','Optimizer']).optional(),minSeries:z.int().min(1).max(500).optional(),
   maxSeries:z.int().min(1).max(500).optional(),seriesKw:value.optional(),
   unequalAllowed:z.enum(['Yes','No']).optional(),ruleSource:label.optional(),
-  maxRatio:value.optional()
+  maxRatio:value.optional(),parallelLimit:z.int().min(1).max(100).optional(),
+  trackerKw:value.optional(),totalIsc:value.optional(),sameFacing:z.enum(['Required','Advisory']).optional(),
+  acPhase:z.enum(['Single-phase','Three-phase']).optional(),acMinV:value.optional(),acMaxV:value.optional(),
+  optimizerModel:z.string().trim().min(1).max(210).optional(),modulesPerOptimizer:z.int().min(1).max(32).optional(),
+  optimizerInputV:value.optional(),optimizerInputW:value.optional(),optimizerInputIsc:value.optional()
 };
 export const trackerCurrents={
   ...pvLimits,
@@ -57,6 +61,10 @@ export const equipment=z.discriminatedUnion('kind',[
       if(a&&(!a.some(Boolean)||a.length!==1&&a.length!==count))
         ctx.addIssue({code:'custom',message:'Use one common limit or one per physical input in MPPT order.',path:[key]});
     }
+    if(spec.acMinV&&spec.acMaxV&&spec.acMinV>spec.acMaxV)
+      ctx.addIssue({code:'custom',message:'AC minimum exceeds AC maximum.',path:['acMaxV']});
+    if((spec.optimizerModel||spec.modulesPerOptimizer||spec.optimizerInputV||spec.optimizerInputW||spec.optimizerInputIsc)&&(spec.pvDesign!=='Optimizer'||!spec.ruleSource||!spec.optimizerModel))
+      ctx.addIssue({code:'custom',message:'Choose Optimizer and specify the required optimizer model and document.',path:['optimizerModel']});
     if(spec.minSeries&&spec.maxSeries&&spec.minSeries>spec.maxSeries)
       ctx.addIssue({code:'custom',message:'Minimum string length exceeds maximum.',path:['maxSeries']});
     if(spec.startupV&&spec.startupV>spec.maxV)ctx.addIssue({code:'custom',message:'Startup exceeds DC max.',path:['startupV']});

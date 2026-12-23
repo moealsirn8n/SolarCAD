@@ -1555,6 +1555,8 @@ export interface components {
                     protection: number;
                     source: string;
                 };
+                /** @enum {string} */
+                delivery?: "Solar DB" | "Meter DB" | "Main DB";
                 trackerCount?: number;
                 trackers: {
                     /** Format: uuid */
@@ -1701,6 +1703,7 @@ export interface components {
                         version: number;
                         label: string;
                     };
+                    feed?: string;
                     /** @enum {string} */
                     kind: "DC isolator" | "AC protection" | "Transformer" | "Battery" | "Optimizer" | "Breaker" | "Fuse" | "Isolator" | "SPD" | "Mounting structure" | "Other";
                     /** @enum {string} */
@@ -1863,6 +1866,20 @@ export interface components {
                 unequalAllowed?: "Yes" | "No";
                 ruleSource?: string;
                 maxRatio?: number;
+                parallelLimit?: number;
+                trackerKw?: number;
+                totalIsc?: number;
+                /** @enum {string} */
+                sameFacing?: "Required" | "Advisory";
+                /** @enum {string} */
+                acPhase?: "Single-phase" | "Three-phase";
+                acMinV?: number;
+                acMaxV?: number;
+                optimizerModel?: string;
+                modulesPerOptimizer?: number;
+                optimizerInputV?: number;
+                optimizerInputW?: number;
+                optimizerInputIsc?: number;
                 mpptImp?: number[];
                 mpptIsc?: number[];
                 technology?: string;
@@ -2854,6 +2871,20 @@ export interface operations {
                         unequalAllowed?: "Yes" | "No";
                         ruleSource?: string;
                         maxRatio?: number;
+                        parallelLimit?: number;
+                        trackerKw?: number;
+                        totalIsc?: number;
+                        /** @enum {string} */
+                        sameFacing?: "Required" | "Advisory";
+                        /** @enum {string} */
+                        acPhase?: "Single-phase" | "Three-phase";
+                        acMinV?: number;
+                        acMaxV?: number;
+                        optimizerModel?: string;
+                        modulesPerOptimizer?: number;
+                        optimizerInputV?: number;
+                        optimizerInputW?: number;
+                        optimizerInputIsc?: number;
                         mpptImp?: number[];
                         mpptIsc?: number[];
                         hybrid?: boolean;
@@ -4259,6 +4290,20 @@ export interface operations {
                         unequalAllowed?: "Yes" | "No";
                         ruleSource?: string;
                         maxRatio?: number;
+                        parallelLimit?: number;
+                        trackerKw?: number;
+                        totalIsc?: number;
+                        /** @enum {string} */
+                        sameFacing?: "Required" | "Advisory";
+                        /** @enum {string} */
+                        acPhase?: "Single-phase" | "Three-phase";
+                        acMinV?: number;
+                        acMaxV?: number;
+                        optimizerModel?: string;
+                        modulesPerOptimizer?: number;
+                        optimizerInputV?: number;
+                        optimizerInputW?: number;
+                        optimizerInputIsc?: number;
                         mpptImp?: number[];
                         mpptIsc?: number[];
                         hybrid?: boolean;

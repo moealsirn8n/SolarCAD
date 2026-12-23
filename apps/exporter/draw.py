@@ -150,9 +150,11 @@ class Paper:
         c=getattr(self,'capacity',None)
         if c:
             ratio=lambda key: f"{c[key]:.3f}" if key in c else '-'
+            trace=getattr(self,'network',None)
+            destination=f"    /    DC traced to {trace['boundary']} {trace['atDestination']:g} kWp" if trace else ''
             self.text(26,h-11,f"DC kWp   Installed {c['installedDc']:g}   Connected {c['connectedDc']:g} ({c['completion']:.1f}%)   "
                       f"Disconnected strings {c['disconnectedDc']:g}   Unassigned {c['unassignedDc']:g}     /     "
-                      f"Installed / connected   AC kW {c['installedAc']:g} / {c['connectedAc']:g}   DC/AC {ratio('installedRatio')} / {ratio('connectedRatio')}",
+                      f"Installed / connected   AC kW {c['installedAc']:g} / {c['connectedAc']:g}   DC/AC {ratio('installedRatio')} / {ratio('connectedRatio')}{destination}",
                       7,muted,span=w-52)
         self.pdf.showPage()
     def bytes(self):

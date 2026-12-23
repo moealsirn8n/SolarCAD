@@ -2,7 +2,7 @@ import {useMemo,useState} from 'react';
 import {scopedFetch} from '../../session';
 import type {Model} from '../../../../api/src/catalog';
 import {currentModels} from '../../projects/EquipmentFilters';
-import {replacePrimary} from './replacement';
+import {evaluateInverter,compareCandidates} from './recommendations';
 import {ConnectionTotals} from './Capacity';
 import {shadeChecks} from './checks';
 import {jacketPalette} from '../../../../api/src/drawings/passages';
@@ -37,20 +37,14 @@ export function WiringPlanner({d,selected,close,apply,trace,start,manual,shade}:
       const response=await scopedFetch('/api/v1/catalog');
       if(!response.ok)throw Error();
       const models:Model[]=(await response.json()).models;
-      const found:string[]=[];
+      const candidates=[];
       for(const m of currentModels(models)){
-        if(m.retired||m.data.kind!=='inverter'||!m.data.mpptInputs||m.data.pvDesign==='Optimizer'||m.id===d.equipment?.inverter?.id)continue;
-        try{
-          const candidate=replacePrimary(d,undefined,m);
-          const option=propose(candidate,scope?picked:[],+cap||500,{rebalance,inverter,shade});
-          if(!option.error&&option.review.capacity.connectedCount>plan.review.capacity.connectedCount&&
-             !electricalReport(option.next,option.review).findings.some(f=>f.level==='Limit'||f.actual!=null)){
-            found.push(m.data.manufacturer+' '+m.data.model+' R'+m.version+' · '+option.review.capacity.connectedCount+' connected');
-          }
-        }catch{continue;}
-        if(found.length===5)break;
+        if(m.retired||m.data.kind!=='inverter'||m.id===d.equipment?.inverter?.id&&m.version===d.equipment.inverter.version)continue;
+        const item=evaluateInverter(d,m,{selected:scope?picked:[],cap:+cap||500,options:{rebalance,inverter,shade}});
+        if(!item.reasons.length&&item.connected>plan.review.capacity.connectedCount)candidates.push(item);
         await new Promise(resolve=>setTimeout(resolve,0));
       }
+      const found=candidates.sort(compareCandidates).slice(0,5).map(item=>item.label+' · '+item.connected+' connected'+(item.unknown.length?' · Check '+item.unknown[0]:''));
       suggest(found.length?found:['No active inverter improved the connected count with the current constraints.']);
     }catch{suggest(['Equipment library unavailable. Check connectivity and try again.']);}
     finally{wait(false);}
