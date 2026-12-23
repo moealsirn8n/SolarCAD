@@ -11,8 +11,26 @@ export function example(ac=10):Inputs{
     loss:12,efficiency:96,gamma:-.35,ac,albedo:.2,obstacles:true};
 }
 export const scope='Preliminary whole-array estimate · Representative days, isotropic sky, geometric beam shade and a shared AC limit. Excludes terrain, bifacial gain, string mismatch, bypass diodes and dispatch.';
-export async function estimate(doc:Parameters<typeof buildScene>[0]&Parameters<typeof energyFlow>[0],input:Inputs,pause:()=>Promise<void>=async()=>{},detail?:PanelEnergy[]){
-  const scene=buildScene(doc),kw=scene.panels.reduce((s,p)=>s+p.watts,0)/1000;
+type Study=Parameters<typeof buildScene>[0]&Parameters<typeof energyFlow>[0];
+export async function estimate(doc:Study,input:Inputs,pause:()=>Promise<void>=async()=>{},detail?:PanelEnergy[]){
+  return calculate(doc,input,pause,detail);
+}
+
+// Preview only. Preserve every physical shadow caster, but dispatch power only
+// from complete strings. The normal saved simulation still requires full wiring.
+export async function connectedPreview(doc:Study,input:Inputs){
+  const hosts=new Set(doc.inverters.map(v=>v.id));
+  const strings=doc.strings.filter(s=>s.inverter&&hosts.has(s.inverter)&&s.panels.length);
+  if(!strings.length)return 0;
+  const ids=new Set(strings.flatMap(s=>s.panels));
+  const flow={series:true,cables:false,feeder:false,demand:Array<number>(24).fill(0)};
+  return (await calculate({...doc,strings},{...input,obstacles:true,flow},async()=>{},undefined,ids)).ac;
+}
+async function calculate(doc:Study,input:Inputs,pause:()=>Promise<void>,detail?:PanelEnergy[],ids?:Set<string>){
+  const all=buildScene(doc);
+  const active=ids?all.panels.flatMap((p,i)=>ids.has(p.id)?[i]:[]):undefined;
+  const scene=active?{...all,panels:active.map(i=>all.panels[i])}:all;
+  const kw=scene.panels.reduce((s,p)=>s+p.watts,0)/1000;
   if(detail)for(const p of scene.panels)detail.push({id:p.id,dc:0,lost:0});
   if(!kw)throw Error('Place at least one module before running analysis.');
   const flow=input.flow?energyFlow(doc,scene,input.flow,input.ac,input.efficiency):undefined;
@@ -28,14 +46,14 @@ export async function estimate(doc:Parameters<typeof buildScene>[0]&Parameters<t
     for(const {direction,hour} of sun){
       const dni=w.ghi*(1-w.diffuse/100)/scale;
       const ghi=w.ghi*direction.z/scale;
-      const fractions=shade(scene,direction,input.obstacles);
+      const fractions=shade(all,direction,input.obstacles);
       let raw=0;
       const powers:number[]=[];
       scene.panels.forEach((p,i)=>{
         const beam=dni*Math.max(0,dot(p.normal,direction));
         const sky=ghi*w.diffuse/100*(1+p.normal.z)/2;
         const reflected=ghi*input.albedo*(1-p.normal.z)/2;
-        const irradiance=beam+sky+reflected,blocked=beam*fractions[i];
+        const irradiance=beam+sky+reflected,blocked=beam*fractions[active?active[i]:i];
         poa+=irradiance*p.watts/1000/kw;
         const factor=p.watts/1000*Math.max(0,1+input.gamma/100*(w.cell-25))*(1-input.loss/100);
         const power=(irradiance-blocked)*factor;

@@ -4,14 +4,16 @@ import {z} from 'zod';
 import type {Scope} from '../../database';
 import {AccessGuard,WorkspaceScope} from '../../identity/access';
 import {DrawingRepository} from '../persistence/repository';
-import {calculate,profile} from './simulations';
+import {calculate} from './simulations';
+import {profile} from '../weather-profile';
 import {settings,validateSave} from '../validation';
 import {applyProposal,optimize,type Alternative,type Doc} from '../layout/optimize';
 import {previews,type Preview} from '../layout/previews';
 
-const request=z.object({version:z.int().nonnegative(),options:z.array(settings).min(1).max(2)});
+const sun=profile.pick({latitude:true,longitude:true,timezone:true,year:true});
+const request=z.object({sun:sun.optional(),version:z.int().nonnegative(),options:z.array(settings).min(1).max(2)});
 const stale=()=>new ConflictException('Drawing changed. Reopen the latest saved version and regenerate.');
-const commandBody={type:'object',properties:{version:{type:'integer'},drawing:{$ref:'#/components/schemas/Drawing'},options:{type:'array',items:{$ref:'#/components/schemas/LayoutOptions'}}}};
+const commandBody={type:'object',properties:{sun:{type:'object',properties:{latitude:{type:'number'},longitude:{type:'number'},timezone:{type:'string'},year:{type:'integer'}},required:['latitude','longitude','timezone','year']},version:{type:'integer'},drawing:{$ref:'#/components/schemas/Drawing'},options:{type:'array',items:{$ref:'#/components/schemas/LayoutOptions'}}}};
 @ApiTags('Layout')
 @Controller('drawings/:id/layout/:job')
 @UseGuards(AccessGuard)
@@ -22,7 +24,8 @@ export class LayoutController{
   async propose(@WorkspaceScope() scope:Scope,@Param('id',ParseUUIDPipe) id:string,@Param('job',ParseUUIDPipe) job:string,@Body() raw:unknown){
     const parsed=request.safeParse(raw);
     if(!parsed.success)throw new BadRequestException('Check layout spacing, orientation and mounting options.');
-    const {version,options}=parsed.data;
+    const {version,options,sun:site}=parsed.data;
+    if(!site&&options.some(o=>o.objective==='Shade-aware'))throw new BadRequestException('Confirm site coordinates and time zone before comparing shade.');
     let input:Doc;
     if(version){
       const current=await this.repo.load(scope,id);
@@ -39,7 +42,7 @@ export class LayoutController{
       try{
         for(const [i,o] of options.entries()){
           if(cancelled)return;
-          const result=await optimize(input,o,modules[i],()=>cancelled);
+          const result=await optimize(input,o,modules[i],()=>cancelled,site);
           if(cancelled)return;
           j.results.push(result);
         }

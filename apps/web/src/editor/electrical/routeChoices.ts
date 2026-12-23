@@ -1,3 +1,4 @@
+import {detour,enters,routeZones} from './detours';
 import {mainOutline} from '../../../../api/src/drawings/geometry';
 import {buildScene} from '../../../../api/src/drawings/solar';
 import {routeLength,siteRuns} from '../studies/siteWiring';
@@ -6,6 +7,7 @@ import {poles} from './wiring';
 import {cardLead} from './inverterCard';
 import {trayFor,candidates,setTray,trayKey} from './trays';
 import {withSpec,cableSpec} from './cableSpecs';
+import {contained} from '../cad/levels';
 import {obstacleHits} from '../validation/siteChecks';
 
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -30,7 +32,8 @@ export function perimeter(outline:Point[],from:Point,to:Point){
   const length=(pts:Point[])=>pts.slice(1).reduce((sum,p,i)=>sum+distance(pts[i],p),0);
   return [walk(a,b),walk(b,a).reverse()].sort((u,v)=>length(u)-length(v))[0];
 }
-export function routeChoices(d:Drawing,ids:string[],replace:boolean){
+export function routeChoices(d:Drawing,ids:string[],replace:boolean,buffer=10){
+  const selected=new Set(ids),zones=routeZones(d,buffer),budget={left:3000000};
   const outline=mainOutline(d.roof),scene=buildScene(d);
   const free=(id:string,pole:typeof poles[number])=>{
     const s=d.strings.find(s=>s.id===id);
@@ -38,7 +41,7 @@ export function routeChoices(d:Drawing,ids:string[],replace:boolean){
   };
   function measure(label:string,next:Drawing){
     const crossings:import('../studies/passages').Crossing[]=[];
-    const runs=siteRuns(next,scene,'',crossings).filter(x=>ids.includes(x.id)&&!x.link);
+    const runs=siteRuns(next,scene,'',crossings,selected);
     let bends=0,metres=0,drops=0;
     for(const r of runs){
       metres+=routeLength(r.points);
@@ -50,12 +53,15 @@ export function routeChoices(d:Drawing,ids:string[],replace:boolean){
       }
     }
     const obstacles=obstacleHits(scene.solids,runs).map(hit=>hit.obstacle.name);
-    return {label,next,metres,bends,drops,obstacles,count:runs.length,crossings:crossings.filter(c=>ids.includes(c.run.id)).length,
+    const conflicts=zones.filter(z=>runs.some(r=>r.plan.some((b,i)=>i&&enters(r.plan[i-1],b,z)))).map(z=>z.name);
+    const outside=runs.some(r=>contained([r.plan[0]],outline)&&contained([r.plan.at(-1)!],outline)&&r.plan.some((b,i)=>i&&!contained([r.plan[i-1],b],outline)));
+    return {label,next,metres,bends,drops,obstacles,conflicts,outside,count:runs.length,crossings:crossings.filter(c=>ids.includes(c.run.id)).length,
       material:metres*(1+(d.installationSlack?.dc??0)/100),paths:runs.map(r=>r.plan)};
   }
   const options=[measure('Keep routes',d)],warnings:string[]=[];
   const walls=d.roof.regions?.filter(r=>r.kind==='Parapet')??[];
   const variants=['Right angles','Roof edge'];
+  if(zones.length)variants.push('Avoid obstacles');
   if(walls.length)variants.push('Along wall');
   for(const option of variants){
     let edits=0;
@@ -67,6 +73,14 @@ export function routeChoices(d:Drawing,ids:string[],replace:boolean){
         if(path.length<2)continue;
         const a=path[0],b=path.at(-1)!;
         let via=[{x:b.x,y:a.y}];
+        if(option==='Avoid obstacles'){
+          const bends=detour(a,b,zones,outline,budget);
+          if(!bends){
+            warnings.push(s.name+' · No detour found within the search limit. Check the ends and buffer. Kept original lead.');
+            continue;
+          }
+          via=bends;
+        }
         if(option==='Roof edge')via=perimeter(outline,a,b);
         if(option==='Along wall'){
           const support=d.inverters.find(i=>i.id===s.inverter)?.wallMount?.wallId;
@@ -94,7 +108,7 @@ export function routeChoices(d:Drawing,ids:string[],replace:boolean){
       catch(e){warnings.push(t.name+' · '+(e as Error).message);}
     }
   }
-  return {options,warnings:[...new Set(warnings)]};
+  return {options,zones,warnings:[...new Set(warnings)]};
 }
 export function batchCables(d:Drawing,ids:string[],area:number,color:string){
   let next=d;

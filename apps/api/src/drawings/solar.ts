@@ -225,7 +225,13 @@ export function sides(shape:Solid){
 }
 // Parallel ray projection. The plane intersection rejects geometry behind the sample.
 export function shade(scene:Scene,sun:V,obstacles=true,samples=3,trace?:(panel:string,caster:string)=>void){
-  if(sun.z<=0)return scene.panels.map(()=>0);
+  if(sun.z<=0||!scene.panels.length)return scene.panels.map(()=>0);
+  // Coplanar horizontal modules cannot cast onto each other. Skip projection
+  // and the spatial index only if no modeled solid rises above this plane.
+  const plane=scene.panels[0].top[0].z;
+  if(scene.panels.every(p=>p.top.every(q=>q.z===plane))&&
+    scene.solids.every(s=>s.base<=plane&&s.top.every(q=>q.z<=plane)&&(!s.bottom||s.bottom.every(z=>z<=plane))))
+    return scene.panels.map(()=>0);
   const flatten=(p:V)=>v(p.x-p.z*sun.x/sun.z,p.y-p.z*sun.y/sun.z,0);
   const casters:{id:string;poly:V[];n:V;k:number;d:number;l:number;r:number;t:number;b:number}[]=[];
   function cast(id:string,points:V[],n:V){

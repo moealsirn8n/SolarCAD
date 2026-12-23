@@ -1,0 +1,126 @@
+import {randomUUID} from 'node:crypto';
+import {test,expect,type Page} from './authenticated';
+
+test.use({ribbon:'full'});
+const button=(page:Page)=>(name:string)=>page.getByRole('button',{name,exact:true});
+async function open(page:Page,wired=false){
+  await page.setViewportSize({width:1500,height:980});
+  const id=randomUUID(),path='/api/v1/drawings/'+id;
+  const inv={id:randomUUID(),name:'Inverter 1',x:1290,y:400};
+  const panel={id:randomUUID(),landscape:false,x:80,y:310};
+  const drawing={name:'Courtyard villa',panels:wired?[panel]:[],inverters:[inv],
+    strings:wired?[{id:randomUUID(),name:'String 1',panels:[panel.id],inverter:inv.id,mppt:1,port:1}]:[],
+    roof:{width:1500,height:1000,setback:30,regions:[{id:randomUUID(),name:'Water tank',kind:'Obstacle',
+      points:[{x:440,y:200},{x:820,y:200},{x:820,y:700},{x:440,y:700}],margin:15,height:420,tilt:0,azimuth:180}]}};
+  const save=await page.request.put(path,{data:{version:0,drawing}});
+  expect(save.status(),await save.text()).toBe(200);
+  await page.goto('/designs/'+id+'/layout');
+  await expect(page.getByLabel('Interactive roof plan')).toBeVisible();
+  return async()=> (await (await page.request.get(path)).json()).drawing;
+}
+test('compare existing settings with a shade-aware draft and undo only the saved additions',async({page},info)=>{
+  const get=await open(page),btn=button(page);
+  const snap=async(n:number)=>page.screenshot({path:info.outputPath('intelligent-'+n+'.png')});
+  await btn('Panels').click();
+  await btn('Open layout planner').click();
+  await expect(btn('Compare shade')).toBeDisabled();
+  await btn('Close planner ×').click();
+  await btn('Analysis').click();
+  await page.getByLabel('Latitude',{exact:true}).fill('25.303695');
+  await page.getByLabel('Longitude',{exact:true}).fill('55.339864');
+  await snap(1);
+  await btn('2D Layout').click();
+  await btn('Panels').click();
+  await snap(2);
+  await btn('Open layout planner').click();
+  const modal=page.locator('dialog.optimizer');
+  await modal.getByLabel('New panel limit').fill('16');
+  await snap(3);
+  await btn('Compare shade').click();
+  await expect(modal).toContainText('12 daytime samples');
+  await expect(modal).toContainText('Shade-aware');
+  await expect(modal.locator('[data-slot]')).toHaveCount(16);
+  await snap(4);
+  await btn('Preview wiring fit').click();
+  await expect(modal).toContainText('Draft wiring only');
+  await expect(modal).toContainText('/16 connected');
+  await expect(modal).toContainText('kWh/year connected');
+  await btn('Compare annual yield').click();
+  await expect(modal.getByText(/kWh\/year whole array/)).toHaveCount(2);
+  await snap(5);
+  expect((await get()).panels).toHaveLength(0);
+  await btn('Apply B & save').click();
+  await expect(modal).toHaveCount(0);
+  const saved=await get();
+  expect(saved.layout.options.objective).toBe('Shade-aware');
+  expect(saved.panels).toHaveLength(16);
+  expect(saved.strings).toHaveLength(0);
+  await btn('Undo').click();
+  await expect(btn('Redo')).toBeEnabled();
+  await btn('Redo').click();
+  await expect(btn('Redo')).toBeDisabled();
+  await page.reload();
+  await expect(page.getByLabel('Interactive roof plan')).toBeVisible();
+  await btn('Panels').click();
+  await btn('Open layout planner').click();
+  await expect(modal.getByLabel('New panel limit')).toHaveValue('16');
+});
+test('preview a buffered DC detour and save only the reviewed route',async({page},info)=>{
+  const get=await open(page,true),btn=button(page);
+  const snap=async(n:number)=>page.screenshot({path:info.outputPath('intelligent-'+n+'.png')});
+  await btn('Electrical').click();
+  await snap(6);
+  await btn('Routes & cables').click();
+  const modal=page.getByRole('dialog',{name:'Plan wiring'});
+  await expect(modal.getByLabel('Keep routes')).toBeChecked();
+  await expect(modal.getByText('Keep routes').locator('..').locator('..')).toContainText('Water tank');
+  await modal.getByLabel('Extra buffer (cm)').fill('25');
+  await snap(7);
+  await modal.getByLabel('Avoid obstacles').check();
+  await expect(modal.getByText('Avoid obstacles',{exact:true}).locator('..').locator('..')).toContainText('No hits');
+  await snap(8);
+  await modal.getByLabel(/I reviewed/).check();
+  await snap(9);
+  expect((await get()).strings[0].positive).toBeUndefined();
+  await btn('Apply to 1 circuit').click();
+  await expect(modal).toHaveCount(0);
+  await btn('Undo').click();
+  await btn('Redo').click();
+  await btn('Save drawing').click();
+  await expect.poll(async()=> (await get()).strings[0].positive?.length).toBeGreaterThan(0);
+  await page.reload();
+  await expect(page.getByLabel('Interactive roof plan')).toBeVisible();
+  await btn('Electrical').click();
+  await btn('Routes & cables').click();
+  await expect(modal.getByLabel('Avoid obstacles')).toHaveCount(0);
+  await modal.getByLabel('Replace manual lead bends').check();
+  await expect(modal.getByLabel('Avoid obstacles')).toBeVisible();
+});
+
+test('Advanced uses the original ribbon for both previews and cancel leaves the drawing intact',async({page})=>{
+  const get=await open(page,true),btn=button(page),before=await get();
+  await page.getByRole('combobox',{name:'Designer workspace'}).selectOption('Advanced');
+  await btn('Analysis').click();
+  await page.getByLabel('Latitude',{exact:true}).fill('25.303695');
+  await page.getByLabel('Longitude',{exact:true}).fill('55.339864');
+  await btn('2D Layout').click();
+  const ribbon=page.getByRole('navigation',{name:'Ribbon'});
+  for(const name of ['Home','Site','Panels','Structures','Electrical','Annotate','View','Output'])
+    await expect(ribbon.getByRole('button',{name,exact:true})).toBeVisible();
+  await btn('Panels').click();
+  await btn('Open layout planner').click();
+  await btn('Compare shade').click();
+  const modal=page.locator('dialog.optimizer');
+  await expect(modal).toContainText('12 daytime samples');
+  await modal.getByLabel('Max shade (%)').fill('0');
+  await expect(modal.locator('[data-slot]')).toHaveCount(0);
+  await btn('Generate panel layout').click();
+  await expect(modal).toContainText('0.0% shade on new panels');
+  await btn('Close planner ×').click();
+  await btn('Electrical').click();
+  await btn('Routes & cables').click();
+  const wiring=page.getByRole('dialog',{name:'Plan wiring'});
+  await wiring.getByLabel('Avoid obstacles').check();
+  await wiring.getByRole('button',{name:'Cancel'}).click();
+  expect(await get()).toEqual(before);
+});

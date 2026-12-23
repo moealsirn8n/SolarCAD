@@ -5864,6 +5864,29 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "sun": {
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      },
+                      "timezone": {
+                        "type": "string"
+                      },
+                      "year": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "latitude",
+                      "longitude",
+                      "timezone",
+                      "year"
+                    ]
+                  },
                   "version": {
                     "type": "integer"
                   },
@@ -6609,8 +6632,19 @@
             "type": "string",
             "enum": [
               "Panels",
-              "DC capacity"
+              "DC capacity",
+              "Shade-aware"
             ]
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000
+          },
+          "maxShade": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
           },
           "gapX": {
             "type": "number",
@@ -8692,8 +8726,19 @@
                     "type": "string",
                     "enum": [
                       "Panels",
-                      "DC capacity"
+                      "DC capacity",
+                      "Shade-aware"
                     ]
+                  },
+                  "target": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "maxShade": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
                   },
                   "gapX": {
                     "type": "number",

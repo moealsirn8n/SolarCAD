@@ -270,7 +270,7 @@ export function discoverPassages(d:Drawing,m:Scene){
   return [...new Map(choices.map(c=>[c.key,c])).values()];
 }
 
-export function siteRuns(d:Drawing,m:Scene,only='',scan?:Crossing[]){
+export function siteRuns(d:Drawing,m:Scene,only='',scan?:Crossing[],leads?:Set<string>){
   const boxes=cabinetTerminals(d,m);
   const panels=new Map(d.panels.map(p=>[p.id,p]));
   const faces=new Map(m.panels.map(p=>[p.id,p]));
@@ -284,9 +284,9 @@ export function siteRuns(d:Drawing,m:Scene,only='',scan?:Crossing[]){
   };
   const on=(p:Panel,q:Point)=>underside(p,faces.get(p.id)!,local(p,q));
   d.strings.forEach((s,i)=>{
-    if(only&&s.id!==only)return;
+    if(only&&s.id!==only||leads&&!leads.has(s.id))return;
     const color=wireColor(i);
-    for(let j=1;j<s.panels.length;j++){
+    for(let j=1;!leads&&j<s.panels.length;j++){
       const a=panels.get(s.panels[j-1]),b=panels.get(s.panels[j]);
       if(!a||!b)continue;
       const route=planRoute(d,s,a,b,j-1);

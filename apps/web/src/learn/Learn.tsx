@@ -25,9 +25,9 @@ const series=[
   ['advanced','explore','view-tools','viewsave','elevation','separate','drag','position','group'],
   ['villa-gap','wall-join','wall-repair','raise-area','roof-walls','fit-roof-wall','building','bearing','obstacle'],
   ['mount-row','db-chain','db-mount','db-gap','db-ports','db-bends','db-sld','board','combiner'],
-  ['validation-fixes','plan-wiring','inv-name','inverter-wall','position','drag','separate','elevation'],
+  ['validation-fixes','plan-wiring','cable-detours','inv-name','inverter-wall','position','drag','separate','elevation'],
   ['plan-text','text-edit'],['rotation','direction','columns','tilt','spacing'],
-  ['sun-film','tour','zone','sun','weather'],['two-roofs','raise-area','import','height','level','arrays'],
+  ['sun-film','tour','zone','sun','weather'],['two-roofs','raise-area','import','height','level','arrays','compare-shade'],
   ['installation-set','revision','reviews','reserve','share','sheets','archive'],
   ['invite','team','login','account']
 ];

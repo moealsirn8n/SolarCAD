@@ -409,6 +409,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   function history(back:boolean) {
     const from=back?past:future, to=back?future:past;const next=from.current.pop();if(!next)return;
     setMessage('');selections.current.set(drawing,selected);to.current.push(drawing);setDrawing(next);
+    if(!conflict&&next===saved)recovery.clearOwn();
     const keepCable=tool==='Drag cables'&&next.strings.some(s=>s.id===active);
     select(keepCable?[active]:selections.current.get(next)??[]);setActive(keepCable?active:'');
   }
@@ -1028,7 +1029,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     {engineering&&<EngineeringDesk {...deskFocus} save={revision=>void save(false,revision)} saving={saving} message={message} d={drawing} report={screening} readOnly={readOnly}
       change={change} close={()=>{showEngineering(false);focusDesk({});
         if(location.search==='?view=engineering')window.history.replaceState(null,'',location.pathname);}} inspect={inspectString} id={documentId} version={version} dirty={dirty}/>}
-    {planning&&<Planner headers={editing.headers} weather={study.input} d={drawing} version={version} dirty={dirty} saving={saving} id={documentId} save={()=>void save()} message={message} close={()=>plan(false)} accept={(next,v)=>{
+    {planning&&<Planner origin={study.origin} headers={editing.headers} weather={study.input} d={drawing} version={version} dirty={dirty} saving={saving} id={documentId} save={()=>void save()} message={message} close={()=>plan(false)} accept={(next,v)=>{
       change(next,true);setVersion(v);setSaved(next);recovery.discard();plan(false);
       select(next.layout?.added??[]);setActive('');setConflict(false);
       window.history.replaceState(null,'',drawingUrl(documentId));

@@ -71,7 +71,8 @@ const region=z.object({wallSupport:z.union([z.literal('deck'),id]).optional(),ba
 export const settings=z.object({
   clearanceCm,
   surface:z.union([id,z.literal('roof'),z.literal('all')]),orientation:z.enum(orientations),mount:z.enum(mounts),
-  objective:z.enum(['Panels','DC capacity']),gapX:gap,gapY:gap,edge:gap,alternate:z.boolean(),
+  objective:z.enum(['Panels','DC capacity','Shade-aware']),
+  target:z.int().min(1).max(panelLimit).optional(),maxShade:z.number().min(0).max(100).optional(),gapX:gap,gapY:gap,edge:gap,alternate:z.boolean(),
   tilt:z.number().min(0).max(89),azimuth:z.number().min(0).max(360),
   secondary:z.object({id,version:z.int().positive()}).optional()
 });

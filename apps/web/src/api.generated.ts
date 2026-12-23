@@ -1357,7 +1357,9 @@ export interface components {
             /** @enum {string} */
             mount: "Roof" | "Pitched roof" | "Ground mount" | "Carport" | "East-west";
             /** @enum {string} */
-            objective: "Panels" | "DC capacity";
+            objective: "Panels" | "DC capacity" | "Shade-aware";
+            target?: number;
+            maxShade?: number;
             gapX: number;
             gapY: number;
             edge: number;
@@ -1760,7 +1762,9 @@ export interface components {
                     /** @enum {string} */
                     mount: "Roof" | "Pitched roof" | "Ground mount" | "Carport" | "East-west";
                     /** @enum {string} */
-                    objective: "Panels" | "DC capacity";
+                    objective: "Panels" | "DC capacity" | "Shade-aware";
+                    target?: number;
+                    maxShade?: number;
                     gapX: number;
                     gapY: number;
                     edge: number;
@@ -4579,6 +4583,12 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    sun?: {
+                        latitude: number;
+                        longitude: number;
+                        timezone: string;
+                        year: number;
+                    };
                     version?: number;
                     drawing?: components["schemas"]["Drawing"];
                     options?: components["schemas"]["LayoutOptions"][];

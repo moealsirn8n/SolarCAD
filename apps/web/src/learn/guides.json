@@ -1,5 +1,138 @@
 [
   {
+    "id": "compare-shade",
+    "category": "Roofs & buildings",
+    "title": "Compare shaded layouts before placing panels",
+    "path": "Panels / Optimize",
+    "intro": "Compare two layouts on the same roof. Existing modules, walls and wiring stay in place. The example adds up to 16 modules around a water tank.",
+    "steps": [
+      [
+        "Check the site",
+        "In **Analysis**, check the project coordinates, time zone, year and weather source. Enter missing coordinates before comparing shade. A synthetic weather profile is suitable for exploring options."
+      ],
+      [
+        "Open the planner",
+        "Return to **2D Layout**. Select **Panels**, then **Optimize**. If the ribbon is compact, select **All tools**. Save pending changes when prompted."
+      ],
+      [
+        "Set the available space",
+        "Choose the area, gaps and tilt. Enter a **New panel limit** or leave it empty to fill the area. **Compare shade** takes the selected settings for A and tests a shade-aware B with the same spacing and limit. It replaces both previews."
+      ],
+      [
+        "Inspect the shadows",
+        "Select A or B above the drawing. Gold through red indicates increasing sampled shade. Dashed outlines show skipped positions. Adjust **Max shade (%)** in B and select **Generate panel layout** to recalculate both options independently."
+      ],
+      [
+        "Check the electrical fit and save",
+        "Use **Preview wiring fit** to compare draft connections, connected energy where available and DC lead lengths. **Compare annual yield** includes all modules. Choose A or B and select **Apply & save** to add the panels and frames. Wire them separately in **Electrical**."
+      ]
+    ],
+    "note": "The editable 25% filter screens new modules at up to 12 daytime samples. Preferred compares draft connected energy, then shorter leads for equal rounded estimates. Check the assumptions before choosing. Undo an applied layout and save to keep the reversal.",
+    "caption": "Two previews around a water tank",
+    "boxes": [
+      [
+        0,
+        24,
+        21,
+        17
+      ],
+      [
+        16,
+        10,
+        8,
+        5
+      ],
+      [
+        11,
+        44,
+        10,
+        8
+      ],
+      [
+        58,
+        17,
+        30,
+        14
+      ],
+      [
+        29,
+        17,
+        59,
+        22
+      ]
+    ],
+    "tags": "shade shadow compare alternative optimize panel layout placement energy capacity gap obstacle access annual yield inverter wiring carport",
+    "img": "intelligent-1",
+    "screens": [
+      "intelligent-1",
+      "intelligent-2",
+      "intelligent-3",
+      "intelligent-4",
+      "intelligent-5"
+    ]
+  },
+  {
+    "id": "cable-detours",
+    "category": "Cable routing",
+    "title": "Route DC leads around obstacles",
+    "path": "Electrical / Routes & cables",
+    "intro": "Compare the current route with a detour before changing a connected circuit. This example shows a direct lead crossing a water tank.",
+    "steps": [
+      [
+        "Open the route comparison",
+        "Select **Electrical** and choose **Routes & cables**. Select the connected circuits you want to review."
+      ],
+      [
+        "Set the planning buffer",
+        "Check **Keep routes** first. Where obstacles, walkways or exclusions are present, enter an **Extra buffer (cm)**. The orange boxes include the modeled margins. Leave **Replace manual lead bends** off to protect earlier edits."
+      ],
+      [
+        "Preview a detour",
+        "Choose **Avoid obstacles** or use the suggested **Preview** button. Compare length, material with slack, bends, drops and route checks. The drawing previews the selected option. If there is no suitable path, review the warning and edit the lead manually."
+      ],
+      [
+        "Review and apply",
+        "Check the route on the drawing and read the electrical findings. Confirm you reviewed the draft and choose **Apply** for the selected circuits. Use **Undo** to reverse the edit or **Save drawing** to keep it."
+      ]
+    ],
+    "note": "Detours use rectangular plan envelopes. Review wall crossings, vertical clearances and the actual installation path. Existing combiner and shared tray routes stay in place.",
+    "caption": "Buffered detour around a water tank",
+    "boxes": [
+      [
+        0,
+        7,
+        11,
+        7
+      ],
+      [
+        19,
+        15,
+        43,
+        6
+      ],
+      [
+        20,
+        38,
+        25,
+        6
+      ],
+      [
+        19,
+        85,
+        62,
+        11
+      ]
+    ],
+    "tags": "route leads electrical detour obstacle clearance walkway exclusion buffer shortest compare cables DC string inverter manual bends",
+    "img": "intelligent-6",
+    "screens": [
+      "intelligent-6",
+      "intelligent-7",
+      "intelligent-8",
+      "intelligent-9"
+    ]
+  },
+  {
     "id": "trace-circuits",
     "category": "Electrical",
     "title": "Trace a string to its AC destination",

@@ -452,6 +452,27 @@ if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot vi
   await btn('Analysis').click();
   await expect(page.getByLabel('Latitude',{exact:true})).toHaveValue('25.303695');
   await expect(page.getByLabel('Longitude',{exact:true})).toHaveValue('55.339864');
+  await btn('2D Layout').click();
+  await btn('All tools').click();
+  await btn('Panels').click();
+  await btn('Open layout planner').click();
+  const layouts=page.locator('dialog.optimizer');
+  await layouts.getByLabel('New panel limit').fill('6');
+  await btn('Compare shade').click();
+  await expect(layouts).toContainText('12 daytime samples',{timeout:18000});
+  await expect(layouts).toContainText('Existing (54)');
+  await expect(layouts).toContainText('Existing shade');
+  await expect(layouts).toContainText('25.303695, 55.339864');
+  await btn('Preview wiring fit').click();
+  await expect(layouts).toContainText('Draft wiring only');
+  await expect(layouts).toContainText('/60 connected');
+  await btn('Compare annual yield').click();
+  await expect(layouts.getByText(/kWh\/year whole array/)).toHaveCount(2,{timeout:18000});
+  await page.screenshot({path:info.outputPath('villa-shade-comparison.png')});
+  await btn('Close planner ×').click();
+  await btn('Home').click();
+  await btn('Compact ribbon').click();
+  await btn('Analysis').click();
   await btn('Run simulation').click();
   await expect(page.locator('.sun-chart')).toBeVisible();
   await page.getByLabel('Run name',{exact:true}).fill('Without obstacles');
@@ -568,6 +589,15 @@ if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot vi
       const group=wired.strings.filter((s:{mppt:number})=>s.mppt===mppt);
       expect(new Set(group.map((s:{panels:string[]})=>s.panels.length)).size).toBe(1);
     }
+    await btn('Electrical').click();
+    await btn('Routes & cables').click();
+    await expect(wiring).toContainText('4 circuits');
+    await expect(wiring).toContainText('8 DC leads');
+    await wiring.getByLabel('Roof edge',{exact:true}).check();
+    await page.screenshot({path:info.outputPath('villa-cable-comparison.png')});
+    await wiring.getByRole('button',{name:'Cancel'}).click();
+    await btn('Home').click();
+    expect((await (await page.request.get(wiringPath)).json()).drawing).toEqual(wired);
     // Trace a known AC chain on a separate copy. The roof, mounts and wiring stay intact.
     const traceId=randomUUID(),tracePath='/api/v1/drawings/'+traceId;
     const solar={...wired.engineering.boards[0],inlets:[{inverter:inverter.id,way:1}]};

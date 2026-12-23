@@ -38,7 +38,7 @@ export function selectedOutline(d:Drawing,ids:string[],padding:number){
   return levelBox(pts,shapes[0].host.rotationDeg??0,padding).outline;
 }
 
-function contained(points:Point[],outline:Point[]){
+export function contained(points:Point[],outline:Point[]){
   const inside=(p:Point)=>contains(p,outline)||outline.some((a,i)=>{
     const b=outline[(i+1)%outline.length],x=b.x-a.x,y=b.y-a.y;
     return Math.abs((p.x-a.x)*y-(p.y-a.y)*x)<1e-6&&(p.x-a.x)*(p.x-b.x)+(p.y-a.y)*(p.y-b.y)<1e-6;
