@@ -102,6 +102,7 @@ export function networkError(d:Network){
     if(used.has(target(s))&&used.get(target(s))!==occupant)return 'That MPPT input is occupied. Choose a free port.';
     used.set(target(s),occupant);
   }
+  if(e?.installation?.branches?.some(b=>b.override&&!e.conductors.some(c=>c.id===b.override)))return 'Clear the AC branch override before deleting this conductor.';
   if(e?.feeder&&!e.conductors.some(c=>c.id===e.feeder!.conductor))return 'Change or remove the AC feeder before deleting this conductor.';
   const edges=feeds(d);
   if(e&&(new Set(e.routes.map(r=>r.feed)).size!==e.routes.length||
@@ -116,7 +117,12 @@ export function pruneNetwork<T extends Network>(doc:T):T {
   const edges=feeds(doc);
   const boards=e.boards?.map(b=>({...b,upstream:e.boards?.some(v=>v.id===b.upstream)?b.upstream:undefined,inlets:b.inlets.filter(a=>doc.inverters.some(v=>v.id===a.inverter))}));
   const valid=cabinetFeeds({...doc,strings,engineering:{...e,boards}});
-  return {...doc,strings,engineering:{...e,boards,runs:e.runs?.filter(r=>valid.has(r.feed)),
+  const i=e.installation;
+  const installation=i&&{...i,branches:i.branches?.filter(b=>valid.has(b.feed)),
+    earth:i.earth?.filter(b=>valid.has(b.feed)||edges.has(b.feed)),
+    devices:i.devices?.filter(a=>e.equipment.some(b=>b.id===a.id)),
+    assemblies:i.assemblies?.filter(a=>boards?.some(b=>b.id===a.id))};
+  return {...doc,strings,engineering:{...e,installation,boards,runs:e.runs?.filter(r=>valid.has(r.feed)),
     routes:e.routes.filter(r=>edges.has(r.feed)),
     trackers:e.trackers.filter(t=>doc.inverters.some(v=>v.id===t.inverter)&&t.mppt<=trackerCount(doc))}};
 }

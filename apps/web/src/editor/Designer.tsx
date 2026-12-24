@@ -129,7 +129,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   }
   const [reviewView,setReviewView]=useState<ReviewView>('Checks');
   const [recommended,recommend]=useState<string>();
-  const [deskFocus,focusDesk]=useState<{focusString?:string;focusDevice?:string}>({});
+  const [deskFocus,focusDesk]=useState<{installation?:boolean;focusString?:string;focusDevice?:string}>({});
   const [equipmentKind,pickEquipment]=useState<PrimaryKind>();
   const [engineering,showEngineering]=useState(false);
   const [planning,plan]=useState(false);
@@ -736,6 +736,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     'Mounting presets':editCommand(()=>showLevels({action:'Structures',tool:'Preset'})),
     'Match structure':editCommand(()=>showLevels({action:'Structures',tool:'Match'})),
     'Align to edge':editCommand(()=>showLevels({action:'Structures',tool:'Align'})),
+    'Cable sizing':viewCommand(()=>{focusDesk({installation:true});openEngineering();}),
     'Trace circuits':viewCommand(()=>{switchMode('Validation');setReviewView('Trace circuits');}),
     'Find inverter':viewCommand(()=>{switchMode('Validation');setReviewView('Find inverter');}),
     'Validation center':viewCommand(()=>switchMode('Validation')),

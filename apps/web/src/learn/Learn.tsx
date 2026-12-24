@@ -21,7 +21,7 @@ function read():string[]{
 }
 function photo(g:Guide,step=0){return '/learn/'+g.screens[step]+'.png'}
 const series=[
-  ['pv-inputs','connections','manual-mppt','voltage-review','trace-circuits','find-inverter'],
+  ['pv-inputs','connections','manual-mppt','voltage-review','trace-circuits','find-inverter','installation-review'],
   ['advanced','explore','view-tools','viewsave','elevation','separate','drag','position','group'],
   ['villa-gap','wall-join','wall-repair','raise-area','roof-walls','fit-roof-wall','building','bearing','obstacle'],
   ['mount-row','db-chain','db-mount','db-gap','db-ports','db-bends','db-sld','board','combiner'],

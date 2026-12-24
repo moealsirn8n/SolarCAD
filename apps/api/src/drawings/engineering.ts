@@ -1,3 +1,5 @@
+import {acDemand,installationReview} from './installation';
+import {correction} from './installation-calculations';
 import {electricalPaths,acCompatibility} from './electrical-paths';
 import {inverterName} from './inverterName';
 import {protectionKinds} from '../projects/equipment-types';
@@ -33,10 +35,11 @@ const total=(rows:Row[],key:'imp'|'isc')=>rows.reduce((sum,r)=>sum+r[key],0);
 
 // All conductor properties and correction factors are explicit project inputs.
 export function evaluateCable(c:Conductor,r:Route,imp:number,isc:number,vmp:number){
+  const factor=correction(r);
   if(!c.source||!c.amps||!c.resistance||c.alpha===undefined||!r.method||!r.source||
-    !r.length||r.temperature===undefined||!r.factor||!r.maxDrop||!r.designA||!r.protection||!vmp||!imp)return;
+    !r.length||r.temperature===undefined||!factor||!r.maxDrop||!r.designA||!r.protection||!vmp||!imp)return;
   const resistance=c.resistance*(1+c.alpha*(r.temperature-20));
-  const ampacity=c.amps*r.factor;
+  const ampacity=c.amps*factor;
   const drop=2*r.length/1000*resistance*imp;
   const percent=100*drop/vmp;
   const errors:string[]=[];
@@ -55,12 +58,19 @@ function routeResult(f:Feed,e:Engineering,findings:Finding[]){
     .filter(c=>c!==undefined).sort((a,b)=>a.area-b.area);
   const proposed=candidates.find(c=>!c.errors.length);
   const applied=route?.override?candidates.find(c=>c.conductor===route.override):proposed;
+  if(route&&!candidates.length){
+    const rated=e.conductors.find(c=>c.id===route.override);
+    const k=correction(route);
+    if(route.designA&&above(isc,route.designA))warn('Limit','Design current below string Isc total.');
+    if(route.protection&&above(Math.max(isc,route.designA??0),route.protection))warn('Limit','Protection below required current.');
+    if(k&&rated?.amps&&above(Math.max(isc,route.designA??0,route.protection??0),k*rated.amps))warn('Limit','Override corrected ampacity exceeded.');
+  }
   if(!candidates.length)warn('Missing','Unknown cable sizing. Complete the route, protection and conductor inputs with sources.');
-  else if(!proposed)warn('Limit','No suitable conductor. '+[...new Set(candidates.flatMap(c=>c.errors))].join(' · '));
+  else if(!proposed)warn(candidates.every(c=>c.errors.some(msg=>!msg.includes('Voltage drop')))?'Limit':'Review','No suitable conductor. '+[...new Set(candidates.flatMap(c=>c.errors))].join(' · '));
   if(route?.override){
     warn('Review','Conductor override · '+(route.reason||'reason missing'));
     if(!applied)warn('Missing','Override has incomplete data.');
-    for(const err of applied?.errors??[])warn('Limit',err);
+    for(const err of applied?.errors??[])warn(err.includes('Voltage drop')?'Review':'Limit',err);
   }
   return {id,label,imp,isc,vmp,route,candidates,proposed,applied};
 }
@@ -91,13 +101,13 @@ export function electricalReport(d:Doc,base=sizing(d)){
     add('Inverter · '+(m?.label??base.r.acKw+' kW'),1,m?m.id+' R'+m.version:e.basis||'Unverified');
     for(const t of v.inputs)if(t.limit.source!==undefined&&!t.limit.source)flag('Missing',v.name+' / MPPT '+t.mppt+' · Missing tracker source.');
   }
-  const routes=circuitFeeds(d,base.rows).map(f=>routeResult(f,e,findings));
+  const optimized=optimizerProfile(d).active;
+  const routes=(optimized?[]:circuitFeeds(d,base.rows)).map(f=>routeResult(f,e,findings));
   for(const r of routes){
     const c=e.conductors.find(c=>c.id===r.applied?.conductor);
     if(c&&r.route?.length)add('DC cable · '+c.name+' · '+c.material+' '+c.area+' mm²',2*r.route.length,provenance(c),'m');
     if(r.route?.protection)add('DC protection · '+r.route.protection+' A',1,r.route.source);
   }
-  const optimized=optimizerProfile(d).active;
   function dcVoltage(name:string,source:string,rating:number|undefined,rows:Row[]){
     if(optimized){flag('Missing',name+' · Verify optimizer string output against DC voltage rating.');return;}
     for(const row of rows){
@@ -139,6 +149,13 @@ export function electricalReport(d:Doc,base=sizing(d)){
   const kva=e.pf?acKw/e.pf:undefined;
   const acA=kva&&e.acV&&e.phases?kva*1000/(e.acV*(e.phases===3?Math.sqrt(3):1)):undefined;
   if(acA===undefined)flag('Missing','AC output current unknown. Enter line voltage, phase count and power factor.');
+  const {perUnit}=acDemand(d,e,acA);
+  const installation=installationReview(d,e,base,network,routes,acA,optimized);
+  if(installation.enabled)findings.push(...installation.findings);
+  for(const b of installation.branches){
+    const c=e.conductors.find(x=>x.id===b.applied?.conductor);
+    if(c&&b.applied?.complete&&b.route?.length&&e.phases)add('AC branch · '+c.name+' · '+c.area+' mm²',b.route.length*(e.phases===3?3:2),provenance(c),'m');
+  }
   const boards=(e.boards??[]).map(b=>{
     const parent=e.boards?.find(v=>v.id===b.upstream);
     const incoming=network.outputs.filter(o=>o.legs.some(key=>key.startsWith('ac/'+b.id+'/')));
@@ -149,7 +166,7 @@ export function electricalReport(d:Doc,base=sizing(d)){
         text:b.name+' · '+condition+' · '+actual.toFixed(2)+' '+unit+' above '+rating+' '+unit+' · '+incoming.map(o=>o.name).join(', '),
         fix:'Check assigned inverter outputs, AC basis and board ratings before issue.'});
     };
-    const current=acA==null||!d.inverters.length?undefined:acA*count/d.inverters.length;
+    const current=perUnit==null?undefined:perUnit*count;
     if(b.role==='Solar DB'||b.role==='Main DB'){
       if(!b.solarBreaker)flag('Missing',b.name+' · Enter the solar breaker rating.');
       else{
@@ -169,8 +186,8 @@ export function electricalReport(d:Doc,base=sizing(d)){
     const c=e.conductors.find(c=>c.id===e.feeder!.conductor);
     if(!feeder)flag('Missing','AC feeder · Complete voltage, phases, power factor, conductor ratings and sources.');
     else for(const error of feeder.errors)flag('Limit','AC feeder · '+error);
-    if(c&&e.phases)add('AC feeder · '+c.name+' · '+c.area+' mm²',e.feeder.length*(e.phases===3?3:2),provenance(c),'m');
-    add('AC feeder protection · '+e.feeder.protection+' A',1,e.feeder.source);
+    if(!e.installation?.branches?.length&&c&&e.phases)add('AC feeder · '+c.name+' · '+c.area+' mm²',e.feeder.length*(e.phases===3?3:2),provenance(c),'m');
+    if(!e.installation?.branches?.length)add('AC feeder protection · '+e.feeder.protection+' A',1,e.feeder.source);
   }
   const peakDc=Math.max(0,...routes.map(r=>r.isc));
   const connected=base.rows.filter(r=>r.inv>=0&&r.n);
@@ -189,7 +206,7 @@ export function electricalReport(d:Doc,base=sizing(d)){
       const members=connected.filter(r=>edge.strings.includes(r.s.id));
       const dc=edge.side==='DC';
       const amps=dc?(optimized?undefined:total(members,'isc')):
-        acA!=null&&d.inverters.length?acA*edge.inverters.length/d.inverters.length:undefined;
+        perUnit!=null?perUnit*edge.inverters.length:undefined;
       const context=a.name+' · '+edge.label;
       const check=(key:string,actual:number|undefined,limit:number|undefined,unit:string)=>{
         if(actual==null||limit==null){
@@ -238,7 +255,7 @@ export function electricalReport(d:Doc,base=sizing(d)){
     if(a.kind==='Transformer'&&kva&&a.capacity&&above(kva,a.capacity))flag('Limit',a.name+' · AC demand exceeds transformer kVA.');
   }
   for(const kind of ['AC protection','DC isolator'])if(!e.equipment.some(a=>a.kind===kind))flag('Missing',kind+' · No equipment recorded.');
-  return {network,capacity:base.capacity,method:'SC-E1',assumptions:d.engineering,climate:d.climate,equipment:d.equipment,ratings:base.r,
+  return {network,installation,capacity:base.capacity,method:'SC-E1',assumptions:d.engineering,climate:d.climate,equipment:d.equipment,ratings:base.r,
     variants:[...new Map(d.panels.filter(p=>p.variant).map(p=>[p.variant!.id+'/'+p.variant!.version,p.variant!])).values()],
     strings:base.rows,trackers:base.inverters.map(v=>({...v,inputs:v.inputs.map(({group,...t})=>({...t,strings:group.map(r=>r.s.id)}))})),
     margins:trackerMargins(base),feeder,routes,combiners,boards,summary,ac:{acKw,kva,acA},bom,findings,scope:scopeNote,

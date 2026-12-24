@@ -19,7 +19,9 @@ export function FlowInputs({input,update,d}:Pick<StudyProps,'d'|'input'|'update'
     {f&&<>
       <p>Uses connected strings, separate inverter limits and the plant AC limit. Exclude explicit losses from Other loss.</p>
       {([['series','Weakest module sensitivity'],['cables','DC route losses'],['feeder','AC feeder loss']] as const).map(([key,label])=>
-        <label className="sun-check" key={key}><input type="checkbox" checked={f[key]} onChange={e=>patch({[key]:e.target.checked})}/>{label}</label>)}
+        <label className="sun-check" key={key}><input type="checkbox" checked={f[key]} onChange={e=>patch({...(key==='feeder'?{branches:false}:{}),[key]:e.target.checked})}/>{label}</label>)}
+      {(!!d.engineering?.installation?.branches?.length||f.branches)&&<label className="sun-check"><input type="checkbox" checked={!!f.branches}
+        onChange={e=>patch({branches:e.target.checked,feeder:false})}/>AC circuit losses · replaces feeder</label>}
       {f.series&&<p>Applies the lowest normalized module output across each string. This is a sensitivity case without bypass diodes.</p>}
       <h3>Site demand and storage</h3>
       <label>Grid export limit (kW)<input type="number" min={0} max={1000000} step="any" value={f.gridLimit??''} placeholder="Unrestricted"
@@ -48,7 +50,7 @@ export function FlowResults({run,other}:{run:Run;other?:Run}){
   if(!f)return null;
   const t=f.total;
   const losses:[string,number][]=[['DC shade',run.result.shadeLoss],['Series sensitivity',t.mismatch],['DC cable',t.dcWire],['Conversion',t.conversion],
-    ['Inverter clipping',t.clipping],['Plant AC cap',t.plantLimit],['AC feeder',t.acWire],['Storage',t.storageLoss],['Curtailment',t.curtailed]];
+    ['Inverter clipping',t.clipping],['Plant AC cap',t.plantLimit],[run.inputs.flow?.branches?'AC circuits':'AC feeder',t.acWire],['Storage',t.storageLoss],['Curtailment',t.curtailed]];
   const peak=Math.max(.001,...losses.map(l=>l[1]));
   const keys=Object.keys(t) as (keyof typeof t)[];
   const days=run.result.monthly.reduce((s,m)=>s+m.days,0);

@@ -3,7 +3,7 @@ import {sizing} from './sizing';
 import type {Scene} from './solar';
 
 export type FlowSettings={
-  series:boolean; cables:boolean; feeder:boolean;
+  series:boolean; cables:boolean; feeder:boolean; branches?:boolean;
   demand:number[]; gridLimit?:number;
   storage?:{usable:number;power:number;roundTrip:number};
 };
@@ -24,12 +24,26 @@ export function energyFlow(doc:Doc,scene:Scene,options:FlowSettings,plant:number
   const ix=new Map(scene.panels.map((p,i)=>[p.id,i]));
   const strings=base.rows.map(r=>({...r,indexes:r.s.panels.map(id=>ix.get(id)!)}));
   const wires=options.cables?circuitFeeds(doc,base.rows).map((feed,i)=>{
-    const {route,applied}=report.routes[i];
+    const {route,applied}=report.routes[i]??{};
     if(!route?.length||!applied||applied.errors.length)
       throw Error('Resolve DC route inputs and limits for '+feed.label+' before including cable losses.');
     return {strings:feed.rows.map(r=>base.rows.indexOf(r)),inv:feed.rows[0].inv,loop:2*route.length*applied.resistance/1000};
   }):[];
+  if(options.branches&&(options.feeder||!report.installation.branches.length||report.network.outputs.some(p=>!p.reached)))
+    throw Error('Choose one AC loss model and connect each inverter to the declared destination.');
   if(options.feeder&&(!report.feeder||report.feeder.errors.length))throw Error('Complete AC feeder inputs and resolve limits in Engineering first.');
+  // Compute I²R once for each unique segment, including shared conductors. Use
+  // generated AC kW at the design PF, never the nameplate maximum or load margin.
+  const segments=options.branches?report.installation.branches.map(b=>{
+    const e=doc.engineering;
+    if(!b.applied?.complete||b.applied.errors.length||!b.route?.length||!b.applied.resistance||
+      !e?.pf||!e.acV||!e.phases||!report.installation.perUnit||report.installation.stale||
+      !e.installation?.source||!e.installation.reference||!e.installation.maxOutputA)
+      throw Error('Complete Cable sizing and resolve cable limits for '+b.label+' before including circuit losses.');
+    const amps=1000/(e.acV*e.pf*(e.phases===3?Math.sqrt(3):1));
+    return {indices:b.inverters.map(id=>doc.inverters.findIndex(v=>v.id===id)),
+      kwLoss:(e.phases===3?3:2)*amps**2*b.applied.resistance*b.route.length/1e6};
+  }):[];
   const battery=options.storage;
   if(battery&&!report.summary.nominalKwh)throw Error('Add batteries with nominal kWh in the equipment schedule before enabling storage.');
   const capacity=battery?report.summary.nominalKwh!*battery.usable/100:0;
@@ -40,7 +54,7 @@ export function energyFlow(doc:Doc,scene:Scene,options:FlowSettings,plant:number
   const total=empty(),monthly:Ledger[]=[],profile=Array.from({length:24},empty);
   const hours=Array.from({length:24},empty);
   function generate(hour:number,power:number[],days:number){
-    const row=hours[hour],buses=inverters.map(()=>({dc:0,loss:0}));
+    const row=hours[hour],buses=inverters.map(()=>({dc:0,loss:0,ac:0}));
     const amps=strings.map(r=>{
       const available=r.indexes.reduce((s,i)=>s+power[i],0);
       // A conservative sensitivity bound for strings with uneven normalized irradiance.
@@ -60,11 +74,15 @@ export function energyFlow(doc:Doc,scene:Scene,options:FlowSettings,plant:number
       const ac=Math.min(v.limit,output),clip=output-ac;
       v.dc+=days*dc;v.ac+=days*ac;v.clipping+=days*clip;v.wire+=days*b.loss;
       row.dcWire+=b.loss;row.clipping+=clip;row.conversion+=dc-output;
-      gross+=ac;
+      b.ac=ac;gross+=ac;
     }
     const capped=Math.min(plant,gross);
     row.plantLimit=gross-capped;
     row.acWire=options.feeder?report.feeder!.lossKw*(capped/report.ac.acKw)**2:0;
+    if(gross>0)for(const segment of segments){
+      const kw=segment.indices.reduce((n,k)=>n+buses[k].ac,0)*capped/gross;
+      row.acWire+=segment.kwLoss*kw*kw;
+    }
     row.pv=capped-row.acWire;
     if(row.pv<0)throw Error('Check AC feeder losses.');
     return {ac:row.pv,clipping:row.clipping+row.plantLimit};

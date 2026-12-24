@@ -1,5 +1,121 @@
 [
   {
+    "id": "installation-review",
+    "category": "Electrical",
+    "title": "Size cables and check the installation",
+    "path": "Electrical / Cable sizing",
+    "intro": "Start with connected circuits, conductors and assigned equipment. Try the workflow on a copy. This training example uses synthetic ratings.",
+    "steps": [
+      [
+        "Open the circuit review",
+        "In **Electrical**, use **Trace circuits** to check your connections. Return to the ribbon and choose **Cable sizing**. The same tool is inside **Engineering**."
+      ],
+      [
+        "Enter the design basis",
+        "In **Basis**, enter supply voltage, power factor, phases, the maximum AC output per inverter and its source. Set the total AC and DC voltage budgets. Add sourced conductor options under **Conductors** before sizing."
+      ],
+      [
+        "Compare cable options",
+        "Select **Cables** and choose a circuit. Enter the one-way length or use the drawn length when shown. Check temperature, protection, segment budget and source. Use a combined factor or fill all three separate factors. Review both the suggested size and the total path."
+      ],
+      [
+        "Check the assigned device",
+        "In **Protection**, select a device assigned under **Equipment**. Compare the product with the required duty. Here the 12 kA test fault exceeds the 10 kA breaker capacity. Verify an appropriate device and the coordination study before use."
+      ],
+      [
+        "Check space in a board",
+        "In **Boards**, choose the cabinet and **Add component** for each distinct part on each rail. Enter dimensions, quantities, spare space, cable entry and usable internal dimensions. Review heat and fault duty with the supplier."
+      ],
+      [
+        "Verify earthing and bonding",
+        "Choose **Earthing** and select the run. Supply documented fault current, clearing time, material k and minimum sections. Compare the selected PE and bond. Record measured results separately. Blank readings stay unverified."
+      ],
+      [
+        "Check a Dubai LV plot if applicable",
+        "In **DEWA**, select **Enable LV screen** for an applicable grid-connected LV installation. Enter approved TCL, excluded loads, the connection cap, existing generation and inverter count. Enter zero only when confirmed. Verify the current register and interface protection independently."
+      ],
+      [
+        "Apply and recheck",
+        "Choose **Apply to drawing** once for the staged edits. Close and use **Undo** or **Redo** if needed. Save and reopen **Cable sizing** to verify the values. Review the segment and total path budgets before exporting the engineering JSON under **Review & BOM**."
+      ],
+      [
+        "Include circuit losses",
+        "In **Analysis**, select **Wired simulation** and **AC circuit losses**. It replaces the combined feeder loss in this run. Check weather and other losses before selecting **Run simulation**."
+      ]
+    ],
+    "note": "These checks support an engineering review. They do not certify a design, replace manufacturer data, or grant DEWA approval. Recheck recorded lengths if the route changes.",
+    "caption": "Review one input at a time and apply changes together",
+    "boxes": [
+      [
+        0,
+        6,
+        11,
+        10
+      ],
+      [
+        12,
+        28,
+        47,
+        39
+      ],
+      [
+        59,
+        28,
+        30,
+        52
+      ],
+      [
+        59,
+        51,
+        29,
+        14
+      ],
+      [
+        59,
+        28,
+        29,
+        24
+      ],
+      [
+        12,
+        34,
+        47,
+        28
+      ],
+      [
+        12,
+        41,
+        47,
+        28
+      ],
+      [
+        59,
+        58,
+        29,
+        18
+      ],
+      [
+        0,
+        18,
+        22,
+        25
+      ]
+    ],
+    "tags": "cable sizing ac dc branch feeder drop rise derating breaker isolator fuse SPD protection enclosure board earthing PE bonding DEWA Shams Dubai installation ampacity loss",
+    "img": "install-1",
+    "screens": [
+      "install-1",
+      "install-2",
+      "install-3",
+      "install-4",
+      "install-5",
+      "install-6",
+      "install-7",
+      "install-8",
+      "install-9"
+    ]
+  },
+  {
     "id": "compare-shade",
     "category": "Roofs & buildings",
     "title": "Compare shaded layouts before placing panels",

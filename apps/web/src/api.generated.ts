@@ -1539,6 +1539,118 @@ export interface components {
                 order: "Drawing" | "Rows" | "Columns";
             };
             engineering?: {
+                installation?: {
+                    maxOutputA?: number;
+                    maxOutputKw?: number;
+                    source?: string;
+                    reference?: string;
+                    acLimit?: number;
+                    dcLimit?: number;
+                    branches?: {
+                        feed: string;
+                        length?: number;
+                        method?: string;
+                        temperature?: number;
+                        factor?: number;
+                        corrections?: {
+                            ambient?: number;
+                            grouping?: number;
+                            other?: number;
+                        };
+                        reactance?: number;
+                        /** @enum {string} */
+                        reactive?: "add" | "subtract";
+                        maxDrop?: number;
+                        designA?: number;
+                        protection?: number;
+                        /** Format: uuid */
+                        override?: string;
+                        reason?: string;
+                        source?: string;
+                    }[];
+                    devices?: {
+                        /** Format: uuid */
+                        id: string;
+                        source?: string;
+                        feed?: string;
+                        poles?: number;
+                        requiredPoles?: number;
+                        faultKA?: number;
+                        breakingKA?: number;
+                        maxFuse?: number;
+                        reverseLimit?: number;
+                        externalA?: number;
+                        category?: string;
+                        requiredCategory?: string;
+                        uc?: number;
+                        minUc?: number;
+                        up?: number;
+                        withstand?: number;
+                        coordination?: string;
+                    }[];
+                    assemblies?: {
+                        /** Format: uuid */
+                        id: string;
+                        parts: {
+                            name?: string;
+                            rail?: number;
+                            quantity?: number;
+                            width?: number;
+                            height?: number;
+                            depth?: number;
+                        }[];
+                        source?: string;
+                        /** @enum {string} */
+                        entry?: "side" | "top" | "bottom";
+                        gap?: number;
+                        duct?: number;
+                        bend?: number;
+                        terminals?: number;
+                        door?: number;
+                        reserve?: number;
+                        width?: number;
+                        height?: number;
+                        depth?: number;
+                        heat?: number;
+                        dissipation?: number;
+                        faultKA?: number;
+                        duration?: number;
+                        shortKA?: number;
+                        seconds?: number;
+                        environment?: string;
+                    }[];
+                    earth?: {
+                        feed: string;
+                        source?: string;
+                        faultA?: number;
+                        seconds?: number;
+                        k?: number;
+                        area?: number;
+                        minimum?: number;
+                        bond?: number;
+                        minBond?: number;
+                        continuity?: number;
+                        continuityLimit?: number;
+                        resistance?: number;
+                        limit?: number;
+                        system?: string;
+                    }[];
+                    dewa?: {
+                        load?: number;
+                        excluded?: number;
+                        existing?: number;
+                        existingUnits?: number;
+                        cap?: number;
+                        source?: string;
+                        register?: string;
+                        /** Format: date */
+                        checked?: string;
+                        /** @enum {string} */
+                        protection?: "integrated" | "external";
+                        /** @enum {string} */
+                        scope?: "LV grid";
+                    };
+                };
                 /** @enum {number} */
                 schema: 1;
                 revision: number;
@@ -1735,6 +1847,11 @@ export interface components {
                     source: string;
                 }[];
                 routes: {
+                    corrections?: {
+                        ambient?: number;
+                        grouping?: number;
+                        other?: number;
+                    };
                     feed: string;
                     method: string;
                     source: string;
@@ -4758,6 +4875,7 @@ export interface operations {
                             series: boolean;
                             cables: boolean;
                             feeder: boolean;
+                            branches?: boolean;
                             demand: number[];
                             gridLimit?: number;
                             storage?: {

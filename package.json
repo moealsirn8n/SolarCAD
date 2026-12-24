@@ -17,7 +17,7 @@
     "dev:web": "npm run dev -w @solarcad/web",
     "dev:api": "npm run dev -w @solarcad/api",
     "build": "npm run build --workspaces --if-present",
-    "test": "vitest run --dir tests tests/baseline.test.mjs tests/engineering-reliability.test.mjs tests/electrical-paths.test.mjs tests/intelligent-designer.test.mjs",
+    "test": "vitest run --dir tests tests/baseline.test.mjs tests/engineering-reliability.test.mjs tests/electrical-paths.test.mjs tests/intelligent-designer.test.mjs tests/installation.test.mjs",
     "test:release": "jest --runInBand --testMatch \"**/tests/release/*.test.cjs\"",
     "source:check": "node scripts/release/source.mjs",
     "release:reproduce": "node scripts/release/reproduce.mjs",

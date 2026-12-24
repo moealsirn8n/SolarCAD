@@ -1,3 +1,5 @@
+import {InstallationDesk} from './InstallationDesk';
+import {correction} from '../../../../api/src/drawings/installation-calculations';
 import {ConnectionTotals} from './Capacity';
 import {connectionConflict,optimizerProfile,severityOf} from '../sizing';
 import {inverterName} from '../../../../api/src/drawings/inverterName';
@@ -14,8 +16,8 @@ import {electricalReport,type ElectricalReport} from '../../../../api/src/drawin
 import {uid,type Drawing} from '../model';
 import './engineering.css';
 
-const tabs=['Strings & MPPT','Combiners','Conductors','DC routes','Equipment','Review & BOM','Power flow'];
-type Props={focusDevice?:string;focusString?:string;save:(revision:boolean)=>void;saving:boolean;message:string;d:Drawing;report:ElectricalReport;readOnly:boolean;change:(d:Drawing)=>boolean;close:()=>void;inspect:(id:string)=>void;id:string;version:number;dirty:boolean};
+const tabs=['Strings & MPPT','Combiners','Conductors','DC routes','Equipment','Review & BOM','Power flow','Cable sizing'];
+type Props={installation?:boolean;focusDevice?:string;focusString?:string;save:(revision:boolean)=>void;saving:boolean;message:string;d:Drawing;report:ElectricalReport;readOnly:boolean;change:(d:Drawing)=>boolean;close:()=>void;inspect:(id:string)=>void;id:string;version:number;dirty:boolean};
 const value=(f:FormData,k:string)=>String(f.get(k)??'').trim();
 const num=(f:FormData,k:string)=>value(f,k)?Number(value(f,k)):undefined;
 const show=(v?:number,unit='')=>v===undefined?'—':v.toFixed(2)+unit;
@@ -69,7 +71,7 @@ export function EngineeringDesk(props:Props){
   const version=past?.version??props.version;
   const dirty=!past&&props.dirty;
   const ref=useRef<HTMLDialogElement>(null);
-  const [tab,go]=useState(props.focusDevice!==undefined?4:0),[selected,pick]=useState(props.focusDevice??props.focusString??''),[error,fail]=useState(''),[notice,info]=useState('');
+  const [tab,go]=useState(props.installation?7:props.focusDevice!==undefined?4:0),[selected,pick]=useState(props.focusDevice??props.focusString??''),[error,fail]=useState(''),[notice,info]=useState('');
   const [catalog,setModels]=useState<Model[]>([]),[libraryError,setLibraryError]=useState(false);
   const [reference,chooseReference]=useState('');
   const active=catalog.filter(m=>!m.retired);
@@ -219,11 +221,11 @@ export function EngineeringDesk(props:Props){
       {feed&&<><h3>{feed.label} · {show(feed.vmp,' V')} at STC</h3>
       {form(feed.id,'Apply route',f=>{
         const row={feed:feed.id,length:num(f,'length'),method:value(f,'method'),temperature:num(f,'temperature'),
-          factor:num(f,'factor'),maxDrop:num(f,'maxDrop'),designA:num(f,'designA'),protection:num(f,'protection'),source:value(f,'source'),
+          corrections:c?.corrections,factor:c?.corrections?undefined:num(f,'factor'),maxDrop:num(f,'maxDrop'),designA:num(f,'designA'),protection:num(f,'protection'),source:value(f,'source'),
           override:value(f,'override')||undefined,reason:value(f,'reason')};
         apply({routes:[...e.routes.filter(x=>x!==c),row]},d,feed.id);
       },<>{field('One-way length (m)','length',c?.length)}{line('Installation method','method',c?.method)}
-        {field('Conductor temp (°C)','temperature',c?.temperature,-50,120)}{field('Correction factor','factor',c?.factor,.001,1)}
+        {field('Conductor temp (°C)','temperature',c?.temperature,-50,120)}{c?.corrections?<span>Split factor · {show(correction(c))} · Edit in Cable sizing</span>:field('Correction factor','factor',c?.factor,.001,1)}
         {field('Drop limit (%)','maxDrop',c?.maxDrop,.001,100)}{field('Design current (A)','designA',c?.designA)}
         {field('Protection (A)','protection',c?.protection)}{source(c?.source)}
         {select('Conductor override','override',c?.override??'',[['','Use proposal'],...e.conductors.map((x):[string,string]=>[x.id,x.name])])}
@@ -294,6 +296,7 @@ export function EngineeringDesk(props:Props){
           show(b.solarBreaker),show(b.kw),show(b.current),show(b.amps),show(b.volts),b.source||'—'
         ]))}
       </>}
+      {!!e.installation?.branches?.length&&<p>AC branches are recorded under Cable sizing. Use AC circuit losses in Wired simulation to include each run once. The combined feeder below is a separate scenario.</p>}
       <h3>AC feeder · combined inverter output</h3>
       <p>{show(r.ac.acKw,' kW')} · {show(r.ac.acA,' A')} · {e.phases??'—'} phase · {show(e.acV,' V')} · PF {show(e.pf)}. Set the supply in Equipment and cable data in Conductors. Balanced full load, lagging power factor.</p>
       {e.conductors.length?form('feeder',f?'Update feeder':'Add feeder',data=>apply({feeder:{
@@ -325,17 +328,20 @@ export function EngineeringDesk(props:Props){
         {!past&&f.stringId&&<button onClick={()=>{close();inspect(f.stringId!);}}>Inspect</button>}</div>)}
     </>;
   }
-  return <dialog ref={ref} className="eng" onCancel={ev=>{ev.preventDefault();close();}} aria-label="Electrical engineering">
+  function leave(){
+    return tab!==7||!pending||window.confirm('Discard unapplied cable sizing changes?');
+  }
+  return <dialog ref={ref} className="eng" onCancel={ev=>{ev.preventDefault();if(leave())close();}} aria-label="Electrical engineering">
     <header><div><small>SOLARCAD &nbsp; / &nbsp; ELECTRICAL DESIGN &nbsp; · &nbsp; SC-E1</small><h2>Electrical engineering</h2></div>
       <div className="eng-metrics">{r.strings.length} strings &nbsp; · &nbsp; {show(r.ac.acKw,' kW AC')} &nbsp; · &nbsp; {r.findings.length} findings</div>
-      {!!revisions.length&&<select aria-label="Engineering revisions" disabled={saving||loading} value={past?.version??''} onChange={ev=>void openRevision(ev.target.value)}>
+      {!!revisions.length&&<select aria-label="Engineering revisions" disabled={saving||loading||tab===7&&pending} value={past?.version??''} onChange={ev=>void openRevision(ev.target.value)}>
         <option value="">Live drawing</option>{revisions.map(x=><option key={x.version} value={x.version}>Saved v{x.version}</option>)}</select>}
       {!props.readOnly&&!past&&<button className="eng-apply" disabled={readOnly||pending} title="Save drawing and SLD snapshot" onClick={()=>{choose(selected);save(true);}}>Save revision</button>}
-      <button onClick={close}>Close</button></header>
-    <nav>{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>{go(i);choose('');}}>{t}</button>)}</nav>
-    <div className="eng-body" key={tab}>{[strings,boxes,conductors,routes,equipment,review,powerFlow][tab]()}</div>
+      <button onClick={()=>{if(leave())close();}}>Close</button></header>
+    <nav>{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>{if(i!==tab&&leave()){go(i);choose('');}}}>{t}</button>)}</nav>
+    <div className="eng-body" key={tab}>{tab===7?<InstallationDesk key={(past?.version??'live')+':'+(d.engineering?.revision??0)} d={d} e={e} report={r} readOnly={readOnly} apply={apply} dirty={draft} jump={n=>{if(leave()){go(n);choose('');}}}/>:[strings,boxes,conductors,routes,equipment,review,powerFlow][tab]()}</div>
     <footer><span>{loading?'Loading…':saving?'Saving…':readOnly?'Read only · v'+version:dirty?'Unsaved changes':version?'Saved · v'+version:'Working draft'} · Basis R{d.engineering?.revision??0}</span>
       {error||props.message?<strong role="alert">{error||props.message}</strong>:<span role="status">{notice||'Screening only · Independent review required'}</span>}
-      <button onClick={()=>{go(5);choose('');}}>Review findings</button></footer>
+      <button onClick={()=>{if(leave()){go(5);choose('');}}}>Review findings</button></footer>
   </dialog>;
 }

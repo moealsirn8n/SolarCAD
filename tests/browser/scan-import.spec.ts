@@ -633,6 +633,45 @@ if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot vi
     expect(reopened.engineering.boards[0].mount).toEqual(solar.mount);
     expect(reopened.roofPlan).toEqual(wired.roofPlan);
 
+    await test.step('Preview three AC cable segments on the isolated villa, preserving mounting, strings and roof',async()=>{
+      const copy=randomUUID(),url='/api/v1/drawings/'+copy;
+      const source='Training only',cable=randomUUID();
+      const branches=[solar,meter,main].map((b,j)=>({feed:'ac/'+b.id+'/'+[inverter.id,solar.id,meter.id][j],
+        length:[10,20,30][j],temperature:70,method:'Tray',factor:.9,reactance:.08,protection:63,maxDrop:2,source}));
+      const sample={...reopened,engineering:{...reopened.engineering,installation:{branches},acV:400,phases:3,pf:1,
+        conductors:[{id:cable,name:'Example',material:'Copper',area:25,amps:90,resistance:.8,alpha:.004,source}]}};
+      const result=await page.request.put(url,{data:{version:0,drawing:sample}});
+      expect(result.status(),await result.text()).toBe(200);
+      await page.goto('/designs/'+copy+'/layout');
+      await btn('Electrical').click();
+      await page.locator('.rb-track').getByRole('button',{name:'Cable sizing'}).click();
+      const panel=page.locator('dialog.eng .inst');
+      await panel.getByLabel('Max output per unit (A)').fill('50');
+      await panel.getByLabel('Source / revision').fill(source);
+      await panel.getByLabel('AC rise or drop (%)').fill('1');
+      await panel.getByLabel('DC drop (%)').fill('2');
+      await panel.getByRole('button',{name:'Cables',exact:true}).click();
+      for(const b of branches){
+        await panel.getByRole('combobox',{name:'Circuit',exact:true}).selectOption(b.feed);
+        // sqrt(3) × 50 A × 0.96 Ω/km × 0.06 km / 400 V = 1.24708 %
+        await expect(panel).toContainText('1.247 % / 1%');
+        await expect(panel).toContainText('81 A');
+      }
+      await page.screenshot({path:info.outputPath('villa-installation.png')});
+      await panel.getByRole('button',{name:'Apply to drawing'}).click();
+      await page.locator('dialog.eng').getByRole('button',{name:'Close',exact:true}).click();
+      const saved=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith(url));
+      await btn('Save drawing').click();
+      expect((await saved).status()).toBe(200);
+      const stored=(await (await page.request.get(url)).json()).drawing;
+      expect(stored.engineering.installation.maxOutputA).toBe(50);
+      expect(stored.engineering.boards).toEqual(reopened.engineering.boards);
+      expect(stored.roofPlan).toEqual(reopened.roofPlan);
+      expect(stored.panels).toEqual(reopened.panels);
+      expect(stored.strings).toEqual(reopened.strings);
+      expect((await (await page.request.get(tracePath)).json()).drawing).toEqual(reopened);
+    });
+
     await test.step('Screen a synthetic 33 kW optimizer profile without inferring any physical wiring',async()=>{
       const opId=randomUUID(),opPath='/api/v1/drawings/'+opId,modelId=randomUUID(),unitId=randomUUID();
       const training='Synthetic example only';

@@ -1,4 +1,5 @@
 import {devices,maxTrackers} from '../projects/equipment-types';
+import {installation,corrections} from './installation-schema';
 import {z} from 'zod';
 
 const id=z.string().uuid();
@@ -17,7 +18,7 @@ const cm=z.number().min(.1).max(10000);
 const boardSize=z.object({height:cm,width:cm,depth:cm,top:cm,gap:z.number().min(0).max(10000),flush:z.boolean()});
 const boardMount=boardSize.extend({wallId:z.union([id,z.literal('deck')]),edge:z.int().nonnegative(),along:cm});
 export const engineering=z.object({
-  schema:z.literal(1), revision:z.int().positive(), basis:text.optional(),
+  installation:installation.optional(),schema:z.literal(1), revision:z.int().positive(), basis:text.optional(),
   acV:opt, phases:z.union([z.literal(1),z.literal(3)]).optional(), pf:z.number().min(.01).max(1).optional(),
   feeder:z.object({conductor:id,length:rating,temperature:z.number().min(-50).max(120),factor:z.number().min(.001).max(1),
     reactance:z.number().min(0).max(1000),maxDrop:z.number().min(.001).max(100),protection:rating,source:text.min(1)}).optional(),
@@ -40,7 +41,7 @@ export const engineering=z.object({
     circuit:z.enum(['AC','DC','AC/DC']).optional(),quantity:z.int().min(1).max(10000),volts:opt,amps:opt,capacity:opt,source:text})).max(100),
   conductors:z.array(z.object({id,name,catalog,material:z.enum(['Copper','Aluminium']),area:rating,
     resistance:opt,alpha:z.number().min(0).max(.01).optional(),amps:opt,source:text})).max(100),
-  routes:z.array(z.object({feed:z.string().min(1).max(120),method:text,source:text,length:opt,
+  routes:z.array(z.object({corrections,feed:z.string().min(1).max(120),method:text,source:text,length:opt,
     temperature:z.number().min(-50).max(120).optional(),factor:z.number().min(.001).max(1).optional(),
     maxDrop:z.number().min(.001).max(100).optional(),designA:opt,protection:opt,override:id.optional(),reason:text})).max(200)
 });

@@ -8,7 +8,7 @@ import {WireBar} from '../electrical/ElectricalControls';
 import type {Wiring} from '../electrical/useWiring';
 
 type CommandName='Roof levels'|'Raise area'|'Roof walls'|'Villa wall'|'Fill roof'|'Fit row'|'Move panels'
-  |'Mounting presets'|'Match structure'|'Align to edge'|'Trace circuits'|'Find inverter'|'Validation center'|'Strings & MPPTs'|'Routes & cables'|'Mount equipment'
+  |'Mounting presets'|'Match structure'|'Align to edge'|'Cable sizing'|'Trace circuits'|'Find inverter'|'Validation center'|'Strings & MPPTs'|'Routes & cables'|'Mount equipment'
   |'Place AC board'|'Place DC box'|'Edit dimensions'|'Saved 2D views'|'Straighten'|'3D views'|'Shade map'
   |'Compare runs'|'Review & fix'|'Compare revisions'|'Export readiness'|'Bill of quantities'|'Installation set';
 export type RibbonCommands=Record<CommandName,(()=>void)|undefined>;
@@ -79,7 +79,7 @@ export function Ribbon(p:Props){
       <Group name="Array"><Key icon="grid" text="Panel layout" large run={()=>p.focus('arrays')}/></Group></>,
     Structures:<>{structures}<Group name="Adjust structures">{command('Mounting presets','frame',green,true)}
       <div>{command('Match structure','copy')}{command('Align to edge','axis')}</div></Group></>,
-    Electrical:<><Group name="Plan wiring"><div>{command('Strings & MPPTs','wire',green)}{command('Routes & cables','route')}</div></Group>
+    Electrical:<><Group name="Plan wiring"><div>{command('Strings & MPPTs','wire',green)}{command('Routes & cables','route')}{command('Cable sizing','wire',gold)}</div></Group>
       <Group name="Checks"><div>{command('Trace circuits','wire',green)}{command('Find inverter','compare')}{command('Validation center','check',gold)}</div></Group>
       {wiring}{electric}<Group name="Equipment">{command('Mount equipment','mount',green,true)}
       <div>{command('Place AC board','bolt',gold)}{command('Place DC box','rect')}</div></Group></>,

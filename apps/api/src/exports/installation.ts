@@ -15,7 +15,7 @@ export function quantities(d:Takeoff,e:Report,model=buildScene(d)){
   const items:Entry[]=e.bom.map(b=>{
     const key=b.item.split(' · ')[0];
     const basis=['Module','Inverter','Combiner','AC distribution board'].includes(key)?'Counted':
-      key==='DC cable'?'2 × route':key==='AC feeder'?'Feeder conductors':'Entered';
+      key==='DC cable'?'2 × route':key==='AC feeder'?'Feeder conductors':key==='AC branch'?'Phase runs':'Entered';
     return {...b,basis,source:b.source||'Missing'};
   });
   const grouped=new Map<string,Entry>();
@@ -48,7 +48,12 @@ export function quantities(d:Takeoff,e:Report,model=buildScene(d)){
   if(!e.routes.length&&d.panels.length)items.push({item:'DC cable',quantity:null,unit:'m',basis:'Missing',source:'No documented DC circuit'});
   for(const row of e.routes)if(!row.applied||!row.route?.length)
     items.push({item:row.label,quantity:null,unit:'m',basis:'Missing',source:'Route length or conductor missing'});
-  if(d.inverters.length&&!items.some(r=>r.item.startsWith('AC feeder · ')))
+  if(d.engineering?.installation?.branches?.length){
+    for(const b of e.installation.branches)if(!b.applied?.complete||!b.route?.length)
+      items.push({item:b.label,quantity:null,unit:'m',basis:'Missing',source:'Incomplete AC branch sizing'});
+    for(const p of e.network.outputs)if(!p.reached)
+      items.push({item:p.name,quantity:null,unit:'m',basis:'Missing',source:'AC path incomplete'});
+  }else if(d.inverters.length&&!items.some(r=>r.item.startsWith('AC feeder · ')))
     items.push({item:'AC feeder',quantity:null,unit:'m',basis:'Missing',source:'Check feeder and phase inputs'});
   return items.map(row=>({...row,quantity:row.quantity===null?null:+row.quantity.toFixed(3)}));
 }
