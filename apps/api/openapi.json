@@ -2241,6 +2241,7 @@
                       "dxf",
                       "xlsx",
                       "json",
+                      "review",
                       "handover"
                     ]
                   },
@@ -2256,7 +2257,7 @@
                     "default": [
                       "physical"
                     ],
-                    "maxItems": 18,
+                    "maxItems": 20,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -2272,11 +2273,13 @@
                         "elevations",
                         "routing",
                         "sld",
+                        "circuits",
                         "panels",
                         "stringsTable",
                         "equipment",
                         "bom",
                         "electrical",
+                        "checks",
                         "energy",
                         "shade"
                       ]
@@ -2311,6 +2314,85 @@
                     "type": "string",
                     "maxLength": 800
                   },
+                  "review": {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "enum": [
+                          "Design",
+                          "Inspection"
+                        ]
+                      },
+                      "prepared": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "reference": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "evidence": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "sha": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{64}$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "sha"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "records": {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "topic": {
+                              "type": "string",
+                              "enum": [
+                                "site",
+                                "products",
+                                "structure",
+                                "grid",
+                                "inspection",
+                                "asBuilt"
+                              ]
+                            },
+                            "reference": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 180
+                            }
+                          },
+                          "required": [
+                            "topic",
+                            "reference"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "evidence",
+                      "records"
+                    ],
+                    "additionalProperties": false
+                  },
                   "study": {
                     "type": "string",
                     "format": "uuid",
@@ -2337,6 +2419,42 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "Reports and exports"
+        ]
+      }
+    },
+    "/api/v1/drawings/{id}/exports/package/{version}": {
+      "get": {
+        "operationId": "ExportController_package",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""

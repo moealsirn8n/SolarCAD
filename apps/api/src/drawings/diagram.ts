@@ -28,10 +28,13 @@ export function diagram(d:Drawing,sheet:Sheet,{report,engineering}=sourceReport(
   function block(b:Block){blocks.push({...b,...positions.get(b.id)});}
   function wire(l:Link,source:boolean,description=''){
     const r=routes.get(l.id);
-    const sizing=engineering.routes.find(f=>f.id===l.id);
+    const edge=engineering.network.legs.find(f=>f.id===l.id);
+    const sizing=engineering.routes.find(f=>f.id===l.id)??engineering.installation.branches.find(f=>f.id===l.id);
     const spec=d.engineering?.conductors.find(c=>c.id===sizing?.applied?.conductor);
-    const cable=spec?spec.material+' '+spec.area+' mm² · '+sizing!.route!.length+' m':'';
-    wires.push({...l,source,points:r?.points??[],cable:r?.cable||description||cable});
+    const cable=spec&&sizing?.route?.length?spec.material+' '+spec.area+' mm² · '+sizing.route.length+' m':'';
+    const tags=d.engineering?.equipment.filter(a=>edge?.devices.includes(a.id)).map(a=>a.name)??[];
+    const label=tags.length?l.label+' · '+tags[0]+(tags.length>1?' +'+(tags.length-1):''):l.label;
+    wires.push({...l,label,source,points:r?.points??[],cable:r?.cable||description||cable});
   }
   let y=118;
   function string(row:typeof report.rows[number]){
@@ -122,12 +125,19 @@ export function diagram(d:Drawing,sheet:Sheet,{report,engineering}=sourceReport(
   const width=Math.max(900,...all.map(p=>p.x+60));
   const footer=Math.max(410,...all.map(p=>p.y+62));
   const notes=sheet.notes.split('\n').flatMap(line=>line.match(/.{1,85}/gu)??['']);
+  if(d.panels.length||d.inverters.length){
+    const pin=(x?:{label:string;version:number})=>x?x.label+' R'+x.version:d.ratings?'Manual - unverified':'Reference example';
+    for(const name of new Set(d.panels.map(p=>pin(p.variant??d.equipment?.module))))notes.push('PV · '+name);
+    if(d.inverters.length)notes.push('Inverter · '+pin(d.equipment?.inverter));
+  }
   if(d.engineering){
     notes.push('SC-E1 · Basis R'+d.engineering.revision+' · '+engineering.findings.length+' findings · Screening only');
     if(d.engineering.equipment.length)notes.push('Equipment schedule · Connections require separate review');
     for(const a of d.engineering.equipment){
       const capacity=a.capacity?a.capacity+(a.kind==='Transformer'?' kVA':a.kind==='Battery'?' kWh':' kW'):'';
       const label=[a.quantity+' × '+a.kind,a.name,a.volts?a.volts+' V':'',a.amps?a.amps+' A':'',capacity].filter(Boolean).join(' · ');
+      const branch=engineering.network.legs.find(leg=>leg.devices.includes(a.id));
+      if(branch)notes.push('Circuit · '+branch.label);
       notes.push(...(label.match(/.{1,70}/gu)??[]));
     }
   }

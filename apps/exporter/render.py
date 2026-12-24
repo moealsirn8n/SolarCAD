@@ -1,5 +1,7 @@
 """Generate one immutable artifact from a saved drawing, independent of the live viewport."""
+import base64
 import hashlib
+import re
 import json
 import math
 import zipfile
@@ -7,6 +9,7 @@ from io import BytesIO
 import pypdfium2 as pdfium
 from draw import Paper, ExportError, plan, titles, wrap, ink, muted, line, light, teal, orange, white
 from elevations import elevation_sheets
+from documentation import circuits
 from schedules import cad, spreadsheet, tables
 
 def sld(c,data):
@@ -73,10 +76,24 @@ def table(c,code,content,data):
     weights={'panels':[7,19,6,9,9,12,11,11,7],'stringsTable':[14,9,7,11,7,6,11,6,29],
              'equipment':[17,22,10,17,34],'bom':[32,11,8,19,30],
              'electrical':[20,10,10,14,14,10,10,12],'routes':[24,12,8,8,8,9,9,22],'findings':[14,86]}
+    weights.update({'index':[33,57,10],'basis':[23,77],'actions':[12,39,19,30],'branches':[9,21,10,15,8,17,20],
+                    'headroom':[17,8,8,8,12,12,12,11,11],'checks':[8,14,9,9,9,9,10,11,11,10],'pathBudget':[22,8,34,12,12,12],
+                    'issue':[25,75],'register':[30,49,21],'evidence':[28,15,14,43],
+                    'duty':[23,23,20,10,24],'parts':[14,7,19,7,10,10,10,23]})
     fractions=weights.get(code,[1]*len(headers))
     spans=[(w-52)*x/sum(fractions) for x in fractions]
     size=8 if w<900 else 9
     footer='Calculated values use the saved design. Missing values indicate unavailable inputs.'
+    if code=='headroom':
+        footer='Margins show available headroom. Negative values exceed the applicable bound. Missing means the input or rating was unavailable.'
+    if code=='checks':
+        footer='DC voltage drop and signed AC voltage change. Positive AC change indicates rise. Check complete path budgets separately.'
+    if code=='parts':
+        footer='Internal component detail only. Check overlap with scheduled equipment before procurement.'
+    if code=='index':
+        footer='Check requirements with the reviewing authority. This package has not been submitted or certified.'
+    if code in ('register','issue','evidence'):
+        footer='For review only. Evidence references and internal workflow status do not establish engineering or authority acceptance.'
     if code=='panels':
         footer='Coordinates in mm from drawing origin, positive Y down. Full panel IDs are in the workbook.'
     if code=='bom':
@@ -84,6 +101,26 @@ def table(c,code,content,data):
     def start(continued):
         c.start(name+(' / continued' if continued else ''),'SCHEDULES')
         y=92
+        if code=='index' and not continued:
+            issue=c.m['issue']
+            meta=c.m['review']
+            title=(meta.get('reference') or 'Unnumbered')+'  /  '+(meta.get('prepared') or 'Preparer not recorded')
+            c.text(26,y+10,title,10,ink,True,span=w-52)
+            y+=23
+            cards=[('OUTPUTS TO '+issue['boundary'].upper(),f"{issue['reached']} / {issue['inverters']}"),
+                   ('LIMITS EXCEEDED',issue['blockers']),('NOT VERIFIED',issue['missing']),
+                   ('WARNINGS',issue['warnings']),('OPEN COMMENTS',issue['openComments'])]
+            width=(w-52)/len(cards)
+            for j,(heading,value) in enumerate(cards):
+                x=26+j*width
+                c.rect(x,y,width-4,51,light)
+                c.text(x+9,y+16,heading,8,muted,True,span=width-18)
+                c.text(x+9,y+40,str(value),16,orange if j in (1,2,3) and value else teal,True,span=width-18)
+            y+=71
+            c.text(26,y,'Review the findings in 03 Calculations and resolve open items before issue.',10,ink,True,span=w-52)
+            y+=20
+            c.text(26,y,f"{len(meta['records'])} of 6 references recorded   /   {len(issue['files'])} source files attached   /   See Manifest.json for file checksums.",9,muted,span=w-52)
+            y+=20
         if code in ('energy','shade'):
             run=data['run']
             r=run['result']
@@ -208,17 +245,27 @@ def document(m,data,format,progress):
     paper.network=e.get('network')
     available=tables(m,data)
     chosen=m['sheets'][:]
-    if format in ('report','proposal','handover'):
+    if format in ('report','proposal','handover','calculation'):
         proposal=format=='proposal'
         cover(paper,data,proposal)
         chosen=['physical','energy','shade'] if proposal else ['physical','wiring','sld','electrical','stringsTable','equipment','bom','energy','shade','panels']
+        if format=='calculation':
+            chosen=['electrical','stringsTable','equipment','bom','energy','shade']
+        elif not proposal:
+            chosen.insert(chosen.index('sld')+1,'circuits')
+        if not proposal:
+            chosen.insert(chosen.index('electrical')+1,'checks')
     pages=[]
     for code in chosen:
         if code in ('energy','shade') and not data.get('run'):
             continue
+        if code=='checks':
+            detail=['basis','headroom','branches','checks','pathBudget','duty','parts','actions']
+            pages.extend(k for k in detail if available[k][2] or k in ('basis','checks','actions'))
+            continue
         pages.append(code)
         if code=='electrical':
-            pages.extend(['routes','findings'])
+            pages.extend(['routes'] if 'checks' in chosen else ['routes','findings'])
     for i,code in enumerate(pages):
         progress(12+int(58*i/len(pages)),f'Sheet {i+1} of {len(pages)}')
         if code in ('mainRoof','upperRoofs'):
@@ -229,6 +276,8 @@ def document(m,data,format,progress):
             elevation_sheets(paper,data)
         elif code in titles or code=='routing':
             plan(paper,data,code)
+        elif code=='circuits':
+            circuits(paper,data)
         elif code=='sld':
             sld(paper,data)
         else:
@@ -249,6 +298,8 @@ def generate(m,data,progress):
         return cad(m,data)
     if fmt=='xlsx':
         return spreadsheet(m,data)
+    if fmt=='review':
+        return review_set(m,data,progress)
     raw=document(m,data,fmt,progress)
     if fmt=='png':
         progress(80,'Rasterizing layout')
@@ -274,3 +325,64 @@ def generate(m,data,progress):
             z.writestr('Manifest.json',serialize(manifest))
         return out.getvalue()
     return raw
+def review_set(m,data,progress):
+    """Build every document from one queue snapshot, without including the editable archive."""
+    g=data['scene']
+    e=g['electrical']
+    store={}
+    index=[]
+    def include(name,value,description,pages=None):
+        store[name]=value
+        index.append([name,description,pages if pages is not None else '—'])
+    def pdf(name,desc,sections,kind='pdf'):
+        content=document({**m,'sheets':sections},data,kind,lambda *_:None)
+        reader=pdfium.PdfDocument(content)
+        try:
+            include(name,content,desc,len(reader))
+        finally:
+            reader.close()
+    progress(15,'Preparing installation sheets')
+    sections=['mainRoof']
+    if len(g['decks'])>1:
+        sections.append('upperRoofs')
+    if g['elevations']:
+        sections.append('elevations')
+    sections.extend(['routing','numbering'])
+    pdf('01 Installation.pdf','Roof levels, available elevations, routing and numbering',sections)
+    progress(32,'Following saved circuits')
+    pdf('02 Single-line.pdf','Saved single-line diagram and generated circuit detail',['sld','circuits'])
+    progress(47,'Documenting calculations')
+    pdf('03 Calculations.pdf','Electrical basis, margins, circuit checks, findings and quantities',[],'calculation')
+    progress(64,'Building schedules')
+    include('04 Schedules.xlsx',spreadsheet(m,data),'Equipment, quantities, calculations and evidence')
+    include('05 Layout.dxf',cad({**m,'sheets':['physical']},data),'Drawing geometry in millimetres')
+    progress(80,'Verifying evidence')
+    evidence=data.get('evidence',[])
+    if len(evidence)!=len(m['issue']['files']):
+        raise ExportError('Evidence list changed. Create a new package.')
+    for j,(entry,expected) in enumerate(zip(evidence,m['issue']['files']),1):
+        raw=base64.b64decode(entry['content'],validate=True)
+        if entry['id']!=expected['id'] or hashlib.sha256(raw).hexdigest()!=expected['sha']:
+            raise ExportError('Evidence changed. Create a new package.')
+        name=re.sub(r'[^a-zA-Z0-9._-]','_',expected['name']).strip('.')
+        include(f'Evidence/{j:02} '+name,raw,expected['scope']+' / '+expected['name'])
+    progress(89,'Creating revision index')
+    status='Draft - limits exceeded' if any(f['level']=='Limit' for f in e['findings']) else 'Review only'
+    paper=Paper({**m,'status':status},data.get('logo'))
+    paper.capacity=e.get('capacity')
+    paper.network=e.get('network')
+    table(paper,'index',(m['review']['stage']+' review package',['Document','Purpose','Pages'],index),data)
+    available=tables(m,data)
+    for key in ('issue','register','evidence'):
+        if key=='evidence' and not evidence:
+            continue
+        table(paper,key,available[key],data)
+    store['00 Read first.pdf']=paper.bytes()
+    manifest={**m,'scope':'Review only. No submission or certification.','documents':index,
+              'files':{k:hashlib.sha256(v).hexdigest() for k,v in store.items()}}
+    out=BytesIO()
+    with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED) as z:
+        for key in sorted(store):
+            z.writestr(key,store[key])
+        z.writestr('Manifest.json',serialize(manifest))
+    return out.getvalue()

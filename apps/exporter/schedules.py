@@ -6,6 +6,7 @@ from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.utils import get_column_letter
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 import ezdxf
+from documentation import publication
 
 def panel_label(p):
     # Older frozen export jobs may predate custom panel numbering.
@@ -33,9 +34,21 @@ def tables(m, data):
         s = row['s']
         inv = row['inv']
         box = s.get('combiner',{})
-        strings.append([s['name'],row['n'],round(row['power'],4),f'INV-{inv+1}' if inv>=0 else 'Unconnected',
+        strings.append([s['name'],row['n'],round(row['power'],4),e['trackers'][inv]['name'] if inv>=0 and inv<len(e.get('trackers',[])) else 'Unconnected',
                         s['mppt'] if inv>=0 else None,s.get('port',1) if inv>=0 else None,
                         boxes.get(box.get('id'),'Direct' if inv>=0 else 'Unassigned'),box.get('input','-'),' > '.join(index[n] for n in s['panels'])])
+    # Reconcile installed panels by supporting roof and pinned model, including
+    # unassigned modules. This count does not depend on circuit completion.
+    counts={}
+    levels={deck['id']:deck['name'] for deck in scene.get('decks',[])}
+    for p in scene['panels']:
+        model=p.get('variant',equipment.get('module'))
+        watts=p.get('variant',e['ratings'])['watts']
+        group=(p.get('level','deck'),pin(model),watts)
+        counts[group]=counts.get(group,0)+1
+    for (level,model,watts),count in counts.items():
+        devices.append([levels.get(level,'Main roof'),'PV module · '+model,count,
+                        f'{watts:g} W',f'{count*watts/1000:g} kWp installed'])
     for t in e['trackers']:
         devices.append([t['name'],pin(equipment.get('inverter')),1,
                         str(e['ratings']['acKw'])+' kW AC',str(len(t['inputs']))+' MPPT'])
@@ -44,13 +57,13 @@ def tables(m, data):
     for b in e.get('boards', []):
         rating = f"{b.get('volts', '—')} V / {b.get('amps', '—')} A"
         devices.append([b['name'], 'AC distribution board', 1, rating,
-                        f"{len(b['inlets'])}/{b['ways']} ways · {b['source'] or 'Source required'}"])
+                        f"{b.get('used',len(b['inlets']))}/{b['ways']} ways · {b['source'] or 'Source required'}"])
     for run in scene.get('cabinetRuns', []):
         devices.append([run['label'], 'AC feeder' if run['ac'] else 'DC pair', 1,
                         f"{run['metres']:.2f} m", 'Plan centre line · excludes vertical runs and allowance'])
     for a in d.get('engineering',{}).get('equipment',[]):
         rating = ' / '.join(str(a[k])+unit for k,unit in [('volts',' V'),('amps',' A')] if k in a)
-        devices.append([a['name'],a['kind'],a['quantity'],rating or 'Missing',a['source'] or 'Missing'])
+        devices.append([a['name'],pin(a.get('catalog'),a['kind']),a['quantity'],rating or 'Missing',a['source'] or 'Missing'])
     for b in e['bom']:
         key = b['item'].split(' · ')[0]
         how = 'Counted' if key in ('Module','Inverter','Combiner','AC distribution board') else 'Manual'
@@ -88,6 +101,7 @@ def tables(m, data):
                           [[r[k] for k in ('month','days','poa','dc','ac','clipping')] for r in months])
         result['shade']=('Shading analysis',['Month','Representative day','Lost DC kWh','DC shade loss %'],
                          [[r['month'],r['date'],r['shadeLoss'],100*r['shadeLoss']/(r['dc']+r['shadeLoss']) if r['dc']+r['shadeLoss'] else None] for r in months])
+    result.update(publication(m,data))
     return result
 
 def spreadsheet(m,data):

@@ -1,3 +1,4 @@
+import {pages as pdfPages,reviewZip} from './issue-helpers';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {newEngineering} from '../../apps/api/src/drawings/topology';
@@ -234,7 +235,7 @@ if(plans)for(const [i,name] of ['Drawing1.dwg','Wali_Villa_AlMamzar.dwg','R00_AL
 });
 
 if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot visible',async({page},info)=>{
-  test.setTimeout(120000);
+  test.setTimeout(180000);
   await page.setViewportSize({width:1620,height:1080});
   await page.goto('/designer?blank');
   const btn=(name:string)=>page.getByRole('button',{name,exact:true});
@@ -669,6 +670,31 @@ if(plans)test('turn, calibrate and trace the villa PDF while keeping the plot vi
       expect(stored.roofPlan).toEqual(reopened.roofPlan);
       expect(stored.panels).toEqual(reopened.panels);
       expect(stored.strings).toEqual(reopened.strings);
+      await test.step('Check the review package on the exact saved villa copy',async()=>{
+        const snapshot=await (await page.request.get(url)).json();
+        const {manifest,parts}=await reviewZip(page,url,snapshot.version,info.outputPath('villa-review.zip'));
+        expect(manifest.version).toBe(snapshot.version);
+        expect(manifest.issue.reached).toBe(1);
+        // The 1% target is a performance check, not a safety violation.
+        expect(manifest.issue.blockers).toBe(0);
+        expect(manifest.issue.warnings).toBe(1);
+        expect(manifest.issue.missing).toBeGreaterThan(0);
+        const plans=await pdfPages(parts['01 Installation.pdf']);
+        expect(plans[0]).toMatch(/Modules\s+17\b/i);
+        expect(plans[1]).toMatch(/Modules\s+37\b/i);
+        const sheets=(await pdfPages(parts['02 Single-line.pdf'])).slice(1).join(' ');
+        expect(sheets.match(/AC-\d+/g)).toHaveLength(3);
+        expect(sheets.match(/DC-\d+/g)).toHaveLength(4);
+        expect(sheets).toContain('Villa meter');
+        const report=(await pdfPages(parts['03 Calculations.pdf'])).join(' ');
+        expect(report).toContain('1.247');
+        expect(report).toContain('0.247 %');
+        expect(report).toContain('11.05 kWp installed');
+        expect(report).toContain('24.05 kWp installed');
+        expect(report).toContain('180 m Phase runs');
+        expect(report).toContain('Training only');
+        expect((await (await page.request.get(url)).json()).drawing).toEqual(stored);
+      });
       expect((await (await page.request.get(tracePath)).json()).drawing).toEqual(reopened);
     });
 

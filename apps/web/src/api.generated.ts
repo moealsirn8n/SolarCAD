@@ -628,6 +628,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings/{id}/exports/package/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExportController_package"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drawings/{id}/exports/import": {
         parameters: {
             query?: never;
@@ -3306,7 +3322,7 @@ export interface operations {
                 "application/json": {
                     version: number;
                     /** @enum {string} */
-                    format: "pdf" | "report" | "proposal" | "svg" | "png" | "dxf" | "xlsx" | "json" | "handover";
+                    format: "pdf" | "report" | "proposal" | "svg" | "png" | "dxf" | "xlsx" | "json" | "review" | "handover";
                     /**
                      * @default A3
                      * @enum {string}
@@ -3317,7 +3333,7 @@ export interface operations {
                      *       "physical"
                      *     ]
                      */
-                    sheets?: ("physical" | "mppt" | "strings" | "wiring" | "clean" | "numbering" | "mainRoof" | "upperRoofs" | "elevations" | "routing" | "sld" | "panels" | "stringsTable" | "equipment" | "bom" | "electrical" | "energy" | "shade")[];
+                    sheets?: ("physical" | "mppt" | "strings" | "wiring" | "clean" | "numbering" | "mainRoof" | "upperRoofs" | "elevations" | "routing" | "sld" | "circuits" | "panels" | "stringsTable" | "equipment" | "bom" | "electrical" | "checks" | "energy" | "shade")[];
                     /** @default 0 */
                     scale?: number;
                     /** @default false */
@@ -3330,6 +3346,22 @@ export interface operations {
                     plot?: string;
                     /** @default  */
                     notes?: string;
+                    review?: {
+                        /** @enum {string} */
+                        stage: "Design" | "Inspection";
+                        prepared?: string;
+                        reference?: string;
+                        evidence: {
+                            /** Format: uuid */
+                            id: string;
+                            sha: string;
+                        }[];
+                        records: {
+                            /** @enum {string} */
+                            topic: "site" | "products" | "structure" | "grid" | "inspection" | "asBuilt";
+                            reference: string;
+                        }[];
+                    };
                     /** Format: uuid */
                     study?: string;
                     /** @default 30 */
@@ -3338,6 +3370,26 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExportController_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

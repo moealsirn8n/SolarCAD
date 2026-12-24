@@ -1,5 +1,77 @@
 [
   {
+    "id": "review-package",
+    "category": "Reports & reviews",
+    "title": "Build a revision review package",
+    "path": "Output / Review package",
+    "intro": "Create drawings, circuit sheets, calculations and Excel schedules together. Start with a saved drawing. The example uses a training project.",
+    "steps": [
+      [
+        "Open the package",
+        "Save your drawing, open **2D Layout** in Classic or Advanced and choose **Output → Review package**."
+      ],
+      [
+        "Check the source revision",
+        "Confirm the revision on the left. Review changes, warnings and open comments. Choose **Design review** or **Inspection preparation**. Add a document number and preparer if needed."
+      ],
+      [
+        "Record references",
+        "Open **Evidence references**. Enter document numbers and revisions for applicable items. Leave unknowns blank. Reuse references only after checking them against this revision."
+      ],
+      [
+        "Choose files and generate",
+        "Under **Include source files**, tick only the plans or equipment files you intend to share. A written reference alone attaches nothing. Keep **Fit to sheet** for automatic scaling and select **Generate ZIP**."
+      ],
+      [
+        "Download and check",
+        "Choose **Download** in Export history. Extract the ZIP and open **00 Read first.pdf**. Follow the circuit numbers from **02 Single-line.pdf** into the calculations and Excel schedules. Resolve outstanding items before issue."
+      ]
+    ],
+    "note": "Each package is preliminary. SolarCAD does not submit it, certify the design or change the saved drawing. Approved handover remains a separate export.",
+    "caption": "The package follows one saved revision",
+    "boxes": [
+      [
+        20,
+        6.5,
+        5,
+        7.5
+      ],
+      [
+        26.3,
+        31,
+        51.6,
+        33.5
+      ],
+      [
+        26.3,
+        63,
+        51.5,
+        23
+      ],
+      [
+        26,
+        67,
+        52,
+        21
+      ],
+      [
+        79,
+        15,
+        20,
+        15
+      ]
+    ],
+    "tags": "professional documentation submission inspection draft package evidence revision register authority reports DEWA handover files checksums ZIP single-line Excel DXF bill quantities calculations schedules circuits",
+    "img": "issue-1",
+    "screens": [
+      "issue-1",
+      "issue-2",
+      "issue-3",
+      "issue-4",
+      "issue-5"
+    ]
+  },
+  {
     "id": "installation-review",
     "category": "Electrical",
     "title": "Size cables and check the installation",

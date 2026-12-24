@@ -28,7 +28,7 @@ const series=[
   ['validation-fixes','plan-wiring','cable-detours','inv-name','inverter-wall','position','drag','separate','elevation'],
   ['plan-text','text-edit'],['rotation','direction','columns','tilt','spacing'],
   ['sun-film','tour','zone','sun','weather'],['two-roofs','raise-area','import','height','level','arrays','compare-shade'],
-  ['installation-set','revision','reviews','reserve','share','sheets','archive'],
+  ['installation-set','review-package','revision','reviews','reserve','share','sheets','archive'],
   ['invite','team','login','account']
 ];
 function relatedGuides(g:Guide){

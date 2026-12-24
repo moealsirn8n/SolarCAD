@@ -10,7 +10,7 @@ import type {Wiring} from '../electrical/useWiring';
 type CommandName='Roof levels'|'Raise area'|'Roof walls'|'Villa wall'|'Fill roof'|'Fit row'|'Move panels'
   |'Mounting presets'|'Match structure'|'Align to edge'|'Cable sizing'|'Trace circuits'|'Find inverter'|'Validation center'|'Strings & MPPTs'|'Routes & cables'|'Mount equipment'
   |'Place AC board'|'Place DC box'|'Edit dimensions'|'Saved 2D views'|'Straighten'|'3D views'|'Shade map'
-  |'Compare runs'|'Review & fix'|'Compare revisions'|'Export readiness'|'Bill of quantities'|'Installation set';
+  |'Compare runs'|'Review & fix'|'Compare revisions'|'Export readiness'|'Bill of quantities'|'Installation set'|'Review package';
 export type RibbonCommands=Record<CommandName,(()=>void)|undefined>;
 type Props={
   commands:RibbonCommands;
@@ -88,7 +88,7 @@ export function Ribbon(p:Props){
       <Group name="Analysis"><div>{command('Shade map','sun',gold)}{command('Compare runs','compare')}</div></Group>
       <Group name="Layers"><Key icon="layers" text="Layers" run={()=>p.focus('layers')} large/></Group>{p.views}{p.extra}</>,
     Output:<><Group name="Review"><div>{command('Review & fix','check',green)}{command('Compare revisions','compare')}{command('Export readiness','check',gold)}</div></Group>
-      <Group name="Installation">{command('Installation set','sheets',green,true)}{command('Bill of quantities','list',blue,true)}</Group>{p.output}</>
+      <Group name="Installation">{command('Installation set','sheets',green,true)}{command('Bill of quantities','list',blue,true)}{command('Review package','sheets',green,true)}</Group>{p.output}</>
   };
   function activate(t:string){
     collapse(false);

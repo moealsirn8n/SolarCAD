@@ -1,0 +1,16 @@
+.export-preview .package{width:100%;margin:auto 0;flex:none;padding:4px 2px 18px;overflow-wrap:anywhere}
+.studio.workbench .package .package-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.studio.workbench .package-heading h2{margin:3px 0 10px}
+.studio.workbench .package-heading>span{background:#483a26;color:#ffcf8b;padding:4px 10px;border:1px solid #916c39;border-radius:4px}
+.studio.workbench .package .package-check{display:flex;flex-wrap:wrap;padding:12px 14px;background:#223548;border:1px solid #3c536a;gap:12px}
+.studio.workbench .package-check>div{flex:1 1 74px;color:#c1d4e6;font-size:12px}
+.studio.workbench .package-check b{display:block;font-size:20px;color:#97dfcd}
+.studio.workbench .package-check [data-alert=true] b,.studio.workbench .package .package-warning{color:#ffaf99}
+.studio.workbench .package :is(.package-files,fieldset){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));column-gap:15px;row-gap:4px;margin:8px 0 12px;border:none;padding:0;min-width:0}
+.studio.workbench .package .package-files div{background:#243648;padding:7px 10px;font-size:12px}
+.studio.workbench .package-files b{color:#98cff7;margin-right:5px}
+.studio.workbench .package details{margin-top:6px;border-top:1px solid #3b4d5f;padding:9px 0}
+.studio.workbench .package summary{color:#aad8fa;font-weight:600;cursor:pointer}
+.studio.workbench .package .package-source{display:flex;align-items:center;gap:8px;margin:5px 0;background:#26394c;padding:7px}
+.studio.workbench .package-source small{display:block}
+.studio.workbench .package p{font-size:12px;line-height:1.45;color:#c5d5e8}

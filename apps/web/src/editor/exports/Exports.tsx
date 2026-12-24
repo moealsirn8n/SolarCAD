@@ -1,11 +1,13 @@
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {scopedFetch} from '../../session';
-import {type Format,type Options,type Section,extensions,formats,layouts,sections,installation} from '../../../../api/src/exports/options';
+import {type Format,type ReviewDetails,type PackageInfo,type Options,type Section,extensions,formats,layouts,sections,installation} from '../../../../api/src/exports/options';
 import type {Presentation} from '../../../../api/src/drawings/presentation';
 import {Review,type ReviewPage} from './Review';
 import {VoltageInputs} from './VoltageInputs';
 import type {Drawing} from '../model';
+import {ReviewPackage} from './ReviewPackage';
 import './exports.css';
+import './package.css';
 
 const PdfPages=lazy(()=>import('./PdfPages'));
 
@@ -15,7 +17,7 @@ type Job={id:string;name:string;version:number;created:string;expires:string;sta
   message:string;bytes:number;sha:string;manifest:Options&{status:string;layoutHash:string}};
 type Listing={items:Job[];organization:string;color:string};
 type ImportResult={problems:string[];name:string;panels:number;strings:number;dimensions:number;regions:number;attachments:number;id?:string};
-export type ExportStart=ReviewPage|'Installation set';
+export type ExportStart=ReviewPage|'Installation set'|'Review package';
 function installationSet(d?:Drawing){
   const upper=d?.roof.regions?.filter(r=>r.kind==='Roof face'&&(r.tilt||r.height||r.detached))??[];
   const hasCases=!!(d?.inverters.length||d?.engineering?.boards?.some(b=>b.mount));
@@ -30,6 +32,7 @@ const keys=<T extends object>(o:T)=>Object.keys(o) as (keyof T)[];
 const running=(j:Job)=>j.state==='queued'||j.state==='running';
 const date=(s:string)=>new Date(s).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 const summary=(fmt:Format)=>({
+  review:'Review a saved revision with calculations, drawings and selected evidence. No submission or approval.',
   report:'System summary, dimensioned layout, wiring, SLD, electrical calculations, findings, schedules and materials.',
   proposal:'Branded system overview, dimensioned layout and selected production study.',
   xlsx:'Summary, panel order, string connections, equipment, materials, electrical calculations and findings.',
@@ -52,7 +55,9 @@ function download(blob:Blob,name:string){
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
 export function Exports({start,validate,design,change,id,version,dirty,write,saving,save,current,requested}:Props){
-  const [v,select]=useState(requested||version),[format,choose]=useState<Format>('pdf');
+  const [v,select]=useState(requested||version),[format,choose]=useState<Format>(start==='Review package'?'review':'pdf');
+  const [issue,displayIssue]=useState<PackageInfo>();
+  const [details,updateDetails]=useState<ReviewDetails>({stage:'Design',records:[],evidence:[]});
   const base='/api/v1/drawings/'+id,path=base+'/exports';
   const [revs,setRevs]=useState<Revision[]>([]),[studies,setStudies]=useState<Study[]>([]);
   const [listing,set]=useState<Listing>(),[view,show]=useState<Presentation & {drawing:Drawing}>();
@@ -71,11 +76,22 @@ export function Exports({start,validate,design,change,id,version,dirty,write,sav
   const revision=revs.find(r=>r.version===v);
   const runs=studies.filter(r=>r.version===v&&!r.archived);
   const run=runs.find(r=>r.id===settings.study);
-  const report=['proposal','report','handover'].includes(format),one=['png','svg','dxf'].includes(format);
+  const report=['proposal','report','handover','review'].includes(format),one=['png','svg','dxf'].includes(format);
   const paper=format==='pdf'||report||one&&format!=='dxf';
   const sheets=one?[drawing]:format==='pdf'?keys(sections).filter(s=>checked.includes(s)):[];
   const stop=(e:unknown)=>fail(e instanceof Error?e.message:'Unable to complete this action.');
   const reload=()=>request<Listing>(path).then(set);
+  useEffect(()=>{
+    updateDetails({stage:'Design',records:[],evidence:[]});
+  },[path,v]);
+  useEffect(()=>{
+    displayIssue(undefined);
+    if(format!=='review'||!v)return;
+    let active=true;
+    request<PackageInfo>(path+'/package/'+v).then(info=>{if(active)displayIssue(info);})
+      .catch(e=>{if(active)fail(e.message);});
+    return ()=>{active=false;};
+  },[path,v,format]);
   useEffect(()=>{
     if(!version)return;
     Promise.all([request<{revisions:Revision[]}>(base+'/revisions'),request<Study[]>(base+'/analysis')]).then(([r,s])=>{
@@ -111,7 +127,7 @@ export function Exports({start,validate,design,change,id,version,dirty,write,sav
   }
   function queue(){
     void action(async()=>{
-      await request(path,{...settings,format,version:v,sheets,study:run?.id,logo:paper?settings.logo:undefined});
+      await request(path,{...settings,format,version:v,sheets,study:run?.id,logo:paper?settings.logo:undefined,review:format==='review'?details:undefined});
       await reload();focused.current?.scrollTo(0,0);
     });
   }
@@ -162,7 +178,7 @@ export function Exports({start,validate,design,change,id,version,dirty,write,sav
   if(run?.inputs.source.startsWith('Synthetic'))notes.push('Selected study uses example weather.');
   if(format==='handover'&&revision?.status!=='Approved')notes.push('This revision has no approval for handover.');
   const unavailable=(s:Section)=>s==='upperRoofs'&&!upper.length||s==='elevations'&&!hasCases;
-  const disabled=busy||!write||!revision||view?.version!==v||format==='handover'&&revision.status!=='Approved'||format==='pdf'&&(!sheets.length||sheets.some(unavailable));
+  const disabled=busy||format==='review'&&issue?.version!==v||!write||!revision||view?.version!==v||format==='handover'&&revision.status!=='Approved'||format==='pdf'&&(!sheets.length||sheets.some(unavailable));
   const replaceLayouts=(values:Section[])=>check([...checked.filter(s=>!Object.hasOwn(layouts,s)&&!Object.hasOwn(installation,s)),...values]);
   if(!version)return <div className="review-empty">Save this drawing to create a version for reports and exports. {write&&<button disabled={saving} onClick={save}>Save drawing first</button>}</div>;
   return <section className="export-center">
@@ -177,8 +193,8 @@ export function Exports({start,validate,design,change,id,version,dirty,write,sav
         <label>Source revision<select value={v} onChange={e=>{
           select(+e.target.value);options({study:undefined});check(checked.filter(s=>!['energy','shade','upperRoofs','elevations'].includes(s)));display(undefined);
         }}>{revs.map(r=><option key={r.version} value={r.version}>v{r.version} · {r.label||r.name} · {r.status}</option>)}</select></label>
-        {v===version&&design.strings.length>0&&<VoltageInputs key={v} design={design} change={change} dirty={dirty} editable={write&&!saving}/>}
-        {v!==version&&!!v&&<small>To change voltage inputs, select the latest drawing version.</small>}
+        {format!=='review'&&v===version&&design.strings.length>0&&<VoltageInputs key={v} design={design} change={change} dirty={dirty} editable={write&&!saving}/>}
+        {format!=='review'&&v!==version&&!!v&&<small>To change voltage inputs, select the latest drawing version.</small>}
         <label>Report type<select value={format} onChange={e=>{
           choose(e.target.value as Format);display(undefined);fail('');
           if(e.target.value==='dxf'&&drawing==='sld')pick('physical');
@@ -239,9 +255,13 @@ export function Exports({start,validate,design,change,id,version,dirty,write,sav
           view?.version===v&&<><header><strong>Source plan · v{v}</strong><span>{revision?.status}</span></header>
             <article><div><small>{listing?.organization}　/　SOLAR PV</small><h2>{view.name}</h2></div>
               {settings.logo&&paper&&<img src={settings.logo} alt="Selected logo"/>}
-              <strong>{view.dc.toFixed(2)} kWp　 /　 {view.modules} modules　 /　 {view.strings} strings</strong>
+              <strong>{view.dc.toFixed(2)} kWp　 /　 {view.modules} {view.modules===1?'module':'modules'}　 /　 {view.strings} {view.strings===1?'string':'strings'}</strong>
             </article>
-            <Review key={v} start={start==='Installation set'?undefined:start} d={view.drawing} version={v} notes={notes} openChecks={!dirty&&v===version?validate:undefined}/></>}
+            {format==='review'?(issue?.version===v?<ReviewPackage info={issue} value={details}
+              previous={list.find(j=>j.version===v&&j.manifest.format==='review'&&j.state==='ready')?.manifest.review}
+              notes={notes} upper={upper.length} elevations={hasCases} change={updateDetails}
+              checks={!dirty&&v===version?validate:undefined} locked={busy||!write}/>:<p>Checking saved revision…</p>):
+              <Review key={v} start={start==='Installation set'||start==='Review package'?undefined:start} d={view.drawing} version={v} notes={notes} openChecks={!dirty&&v===version?validate:undefined}/>}</>}
       </div>
       <aside ref={focused}><header><h3>Export history</h3><button onClick={()=>void action(reload)}>Refresh</button></header>
         {!list.length&&<p>No exports yet. Generated files and progress will appear here.</p>}

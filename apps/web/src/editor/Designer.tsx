@@ -755,6 +755,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     'Compare revisions':viewCommand(()=>openReview('Compare')),
     'Export readiness':viewCommand(()=>openReview('Review findings')),
     'Bill of quantities':viewCommand(()=>openReview('Bill of quantities')),
+    'Review package':viewCommand(()=>openReview('Review package')),
     'Installation set':viewCommand(()=>openReview('Installation set')),
   };
   const palette:[string,()=>void][]=[

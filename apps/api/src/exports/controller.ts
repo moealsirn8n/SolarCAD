@@ -1,4 +1,4 @@
-import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,NotFoundException,Param,ParseUUIDPipe,Post,Put,Query,StreamableFile,UseGuards} from '@nestjs/common';
+import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,NotFoundException,Param,ParseUUIDPipe,ParseIntPipe,Post,Put,Query,StreamableFile,UseGuards} from '@nestjs/common';
 import {ApiBody,ApiCookieAuth,ApiTags} from '@nestjs/swagger';
 import {and,desc,eq,inArray,sql} from 'drizzle-orm';
 import {createHash,createHmac,randomUUID,timingSafeEqual} from 'node:crypto';
@@ -12,8 +12,8 @@ import {validateSave} from '../drawings/validation';
 import {DrawingRepository} from '../drawings/persistence/repository';
 import {checkSchedule} from '../projects/catalog-links';
 import {checkSelection,models} from '../projects/catalog';
-import {formats,sections,layouts} from './options';
-import {brand,hash,prepare,references} from './source';
+import {evidenceTopics,formats,sections,layouts} from './options';
+import {brand,hash,prepare,references,packagePreview} from './source';
 
 const names=<T extends Record<string,string>>(labels:T)=>z.enum(Object.keys(labels) as [keyof T&string,...(keyof T&string)[]]);
 const options=z.strictObject({
@@ -21,6 +21,9 @@ const options=z.strictObject({
   sheets:z.array(names(sections)).max(Object.keys(sections).length).default(['physical']),scale:z.int().min(0).max(50000).default(0),
   grid:z.boolean().default(false),legend:z.boolean().default(true),villa:z.string().trim().max(100).default(''),
   plot:z.string().trim().max(100).default(''),notes:z.string().trim().max(800).default(''),
+  review:z.strictObject({stage:z.enum(['Design','Inspection']),prepared:z.string().trim().max(100).optional(),
+    reference:z.string().trim().max(100).optional(),evidence:z.array(z.strictObject({id:z.uuid(),sha:z.string().regex(/^[0-9a-f]{64}$/)})).max(10),
+    records:z.array(z.strictObject({topic:names(evidenceTopics),reference:z.string().trim().min(1).max(180)})).max(6)}).optional(),
   study:z.uuid().optional(),retention:z.int().min(1).max(90).default(30),
   logo:z.string().max(280000).regex(/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/]+=*$/).optional()
 });
@@ -59,10 +62,15 @@ export class ExportController{
       return {items,...await brand(tx)};
     });
   }
+  @Get('package/:version')
+  package(@WorkspaceScope() s:Scope,@Param('id',ParseUUIDPipe) id:string,@Param('version',ParseIntPipe) version:number){
+    return this.db.scoped(s,tx=>packagePreview(tx,id,version));
+  }
   @Put()
   @body(options)
   queue(@WorkspaceScope() s:Scope,@Param('id',ParseUUIDPipe) id:string,@Body() raw:unknown){
     const input=parse(options,raw);
+    if(input.review&&input.format!=='review')throw new BadRequestException('Evidence belongs to review packages only.');
     if(new Set(input.sheets).size!==input.sheets.length)throw new BadRequestException('Do not repeat a sheet.');
     if(input.format==='pdf'&&!input.sheets.length)throw new BadRequestException('Select at least one sheet.');
     if(['png','svg'].includes(input.format)&&(input.sheets.length!==1||!Object.hasOwn(layouts,input.sheets[0])&&input.sheets[0]!=='sld'))

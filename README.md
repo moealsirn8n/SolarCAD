@@ -1,5 +1,7 @@
 # SolarCAD
 
+**Release 5.** Use **Output → Review package** for installation drawings, circuit sheets, calculations, schedules and selected evidence. See the [illustrated documentation guide](docs/professional-documentation.md).
+
 See the [repository structure](docs/structure.md) for the architecture review and the [file guide](docs/file-guide.md) for the purpose, location and former path of each file.
 
 **Phase 15A.** The [source and build guide](docs/phase-15a.md) covers the release branch, staged file checks, recovery and two clean builds with `npm run release:reproduce`.
