@@ -308,6 +308,25 @@ export function extract(kind:Kind,lines:Line[],variant?:Variant):Hints{
     const brand=[['LR','LONGi'],['JKM','Jinko'],['RSM','Risen'],['ASW','Solplanet'],['SE','SolarEdge']].find(([code])=>new RegExp('^'+code+'\\d','i').test(variant.name));
     if(brand)put('manufacturer',brand[1],variant.row,true);
   }
+  // SolarEdge SetApp tables specify one inverter DC range and total current.
+  const brand=lines.find(r=>/solar\s*edge/i.test(r.line));
+  if(kind==='inverter'&&brand&&/^SE\d+(?:\.\d+)?K$/i.test(hints.model?.value??'')){
+    const rows=lines.filter(r=>!variant||r.page===variant.row.page);
+    const range=rows.find(r=>/^Operating Voltage Range\s+/i.test(clean(r.line)));
+    const ports=rows.find(r=>/^DC Input\s*(?:\(\d+\))?\s*\d+\s*MC4 pairs/i.test(clean(r.line)));
+    const current=rows.find(r=>/^Maximum Input Current\s+/i.test(clean(r.line)));
+    if(range||ports||current){
+      put('pvDesign','Optimizer',brand,true);
+      const volts=range&&clean(range.line).match(/Range\s+(\d+)\s*-\s*(\d+)\s*V/i);
+      if(volts){put('dcMinV',volts[1],range);put('dcOperatingMaxV',volts[2],range);}
+      if(ports)put('dcInputs',clean(ports.line).match(/(\d+)\s*MC4/i)?.[1],ports,true);
+      const amps=current?numbers(clean(current.line)):[];
+      if(current&&amps.length===(variant?.count??1))put('dcTotalA',amps[variant?.index??0],current);
+      const phase=lines.find(r=>/three phase inverter/i.test(r.line));
+      if(phase)put('acPhase','Three-phase',phase);
+      for(const k of ['trackers','mpptInputs','minMppt','maxMppt','maxImp','maxIsc'])delete hints[k];
+    }
+  }
   for(const h of Object.values(hints))if(h.ocr)h.uncertain=true;
   return hints;
 }

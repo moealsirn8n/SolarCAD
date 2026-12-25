@@ -1,6 +1,6 @@
 import {equipment,type Equipment} from '../../../../api/src/projects/equipment-schema';
 import {modelKey,type Kind} from '../../../../api/src/projects/equipment-types';
-import {equipmentValues,labels,requiredRatings,specifications} from '../specifications';
+import {applicable,busFields,equipmentValues,labels,requiredRatings,specifications} from '../specifications';
 import {extract,type Hints,type Line,type Variant} from './extract';
 
 type Match={id:string;version:number;retired?:boolean;global?:boolean};
@@ -14,9 +14,9 @@ export type Column={
 
 export function batchFields(kind:Kind,hybrid:boolean){
   const keys=kind==='module'?['watts','voc','vmp','imp','isc','efficiency','vmpCoeff']:
-    ['acKw','maxKw','maxV','minMppt','maxMppt','trackers','mpptInputs','maxImp','maxIsc','efficiency'];
+    ['pvDesign','acKw','maxKw','maxV',...busFields,'minMppt','maxMppt','trackers','mpptInputs','maxImp','maxIsc','efficiency'];
   const order=new Set(['manufacturer','model',...keys,...specifications(kind,hybrid).map(f=>f.key)]);
-  return Array.from(order,key=>({key,label:labels[key],required:requiredRatings.includes(key)||
+  return Array.from(order,key=>({key,label:labels[key],required:busFields.includes(key)||requiredRatings.includes(key)||
     ['model','manufacturer','mpptInputs'].includes(key)||kind==='module'&&['widthMm','heightMm'].includes(key)}));
 }
 
@@ -41,7 +41,8 @@ export function prepare(batch:Batch,kind:Kind,hybrid:boolean,cols:Column[],photo
     f.set('source',batch.source);
     if(kind==='inverter')f.set('hybrid',hybrid?'yes':'no');
     for(const {key,label,required} of fields){
-      const value=v[key].trim();
+      if(!applicable(key,v.pvDesign==='Optimizer'))continue;
+      const value=v[key]?.trim()??'';
       if(!value){
         if(required)errors[key]='Enter '+label;
         continue;

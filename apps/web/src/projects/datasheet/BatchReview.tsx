@@ -1,3 +1,4 @@
+import {applicable} from '../specifications';
 import {useMemo,useState,type ReactNode} from 'react';
 import type {Kind} from '../../../../api/src/projects/equipment-types';
 import {batchFields,columns,prepare,type Batch,type Column} from './batch';
@@ -11,7 +12,8 @@ type Props={batch:Batch;models:Variant[];kind:Kind;hybrid:boolean;sheet:Sheet;ac
 export function BatchReview({batch,kind,hybrid,models,sheet,active,busy,lock,close,savedModel,source,picture,photo,children,picker}:Props){
   const [cols,set]=useState(()=>columns(batch,kind,hybrid,sheet.lines,models));
   const [wide,expand]=useState(false),[verified,confirm]=useState(false),[progress,status]=useState('');
-  const fields=batchFields(kind,hybrid);
+  const bus=cols.every(c=>c.values.pvDesign==='Optimizer');
+  const fields=batchFields(kind,hybrid).filter(f=>cols.some(c=>applicable(f.key,c.values.pvDesign==='Optimizer')));
   const rows=useMemo(()=>prepare(batch,kind,hybrid,cols,picture?.page),[batch,kind,hybrid,cols,picture]);
   const chosen=cols.flatMap((c,i)=>c.selected?[i]:[]);
   const invalid=chosen.filter(i=>Object.keys(rows[i].errors).length);
@@ -69,6 +71,7 @@ export function BatchReview({batch,kind,hybrid,models,sheet,active,busy,lock,clo
         <div className="eq-batch-notes">
           {rows.some((r,i)=>r.restore&&!cols[i].saved)&&<small><b>Deleted models found.</b> Select them to restore with the reviewed data as a new revision. To keep the original ratings, use Show deleted equipment → Restore.</small>}
           <small>{kind==='module'?'STC ratings · Leave Vmp (%/°C) blank unless listed separately from Pmax.':
+            bus?'Optimizer · Verify the physical connector count and total inverter current for your part number.':
             (hybrid?'Hybrid':'Non-hybrid')+' · Enter one value for all trackers or separate them with / in MPPT order.'}</small>
           {inputLimit&&<small><b>Check input current.</b> The sheet may give a total for the inverter. Verify the limit per MPPT before adding.</small>}
           {models.some(m=>m.alternateOutput)&&<small><b>Two output ratings found.</b> The first row is suggested for AC. Verify both rows and any multiplied PV limits in the scan.</small>}
@@ -94,6 +97,7 @@ export function BatchReview({batch,kind,hybrid,models,sheet,active,busy,lock,clo
                     aria-label={'Fill missing '+label}>Fill blanks</button>}
                 </th>
                 {cols.map((c,i)=>{
+                  if(!applicable(key,c.values.pvDesign==='Optimizer'))return <td key={c.id}>—</td>;
                   const h=c.hints[key],problem=rows[i].errors[key];
                   return <td key={c.id} data-on={c.selected}>
                     <input aria-label={models[i].name+' '+label} aria-invalid={!!problem}

@@ -78,6 +78,8 @@ test('hybrid and non-hybrid choices are distinct and battery fields follow the s
   await category.selectOption({label:'Non-hybrid inverter'});
   await expect(page.getByLabel('Battery min (V)')).toHaveCount(0);
   await category.selectOption({label:'Hybrid inverter'});
+  await page.locator('select[name="trackers"]').selectOption('1');
+  await page.locator('input[name="mpptInputs"]').fill('2');
   for(const [k,v] of Object.entries({manufacturer:'Demo',model:'Hybrid XX',acKw:10,maxV:1000,minMppt:200,maxMppt:850,maxImp:16,maxIsc:20,maxKw:15,batteryMaxV:500,chargeA:35}))
     await page.locator('input[name="'+k+'"]').fill(String(v));
   await page.getByRole('button',{name:'Publish model'}).click();
@@ -172,14 +174,14 @@ test('SolarEdge three-model table supports shared manual entries and retry after
   const d=page.getByRole('dialog',{name:'Review datasheet'});
   await expect(d.getByLabel('SE30K AC rating (kW)')).toHaveValue('29.99');
   await expect(d.getByLabel('SE33.3K PV max (kWp)')).toHaveValue('58.275');
-  await expect(d.getByLabel('SE25K MPPT Imp (A)')).toHaveValue('36.25');
-  await expect(d.getByLabel('SE25K MPPT min (V)')).toHaveValue('');
-  // Fictional user entries for specifications missing from this fixture.
-  for(const [label,value] of Object.entries({'MPPT trackers':'1','String inputs per MPPT':'2','MPPT Isc (A)':'55','MPPT min (V)':'400','MPPT max (V)':'900'})){
-    await d.getByLabel('SE25K '+label).fill(value);
-    await d.getByRole('button',{name:'Fill missing '+label,exact:true}).click();
-    await expect(d.getByLabel('SE33.3K '+label)).toHaveValue(value);
-  }
+  await expect(d.getByLabel('SE25K Total DC input current (A)')).toHaveValue('36.25');
+  await expect(d.getByLabel('SE25K DC operating min (V)')).toHaveValue('680');
+  await expect(d.getByLabel('SE25K MPPT Imp (A)')).toHaveCount(0);
+  // This fixture omits the connector row. Require explicit confirmation of the count.
+  await expect(d.getByLabel('SE25K Physical DC inputs')).toHaveValue('');
+  await d.getByLabel('SE25K Physical DC inputs').fill('4');
+  await d.getByRole('button',{name:'Fill missing Physical DC inputs',exact:true}).click();
+  await expect(d.getByLabel('SE33.3K Physical DC inputs')).toHaveValue('4');
   let puts=0;
   await page.route('**/api/v1/catalog/*',async route=>{
     if(route.request().method()==='PUT'&&++puts===2)

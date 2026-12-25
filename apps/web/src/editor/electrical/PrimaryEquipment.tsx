@@ -23,7 +23,7 @@ export function PrimaryEquipment({d,catalog}:{d:Drawing;catalog:Model[]}){
       </select></label>
       {m&&<><ModelReference kind={kind} pin={pinOf(m)} media={m.media}/>
         <small>{m.data.kind==='module'?m.data.watts+' W · '+m.data.widthMm+' × '+m.data.heightMm+' mm':
-          m.data.kind==='inverter'?m.data.acKw+' kW AC · '+m.data.trackers+' MPPTs'+(m.data.mpptInputs?' · Inputs '+m.data.mpptInputs.join(' / '):''):''}</small></>}
+          m.data.kind==='inverter'&&m.data.dcInputs?m.data.acKw+' kW AC · '+m.data.dcInputs+' DC inputs':m.data.kind==='inverter'?m.data.acKw+' kW AC · '+m.data.trackers+' MPPTs'+(m.data.mpptInputs?' · Inputs '+m.data.mpptInputs.join(' / '):''):''}</small></>}
     </div>;
   })}{preview}</div>;
 }

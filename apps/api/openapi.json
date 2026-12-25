@@ -1200,6 +1200,26 @@
                                 "minimum": 0.001,
                                 "maximum": 100000
                               },
+                              "dcInputs": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 32
+                              },
+                              "dcMinV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "dcOperatingMaxV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
+                              "dcTotalA": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
                               "startupV": {
                                 "type": "number",
                                 "minimum": 0.001,
@@ -1426,10 +1446,6 @@
                               "trackers",
                               "acKw",
                               "maxV",
-                              "minMppt",
-                              "maxMppt",
-                              "maxImp",
-                              "maxIsc",
                               "maxKw"
                             ],
                             "additionalProperties": false
@@ -5096,6 +5112,26 @@
                             "minimum": 0.001,
                             "maximum": 100000
                           },
+                          "dcInputs": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 32
+                          },
+                          "dcMinV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "dcOperatingMaxV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "dcTotalA": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
                           "startupV": {
                             "type": "number",
                             "minimum": 0.001,
@@ -5322,10 +5358,6 @@
                           "trackers",
                           "acKw",
                           "maxV",
-                          "minMppt",
-                          "maxMppt",
-                          "maxImp",
-                          "maxIsc",
                           "maxKw"
                         ],
                         "additionalProperties": false
@@ -9893,6 +9925,26 @@
           "equipment": {
             "type": "object",
             "properties": {
+              "dcInputs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32
+              },
+              "dcMinV": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "dcOperatingMaxV": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
+              "dcTotalA": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 100000
+              },
               "startupV": {
                 "type": "number",
                 "minimum": 0.001,

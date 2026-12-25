@@ -53,6 +53,7 @@ const power=(m:Model)=>m.data.kind==='module'?m.data.watts:m.data.kind==='invert
 const spec=(m:Model)=>{
   const v=m.data;
   if(v.kind==='module')return v.watts+' W · '+v.widthMm+' × '+v.heightMm+' mm';
+  if(v.kind==='inverter'&&v.dcInputs)return v.acKw+' kW AC · Optimizer · '+v.dcInputs+' DC inputs';
   if(v.kind==='inverter')return (v.hybrid==null?'':v.hybrid?'Hybrid · ':'Non-hybrid · ')+v.acKw+' kW AC · '+v.trackers+' MPPT · '+(v.mpptInputs?v.mpptInputs.reduce((a,b)=>a+b,0)+' inputs':'Inputs not verified');
   return '';
 };
@@ -82,7 +83,7 @@ function Browser({kind,models,selected,choose,current}:{
   const matches=available.filter(m=>{
     if(manufacturer&&manufacturer!==m.data.manufacturer||activeRating&&activeRating!==String(power(m))||scope&&scope!==source(m))return false;
     if(mode&&m.data.kind==='inverter'&&m.data.hybrid!==(mode==='Hybrid'))return false;
-    if(trackers&&m.data.kind==='inverter'&&trackers!==String(m.data.trackers))return false;
+    if(trackers&&m.data.kind==='inverter'&&(m.data.dcInputs||trackers!==String(m.data.trackers)))return false;
     if(words.includes('hybrid')&&m.data.kind==='inverter'&&m.data.hybrid===false)return false;
     const text=(pinOf(m).label+' '+spec(m)+' R'+m.version).toLowerCase();
     const compact=text.replace(/\s+/g,'');
@@ -95,7 +96,7 @@ function Browser({kind,models,selected,choose,current}:{
       <Filter name="Manufacturer" values={items.map(m=>m.data.manufacturer)} value={manufacturer} set={v=>{make(v);if(!available.some(m=>(!v||m.data.manufacturer===v)&&String(power(m))===rating))rate('');}}/>
       <Filter name="Power" values={powers} value={activeRating} set={rate} unit={kind==='module'?' W':' kW'}/>
       {kind==='inverter'&&<Filter name="Inverter type" values={['Hybrid','Non-hybrid']} value={mode} set={selectMode}/>}
-      {kind==='inverter'&&<Filter name="MPPT count" values={items.flatMap(m=>m.data.kind==='inverter'?[m.data.trackers]:[])} value={trackers} set={track}/>}
+      {kind==='inverter'&&<Filter name="MPPT count" values={items.flatMap(m=>m.data.kind==='inverter'&&!m.data.dcInputs?[m.data.trackers]:[])} value={trackers} set={track}/>}
       <Filter name="Library" values={items.map(source)} value={scope} set={filter}/>
     </div>
     <div className="pe-count"><span role="status">{matches.length} {matches.length===1?'match':'matches'}</span>

@@ -10,6 +10,7 @@ const coefficient=z.number().min(-1).max(0);
 // Connector arrays run A1, A2, B1, ... . A single value applies to every input.
 const contacts=z.array(value.nullable()).min(1).max(maxTrackers*32).optional();
 export const pvLimits={
+  dcInputs:z.int().min(1).max(32).optional(),dcMinV:value.optional(),dcOperatingMaxV:value.optional(),dcTotalA:value.optional(),
   startupV:value.optional(),inputImp:contacts,inputIsc:contacts,
   gridMode:z.enum(['On-grid','Off-grid','Grid and backup']).optional(),pvDesign:z.enum(['String','Optimizer']).optional(),minSeries:z.int().min(1).max(500).optional(),
   maxSeries:z.int().min(1).max(500).optional(),seriesKw:value.optional(),
@@ -36,7 +37,7 @@ export const equipment=z.discriminatedUnion('kind',[
   z.strictObject({...base,kind:z.literal('module'),technology:label.optional(),widthMm:value.min(100).max(10000),heightMm:value.min(100).max(10000),
     performanceYears:value.max(100).optional(),powerCoeff:coefficient.optional(),watts:value,voc:value,vmp:value,imp:value,isc:value,systemV:value,vocCoeff:coefficient,vmpCoeff:coefficient.optional(),iscCoeff:z.number().min(-1).max(1).optional()}),
   z.strictObject({...base,...storage,...trackerCurrents,hybrid:z.boolean().optional(),kind:z.literal('inverter'),trackers:z.int().min(1).max(maxTrackers),mpptInputs,
-    acKw:value,maxV:value,minMppt:value,maxMppt:value,maxImp:value,maxIsc:value,maxKw:value}),
+    acKw:value,maxV:value,minMppt:value.optional(),maxMppt:value.optional(),maxImp:value.optional(),maxIsc:value.optional(),maxKw:value}),
   z.strictObject({...base,...storage,kind:z.enum(accessoryKinds),
     usableKwh:value.optional(),chemistry:label.optional(),cycles:z.int().positive().max(1000000).optional(),
     maxInputV:value.optional(),maxInputA:value.optional(),maxOutputV:value.optional(),standbyV:value.optional(),
@@ -56,6 +57,20 @@ export const equipment=z.discriminatedUnion('kind',[
     ctx.addIssue({code:'custom',message:'Enter the input count for every MPPT.',path:['mpptInputs']});
   // Legacy clients and manual profiles use a single conservative limit.
   if(spec.kind==='inverter'){
+    const bus=spec.pvDesign==='Optimizer'&&spec.dcInputs!=null;
+    if(bus){
+      if(spec.trackers!==1||spec.mpptInputs?.[0]!==spec.dcInputs||spec.mpptImp||spec.mpptIsc||
+          spec.minMppt||spec.maxMppt||spec.maxImp||spec.maxIsc)
+        ctx.addIssue({code:'custom',message:'Use one DC connection group with the documented physical inputs and no tracker ratings.',path:['dcInputs']});
+      if(!spec.dcMinV||!spec.dcOperatingMaxV||spec.dcMinV>=spec.dcOperatingMaxV||spec.dcOperatingMaxV>spec.maxV)
+        ctx.addIssue({code:'custom',message:'Check DC operating range against DC max.',path:['dcOperatingMaxV']});
+      if(!spec.dcTotalA)ctx.addIssue({code:'custom',message:'Enter total DC input current.',path:['dcTotalA']});
+    }else{
+      if(spec.dcInputs||spec.dcTotalA||spec.dcMinV||spec.dcOperatingMaxV)
+        ctx.addIssue({code:'custom',message:'Choose Optimizer and enter physical DC inputs.',path:['dcInputs']});
+      for(const k of ['minMppt','maxMppt','maxImp','maxIsc'] as const)if(!spec[k])
+        ctx.addIssue({code:'custom',message:'Enter the tracker rating.',path:[k]});
+    }
     for(const key of ['inputImp','inputIsc'] as const){
       const a=spec[key],count=spec.mpptInputs?.reduce((n,v)=>n+v,0);
       if(a&&(!a.some(Boolean)||a.length!==1&&a.length!==count))

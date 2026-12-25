@@ -1,3 +1,4 @@
+import {applicable} from '../specifications';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {Kind,MediaFile} from '../../../../api/src/projects/equipment-types';
@@ -78,8 +79,8 @@ function ReviewForm({sheet,kind,current,hybrid,apply,toggle,batch,busy,lock,save
   const first=compare?models[0].table?.watts??models[0].row:undefined;
   const [page,go]=useState(first?.page??1),[mark,point]=useState<Line|undefined>(first);
   function source(h:Line){go(h.page);point(h);}
-  const fields=[{key:'manufacturer',label:'Manufacturer'},{key:'model',label:'Model'},...specifications(kind,hybrid===true)];
-  if(kind==='inverter')fields.push({key:'mpptInputs',label:labels.mpptInputs});
+  const fields=[{key:'manufacturer',label:'Manufacturer'},{key:'model',label:'Model'},...specifications(kind,hybrid===true).filter(f=>applicable(f.key,hints.pvDesign?.value==="Optimizer"))];
+  if(kind==='inverter'&&hints.pvDesign?.value!=='Optimizer')fields.push({key:'mpptInputs',label:labels.mpptInputs});
   const detected=fields.filter(f=>hints[f.key]),missing=fields.filter(f=>!hints[f.key]);
   const plate=kind==='inverter'&&models.length<=1&&sheet.lines.some(l=>l.ocr&&/solar\s*charger\s*mode|off.grid\s*solar\s*inverter/i.test(l.line));
   const extra=plate?sheet.lines.filter(l=>l.ocr&&/^(?:product type|(?:ac|dc)\s*(?:input|output)|nominal voltage|min\.?\s*solar voltage|max\.?\s*\d+\s*A\b|ingress protection)/i.test(l.line)):[];

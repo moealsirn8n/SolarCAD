@@ -33,7 +33,7 @@ export function RatingEditor({drawing:d,change,message}:Props) {
     e.preventDefault();
     const form=new FormData(e.currentTarget);
     const ratings={...reference};
-    for(const [key] of fields)if(form.get(key)!=='')ratings[key]=Number(form.get(key));
+    for(const [key] of fields)if(form.has(key)&&form.get(key)!=='')ratings[key]=Number(form.get(key));
     const error=ratingError(ratings);
     if(error)return message(error);
     change({...d,equipment:undefined,ratings});
@@ -42,9 +42,11 @@ export function RatingEditor({drawing:d,change,message}:Props) {
     <p>One module and inverter profile applies to this drawing. Use datasheet values. Blank fields skip checks.</p>
     <h3>Module · STC</h3>
     {inputs(fields.slice(0,8))}
-    <h3>Inverter · {trackerCount(d)} MPPTs</h3>
+    {d.equipment?.dcInputs?<><h3>Optimizer inverter · {d.equipment.dcInputs} DC inputs</h3>
+      <p>{d.equipment.dcMinV}–{d.equipment.dcOperatingMaxV} V operating · {d.equipment.dcTotalA} A total DC input</p>
+      {inputs(fields.slice(8,11))}</>:<><h3>Inverter · {trackerCount(d)} MPPTs</h3>
     {d.equipment?.mpptImp||d.equipment?.mpptIsc?<small>Catalog limits by MPPT (A) · Imp {d.equipment.mpptImp?.join(' / ')??r.maxImp} · Isc {d.equipment.mpptIsc?.join(' / ')??r.maxIsc}. Manual ratings below use the lowest limit for all trackers.</small>:<small>Current limits apply to each tracker.</small>}
-    {inputs(fields.slice(8))}
+    {inputs(fields.slice(8))}</>}
     <button className="apply">Apply ratings</button>
     <button type="button" onClick={()=>change({...d,equipment:undefined,ratings:undefined})}>Restore reference</button>
     <p>For testing only, load synthetic ratings and cell temperatures of −10 and 70 °C.</p>
@@ -93,7 +95,7 @@ export function Validation({preview,shade,locate,drawing:d,change,report,layout,
     <div className="check-filters">{['All','Critical','Error','Warning','Recommendation','Not verified','Passed'].map((key,i)=><button key={key} aria-pressed={filter===key}
       onClick={()=>setFilter(key)}>{['','🔴 ','🟠 ','🟡 ','🔵 ','⚪ ','🟢 '][i]}{key} ({key==='Passed'?passed.length:findings.filter(f=>!i||severityOf(f)===key).length})</button>)}</div>
     <div className="validation-heading"><h2>Electrical sizing</h2><button onClick={showRatings}>Edit ratings</button></div>
-    <p>{!d.ratings?'Synthetic reference ratings':fields.every(([key])=>r[key]===example[key])?'Synthetic example ratings':'Drawing ratings'} · {r.watts} W modules · {r.acKw} kW inverters · {trackerCount(d)} MPPTs</p>
+    <p>{!d.ratings?'Synthetic reference ratings':fields.every(([key])=>r[key]===example[key])?'Synthetic example ratings':'Drawing ratings'} · {r.watts} W modules · {r.acKw} kW inverters · {d.equipment?.dcInputs?d.equipment.dcInputs+' DC inputs':trackerCount(d)+' MPPTs'}</p>
     <div className="sizing-stats">
       <div>Installed DC<b>{number(kw(d.panels,d),3)} kWp</b></div>
       <div>Connected DC<b>{number(c.connectedDc,3)} kWp</b></div>
@@ -133,7 +135,7 @@ export function Validation({preview,shade,locate,drawing:d,change,report,layout,
       <tbody>{rows.map(({s,n,power,voc,vmp,imp,isc,inv})=><tr key={s.id}>
         <td><button onClick={()=>open(s.id)}>{s.name}</button></td><td>{n}</td><td>{number(power,3)}</td>
         {[voc,vmp,imp,isc].map((v,i)=><td key={i}>{n?number(v):'—'}</td>)}
-        <td>{inv<0?'Unassigned':inverterName(d,inv)+' / MPPT '+s.mppt+' / P'+(s.port??1)}</td>
+        <td>{inv<0?'Unassigned':inverterName(d,inv)+(d.equipment?.dcInputs?' / DC input ':' / MPPT '+s.mppt+' / P')+(s.port??1)}</td>
       </tr>)}</tbody></table></div>
     <h3>Temperature-adjusted string voltages</h3>
     <div className="results"><table><thead><tr><th>String</th><th>Cold Voc (V)</th><th>Hot Vmp (V)</th><th>Cold Vmp (V)</th></tr></thead>
@@ -145,9 +147,9 @@ export function Validation({preview,shade,locate,drawing:d,change,report,layout,
         const panels=d.panels.filter(p=>p.structureId===s.id),assigned=panels.filter(p=>d.strings.some(row=>row.panels.includes(p.id))).length;
         return <tr key={s.id}><td>{s.name}</td><td>{panels.length}</td><td>{assigned}</td><td>{panels.length-assigned}</td><td>{kw(panels,d).toFixed(3)}</td></tr>;
       })}</tbody></table></div>
-    <h3>MPPT allocation and validation</h3>
+    <h3>{d.equipment?.dcInputs?'DC input allocation · Optimizer output unverified':'MPPT allocation and validation'}</h3>
     {inverters.map(v=><div key={v.id}><p><strong>{v.name}</strong> · {number(v.power,3)} kWp · DC/AC {number(v.ratio)}</p>
-      <div className="results"><table><thead><tr><th>MPPT</th><th>Inputs</th><th>Strings</th><th>Total Imp (A)</th><th>Total Isc (A)</th><th>Current checks</th></tr></thead>
+      <div className="results"><table><thead><tr><th>{d.equipment?.dcInputs?'DC bus':'MPPT'}</th><th>Inputs</th><th>Strings</th><th>Total Imp (A)</th><th>Total Isc (A)</th><th>Current checks</th></tr></thead>
       <tbody>{v.inputs.map(input=><tr key={input.mppt}><td>{input.mppt}</td><td>{input.limit.sockets.map(s=><div key={s.name}>{s.name} · {s.imp??'—'} / {s.isc??'—'} A</div>)}</td><td>{input.group.map(g=>g.s.name).join(', ')||'Free'}</td>
         <td>{number(input.imp)}</td><td>{number(input.isc)}</td><td>{!input.group.length?'—':input.issues.some(f=>f.unit==='A')?'Review':!input.limit.maxImp||!input.limit.maxIsc||
           input.limit.sockets.some(p=>(!p.imp||!p.isc)&&input.group.some(r=>(r.s.port??1)===p.port))?'Incomplete':'Within limits'}</td>

@@ -1989,6 +1989,10 @@ export interface components {
             /** Format: uuid */
             site?: string;
             equipment?: {
+                dcInputs?: number;
+                dcMinV?: number;
+                dcOperatingMaxV?: number;
+                dcTotalA?: number;
                 startupV?: number;
                 inputImp?: (number | null)[];
                 inputIsc?: (number | null)[];
@@ -2999,6 +3003,10 @@ export interface operations {
                         batteryMaxV?: number;
                         chargeA?: number;
                         dischargeA?: number;
+                        dcInputs?: number;
+                        dcMinV?: number;
+                        dcOperatingMaxV?: number;
+                        dcTotalA?: number;
                         startupV?: number;
                         inputImp?: (number | null)[];
                         inputIsc?: (number | null)[];
@@ -3036,10 +3044,10 @@ export interface operations {
                         mpptInputs?: number[];
                         acKw: number;
                         maxV: number;
-                        minMppt: number;
-                        maxMppt: number;
-                        maxImp: number;
-                        maxIsc: number;
+                        minMppt?: number;
+                        maxMppt?: number;
+                        maxImp?: number;
+                        maxIsc?: number;
                         maxKw: number;
                     } | {
                         manufacturer: string;
@@ -4455,6 +4463,10 @@ export interface operations {
                         batteryMaxV?: number;
                         chargeA?: number;
                         dischargeA?: number;
+                        dcInputs?: number;
+                        dcMinV?: number;
+                        dcOperatingMaxV?: number;
+                        dcTotalA?: number;
                         startupV?: number;
                         inputImp?: (number | null)[];
                         inputIsc?: (number | null)[];
@@ -4492,10 +4504,10 @@ export interface operations {
                         mpptInputs?: number[];
                         acKw: number;
                         maxV: number;
-                        minMppt: number;
-                        maxMppt: number;
-                        maxImp: number;
-                        maxIsc: number;
+                        minMppt?: number;
+                        maxMppt?: number;
+                        maxImp?: number;
+                        maxIsc?: number;
                         maxKw: number;
                     } | {
                         manufacturer: string;

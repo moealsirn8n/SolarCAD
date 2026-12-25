@@ -2,7 +2,7 @@ import {lazy,Suspense,useEffect,useState} from 'react';
 import type {Equipment} from '../../../api/src/catalog';
 import {equipmentKinds,maxTrackers,typeLabel,modelKey,type Kind,type Media} from '../../../api/src/projects/equipment-types';
 import {FileFields,type useMediaDraft} from './EquipmentMedia';
-import {choices,words,specifications,requiredRatings,specValue,currentFields,validCurrent} from './specifications';
+import {applicable,busFields,choices,words,specifications,requiredRatings,specValue,currentFields,validCurrent} from './specifications';
 import type {Review} from './datasheet/Review';
 import './datasheet/review.css';
 export {equipmentValues,rating,specValue,specifications} from './specifications';
@@ -59,8 +59,9 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
     }
     mode(next==='legacy'?undefined:next==='hybrid');
   }
-  const enabled=specifications(kind,hybrid===true);
-  const visible=new Set(['manufacturer','model','thumbnail',...enabled.map(x=>x.key),...(kind==='inverter'?['mpptInputs']:[])]);
+  const bus=kind==='inverter'&&fields.pvDesign==='Optimizer';
+  const enabled=specifications(kind,hybrid===true).filter(f=>applicable(f.key,bus));
+  const visible=new Set(['manufacturer','model','thumbnail',...enabled.map(x=>x.key),...(kind==='inverter'&&!bus?['mpptInputs']:[])]);
   const refs=Object.fromEntries(Object.entries(pages).filter(([k])=>visible.has(k)&&
     (k==='thumbnail'?image!==null&&(!image||image.name==='product.jpg'):k==='mpptInputs'||!!fields[k])));
   return <div className="equipment-fields">
@@ -83,7 +84,7 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
         {!shared&&<> · <a href={'/catalog/'+m.id} target="_blank" rel="noreferrer">Open model ↗</a></>}</div>)}
       {conflict?conflict.retired?'Restore this model from deleted equipment.':'Edit this model to publish a new revision.':'You can keep a separate private revision.'}
     </div>}
-    <FieldExample key={kind} kind={kind}/>
+    <FieldExample key={kind} kind={kind} bus={bus}/>
     <section><div className="eq-section"><strong>Equipment files</strong><small>Optional · drop or browse</small></div>
       <FileFields draft={files} previous={model?.media} kind={kind}/>
       {attached&&<Suspense fallback={<small>Preparing PDF review…</small>}>
@@ -103,7 +104,7 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
       {kind==='inverter'&&hybrid&&<small>Battery limits are catalog specifications. Storage is configured separately in Analysis.</small>}
       <div className="eq-specs" key={kind}>
         {[false,true].map(extra=>{
-          const optionalPV=['gridMode','pvDesign','minSeries','maxSeries','seriesKw','maxRatio','unequalAllowed','ruleSource','parallelLimit','trackerKw','totalIsc','sameFacing','acPhase','acMinV','acMaxV','optimizerModel','modulesPerOptimizer','optimizerInputV','optimizerInputW','optimizerInputIsc'];
+          const optionalPV=['gridMode','minSeries','maxSeries','seriesKw','maxRatio','unequalAllowed','ruleSource','parallelLimit','trackerKw','totalIsc','sameFacing','acPhase','acMinV','acMaxV','optimizerModel','modulesPerOptimizer','optimizerInputV','optimizerInputW','optimizerInputIsc'];
           if(extra&&kind!=='inverter')return null;
           const inputs=enabled.filter(f=>extra===optionalPV.includes(f.key)).map(({key:k,label})=>{
           const control={name:k,value:fields[k]??'',onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>)=>update(k,e.target.value)};
@@ -118,12 +119,15 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
               <small>One common limit or A1 / A2 / B1 … · ? for unknown</small></label>;
           }
           if(k==='description')return <label className="eq-wide" key={k}>{label}<textarea {...control} rows={2} maxLength={400}/></label>;
-          if(words.includes(k))return <label key={k}>{label}<input {...control} maxLength={k==='optimizerModel'?210:100} placeholder="Optional"/></label>;
+          if(k==='optimizerModel')return <label key={k}>{label}<input {...control} list="optimizer-options" maxLength={210} placeholder="Choose or type model"/>
+            <datalist id="optimizer-options">{records.filter(m=>!m.retired&&m.data.kind==='Optimizer').map(m=>
+              <option key={m.id} value={m.data.manufacturer+' '+m.data.model}/>)}</datalist></label>;
+          if(words.includes(k))return <label key={k}>{label}<input {...control} maxLength={100} placeholder="Optional"/></label>;
           if(choices[k]||k==='trackers'&&!shared)return <label key={k}>{label}<select {...control} required={k==='trackers'}>{k==='trackers'&&<option value="">Select count</option>}
             {choices[k]?<><option value="">Unspecified</option>{choices[k].map(v=><option key={v}>{v}</option>)}</>:Array.from({length:maxTrackers},(_,i)=><option key={i}>{i+1}</option>)}</select></label>;
-          const optional=!requiredRatings.includes(k)&&!(kind==='module'&&['widthMm','heightMm'].includes(k));
-          const integer=['modulesPerOptimizer','parallelLimit','minSeries','maxSeries','trackers','inputs','poles','cycles','cores'].includes(k),coeff=k.endsWith('Coeff'),dimension=k.endsWith('Mm');
-          const limits:Record<string,number>={modulesPerOptimizer:32,parallelLimit:100,trackers:maxTrackers,inputs:32,poles:16,cycles:1000000,cores:1000,efficiency:100,warrantyYears:100,performanceYears:100,maxTempC:1000};
+          const optional=!busFields.includes(k)&&!requiredRatings.includes(k)&&!(kind==='module'&&['widthMm','heightMm'].includes(k));
+          const integer=['dcInputs','modulesPerOptimizer','parallelLimit','minSeries','maxSeries','trackers','inputs','poles','cycles','cores'].includes(k),coeff=k.endsWith('Coeff'),dimension=k.endsWith('Mm');
+          const limits:Record<string,number>={dcInputs:32,modulesPerOptimizer:32,parallelLimit:100,trackers:maxTrackers,inputs:32,poles:16,cycles:1000000,cores:1000,efficiency:100,warrantyYears:100,performanceYears:100,maxTempC:1000};
           return <label key={k}>{label}<input {...control} type="number" required={!optional} placeholder={optional?'Optional':undefined} step={integer?1:'any'}
             min={integer?1:coeff?-1:k==='alpha'?0:dimension&&!optional?100:k==='resistance'?.000001:.001}
             ref={el=>{if(k==='vmpCoeff'&&el)el.setCustomValidity(el.valueAsNumber>0?'Check the coefficient label on the datasheet. Enter Isc in its own field. Leave Vmp blank if unknown.':'');}}
@@ -139,7 +143,8 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
         <small><b>Isc coefficient</b> · Stored for reference only. It does not affect voltage calculations.</small>
       </div>}
     </section>
-    {kind==='inverter'&&<section>
+    {bus&&<p>Optimizer inputs share a DC bus. Enter the inverter’s total current and physical connector pairs. Verify the exact part number.</p>}
+    {kind==='inverter'&&!bus&&<section>
       <div className="eq-section"><strong>String inputs per MPPT</strong>
         {trackers>1&&<button type="button" disabled={!counts[0]} onClick={()=>{unmark('mpptInputs');setCounts(counts.map((n,i)=>i<trackers?counts[0]:n));}}>Use MPPT 1 for all</button>}</div>
       <small>Enter physical string inputs from the datasheet. Each input accepts one string.</small>
@@ -152,11 +157,14 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
   </div>;
 }
 
-function FieldExample({kind}:{kind:Kind}){
+function FieldExample({kind,bus}:{kind:Kind;bus:boolean}){
   const [small,setSmall]=useState(false);
   const optimizer=kind==='Optimizer';
   if(!optimizer&&!['module','inverter','Battery'].includes(kind))return null;
-  const values:Record<string,string|number>=optimizer?{
+  const values:Record<string,string|number>=bus?{
+    manufacturer:'SolarEdge',model:'SE33.3K',source:'DS-000053-EU · August 2022 · standard enclosure',pvDesign:'Optimizer',acKw:33.3,maxKw:58.275,maxV:1000,
+    dcMinV:680,dcOperatingMaxV:1000,dcTotalA:48.25,dcInputs:4,acPhase:'Three-phase',widthMm:317,heightMm:550,depthMm:273,weightKg:32,efficiency:98.3
+  }:optimizer?{
     manufacturer:'SolarEdge',model:small?'S1000':'S1200',capacity:small?'1.10':'1.30',maxInputV:125,maxInputA:15,maxOutputV:80,standbyV:1,
     efficiency:99.5,widthMm:129,heightMm:165,depthMm:small?52:59,weightKg:small?1.064:1.106,
     description:'MPPT 12.5–105 V · Module Isc limit 20 A · Output max '+(small?18:20)+' A · System max 1000 V',
@@ -169,7 +177,7 @@ function FieldExample({kind}:{kind:Kind}){
     <p>{optimizer?'Match the exact datasheet revision. SafeDC standby is 1 ± 0.1 V per optimizer. Keep rated voltage blank. Max input A is continuous current. Use notes for Isc. Dimensions shown as width, length, thickness.':'Illustrative values only. Keep PV and battery limits separate.'} This example does not change your form.</p>
     {optimizer&&<select aria-label="Example model" value={small?'S1000':'S1200'} onChange={e=>setSmall(e.target.value==='S1000')}><option>S1200</option><option>S1000</option></select>}
     <div className="eq-specs">{[{key:'manufacturer',label:'Manufacturer'},{key:'model',label:'Model'},{key:'source',label:'Specification source'},
-      ...specifications(kind),...(kind==='inverter'?[{key:'mpptInputs',label:'String inputs per MPPT'}]:[])].map(({key,label})=>
+      ...specifications(kind).filter(f=>applicable(f.key,bus)),...(kind==='inverter'&&!bus?[{key:'mpptInputs',label:'String inputs per MPPT'}]:[])].map(({key,label})=>
       <div key={key} style={{minWidth:0}}><small>{label}</small><div style={{border:'1px solid #7895',padding:8,borderRadius:5,overflowWrap:'anywhere'}}>{values[key]??'Leave blank'}</div></div>)}</div>
   </details>;
 }
