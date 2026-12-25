@@ -11,7 +11,7 @@ import type {Drawing} from '../model';
 import {SiteDimensions,type DimensionDisplay} from './SiteDimensions';
 import type {FramePreview} from '../layout/frameDrag';
 import {sockets,poles} from '../electrical/wiring';
-import {siteWiring,socketPosition} from './siteWiring';
+import {siteWiring,socketPosition,socketPitch} from './siteWiring';
 import type {HeightPreview} from './FrameHeight';
 import {mountBays,mountGeometry,memberColor,maxMembers,type MountView} from './mountGeometry';
 import {panelSelection} from './panelSelection';
@@ -241,13 +241,23 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
         caseFront('Inverter',(x,z,w,h,r,c)=>block(x*cw,-cd*.426-r/2,.38+z*ch,w*cw,r,h*ch,c));
       }
       if(d.cableFit?.inverter===cabinet.id){
-        block(cw*.43,-cd/2-.025,.37,.085,.095,.12,'#00b45b');
-        block(cw*.43,-cd/2-.025,.37,.088,.098,.042,'#ffea14');
+        const lug=Math.min(.045,cw*.14,cd*.2);
+        block(cw*.4,-cd/2,.3525,lug,lug,.075,'#00b45b');
+        block(cw*.4,-cd/2,.35,lug*1.02,lug*1.02,.018,'#ffea14');
       }
       const count=sockets(d,cabinet.id).length;
       for(let i=0;i<count;i++)for(const pole of poles){
-        const {x,y}=socketPosition(count,i,pole);
-        block(x,y,.37,Math.min(.05,.26/count),.065,.11,pole==='positive'?'#cf5245':'#1b293d');
+        const {x,y}=socketPosition(count,i,pole,cabinet.size);
+        const radius=Math.min(.018,socketPitch(count,cabinet.size)*.19,cd*.13);
+        // Keep the cable termination and socket in the same local frame.
+        for(const collar of [false,true]){
+          const color=collar?(pole==='positive'?'#e45141':'#101827'):'#273443';
+          const r=collar?radius*1.18:radius;
+          const mesh=new T.Mesh(new T.CylinderGeometry(r,r,collar?.022:.065,12),material(color));
+          mesh.rotation.x=Math.PI/2;
+          mesh.position.copy(vec(cabinet.center)).add(new T.Vector3(x,y,collar?.361:.3475).applyAxisAngle(up,cabinet.angle));
+          mesh.userData={id:cabinet.id,color};group.add(mesh);
+        }
       }
     }
     for(const b of cabinets(d)){
@@ -819,7 +829,7 @@ export default function ThreeSite(props:Props){
     props.drawing.engineering?.boards?.some(b=>b.id===slideId&&b.mount&&!b.locked);
   return <div ref={ref} className={'sun-stage'+(props.mountPick?' pick-db-wall':'')+(props.boxSelect||props.editCables?' selecting':'')}>
     {props.attachPick&&<div className="db-pick-hint" role="status">{props.attachError||'Click a panel on the destination frame'} · Esc cancels</div>}
-    {props.mountPick&&<div className="db-pick-hint" role="status">{props.assembly?'Click a wall to mount equipment':'Click a wall to position the DB'} · Drag to orbit · Esc cancels</div>}
+    {props.mountPick&&<div className="db-pick-hint" role="status">{props.assembly?'Click a wall to mount equipment':'Click a wall to position the selected equipment'} · Drag to orbit · Esc cancels</div>}
     {attached&&!props.mountPick&&!props.hiddenPanels.has(slideId)&&!props.readOnly&&!props.placeDB&&!props.placingText&&!props.editCables&&!props.turning&&!props.boxSelect&&
       <button type="button" hidden className="slide-handle" data-id={slideId} aria-label="Slide equipment on wall" title="Drag along the wall · Alt for free movement">↔</button>}
     {props.postLabels}

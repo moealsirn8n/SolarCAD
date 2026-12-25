@@ -544,7 +544,7 @@ export function SolarStudy(props:Props&{origin:string}){
       {editCables&&!readOnly&&!props.saving&&<DBRoutes d={d} change={change} message={props.message}/>}
       {editCables&&<Suspense fallback={null}><SiteCableInspector passage={passage} editPassage={editPassage} choice={choice} pick={pick} spacing={props.spacing} circuit={circuit}
         drawing={d} model={model} change={change} message={props.message}/></Suspense>}
-      {!editCables&&cabinet&&(!details||section!=='Cables')&&<WallMountEditor section={details&&section!=='Cables'?section:undefined} previewMount={db.previewMount} d={d} id={cabinet.id} change={change} disabled={readOnly||props.saving||!!d.inverters.find(i=>i.id===cabinet.id)?.locked}/>}
+      {!editCables&&cabinet&&(!details||section!=='Cables')&&<WallMountEditor picker={db} section={details&&section!=='Cables'?section:undefined} previewMount={db.previewMount} d={d} id={cabinet.id} change={change} disabled={readOnly||props.saving||!!d.inverters.find(i=>i.id===cabinet.id)?.locked}/>}
       {!details&&<>
       {!editCables&&<FeatureControls fitRoof={canFit?startRoofWalls:undefined} gapFocus={gapFocus} edits={props.featureEdits} d={d} selected={selected} select={choose} change={change} disabled={readOnly||props.saving}/>}
       {!editCables&&<AssemblyControls spatial columnControls={columns} drawing={d} selected={panel?grouped:mount?[mount.id]:[]} select={choose}

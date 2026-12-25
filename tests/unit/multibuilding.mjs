@@ -8,9 +8,26 @@ import {candidates,newTray,setTray} from '../../apps/web/src/editor/electrical/t
 import {followWalls} from '../../apps/web/src/editor/studies/wallRoutes.ts';
 import {cableSchedule} from '../../apps/web/src/editor/studies/cableSchedule.ts';
 import {defaults} from '../../apps/web/src/editor/studies/cableFit.ts';
-import {earthRuns,routeLength,siteRuns} from '../../apps/web/src/editor/studies/siteWiring.ts';
+import {earthRuns,routeLength,siteRuns,socketPosition,socketPitch} from '../../apps/web/src/editor/studies/siteWiring.ts';
 import {mountGeometry} from '../../apps/web/src/editor/studies/mountGeometry.ts';
 import {sectionPath,pickCable,projectPoint} from '../../apps/web/src/editor/studies/cableDrag.ts';
+
+test('DC cable ends and collars fit under narrow and legacy inverter cases',()=>{
+  for(const size of [{width:31.7,depth:27.3},{width:86,depth:38}]){
+    for(const count of [1,4,12]){
+      const radius=1.18*Math.min(.018,socketPitch(count,size)*.19,size.depth*.0013);
+      let last=-Infinity;
+      for(let i=0;i<count;i++)for(const pole of ['negative','positive']){
+        const {x,y,z}=socketPosition(count,i,pole,size);
+        expect(Math.abs(x)+radius).toBeLessThan(size.width/200);
+        expect(Math.abs(y)+radius).toBeLessThan(size.depth/200);
+        expect(x-last).toBeGreaterThan(2*radius);
+        expect(z).toBeCloseTo(.38-.065);
+        last=x;
+      }
+    }
+  }
+});
 
 function site(){
   const d=initialDrawing();

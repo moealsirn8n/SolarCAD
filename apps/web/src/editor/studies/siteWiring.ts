@@ -41,9 +41,13 @@ function near(p:Panel,q:Point){
   return q.x>=p.x-7&&q.x<=p.x+w+7&&q.y>=p.y-7&&q.y<=p.y+h+7;
 }
 
-export function socketPosition(count:number,row:number,pole:Pole){
-  const pitch=Math.min(.21,.74/count);
-  return new T.Vector3((row-(count-1)/2+(pole==='positive'?.24:-.24))*pitch,-.13,.315);
+type CaseSize={width:number;depth:number};
+export function socketPitch(count:number,size:CaseSize){
+  return Math.min(.21,.74/count,size.width*.0086/count);
+}
+export function socketPosition(count:number,row:number,pole:Pole,size:CaseSize){
+  const pitch=socketPitch(count,size);
+  return new T.Vector3((row-(count-1)/2+(pole==='positive'?.24:-.24))*pitch,-Math.min(.13,size.depth*.003),.315);
 }
 
 export function routeLength(points:T.Vector3[]){
@@ -206,7 +210,7 @@ export function earthRuns(d:Drawing,m:Scene,scan?:Crossing[]){
   const frames=earthFrames(d);
   const contacts=earthPoints(d,m,frames);
   const anchors=contacts.map(q=>({x:q.x*100,y:-q.y*100}));
-  const terminal=cabinetPoint(inv,new T.Vector3(.37,-.215,.315));
+  const terminal=cabinetPoint(inv,new T.Vector3(inv.size.width*.004,-inv.size.depth*.005,.315));
   const runs:Run[]=earthLinks(d).map(({feed,index:i})=>{
     const a=anchors[i],b=anchors[i+1];
     const end=contacts[i+1]??terminal;
@@ -248,7 +252,7 @@ export function trunks(d:Drawing,m:Scene,only:string,scan?:Crossing[]):Run[]{
     const box=port(r.cabinet,r.points[r.points.length-1]);
     const source=port(r.inverter,r.points[0]);
     if(!box||(!inv&&!source))return [];
-    const end=source??cabinetPoint(inv!,new T.Vector3(r.earth?.24:r.ac?.34:-.34,0,.35));
+    const end=source??cabinetPoint(inv!,new T.Vector3((r.earth?.28:r.ac?.395:-.395)*inv!.size.width/100,0,.38));
     const path=r.points;
     const buried=r.spec?.containment==='Underground sleeve';
     const level=m.solids[0].base-(r.spec?.depthCm??0)/100;
@@ -308,7 +312,7 @@ export function siteRuns(d:Drawing,m:Scene,only='',scan?:Crossing[],leads?:Set<s
       const p=panels.get(s.panels[pole==='positive'?s.panels.length-1:0]);
       const route=cardLead(d,s,pole);
       if(!p||!route.length)continue;
-      const to=cabinetPoint(inv,socketPosition(inputs.length,row,pole));
+      const to=cabinetPoint(inv,socketPosition(inputs.length,row,pole,inv.size));
       const from=on(p,route[0]);
       const box=s.combiner&&boxes.get(s.combiner.id);
       if(box){

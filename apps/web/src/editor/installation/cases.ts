@@ -19,7 +19,7 @@ export function caseFront(role:string,part:Part,ways=4){
     for(let j=0;j<3;j++)part(.13+.056*j,.67,.026,.03,.022,j?'#8baabc':'#3df7a6');
     slots(0,.14,.51,5);
     part(0,.04,.73,.08,.015,ink);
-    for(let j=0;j<8;j++)part((j-3.5)*.079,-.008,.041,.077,.021,j%2?'#34414b':'#b1513c');
+    // The 3D wiring layer draws the actual socket count below the case.
     return;
   }
   part(0,.966,1,.045,.029,steel);
