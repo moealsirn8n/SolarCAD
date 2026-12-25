@@ -1,3 +1,4 @@
+import {leavePanelGroup} from '../cad/panelGroups';
 import {circuitPath} from '../electrical/proposal';
 import {Views,type Navigation} from '../cad/Views';
 import {Assembly} from '../installation/AssemblyDialog';
@@ -19,7 +20,7 @@ import {isFeature} from '../cad/features';
 import {compass} from '../layout/FrameRotation';
 import {AssemblyControls} from '../layout/AssemblyControls';
 import {mountingKinds} from '../layout/structures';
-import {measureFramePosts,measurePosts} from './columnHeights';
+import {columnSides,measureFramePosts,measurePosts} from './columnHeights';
 import {ColumnEditor} from './ColumnEditor';
 import {mountBays,type MountView} from './mountGeometry';
 import {PanelOffset} from '../cad/PanelOffset';
@@ -295,8 +296,24 @@ export function SolarStudy(props:Props&{origin:string}){
     {rails:0,count:0}):measurePosts(model,supported,new Map(),bays);
   const immutable=readOnly||props.saving||d.panels.some(p=>p.locked&&p.structureId&&activeFrames.has(p.structureId));
   const columns=!editCables&&!!targets.length&&<ColumnEditor
-    key={targets.map(({frame,posts})=>[frame.id,frame.plane,posts.low,posts.high,posts.count].join('/')).join(',')}
+    key={targets.map(({frame,posts})=>[frame.id,frame.plane,frame.azimuth,frame.tilt,posts.low,posts.high,posts.count].join('/')).join(',')}
     drawing={d} targets={targets} disabled={immutable} change={change}/>;
+  const support=targets.length===1&&selected.length&&targets[0].frame.plane&&!targets[0].posts.issue&&!immutable&&
+    !editCables&&!heat&&!walk&&!busy&&!annual.kind&&mode==='orbit'?targets[0]:undefined;
+  function editPost(name:string){
+    fold(false);
+    requestAnimationFrame(()=>{
+      const section=inspector.current?.querySelector<HTMLDetailsElement>('.column-editor');
+      if(!section)return;
+      section.open=true;
+      const mode=section.querySelector('select');
+      if(mode&&mode.value!=='heights'){mode.value='heights';mode.dispatchEvent(new Event('change',{bubbles:true}));}
+      requestAnimationFrame(()=>{
+        const field=section.querySelector<HTMLInputElement>('input[name="'+name+'"]');
+        field?.scrollIntoView({block:'center'});field?.focus();field?.select();
+      });
+    });
+  }
   const n=panel?.normal??solid?.normal;
   const clock=String(Math.floor(time/60)).padStart(2,'0')+':'+String(time%60).padStart(2,'0');
   function edit(obj:{id:string;tilt:number;azimuth:number;height?:number},k:'tilt'|'azimuth'|'height',label:string,max:number){
@@ -346,8 +363,13 @@ export function SolarStudy(props:Props&{origin:string}){
     [wiring?'Hide DC wiring':'Show DC wiring',()=>{if(editCables)setMode('orbit');showWiring(!wiring);}],
     [heat?'Hide shade map':'Show shade map',()=>map(!heat)]);
   const canFit=region?.kind==='Parapet'&&region.points.length===4&&!readOnly&&!wallDisabled;
+  const picked=d.panels.find(p=>p.id===selected[0]);
   const quick=!walk&&!busy&&!annual.kind&&cut.axis==='None'&&grouped.length>0&&!boxSelect&&!editCables&&<>
     <strong>{panel?visiblePanels.length+(visiblePanels.length===1?' panel':' panels'):cabinet?'Inverter':'Site object'}</strong>
+    {picked?.group&&!immutable&&!d.panels.some(p=>p.group===picked.group&&p.locked)&&
+      <button title="Keep all other panels grouped. Mounting and wiring stay unchanged." onClick={()=>{
+        if(change(leavePanelGroup(d,picked)))select([picked.id]);
+      }}>Ungroup P{d.panels.indexOf(picked)+1} only</button>}
     {canFit&&<button onClick={()=>startRoofWalls(region)}>Fit edge</button>}
     {panel&&!immutable&&<button aria-label="Flip polarity" onClick={flipPolarity}>Flip ±</button>}
     {panel&&<button aria-label="Adjust selection tilt" onClick={editTilt}><Icon name="tilt"/>Tilt</button>}
@@ -433,7 +455,13 @@ export function SolarStudy(props:Props&{origin:string}){
       <button className="sun-primary" onClick={()=>props.switchView(true)}>Energy analysis →</button>
     </div>
     <div className="sun-board">
-      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite transparent={transparent} restoreView={restoreView} focusObject={()=>focusPanels(n=>n+1)} localAxes={props.nav.localAxes} measure={db.measure} assembly={mode==='assembly'} mountPick={mode==='assembly'?{choose:hit=>{pickWall(hit);setMode('orbit');}}:db.disabled||board?.locked?undefined:db.mountPick} roofDraft={roofWalls.draft} wallDraft={wallDraft} editGap={editGap} slidePreview={split?slidePreview:undefined} cameraTools={cameraTools} mountPreview={db.mountPreview}
+      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite postLabels={support&&['low','high'].map((name,i)=>{
+        const p=i?support.posts.back:support.posts.front;
+        return p&&<button type="button" className="post-dimension" key={name}
+          data-x={p.x} data-y={p.y} data-z={p.z} onPointerDown={e=>e.stopPropagation()} onClick={()=>editPost(name)}>
+          {columnSides(d,support.frame)[i]} {+(i?support.posts.high:support.posts.low).toFixed(2)} cm
+        </button>;
+      })} transparent={transparent} restoreView={restoreView} focusObject={()=>focusPanels(n=>n+1)} localAxes={props.nav.localAxes} measure={db.measure} assembly={mode==='assembly'} mountPick={mode==='assembly'?{choose:hit=>{pickWall(hit);setMode('orbit');}}:db.disabled||board?.locked?undefined:db.mountPick} roofDraft={roofWalls.draft} wallDraft={wallDraft} editGap={editGap} slidePreview={split?slidePreview:undefined} cameraTools={cameraTools} mountPreview={db.mountPreview}
         startWall={db.pending&&isBoard(db.pending)&&!d.engineering?.boards?.some(b=>b.id===db.pending?.id)&&!db.disabled?db.startWall:undefined}
         placeDB={db.pending&&!db.wallStart&&!db.disabled?(x,y)=>{
         const b=db.pending!;
@@ -497,13 +525,11 @@ export function SolarStudy(props:Props&{origin:string}){
       {!editCables&&cabinet&&(!details||section!=='Cables')&&<WallMountEditor section={details&&section!=='Cables'?section:undefined} previewMount={db.previewMount} d={d} id={cabinet.id} change={change} disabled={readOnly||props.saving||!!d.inverters.find(i=>i.id===cabinet.id)?.locked}/>}
       {!details&&<>
       {!editCables&&<FeatureControls fitRoof={canFit?startRoofWalls:undefined} gapFocus={gapFocus} edits={props.featureEdits} d={d} selected={selected} select={choose} change={change} disabled={readOnly||props.saving}/>}
-      {!editCables&&<AssemblyControls spatial drawing={d} selected={panel?grouped:mount?[mount.id]:[]} select={choose}
+      {!editCables&&<AssemblyControls spatial columnControls={columns} drawing={d} selected={panel?grouped:mount?[mount.id]:[]} select={choose}
         change={change} disabled={readOnly||props.saving}/>}
-      {targets.length>1&&columns}
       {!editCables&&!!heightFrames.length&&<FrameHeight
         key={heightFrames.map(s=>s.id+'/'+s.kind+'/'+s.clearanceCm).join(',')}
         drawing={d} frames={heightFrames} disabled={immutable} preview={heightPreview} change={change}/>}
-      {targets.length===1&&columns}
       {!editCables&&!!elevations.length&&<details className="mount-inspect" open={mountView==='Supports only'||mountView==='Transparent'}>
         <summary>Mounting geometry · {supported.length} {supported.length===1?'module':'modules'}</summary>
         {singleFrame&&<label>{singleFrame.name} · Mount type

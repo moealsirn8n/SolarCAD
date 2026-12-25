@@ -3497,10 +3497,10 @@
   {
     "id": "columns",
     "category": "Drawings & CAD",
-    "title": "Set short and long mounting columns",
+    "title": "Adjust front and back mounting columns",
     "img": "columns",
     "path": "3D / Structure layout / Columns",
-    "intro": "Use two measured post lengths to set the slope of a complete frame.",
+    "intro": "Set post lengths on either flat roof level. Each structure must sit on one level.",
     "steps": [
       [
         "Choose the structure",
@@ -3508,33 +3508,33 @@
       ],
       [
         "Enter both lengths",
-        "Open the column count below the low-edge height. Enter the short and long lengths in centimetres, then click **Apply column heights**. This example uses 55 cm and 110 cm."
+        "Click a height label on the 3D frame or open **Adjust supports** near the top of Properties. Choose **By heights**, enter front and back lengths in centimetres and click **Apply column heights**. This example uses 55 cm and 110 cm."
       ],
       [
         "Verify the slope",
-        "Check the updated column range and inspect the frame in 3D. If you change the direction and the span changes, apply the lengths again."
+        "Check the tilt and both labels. **By tilt** calculates the back height from the front height and angle. **Raise / lower** shifts both ends by the same amount. Enter a negative amount to lower the frame."
       ]
     ],
     "note": "For four front and four back posts with an 80 × 80 mm profile, open the carport columns guide.",
     "caption": "",
     "boxes": [
       [
-        75.76,
-        22.55,
-        22.12,
-        7.09
+        80.97,
+        20.32,
+        17.02,
+        4.92
       ],
       [
-        75.76,
-        77.52,
-        15.47,
-        6.73
+        80.97,
+        32.19,
+        17.02,
+        34.02
       ],
       [
-        75.76,
-        63.01,
-        22.12,
-        4.51
+        18.92,
+        56.29,
+        6.4,
+        4.6
       ]
     ],
     "tags": "mounting post clearance leg height rotate structure azimuth orientation tilt sun bearing",

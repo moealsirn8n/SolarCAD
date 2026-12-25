@@ -22,7 +22,7 @@ import {dragEquipment} from '../installation/drag';
 import {dragSite,type DragProps} from './dragSite';
 import {wallEdges,buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{transparent:boolean;focusObject:()=>void;restoreView?:import('../model').SiteCamera;assembly?:boolean;measure?:import('../electrical/cabinets').MountMeasure;startWall?:(hit:import('../electrical/cabinets').WallPick)=>void;mountPick?:import('../electrical/cabinets').Cabinets['mountPick'];wallDraft?:import('./VillaWall').WallDraft;roofDraft?:import('./RoofWalls').RoofDraft;editGap:(edge:number,face:number)=>void;slidePreview?:(d?:import('../installation/geometry').Draft)=>void;cameraTools:React.MutableRefObject<import("../installation/Explorer").CameraTools|undefined>;mountPreview?:import("../electrical/cabinets").MountPreview;placeDB?:(x:number,y:number)=>void;turning:boolean;placingText:boolean;finishText:()=>void;hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{postLabels?:React.ReactNode;transparent:boolean;focusObject:()=>void;restoreView?:import('../model').SiteCamera;assembly?:boolean;measure?:import('../electrical/cabinets').MountMeasure;startWall?:(hit:import('../electrical/cabinets').WallPick)=>void;mountPick?:import('../electrical/cabinets').Cabinets['mountPick'];wallDraft?:import('./VillaWall').WallDraft;roofDraft?:import('./RoofWalls').RoofDraft;editGap:(edge:number,face:number)=>void;slidePreview?:(d?:import('../installation/geometry').Draft)=>void;cameraTools:React.MutableRefObject<import("../installation/Explorer").CameraTools|undefined>;mountPreview?:import("../electrical/cabinets").MountPreview;placeDB?:(x:number,y:number)=>void;turning:boolean;placingText:boolean;finishText:()=>void;hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
 import {roofViews} from './roofViews';
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
@@ -84,6 +84,19 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
   const selectedBox=new T.Box3();
   const scratch=new T.Vector3();
   function placeTools(){
+    let previous:{x:number;y:number}|undefined;
+    host.querySelectorAll<HTMLElement>('.post-dimension').forEach(label=>{
+      const {x,y,z}=label.dataset;
+      const p=scratch.set(Number(x),Number(y),Number(z)).project(camera);
+      label.hidden=Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))>1;
+      if(label.hidden)return;
+      const left=Math.max(62,Math.min(host.clientWidth-62,(1+p.x)*host.clientWidth/2));
+      let top=Math.max(18,Math.min(host.clientHeight-20,(1-p.y)*host.clientHeight/2));
+      if(previous&&Math.abs(previous.x-left)<126&&Math.abs(previous.y-top)<32)
+        top=previous.y+(previous.y>host.clientHeight-56?-34:34);
+      label.style.left=left+'px';label.style.top=top+'px';
+      previous={x:left,y:top};
+    });
     const slide=host.querySelector<HTMLElement>('.slide-handle');
     if(slide){
       const mesh=group.children.find(o=>o instanceof T.Mesh&&o.userData.id===slide.dataset.id);
@@ -807,6 +820,7 @@ export default function ThreeSite(props:Props){
     {props.mountPick&&<div className="db-pick-hint" role="status">{props.assembly?'Click a wall to mount equipment':'Click a wall to position the DB'} · Drag to orbit · Esc cancels</div>}
     {attached&&!props.mountPick&&!props.hiddenPanels.has(slideId)&&!props.readOnly&&!props.placeDB&&!props.placingText&&!props.editCables&&!props.turning&&!props.boxSelect&&
       <button type="button" hidden className="slide-handle" data-id={slideId} aria-label="Slide equipment on wall" title="Drag along the wall · Alt for free movement">↔</button>}
+    {props.postLabels}
     {props.quick&&<div className="cad-quick" hidden role="group" aria-label="3D selection properties">{props.quick}</div>}
     <SiteDimensions measure={props.measure} wallDraft={props.wallDraft} roofDraft={props.roofDraft} editGap={props.editGap} turning={props.turning} previewRotation={d=>engine.current?.height(d)} message={props.message} passage={props.editCables&&props.wiring&&!props.readOnly?props.passage:''}
       previewPassage={d=>engine.current?.previewPassage(d)} ref={overlay} selected={props.selected} model={props.model} readOnly={props.readOnly}

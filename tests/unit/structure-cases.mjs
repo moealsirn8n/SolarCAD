@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
+import {leavePanelGroup} from '../../apps/web/src/editor/cad/panelGroups.ts';
 import {buildScene,dot,sub,shade,v} from '../../apps/api/src/drawings/solar.ts';
 import {assemble,attachToFrame,capturePanels,onePlanePerFrame} from '../../apps/web/src/editor/layout/assembly.ts';
 import {frameDrag} from '../../apps/web/src/editor/layout/frameDrag.ts';
@@ -26,6 +27,35 @@ function setup(){
   return {name:'Test',roof:{width:1600,height:950,setback:25},panels,strings,inverters:[],structures:[frame]};
 }
 const near=(actual,value)=>assert.ok(Math.abs(value-actual)<.0001,actual+' vs '+value);
+
+test('one stray panel can leave a 38-panel group without changing mounts or wiring',()=>{
+  const panels=Array.from({length:38},(_,i)=>({id:String(i),group:'upper',structureId:i?'top':'main'}));
+  const d={panels,strings:[{panels:['0','1']}],groupNames:{upper:'Upper roof'}};
+  const next=leavePanelGroup(d,panels[0]);
+  assert.equal(next.panels[0].group,undefined);
+  assert.equal(next.panels[0].structureId,'main');
+  assert.deepEqual(next.panels.slice(1),panels.slice(1));
+  assert.equal(next.strings,d.strings);
+  assert.equal(d.panels[0].group,'upper');
+});
+
+test('exact post lengths on a main deck and a separate raised flat roof',()=>{
+  for(const left of [0,800]){
+    const d=setup();
+    d.roof.regions=[{id:'upper',kind:'Roof face',height:400,tilt:0,azimuth:180,
+      points:[{x:left,y:0},{x:left+700,y:0},{x:left+700,y:800},{x:left,y:800}]}];
+    const plane=assemble(d,['a'],'plane',12,true);
+    const target=measureFramePosts(buildScene(plane),plane.structures);
+    const changed=setFrameColumnHeights(plane,target,55,110);
+    const [after]=measureFramePosts(buildScene(changed),changed.structures);
+    near(after.posts.low,55);near(after.posts.high,110);
+    assert.equal(changed.strings,d.strings);
+    assert.equal(changed.roof,plane.roof);
+    d.roof.regions[0].tilt=5;
+    const sloped=measureFramePosts(buildScene(plane),plane.structures);
+    assert.equal(Boolean(sloped[0].posts.issue),left===0);
+  }
+});
 
 test('shared cable tray keeps internal links free, adds the risers once and drops obsolete members',()=>{
   const d=setup();

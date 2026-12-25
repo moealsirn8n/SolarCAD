@@ -26,3 +26,15 @@ export function groupPanels(d:Drawing,items:Panel[],join:boolean){
   }
   return {...d,groupNames:names,panels:d.panels.map(p=>ids.has(p.id)?{...p,group}:p)};
 }
+
+/** Remove just the clicked member, preserving electrical and mounting IDs. */
+export function leavePanelGroup(d:Drawing,item:Panel){
+  if(!item.group)return d;
+  const members=d.panels.filter(p=>p.group===item.group);
+  if(members.some(p=>p.locked))return d;
+  const dissolve=members.length<=2;
+  const groupNames={...d.groupNames};
+  if(dissolve)delete groupNames[item.group];
+  return {...d,groupNames,panels:d.panels.map(p=>
+    p.id===item.id||dissolve&&p.group===item.group?{...p,group:undefined}:p)};
+}

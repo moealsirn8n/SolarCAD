@@ -1,4 +1,4 @@
-import {buildScene,dot,rad,type Module3D,type Scene} from '../../../../api/src/drawings/solar';
+import {buildScene,dot,rad,roofAt,type V,type Module3D,type Scene} from '../../../../api/src/drawings/solar';
 import {minMountHeight,maxMountHeight,mountHeight} from '../../../../api/src/drawings/mounting';
 import type {Drawing,Panel,Structure} from '../model';
 import {mountBays,mountGeometry} from './mountGeometry';
@@ -6,6 +6,7 @@ import {mountBays,mountGeometry} from './mountGeometry';
 // Measure the vertical steel members rendered in 3D, not panel corners.
 export function measurePosts(model:Scene,panels:Module3D[],kinds:Map<string,string>,bays=mountBays(model,kinds)){
   const surfaces=new Map(model.solids.map(s=>[s.id,s]));
+  let front:V|undefined,back:V|undefined,base:number|undefined,issue='';
   let low=Infinity,high=-Infinity,first=Infinity,last=-Infinity,count=0,rails=0;
   for(const p of panels){
     const a=(p.azimuth+model.north)*rad,t=p.tilt*rad;
@@ -15,11 +16,18 @@ export function measurePosts(model:Scene,panels:Module3D[],kinds:Map<string,stri
       if(m.kind!=='post')continue;
       const cm=(m.b.z-m.a.z)*100;
       const distance=dot(m.b,along)*100;
+      const support=roofAt(model.solids,m.a);
+      if(support.face?.tilt)issue='Use low-edge height on a sloped roof.';
+      else if(base!==undefined&&Math.abs(base-support.z)>.0001||Math.abs(support.z-m.a.z)>.0001)
+        issue='Check the roof boundary. Keep each frame on one level.';
+      base=support.z;
+      if(distance>last)front=m.b;
+      if(distance<first)back=m.b;
       first=Math.min(first,distance);last=Math.max(last,distance);
       low=Math.min(low,cm);high=Math.max(high,cm);count++;
     }
   }
-  return {low,high,count,rails,span:last-first};
+  return {low,high,count,rails,span:last-first,front,back,issue};
 }
 
 export type FramePosts={frame:Structure;posts:ReturnType<typeof measurePosts>};
@@ -67,7 +75,7 @@ export function setFrameColumnHeights(d:Drawing,targets:FramePosts[],low:number,
 function solveColumns(d:Drawing,s:Structure,panels:Panel[],posts:FramePosts['posts'],low:number,high:number){
   if(!s.plane||!posts.count||!Number.isFinite(low)||!Number.isFinite(high)||low<=0||high<low)
     throw Error('Enter a positive short column and an equal or taller long column.');
-  if(d.roof.regions?.some(r=>r.kind==='Roof face'))throw Error('Use low-edge height on a sloped roof.');
+  if(posts.issue)throw Error(posts.issue);
   const rise=high-low;
   if(posts.span<.01||rise>posts.span+1e-7)throw Error('Height difference exceeds the distance along the structure.');
   const tilt=Math.asin(Math.min(1,rise/posts.span))/rad;
@@ -77,7 +85,10 @@ function solveColumns(d:Drawing,s:Structure,panels:Panel[],posts:FramePosts['pos
   // geometry used by the renderer so the entered column lengths remain exact.
   const heights=(cm:number)=>{
     const scene=buildScene({...d,structures:[make(cm)],panels,strings:[],inverters:[]});
-    return measurePosts(scene,scene.panels,new Map([[s.id,s.kind]]));
+    const result=measurePosts(scene,scene.panels,new Map([[s.id,s.kind]]));
+    if(result.issue)throw Error(result.issue);
+    if(result.count!==posts.count)throw Error('The support layout changed. Check the frame and roof edges.');
+    return result;
   };
   let cm=current;
   for(let i=0;i<10;i++){
@@ -89,4 +100,11 @@ function solveColumns(d:Drawing,s:Structure,panels:Panel[],posts:FramePosts['pos
     cm=next;
   }
   throw Error('Those lengths put the panel edge outside the '+minMountHeight+'–'+maxMountHeight+' cm height range.');
+}
+
+export function columnSides(d:Drawing,frame:Structure){
+  const edge=frame.postLayout?.front;
+  const angle=frame.azimuth+(frame.plane==='back'?180:0)+(d.roof.north??0)-(frame.rotationDeg??0);
+  const reversed=edge?Math.cos((angle-90*['top','right','bottom','left'].indexOf(edge))*rad)<-1e-6:frame.plane==='back';
+  return reversed?['Back','Front']:['Front','Back'];
 }

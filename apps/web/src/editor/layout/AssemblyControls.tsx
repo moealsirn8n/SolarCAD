@@ -8,7 +8,7 @@ import {PlaneEditor} from './PlaneEditor';
 import './assembly.css';
 
 type Props={drawing:Drawing;selected:string[];select:(ids:string[])=>void;
-  change:(d:Drawing)=>boolean;disabled:boolean;spatial?:boolean};
+  change:(d:Drawing)=>boolean;disabled:boolean;spatial?:boolean;columnControls?:React.ReactNode};
 
 type FrameProps=Pick<Props,'change'|'disabled'>&{d:Drawing;frames:Structure[]};
 
@@ -70,7 +70,7 @@ function FrameTilt({d,frames,change,disabled}:FrameProps){
   </div>;
 }
 
-export function AssemblyControls({drawing:d,selected,select,change,disabled,spatial}:Props){
+export function AssemblyControls({drawing:d,selected,select,change,disabled,spatial,columnControls}:Props){
   const [error,fail]=useState('');
   const items=selectedPanels(d,selected);
   if(!items.length){
@@ -131,6 +131,11 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
     </select></label>}
     <div className="assembly-caption"><b>{single?.name??(frames.length?frames.length+' frames':'Free panels')}</b>
       <span>{single?items.length+' of '+all.length:items.length} panels</span></div>
+    {single&&!whole&&items.length===1&&<button type="button" disabled={locked||single.positionLocked}
+      title="Release this panel from its supports. Keep the panel and its string in place."
+      onClick={()=>commit({...d,panels:d.panels.map(p=>p.id===items[0].id?{...p,structureId:undefined}:p)})}>
+      Detach panel from frame</button>}
+    {columnControls}
     {!!frames.length&&<PositionLock d={d} frames={frames} change={change} disabled={disabled}/>}
     <small>{plane?'One plane · tilt applies to the full structure.':single?'Row tilt · each row starts at the same low edge.':
       multiple?(allPlanes?'Each frame tilts as a unit.':'One structure sets one slope per frame and keeps the frames separate.'):

@@ -24,6 +24,32 @@ async function rooftop(page:Page,wall=false){
   return {drawing,button,field,save};
 }
 
+test('3D post labels focus the height controls and the shift preserves the chosen tilt',async({page})=>{
+  const {button,field,save,drawing}=await rooftop(page);
+  await button('Rack 1').click();
+  await button('3D').click();
+  await field('Select structure').selectOption({label:'Rack 1'});
+  await button('One structure').click();
+  const mode=page.locator('.column-editor select');
+  await mode.selectOption('tilt');
+  await field('Front (cm)').fill('55');
+  await field('Tilt (°)').fill('10');
+  await button('Apply column heights').click();
+  await button('Front 55 cm').click();
+  const low=field('Short column (cm)');
+  await expect(low).toBeFocused();
+  await mode.selectOption('shift');
+  await field('Change in height (cm)').fill('10');
+  await button('Apply column heights').click();
+  await expect(low).toHaveValue('65');
+  await expect(field('Full structure tilt (°)')).toHaveValue('10');
+  await button('Undo').click();
+  await expect(low).toHaveValue('55');
+  await button('Redo').click();
+  await expect(low).toHaveValue('65');
+  expect((await save()).strings).toEqual(drawing.strings);
+});
+
 test('apply tilt, facing and position lock to separate structures, then reload',async({page})=>{
   const {drawing,button,field,save}=await rooftop(page);
   await button('Rack 1').click();
