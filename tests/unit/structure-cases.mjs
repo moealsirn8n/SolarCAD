@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import {leavePanelGroup} from '../../apps/web/src/editor/cad/panelGroups.ts';
 import {buildScene,dot,sub,shade,v} from '../../apps/api/src/drawings/solar.ts';
-import {assemble,attachToFrame,capturePanels,onePlanePerFrame} from '../../apps/web/src/editor/layout/assembly.ts';
+import {assemble,transferPanel,attachToFrame,capturePanels,onePlanePerFrame} from '../../apps/web/src/editor/layout/assembly.ts';
 import {frameDrag} from '../../apps/web/src/editor/layout/frameDrag.ts';
 import {moveObjects,movesFixedFrame} from '../../apps/web/src/editor/model.ts';
 import {measureGaps,setGap,alignFrames} from '../../apps/web/src/editor/layout/spacing.ts';
@@ -572,4 +572,18 @@ test('compound wall clearance, snapped corner and flush or surface DBs follow th
   near(e.boards[0].position.x,d.engineering.boards[0].position.x);
   near(e.boards[0].position.y,d.engineering.boards[0].position.y);
   assert.throws(()=>alignBoards(d.roof,{boards:[board,{...board,id:'other'}]}),/overlaps/);
+});
+
+test('transfer a wired module to another frame without changing its position or circuits',()=>{
+  const d=setup(),p=d.panels[0];
+  d.structures.push({...d.structures[0],id:'b',w:200,h:100});
+  p.structureId='b';
+  const next=transferPanel(d,p,'a');
+  assert.deepEqual(next.panels[0],{...p,structureId:'a'});
+  assert.equal(next.strings,d.strings);
+  assert.equal(next.structures.length,1);
+  assert.equal(p.structureId,'b');
+  assert.throws(()=>transferPanel(d,p,'b'),/different frame/);
+  d.structures[0].positionLocked=true;
+  assert.throws(()=>transferPanel(d,p,'a'),/Unlock/);
 });

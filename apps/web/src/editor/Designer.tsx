@@ -1060,7 +1060,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       restore={(next,v)=>{
         setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);
         past.current=[];future.current=[];recovery.discard();setMessage('Restored as draft v'+v+'. Earlier revisions are preserved.');
-      }}/>:solar?<SolarStudy initialTarget={studyTarget} nav={nav} levelHidden={levelHidden} locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
+      }}/>:solar?<SolarStudy palette={palette} commands={()=>setCommands(true)} initialTarget={studyTarget} nav={nav} levelHidden={levelHidden} locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
       id={documentId} version={version} dirty={dirty} d={drawing} selected={selected} select={select}
       readOnly={readOnly||!!recovery.pending||conflict} change={change} save={()=>void save()} saving={saving}/>:
     mode==='Single-line Diagram'?<>

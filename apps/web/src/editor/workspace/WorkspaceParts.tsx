@@ -1,12 +1,13 @@
+import {createPortal} from 'react-dom';
 import {moduleAngles} from '../../../../api/src/drawings/inclination';
-import {useLayoutEffect,useEffect,useRef} from 'react';
+import {useLayoutEffect,useEffect,useRef,useState} from 'react';
 import {Glyph} from './Glyph';
 import {dimensions,type Drawing} from '../model';
 import {kw} from '../sizing';
 import {outline} from '../cad/Site';
 
 type Command=[string,()=>void];
-export function CommandLine({items,tool,commands,message}:{items:Command[];tool:string;commands:()=>void;message:(s:string)=>void}){
+export function CommandLine({items,tool,commands,message,toolbar}:{toolbar?:React.RefObject<HTMLDivElement>;items:Command[];tool:string;commands:()=>void;message:(s:string)=>void}){
   const last=useRef('');
   const bar=useRef<HTMLFormElement>(null);
   const grab=useRef<{x:number;y:number}>();
@@ -24,22 +25,43 @@ export function CommandLine({items,tool,commands,message}:{items:Command[];tool:
     return ()=>window.removeEventListener('resize',reset);
   },[]);
   const aliases:Record<string,string>={z:'Fit',m:'Select',move:'Select',pan:'Pan',h:'Pan',p:'Brush select',s:'Fast string',array:'Generate grid',fill:'Fill area',panel:'Module',save:'Save draft',dim:'Distance',roof:'Draw roof'};
+  const [query,setQuery]=useState('');
+  const [cursor,highlight]=useState(0);
+  const value=query.trim().toLowerCase();
+  const tools:Command[]=Array.from(toolbar?.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')??[],
+    b=>[b.textContent?.trim()||b.title,()=>b.click()] as Command);
+  const list=[...new Map([...items,...tools].filter(([key])=>key).reverse()).entries()].reverse();
+  const name=aliases[value]??value;
+  const rank=(label:string)=>label===name.toLowerCase()?0:label.startsWith(value)?1:2;
+  const matches=value?list.filter(([key])=>!rank(key.toLowerCase())||value.split(/\s+/).every(word=>key.toLowerCase().includes(word)))
+    .sort(([a],[b])=>rank(a.toLowerCase())-rank(b.toLowerCase())).slice(0,6):[];
+  const rect=value?bar.current?.getBoundingClientRect():undefined;
+  function run(cmd?:Command){
+    if(!cmd){message('Unknown command. Use Ctrl+K to browse commands.');return;}
+    last.current=cmd[0];setQuery('');highlight(0);bar.current?.querySelector('input')?.blur();message('');cmd[1]();
+  }
   return <form ref={bar} className="cad-command" onSubmit={e=>{
     e.preventDefault();
-    const input=e.currentTarget.elements.namedItem('cmd') as HTMLInputElement;
-    const value=(input.value.trim()||last.current).toLowerCase();
-    const name=aliases[value]?.toLowerCase()??value;
-    const cmd=items.find(([key])=>key.toLowerCase()===name);
-    if(!cmd){message('Unknown command. Use Ctrl+K to browse commands.');return;}
-    last.current=value;input.value='';input.blur();message('');cmd[1]();
+    run(value?matches[cursor]:list.find(([key])=>key===last.current));
   }}>
+    {rect&&createPortal(<div className="cad-results" style={{left:rect.left,maxWidth:window.innerWidth-rect.left,
+      ...rect.top>250?{bottom:window.innerHeight-rect.top}:{top:rect.bottom}}}>
+      {matches.length?matches.map((cmd,i)=><button key={cmd[0]} type="button" aria-pressed={i===cursor}
+        onMouseDown={e=>e.preventDefault()} onClick={()=>run(cmd)}>{cmd[0]}</button>):'No matching tools'}
+    </div>,document.body)}
     <button type="button" className="cmd-drag" title="Drag command line · Double-click to dock" aria-label="Move command line"
       onPointerDown={e=>{grab.current={x:e.clientX-offset.current.x,y:e.clientY-offset.current.y};e.currentTarget.setPointerCapture(e.pointerId)}}
       onPointerMove={e=>{if(grab.current&&e.currentTarget.hasPointerCapture(e.pointerId))position(e.clientX-grab.current.x,e.clientY-grab.current.y)}}
       onPointerUp={e=>{if(grab.current)position(e.clientX-grab.current.x,e.clientY-grab.current.y);grab.current=undefined}}
       onLostPointerCapture={()=>{grab.current=undefined}} onDoubleClick={()=>position(0,0)}><Glyph name="cross"/></button><b>{tool==='Select'?'Command':tool}</b>
-    <input aria-label="CAD command" name="cmd" placeholder="Type a command or select a tool" autoComplete="off"
-      onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.value='';e.currentTarget.blur();message('')}}}/>
+    <input aria-label="CAD command" name="cmd" placeholder="Search tools…" autoComplete="off"
+      value={query} onChange={e=>{setQuery(e.target.value);highlight(0)}} onBlur={()=>{setQuery('');highlight(0)}}
+      onKeyDown={e=>{
+        if(e.key==='Escape'){e.stopPropagation();e.currentTarget.blur();message('')}
+        if(matches.length&&['ArrowUp','ArrowDown'].includes(e.key)){
+          e.preventDefault();highlight((cursor+(e.key==='ArrowDown'?1:-1)+matches.length)%matches.length);
+        }
+      }}/>
     <button type="button" onClick={commands} title="Browse commands" aria-label="Browse commands">⌃</button>
   </form>
 }

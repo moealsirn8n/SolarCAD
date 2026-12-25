@@ -15,7 +15,7 @@ export function focusTilt(){
   requestAnimationFrame(()=>{
     const batch=document.querySelector<HTMLInputElement>('.batch-tilt[data-many=true] input[name=angle]');
     const plane=document.querySelector<HTMLInputElement>('.assembly-controls[data-plane=true] input[name=planeTilt]');
-    if(plane){plane.scrollIntoView({block:'nearest'});plane.select();return;}
+    if(plane){const section=plane.closest("details");if(section)section.open=true;plane.scrollIntoView({block:'nearest'});plane.select();return;}
     if(batch){batch.scrollIntoView({block:'nearest'});batch.select();return;}
     const section=document.querySelector<HTMLElement>('.row-tilt');
     section?.scrollIntoView({block:'center'});

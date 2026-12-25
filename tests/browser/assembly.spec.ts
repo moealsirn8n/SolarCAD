@@ -439,3 +439,19 @@ for(const mode of ['2D','3D'])test(mode+' rotation handle previews, cancels and 
   expect(frame.rotationDeg).toBeCloseTo(Math.atan(.5)*180/Math.PI,6);
   expect(frame.azimuth).toBeCloseTo(180+frame.rotationDeg,6);
 });
+
+test('search tools in plan and start and cancel a single module transfer in 3D',async({page})=>{
+  const {drawing,field,button}=await rooftop(page);
+  await button('Command').click();
+  const search=field('CAD command');
+  await search.fill('bru sel');
+  await expect(page.locator('.cad-results button').first()).toHaveText('Brush select');
+  await search.press('Escape');
+  await button('3D').click();
+  await page.locator('select').filter({hasText:'Select an object'}).selectOption(drawing.panels[0].id);
+  await search.fill('atta fra');
+  await search.press('Enter');
+  await expect(button('Cancel attach')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(button('Attach to frame')).toBeVisible();
+});

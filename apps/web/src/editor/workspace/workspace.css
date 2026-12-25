@@ -279,3 +279,10 @@
 @media(max-width:850px){.workbench .camera{right:3px;top:4px;display:flex;padding:0}.workbench .camera button{padding:2px;min-height:22px}.workbench .design-list{height:40px;flex:none}.workbench .design-mast{min-height:44px}.workbench .selection-actions:after{display:none}.workbench .ed-side .layer-list button{padding:7px 12px}}
 }
 @media print{.pointer-guide,.live-size{display:none}}
+
+.workbench .sun-clock .cad-command{flex:0 1 260px;width:240px;min-width:155px;margin:0;border-radius:4px}
+.workbench .sun-clock .cad-command input{min-width:0;width:100%}
+.sun-clock .cad-command .cmd-drag{display:none}
+.cad-results{position:fixed;z-index:10000;background:#142334;color:white;box-shadow:0 6px 18px #0006;width:320px;padding:4px;border:1px solid #53718b;border-radius:5px}
+.cad-results button{display:block;text-align:left;color:white;background:transparent;border:0;padding:8px;width:100%;cursor:pointer}
+.cad-results button:is(:hover,[aria-pressed=true]){background:#145a87}

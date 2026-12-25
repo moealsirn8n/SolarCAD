@@ -1,3 +1,4 @@
+import {buildScene} from '../../../../api/src/drawings/solar';
 import {dimensions,uid,type Drawing,type Panel,type Structure} from '../model';
 import {bounds,checkEdit} from '../cad/cad';
 import {selectedPanels} from '../cad/panelMove';
@@ -151,5 +152,25 @@ export function assemble(d:Drawing,selected:string[],mode:'plane'|'rows',tilt:nu
   });
   const next={...d,structures,panels};
   checkEdit(d,next);
+  return next;
+}
+
+export function transferPanel(d:Drawing,p:Panel,target:string){
+  const frame=d.structures?.find(f=>f.id===target);
+  if(!frame||target===p.structureId)throw Error('Click a panel on a different frame.');
+  const source=d.structures?.find(f=>f.id===p.structureId);
+  if(p.group)throw Error('Ungroup this panel first.');
+  if(frame.positionLocked||source?.positionLocked||p.locked||d.panels.some(q=>q.locked&&q.structureId===target))
+    throw Error('Unlock the panel and frames first.');
+  const members=d.panels.filter(q=>q.structureId===target);
+  if(!members.length)throw Error('Choose a frame with panels.');
+  const surfaces=new Map(buildScene(d).panels.map(q=>[q.id,q.surface]));
+  if(members.some(q=>surfaces.get(q.id)!==surfaces.get(p.id)))
+    throw Error('Choose a frame on the same roof level.');
+  const remaining=source?d.panels.filter(q=>q.structureId===source.id&&q.id!==p.id):[];
+  const released={...d,structures:d.structures?.flatMap(f=>f.id!==source?.id?[f]:remaining.length?[fitMembers(f,remaining)]:[])};
+  const next=attachToFrame(released,frame,[{...p,structureId:undefined}]);
+  if(buildScene(next).panels.some(q=>surfaces.get(q.id)!==q.surface))
+    throw Error('This would move panels between roof levels.');
   return next;
 }

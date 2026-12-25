@@ -22,7 +22,7 @@ import {dragEquipment} from '../installation/drag';
 import {dragSite,type DragProps} from './dragSite';
 import {wallEdges,buildScene,sides,rad,type V,type Scene} from '../../../../api/src/drawings/solar';
 
-type Props=DragProps&{postLabels?:React.ReactNode;transparent:boolean;focusObject:()=>void;restoreView?:import('../model').SiteCamera;assembly?:boolean;measure?:import('../electrical/cabinets').MountMeasure;startWall?:(hit:import('../electrical/cabinets').WallPick)=>void;mountPick?:import('../electrical/cabinets').Cabinets['mountPick'];wallDraft?:import('./VillaWall').WallDraft;roofDraft?:import('./RoofWalls').RoofDraft;editGap:(edge:number,face:number)=>void;slidePreview?:(d?:import('../installation/geometry').Draft)=>void;cameraTools:React.MutableRefObject<import("../installation/Explorer").CameraTools|undefined>;mountPreview?:import("../electrical/cabinets").MountPreview;placeDB?:(x:number,y:number)=>void;turning:boolean;placingText:boolean;finishText:()=>void;hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
+type Props=DragProps&{attachError?:string;attachPick?:(id?:string)=>void;postLabels?:React.ReactNode;transparent:boolean;focusObject:()=>void;restoreView?:import('../model').SiteCamera;assembly?:boolean;measure?:import('../electrical/cabinets').MountMeasure;startWall?:(hit:import('../electrical/cabinets').WallPick)=>void;mountPick?:import('../electrical/cabinets').Cabinets['mountPick'];wallDraft?:import('./VillaWall').WallDraft;roofDraft?:import('./RoofWalls').RoofDraft;editGap:(edge:number,face:number)=>void;slidePreview?:(d?:import('../installation/geometry').Draft)=>void;cameraTools:React.MutableRefObject<import("../installation/Explorer").CameraTools|undefined>;mountPreview?:import("../electrical/cabinets").MountPreview;placeDB?:(x:number,y:number)=>void;turning:boolean;placingText:boolean;finishText:()=>void;hiddenPanels:Set<string>;shadows:boolean;passage:string;studio:StudioState;quick:React.ReactNode;context:(x:number,y:number)=>void;path?:V[];heightPreview:HeightPreview;mountView:MountView;focus:number;sun:V;fractions:number[];heat:boolean;perspective:boolean;pose:string;reset:number};
 import {roofViews} from './roofViews';
 const vec=(p:V)=>new T.Vector3(p.x,p.y,p.z);
 const coords=(p:V)=>[p.x,p.y,p.z];
@@ -519,7 +519,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
   function slideStart(e:PointerEvent){
     const p=props();
     const handle=(e.target as HTMLElement).closest<HTMLElement>('.slide-handle');
-    if(!handle&&e.target!==canvas||spacePan||p.readOnly||p.editCables||p.boxSelect||p.placingText||p.placeDB||p.mountPick||
+    if(!handle&&e.target!==canvas||spacePan||p.attachPick||p.readOnly||p.editCables||p.boxSelect||p.placingText||p.placeDB||p.mountPick||
       p.turning||p.studio.busy||p.studio.walk||p.studio.annual.kind||p.studio.cut.axis!=='None'||e.button!==0)return;
     const {id,point}=handle?{id:handle.dataset.id,point:group.children.find(o=>o.userData.id===handle.dataset.id)?.position}:hit(e);
     if(!point||!id||!(p.drawing.inverters.some(i=>i.id===id&&i.wallMount)||
@@ -559,7 +559,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     focusSide=wallAt(event);p.select([id]);p.focusObject();
   });
   const wallOrigins=new Map<T.Object3D,T.Vector3>();
-  const drag=dragSite(canvas,host,()=>spacePan||props().mountPick||props().turning||props().wallDraft||props().roofDraft||props().placingText?{...props(),readOnly:true}:props(),()=>camera,()=>cables.runs,hit,(next,movingPanels,feature)=>{
+  const drag=dragSite(canvas,host,()=>spacePan||props().attachPick||props().mountPick||props().turning||props().wallDraft||props().roofDraft||props().placingText?{...props(),readOnly:true}:props(),()=>camera,()=>cables.runs,hit,(next,movingPanels,feature)=>{
     const p=props();
     if(feature){
       const first=(d:Drawing)=>d.roof.regions?.find(r=>r.id===feature)?.points[0];
@@ -643,7 +643,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
     e.preventDefault();
     if(Math.hypot(start.x-e.clientX,start.y-e.clientY)>5)return;
     const p=props();
-    if(p.roofDraft)return;
+    if(p.attachPick||p.roofDraft)return;
     if(!p.editCables&&!p.mountPick){
       const {id}=hit(e);
       if(!id||id==='deck')p.select([]);
@@ -654,6 +654,7 @@ function build(host:HTMLDivElement,props:()=>Props,overlay:React.RefObject<Dimen
   canvas.onclick=e=>{
     if(Math.hypot(start.x-e.clientX,start.y-e.clientY)>5||props().editCables)return;
     const p=props();
+    if(p.attachPick){if(!p.readOnly)p.attachPick(hit(e).id);return;}
     if(p.roofDraft){
       const {id}=hit(e);
       if(id&&!p.readOnly)p.roofDraft.choose(id);
@@ -817,6 +818,7 @@ export default function ThreeSite(props:Props){
   const attached=props.drawing.inverters.some(i=>i.id===slideId&&i.wallMount&&!i.locked)||
     props.drawing.engineering?.boards?.some(b=>b.id===slideId&&b.mount&&!b.locked);
   return <div ref={ref} className={'sun-stage'+(props.mountPick?' pick-db-wall':'')+(props.boxSelect||props.editCables?' selecting':'')}>
+    {props.attachPick&&<div className="db-pick-hint" role="status">{props.attachError||'Click a panel on the destination frame'} · Esc cancels</div>}
     {props.mountPick&&<div className="db-pick-hint" role="status">{props.assembly?'Click a wall to mount equipment':'Click a wall to position the DB'} · Drag to orbit · Esc cancels</div>}
     {attached&&!props.mountPick&&!props.hiddenPanels.has(slideId)&&!props.readOnly&&!props.placeDB&&!props.placingText&&!props.editCables&&!props.turning&&!props.boxSelect&&
       <button type="button" hidden className="slide-handle" data-id={slideId} aria-label="Slide equipment on wall" title="Drag along the wall · Alt for free movement">↔</button>}

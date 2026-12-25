@@ -1,3 +1,5 @@
+import {transferPanel} from '../layout/assembly';
+import {CommandLine} from '../workspace/WorkspaceParts';
 import {leavePanelGroup} from '../cad/panelGroups';
 import {circuitPath} from '../electrical/proposal';
 import {Views,type Navigation} from '../cad/Views';
@@ -48,7 +50,7 @@ import {BoardMount} from '../electrical/BoardMount';
 import {CabinetRoutes} from '../electrical/CabinetInspector';
 import {isBoard} from '../electrical/cabinets';
 export type StudyTarget='face'|'mount'|'assembly'|'wall'|'roofWalls'|'views'|'shade'|'compare';
-type Props=StudyProps&{initialTarget?:StudyTarget;nav:Navigation;levelHidden:Set<string>;advanced:boolean;locks:string[];setLocks:(ids:string[])=>void;clockRef:ReturnType<typeof useStudy>['clockRef'];sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
+type Props=StudyProps&{palette?:[string,()=>void][];commands?:()=>void;initialTarget?:StudyTarget;nav:Navigation;levelHidden:Set<string>;advanced:boolean;locks:string[];setLocks:(ids:string[])=>void;clockRef:ReturnType<typeof useStudy>['clockRef'];sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
 export function Geo({input:i,update,zone}:Pick<StudyProps,'input'|'update'|'zone'>){
   const valid=validZone(i.timezone);
   return <div className="sun-pair">
@@ -131,7 +133,9 @@ export function SolarStudy(props:Props&{origin:string}){
   const [choice,pick]=useState<CableChoice>();
   const [filter,setFilter]=useState('');
   const circuit=d.strings.some(s=>s.id===filter)?filter:'';
-  const [mode,setMode]=useState<'turn'|'text'|'orbit'|'box'|'cable'|'boards'|'wall'|'roofWalls'|'assembly'>(()=>
+  const [attachError,warnAttach]=useState("");
+  const toolbar=useRef<HTMLDivElement>(null);
+  const [mode,setMode]=useState<'attach'|'turn'|'text'|'orbit'|'box'|'cable'|'boards'|'wall'|'roofWalls'|'assembly'>(()=>
     !readOnly&&(props.initialTarget==='assembly'||props.initialTarget==='wall')?props.initialTarget:'orbit');
   const [wallHit,pickWall]=useState<WallPick|undefined>(()=>{
     if(props.initialTarget!=='mount'||readOnly)return;
@@ -141,10 +145,10 @@ export function SolarStudy(props:Props&{origin:string}){
       return {id:slot.wallId,edge:slot.edge,along:slot.along};
   });
   useEffect(()=>{
-    if(mode!=='assembly')return;
-    const cancel=(e:KeyboardEvent)=>{if(e.key==='Escape')setMode('orbit');};
-    window.addEventListener('keydown',cancel);
-    return ()=>window.removeEventListener('keydown',cancel);
+    if(mode!=='assembly'&&mode!=='attach')return;
+    const cancel=(e:KeyboardEvent)=>{if(e.key==='Escape'){if(mode==='attach')e.stopImmediatePropagation();setMode('orbit');}};
+    window.addEventListener('keydown',cancel,true);
+    return ()=>window.removeEventListener('keydown',cancel,true);
   },[mode]);
   const wallDraft=useWallPlan(d,mode==='wall'&&!readOnly);
   const roofWalls=useRoofWalls(d,mode==='roofWalls'&&!readOnly);
@@ -364,8 +368,25 @@ export function SolarStudy(props:Props&{origin:string}){
     [heat?'Hide shade map':'Show shade map',()=>map(!heat)]);
   const canFit=region?.kind==='Parapet'&&region.points.length===4&&!readOnly&&!wallDisabled;
   const picked=d.panels.find(p=>p.id===selected[0]);
+  const canAttach=picked&&!picked.group&&visiblePanels.length===1&&!immutable&&!walk&&!busy&&!annual.kind&&cut.axis==='None'&&
+    d.structures?.some(f=>f.id!==picked.structureId);
+  const attaching=mode==='attach'&&canAttach;
+  const startAttach=()=>{warnAttach('');setMode('attach');};
+  if(canAttach)actions.push(['Attach to frame',startAttach]);
+  function attachPick(id?:string){
+    if(!picked||!attaching)return;
+    const target=d.panels.find(p=>p.id===id)?.structureId??id;
+    try{
+      const next=transferPanel(d,picked,target??'');
+      if(change(next)){
+        setMode('orbit');select(next.panels.filter(p=>p.structureId===target).map(p=>p.id));
+        props.message('Panel attached · Wiring unchanged');
+      }
+    }catch(e){warnAttach((e as Error).message);}
+  }
   const quick=!walk&&!busy&&!annual.kind&&cut.axis==='None'&&grouped.length>0&&!boxSelect&&!editCables&&<>
     <strong>{panel?visiblePanels.length+(visiblePanels.length===1?' panel':' panels'):cabinet?'Inverter':'Site object'}</strong>
+    {canAttach&&<button onClick={attaching?()=>setMode('orbit'):startAttach}>{attaching?'Cancel attach':'Attach to frame'}</button>}
     {picked?.group&&!immutable&&!d.panels.some(p=>p.group===picked.group&&p.locked)&&
       <button title="Keep all other panels grouped. Mounting and wiring stay unchanged." onClick={()=>{
         if(change(leavePanelGroup(d,picked)))select([picked.id]);
@@ -396,7 +417,7 @@ export function SolarStudy(props:Props&{origin:string}){
     {split&&<Suspense fallback={null}><Elevation drawing={d} selected={selected} select={ids=>{studio.close();fold(false);choose(ids);}}
       disabled={db.disabled} change={change} message={props.message} draft={draft??slide} preview={preview} hidden={hidden} wiring={wiring}
       cables={openRoutes} large={large} expand={()=>enlarge(!large)}/></Suspense>}
-    <div className="sun-bar">
+    <div ref={toolbar} className="sun-bar">
       {advanced&&<>{!tree&&<button onClick={()=>openTree(true)}>Explorer</button>}
         <button aria-pressed={elevation} onClick={()=>openElevation(!elevation)}>Elevation</button></>}
       <button className="studio-launch" aria-pressed={!!studio.tab&&!folded} onClick={()=>{
@@ -455,7 +476,7 @@ export function SolarStudy(props:Props&{origin:string}){
       <button className="sun-primary" onClick={()=>props.switchView(true)}>Energy analysis →</button>
     </div>
     <div className="sun-board">
-      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite postLabels={support&&['low','high'].map((name,i)=>{
+      <Suspense fallback={<p>Opening 3D scene…</p>}><ThreeSite attachError={attachError} attachPick={attaching?attachPick:undefined} postLabels={support&&['low','high'].map((name,i)=>{
         const p=i?support.posts.back:support.posts.front;
         return p&&<button type="button" className="post-dimension" key={name}
           data-x={p.x} data-y={p.y} data-z={p.z} onPointerDown={e=>e.stopPropagation()} onClick={()=>editPost(name)}>
@@ -551,12 +572,12 @@ export function SolarStudy(props:Props&{origin:string}){
       <GroupPicker d={d} selected={grouped} select={choose}/>
       {!editCables&&!mount?.plane&&<RowTilt d={d} select={choose} members={rowMembers} base={mount??d.roof.regions?.find(r=>r.id===reference?.surface)}
         selected={grouped} readOnly={readOnly} change={change}/>}
-      <h3>Sun position</h3>
+      <details open={!panel}><summary>Sun position</summary>
       <p>{props.origin} · NOAA approximation</p>
       <Geo input={input} update={update} zone={props.zone}/>
       <label className="sun-check"><input type="checkbox" checked={input.obstacles} onChange={e=>update({...input,obstacles:e.target.checked})}/>Include obstacles and parapets</label>
       <p>North {model.north}° · {sun?'UTC'+(sun.offset>=0?'+':'')+sun.offset/60:'Invalid time'}</p>
-      <h3>Inspect geometry</h3>
+      </details><details open={!panel}><summary>Inspect geometry</summary>
       <label>Site object<select value={panel?.id??selected[0]??''} onChange={e=>choose(e.target.value?[e.target.value]:[])}>
         <option value="">Select an object</option>{parts.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       {cabinet&&<p><b>{cabinet.name} · {d.ratings?.acKw??10} kW AC</b><br/>{equipmentName(d,'inverter')}<br/>{d.strings.filter(s=>s.inverter===cabinet.id).length} strings connected · illustrative cabinet</p>}
@@ -567,13 +588,15 @@ export function SolarStudy(props:Props&{origin:string}){
         {region.kind==='Roof face'&&<>{edit(region,'tilt','Slope (°)',89)}{edit(region,'azimuth','Azimuth (°)',360)}</>}
         {!['Walkway','Mounting area'].includes(region.kind)&&edit(region,'height','Height (cm)',10000)}
       </div></>}
-      {n&&<details open><summary>Coordinates · metres</summary><code>{selected[0]}</code>
+      {n&&<details><summary>Coordinates · metres</summary><code>{selected[0]}</code>
         <p>Normal　{[n.x,n.y,n.z].map(n=>n.toFixed(3)).join('　')}</p>
         {(panel??solid)!.top.map((q,j)=><code key={j}>{j+1}　{[q.x,q.y,q.z].map(n=>n.toFixed(3)).join('　')}</code>)}</details>}
-      <p>5 × 5 samples per module. Roof faces, enabled obstacles, parapets and modules cast shadows. No terrain data.</p></>}</>}
+      <p>5 × 5 samples per module. Roof faces, enabled obstacles, parapets and modules cast shadows. No terrain data.</p></details></>}</>}
       </>}
     </aside>
     <div className="sun-clock">
+      {props.commands&&<CommandLine tool="3D" commands={props.commands} message={props.message}
+        toolbar={toolbar} items={[...actions,...props.palette??[]]}/>}
       <input aria-label="Sun date" type="date" value={date} onChange={e=>day(e.target.value)}/>
       <button disabled={!canPlay} title={!canPlay?'Check the date, time zone and coordinates for daylight.':'Animate daylight and shadows'}
         onClick={()=>{if(!playing){setPathVisible(true);if(!daylight)hour(path[0].time);}play(!playing);}}>{playing?'Pause':'Play day'}</button>

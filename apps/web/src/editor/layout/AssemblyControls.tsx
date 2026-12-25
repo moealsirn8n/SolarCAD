@@ -122,6 +122,11 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
     fail('');
     change({...d,structures:d.structures?.map(s=>s.id===single.id?{...s,...fields}:s)});
   }
+  const angleControls=<>
+    {single&&<FrameRotation key={single.id} d={d} frame={single} change={change} disabled={disabled||lockedFrame}/>}
+    {showAngle&&<FrameTilt d={d} frames={frames} change={change} disabled={disabled||lockedFrame}/>}
+    {(plane||allPlanes)&&!members.has(undefined)&&<PlaneEditor d={d} frames={frames} change={change} disabled={disabled||lockedFrame} spatial={spatial}/>}
+  </>;
   return <section className="assembly-controls" aria-label="Structure layout" data-plane={showAngle}>
     {spatial&&(d.structures?.length??0)>1&&<label>Structure<select aria-label="Select structure" value={whole?single.id:allSelected?'all':''}
       onChange={e=>{fail('');select(e.target.value==='all'?[...mounted]:[e.target.value]);}}>
@@ -130,7 +135,7 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
       {d.structures?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
     </select></label>}
     <div className="assembly-caption"><b>{single?.name??(frames.length?frames.length+' frames':'Free panels')}</b>
-      <span>{single?items.length+' of '+all.length:items.length} panels</span></div>
+      <span>{single?items.length+' of '+all.length:items.length} {items.length===1&&!single?'panel':'panels'}</span></div>
     {single&&!whole&&items.length===1&&<button type="button" disabled={locked||single.positionLocked}
       title="Release this panel from its supports. Keep the panel and its string in place."
       onClick={()=>commit({...d,panels:d.panels.map(p=>p.id===items[0].id?{...p,structureId:undefined}:p)})}>
@@ -145,9 +150,7 @@ export function AssemblyControls({drawing:d,selected,select,change,disabled,spat
     {multiple&&lockedFrame&&<small role="alert">Unlock the panels in the selected frames to edit their slopes and heights.</small>}
     {single&&<label className="assembly-lock"><input type="checkbox" checked={single.panelsLocked} disabled={disabled}
       onChange={e=>update({panelsLocked:e.target.checked})}/> Lock panels to structure</label>}
-    {single&&<FrameRotation key={single.id} d={d} frame={single} change={change} disabled={disabled||lockedFrame}/>}
-    {showAngle&&<FrameTilt d={d} frames={frames} change={change} disabled={disabled||lockedFrame}/>}
-    {(plane||allPlanes)&&!members.has(undefined)&&<PlaneEditor d={d} frames={frames} change={change} disabled={disabled||lockedFrame} spatial={spatial}/>}
+    {spatial&&single&&!whole?<details><summary>Rotation, tilt &amp; alignment</summary>{angleControls}</details>:angleControls}
     <div className="assembly-actions">
       {multiple?<button type="button" disabled={disabled||allPlanes||lockedFrame} aria-pressed={allPlanes}
         onClick={convertFrames} title="Use one slope per frame. Keep frames separate.">
