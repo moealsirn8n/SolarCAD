@@ -68,6 +68,11 @@ export function CircuitReview({d,report,disabled,change,open,locate,editDevice,e
             <details><summary>Module order</summary><div className="module-order">{row.s.panels.map(id=>{
               return <button key={id} onClick={()=>locate([id])}>{labels.get(id)}</button>;
             })}</div></details></li>
+          {row.s.optimizers&&<li><b>{row.s.optimizers.model} · Draft</b>
+            <span>{row.s.optimizers.groups.flat().join('/')!==row.s.panels.join('/')?'Review changed panel order':
+              row.s.optimizers.groups.length+' optimizers · '+(row.s.optimizers.standbyV?
+              +(row.s.optimizers.groups.length*row.s.optimizers.standbyV).toFixed(3)+' V nominal standby only':'Standby voltage unverified')}</span>
+          </li>}
           {optimizer.active&&<li><b>Optimizer output · Not verified</b>
             {optimizer.perUnit&&path.modules%optimizer.perUnit===0&&<span>{path.modules/optimizer.perUnit} required by the grouping rule</span>}
           </li>}

@@ -170,7 +170,9 @@ export const drawing = z.object({
       wallId:z.union([id,z.literal('deck')]),edge:z.int().min(0).max(59),
       alongM:z.number().min(0).max(300),heightM:z.number().min(.1).max(1000)
     }).optional()})).max(50),
-  strings: z.array(z.object({ id, jumpers:z.array(z.object({from:id,to:id,points:z.array(z.object({x:position,y:position})).max(32)})).max(499).optional(), port:z.int().min(1).max(32).optional(), combiner:terminal.optional(), positive:bends, negative:bends, name: z.string().min(1).max(60), panels: z.array(id).max(500), inverter: id.nullable(), mppt: z.number().int().min(1).max(maxTrackers) })).max(100),
+  strings: z.array(z.object({ id,
+    optimizers:z.object({standbyV:z.number().min(.001).max(100000).optional(),model:z.string().trim().min(1).max(210),groups:z.array(z.array(id).min(1).max(2)).min(1).max(500)}).optional(),
+    jumpers:z.array(z.object({from:id,to:id,points:z.array(z.object({x:position,y:position})).max(32)})).max(499).optional(), port:z.int().min(1).max(32).optional(), combiner:terminal.optional(), positive:bends, negative:bends, name: z.string().min(1).max(60), panels: z.array(id).max(500), inverter: id.nullable(), mppt: z.number().int().min(1).max(maxTrackers) })).max(100),
 });
 const input = z.object({ revision:z.boolean().optional(), version: z.number().int().nonnegative(), drawing });
 

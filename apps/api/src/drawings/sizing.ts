@@ -118,6 +118,15 @@ export function sizing(d:Drawing) {
   const orientation=panelDirections(d);
   const byId=new Map(d.panels.map(p=>[p.id,p]));
   const optimizer=optimizerProfile(d);
+  for(const s of d.strings){
+    const plan=s.optimizers;
+    if(!plan)continue;
+    const stale=plan.groups.flat().join('/')!==s.panels.join('/');
+    const mismatch=!optimizer.active||!!d.equipment?.optimizerModel&&plan.model!==d.equipment.optimizerModel||
+      !!optimizer.perUnit&&plan.groups.some(g=>g.length!==optimizer.perUnit);
+    findings.push({level:stale||mismatch?'Limit':'Missing',strings:[s.id],
+      text:s.name+' · '+plan.model+' · '+(stale?'String order changed. Rebuild optimizer wiring.':mismatch?'Check optimizer architecture, model and grouping.':'Optimizer output wiring and manufacturer limits not verified.')});
+  }
   const eq=d.equipment;
   const source=eq?.inverter?eq.inverter.label+' R'+eq.inverter.version:d.ratings?'Drawing inverter ratings':'Reference example';
   const identity=(id:string)=>thermalKey(d,byId.get(id)?.variant);

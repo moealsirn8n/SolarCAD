@@ -1557,6 +1557,11 @@
                                 "minimum": 0.001,
                                 "maximum": 100000
                               },
+                              "standbyV": {
+                                "type": "number",
+                                "minimum": 0.001,
+                                "maximum": 100000
+                              },
                               "circuit": {
                                 "type": "string",
                                 "enum": [
@@ -5444,6 +5449,11 @@
                             "maximum": 100000
                           },
                           "maxOutputV": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 100000
+                          },
+                          "standbyV": {
                             "type": "number",
                             "minimum": 0.001,
                             "maximum": 100000
@@ -11121,6 +11131,40 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "optimizers": {
+                  "type": "object",
+                  "properties": {
+                    "standbyV": {
+                      "type": "number",
+                      "minimum": 0.001,
+                      "maximum": 100000
+                    },
+                    "model": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 210
+                    },
+                    "groups": {
+                      "minItems": 1,
+                      "maxItems": 500,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "model",
+                    "groups"
+                  ]
                 },
                 "jumpers": {
                   "maxItems": 499,

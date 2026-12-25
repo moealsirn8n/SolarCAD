@@ -39,7 +39,7 @@ export const equipment=z.discriminatedUnion('kind',[
     acKw:value,maxV:value,minMppt:value,maxMppt:value,maxImp:value,maxIsc:value,maxKw:value}),
   z.strictObject({...base,...storage,kind:z.enum(accessoryKinds),
     usableKwh:value.optional(),chemistry:label.optional(),cycles:z.int().positive().max(1000000).optional(),
-    maxInputV:value.optional(),maxInputA:value.optional(),maxOutputV:value.optional(),
+    maxInputV:value.optional(),maxInputA:value.optional(),maxOutputV:value.optional(),standbyV:value.optional(),
     circuit:z.enum(['AC','DC','AC/DC']).optional(),poles:z.int().min(1).max(16).optional(),
     interruptKa:value.optional(),surgeKa:value.optional(),protectionKv:value.optional(),deviceClass:label.optional(),
     cores:z.int().min(1).max(1000).optional(),insulation:label.optional(),maxTempC:value.max(1000).optional(),

@@ -60,7 +60,7 @@ const patterns:[string,RegExp][]=[
   ['capacity',/(?:nominal |rated |total |battery )*(?:energy|capacity)\b/i],
   ['cycles',/cycle life|number of cycles/i],['poles',/(?:number of )?poles/i],
   ['interruptKa',/breaking capacity|interrupt(?:ing)? rating/i],['surgeKa',/(?:maximum|max\.?) discharge current|imax/i],
-  ['protectionKv',/protection level/i],['maxOutputV',/max(?:imum)?\.? output voltage/i],
+  ['protectionKv',/protection level/i],['standbyV',/safety output voltage per (?:power )?optimizer/i],['maxOutputV',/max(?:imum)?\.? output voltage/i],
   ['volts',/(?:rated |nominal |operating |working |continuous |maximum |max\.? )+(?:dc |ac |battery )?voltage|^voltage\b/i],
   ['amps',/ampacity|current.carrying capacity|(?:rated |nominal |operating |maximum |max\.? )+(?:continuous |dc |ac )?current/i],
   ['area',/cross.section(?:al)?|conductor size|nominal section|^area\b/i],

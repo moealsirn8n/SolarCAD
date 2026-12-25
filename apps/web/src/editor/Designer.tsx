@@ -1,3 +1,4 @@
+import {OptimizerDesk} from './electrical/OptimizerDesk';
 import {inverterName} from '../../../api/src/drawings/inverterName';
 import {Icon,Loading} from '../workspace/Appearance';
 import {PanelSize,PanelToggles,usePanels} from './workspace/PanelControls';
@@ -132,6 +133,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
   const [deskFocus,focusDesk]=useState<{installation?:boolean;focusString?:string;focusDevice?:string}>({});
   const [equipmentKind,pickEquipment]=useState<PrimaryKind>();
   const [engineering,showEngineering]=useState(false);
+  const [optimizerDesk,showOptimizers]=useState(false);
   const [planning,plan]=useState(false);
   const [importing,showImport]=useState(false),[editingLayers,setEditingLayers]=useState(false);
   const [archived,setArchived]=useState(false);
@@ -736,6 +738,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     'Mounting presets':editCommand(()=>showLevels({action:'Structures',tool:'Preset'})),
     'Match structure':editCommand(()=>showLevels({action:'Structures',tool:'Match'})),
     'Align to edge':editCommand(()=>showLevels({action:'Structures',tool:'Align'})),
+    'Optimizers':editCommand(()=>showOptimizers(true)),
     'Cable sizing':viewCommand(()=>{focusDesk({installation:true});openEngineering();}),
     'Trace circuits':viewCommand(()=>{switchMode('Validation');setReviewView('Trace circuits');}),
     'Find inverter':viewCommand(()=>{switchMode('Validation');setReviewView('Find inverter');}),
@@ -1001,6 +1004,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
     </QuickProperties>;
   const assigned=drawing.strings.reduce((n,s)=>n+s.panels.length,0);
   return <div className={'editor studio workbench'+(compact?' studio-compact':'')+(only?' canvas-only':'')+(canvasMode||solar||mode==='Revisions'||mode==='Exports'?' in-plan':'')} style={{'--left':localStorage.getItem('sc.panel.left')??(compact?'clamp(204px,16vw,265px)':'222px'),'--right':localStorage.getItem('sc.panel.right')??(compact?'clamp(270px,19.5vw,352px)':'262px')} as React.CSSProperties}>
+    {optimizerDesk&&!equipmentDisabled&&<OptimizerDesk d={drawing} selected={selected} change={change} close={()=>showOptimizers(false)}/>}
     {bindings.dialog}{prompt&&<Exact prompt={prompt} paint={paint} close={()=>{ask(undefined);paint(undefined);focusCanvas()}}/>}
     {levels&&<LevelEditor start={levels} d={drawing} selected={selected} locks={featureLocks} lock={setFeatureLocks} hidden={levelHidden}
       hide={ids=>{setLevelHidden(ids);select([]);}} change={change} close={ids=>{showLevels(undefined);if(ids)select(ids);}}/>}
@@ -1060,7 +1064,7 @@ export default function Designer({existing,user}:{existing?:string;user:Account}
       restore={(next,v)=>{
         setDrawing(next);setSaved(next);setVersion(v);setActive('');select([]);setConflict(false);
         past.current=[];future.current=[];recovery.discard();setMessage('Restored as draft v'+v+'. Earlier revisions are preserved.');
-      }}/>:solar?<SolarStudy palette={palette} commands={()=>setCommands(true)} initialTarget={studyTarget} nav={nav} levelHidden={levelHidden} locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
+      }}/>:solar?<SolarStudy optimizers={equipmentDisabled?undefined:()=>showOptimizers(true)} palette={palette} commands={()=>setCommands(true)} initialTarget={studyTarget} nav={nav} levelHidden={levelHidden} locks={featureLocks} setLocks={setFeatureLocks} advanced={advanced} {...study} sceneKeys={sceneKeys} featureEdits={featureEdits} spacing={wire.spacing} step={snap?step:0} message={setMessage} analysis={mode==='Analysis'} switchView={a=>switchMode(a?'Analysis':'3D')}
       id={documentId} version={version} dirty={dirty} d={drawing} selected={selected} select={select}
       readOnly={readOnly||!!recovery.pending||conflict} change={change} save={()=>void save()} saving={saving}/>:
     mode==='Single-line Diagram'?<>

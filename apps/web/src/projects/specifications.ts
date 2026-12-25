@@ -18,7 +18,7 @@ export const labels:Record<string,string>={
   depthMm:'Depth (mm)',weightKg:'Weight (kg)',efficiency:'Efficiency (%)',warrantyYears:'Product warranty (years)',
   performanceYears:'Performance warranty (years)',powerCoeff:'Pmax (%/°C)',
   batteryMinV:'Battery min (V)',batteryMaxV:'Battery max (V)',chargeA:'Max charge (A)',dischargeA:'Max discharge (A)',
-  chemistry:'Chemistry',usableKwh:'Usable energy (kWh)',cycles:'Cycle life',maxInputV:'Max input (V)',maxInputA:'Max input (A)',maxOutputV:'Max output (V)',
+  chemistry:'Chemistry',usableKwh:'Usable energy (kWh)',cycles:'Cycle life',maxInputV:'Max input (V)',maxInputA:'Max input (A)',standbyV:'Standby output (V)',maxOutputV:'Max output (V)',
   circuit:'Circuit',poles:'Poles',interruptKa:'Breaking capacity (kA)',surgeKa:'Max discharge (kA)',protectionKv:'Protection level (kV)',deviceClass:'Device class',
   cores:'Cores',insulation:'Insulation',maxTempC:'Max temperature (°C)',
   watts:'Power (W)',widthMm:'Width (mm)',heightMm:'Height (mm)',voc:'Voc (V)',vmp:'Vmp (V)',imp:'Imp (A)',isc:'Isc (A)',
@@ -34,7 +34,7 @@ export function specifications(kind:Kind,hybrid=true){
   const keys=kind==='module'?'widthMm heightMm watts voc vmp imp isc systemV vocCoeff vmpCoeff iscCoeff powerCoeff technology depthMm weightKg efficiency performanceYears':
     kind==='inverter'?'trackers acKw maxV minMppt maxMppt maxImp maxIsc maxKw startupV inputImp inputIsc gridMode pvDesign minSeries maxSeries seriesKw maxRatio unequalAllowed ruleSource parallelLimit trackerKw totalIsc sameFacing acPhase acMinV acMaxV optimizerModel modulesPerOptimizer optimizerInputV optimizerInputW optimizerInputIsc efficiency '+storage+' '+physical:
     kind==='Battery'?'volts amps capacity usableKwh chemistry cycles '+storage+' efficiency '+physical+' description':
-    kind==='Optimizer'?'volts amps capacity maxInputV maxInputA maxOutputV efficiency '+physical+' description':
+    kind==='Optimizer'?'volts amps capacity maxInputV maxInputA maxOutputV standbyV efficiency '+physical+' description':
     protectionKinds.some(k=>k===kind)?'circuit volts amps poles deviceClass '+(kind==='SPD'?'surgeKa protectionKv ':kind==='Isolator'?'':'interruptKa ')+physical+' description':
     kind==='Combiner'?'inputs volts amps description':
     kind==='Conductor'?'material area resistance alpha amps volts cores insulation maxTempC description':

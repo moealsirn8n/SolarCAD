@@ -2242,6 +2242,11 @@ export interface components {
             strings: {
                 /** Format: uuid */
                 id: string;
+                optimizers?: {
+                    standbyV?: number;
+                    model: string;
+                    groups: string[][];
+                };
                 jumpers?: {
                     /** Format: uuid */
                     from: string;
@@ -3061,6 +3066,7 @@ export interface operations {
                         maxInputV?: number;
                         maxInputA?: number;
                         maxOutputV?: number;
+                        standbyV?: number;
                         /** @enum {string} */
                         circuit?: "AC" | "DC" | "AC/DC";
                         poles?: number;
@@ -4516,6 +4522,7 @@ export interface operations {
                         maxInputV?: number;
                         maxInputA?: number;
                         maxOutputV?: number;
+                        standbyV?: number;
                         /** @enum {string} */
                         circuit?: "AC" | "DC" | "AC/DC";
                         poles?: number;

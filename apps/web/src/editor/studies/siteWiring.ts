@@ -1,3 +1,4 @@
+import {optimizerPaths} from '../electrical/optimizerPaths';
 import {middle,turn} from '../../../../api/src/drawings/rotation';
 import {planRoute} from '../electrical/cablePaths';
 import {cableInk,cableSpec} from '../electrical/cableSpecs';
@@ -521,6 +522,23 @@ function wireLayer(group:T.Group,size:number,tray:boolean){
 export function siteWiring(d:Drawing,m:Scene,only=''){
   const group=new T.Group();
   const runs=siteRuns(d,m,only);
+  const symbols=new T.Group();
+  group.add(symbols);
+  function renderOptimizers(next:Drawing,scene:Scene){
+    for(const child of symbols.children as T.Mesh<T.BufferGeometry,T.Material>[]){
+      child.geometry.dispose();child.material.dispose();
+      if(child instanceof T.InstancedMesh)child.dispose();
+    }
+    symbols.clear();
+    if(!next.strings.some(s=>s.optimizers))return;
+    const paths=optimizerPaths(next.strings,new Map(scene.panels.map(p=>[p.id,new T.Vector3(p.center.x,p.center.y,p.center.z+.09)])),only);
+    if(!paths.nodes.length)return;
+    const markers=new T.InstancedMesh(new T.BoxGeometry(.42,.28,.09),new T.MeshBasicMaterial({color:0xffbb39}),paths.nodes.length);
+    paths.nodes.forEach(({point},i)=>markers.setMatrixAt(i,new T.Matrix4().makeTranslation(point.x,point.y,point.z)));
+    symbols.add(markers);
+    for(const [index,links] of [paths.inputs,paths.outputs].entries())if(links.length)
+      symbols.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(links.flat()),new T.LineBasicMaterial({color:index?0xffbb39:0x48f9ed})));
+  }
   function layer(tray:boolean){
     let capacity=0,paint:ReturnType<typeof wireLayer>|undefined;
     const root=new T.Group();
@@ -546,6 +564,7 @@ export function siteWiring(d:Drawing,m:Scene,only=''){
   const sleeves=count?sleeveMesh(group,count):undefined;
   function render(next:Drawing,scene:Scene,list:Run[]){
     const all=[...list,...trunks(next,scene,only),...earthRuns(next,scene)];
+    renderOptimizers(next,scene);
     links(list);trays(all);sleeves?.(next,scene,all);
   }
   render(d,m,runs);

@@ -83,6 +83,7 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
         {!shared&&<> · <a href={'/catalog/'+m.id} target="_blank" rel="noreferrer">Open model ↗</a></>}</div>)}
       {conflict?conflict.retired?'Restore this model from deleted equipment.':'Edit this model to publish a new revision.':'You can keep a separate private revision.'}
     </div>}
+    <FieldExample key={kind} kind={kind}/>
     <section><div className="eq-section"><strong>Equipment files</strong><small>Optional · drop or browse</small></div>
       <FileFields draft={files} previous={model?.media} kind={kind}/>
       {attached&&<Suspense fallback={<small>Preparing PDF review…</small>}>
@@ -149,4 +150,26 @@ export function EquipmentFields({model,records,kind,change,files,shared=false,pu
       </div>
     </section>}
   </div>;
+}
+
+function FieldExample({kind}:{kind:Kind}){
+  const [small,setSmall]=useState(false);
+  const optimizer=kind==='Optimizer';
+  if(!optimizer&&!['module','inverter','Battery'].includes(kind))return null;
+  const values:Record<string,string|number>=optimizer?{
+    manufacturer:'SolarEdge',model:small?'S1000':'S1200',capacity:small?'1.10':'1.30',maxInputV:125,maxInputA:15,maxOutputV:80,standbyV:1,
+    efficiency:99.5,widthMm:129,heightMm:165,depthMm:small?52:59,weightKg:small?1.064:1.106,
+    description:'MPPT 12.5–105 V · Module Isc limit 20 A · Output max '+(small?18:20)+' A · System max 1000 V',
+    source:'SolarEdge S1000 / S1200 commercial power optimizer datasheet'
+  }:{manufacturer:'Training example',source:'Replace with your exact datasheet and revision',...(
+    kind==='module'?{model:'Demo 650',watts:650,voc:50.28,vmp:41.58,imp:15.64,isc:16.44,systemV:1500,vocCoeff:-0.25,widthMm:1134,heightMm:2382,depthMm:30}:
+    kind==='inverter'?{model:'Demo hybrid',trackers:3,mpptInputs:'2, 2, 1',acKw:20,maxV:1000,minMppt:200,maxMppt:850,maxImp:30,maxIsc:40,maxKw:30,pvDesign:'String',batteryMinV:150,batteryMaxV:500}:
+    {model:'Demo storage',volts:51.2,capacity:5.12,usableKwh:4.6,chemistry:'LFP',chargeA:50,dischargeA:100})};
+  return <details className="eq-wide"><summary style={{cursor:'pointer'}}>Hint · Show filled example</summary>
+    <p>{optimizer?'Match the exact datasheet revision. SafeDC standby is 1 ± 0.1 V per optimizer. Keep rated voltage blank. Max input A is continuous current. Use notes for Isc. Dimensions shown as width, length, thickness.':'Illustrative values only. Keep PV and battery limits separate.'} This example does not change your form.</p>
+    {optimizer&&<select aria-label="Example model" value={small?'S1000':'S1200'} onChange={e=>setSmall(e.target.value==='S1000')}><option>S1200</option><option>S1000</option></select>}
+    <div className="eq-specs">{[{key:'manufacturer',label:'Manufacturer'},{key:'model',label:'Model'},{key:'source',label:'Specification source'},
+      ...specifications(kind),...(kind==='inverter'?[{key:'mpptInputs',label:'String inputs per MPPT'}]:[])].map(({key,label})=>
+      <div key={key} style={{minWidth:0}}><small>{label}</small><div style={{border:'1px solid #7895',padding:8,borderRadius:5,overflowWrap:'anywhere'}}>{values[key]??'Leave blank'}</div></div>)}</div>
+  </details>;
 }

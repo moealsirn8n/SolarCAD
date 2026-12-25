@@ -1,3 +1,4 @@
+import {optimizerPaths} from '../electrical/optimizerPaths';
 import {straightDelta,type DragLine} from './straightDrag';
 import {dragEquipment} from '../installation/drag';
 import {CabinetLayer} from '../electrical/CabinetLayer';
@@ -714,6 +715,19 @@ export function Plan({nav,levelHidden,viewTurns,setViewTurns,previewEquipment,sh
       </g>)}
     {display==='strings'&&visible('DC wiring')&&<StringPaths scene={scene} active={wire.current} weight={weight}/>}
     {electrical&&display==='wiring'&&visible('DC wiring')&&<WiringLayer pixel={unitsPerPixel} compact={studio} step={step} inView={inView} weight={weight} labels={labels} ends={ends} key={tool+wire.current?.id} wire={wire} scene={scene} snap={snap}/>}
+    {visible('DC wiring')&&scene.strings.some(s=>s.optimizers)&&(()=>{
+      const paths=optimizerPaths(scene.strings,new Map(scene.panels.filter(p=>!levelHidden.has(p.id)&&!hidden(scene,p)).map(p=>{
+        const {w,h}=dimensions(p);
+        return [p.id,world({x:p.x+w/2,y:p.y+h/2},frameMap.get(p.structureId??''))];
+      })));
+      return <g pointerEvents="none" aria-label="Optimizer wiring">
+        {[paths.inputs,paths.outputs].map((links,index)=><g key={index} stroke={index?'#ffbb39':'#48f9ed'} strokeWidth={4} strokeDasharray={index?'12 5':undefined}>
+          {links.map(([a,b],i)=><line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y}/>)}</g>)}
+        {paths.nodes.map(({point,label},i)=><g key={i} transform={'translate('+point.x+' '+point.y+')'}>
+          <rect x="-31" y="-13" width="62" height="26" rx="5" fill="#ffcb58"/>
+          <text y="6" textAnchor="middle" style={{fontSize:16,fill:'#182438'}}>{label}</text></g>)}
+      </g>;
+    })()}
     {visible('Dimensions')&&<Dimensions d={scene} edit={!electrical&&resizeRoof&&tool==='Select'&&!action?precision.editDimension:undefined}/>}
     {electrical&&display==='wiring'&&visible('DC wiring')&&!!drawing.cableTrays?.length&&
       <TrayOverlay drawing={drawing} wire={wire} pixel={unitsPerPixel} preview={previewTray}/>}

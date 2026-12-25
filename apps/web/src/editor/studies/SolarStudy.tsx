@@ -50,7 +50,7 @@ import {BoardMount} from '../electrical/BoardMount';
 import {CabinetRoutes} from '../electrical/CabinetInspector';
 import {isBoard} from '../electrical/cabinets';
 export type StudyTarget='face'|'mount'|'assembly'|'wall'|'roofWalls'|'views'|'shade'|'compare';
-type Props=StudyProps&{palette?:[string,()=>void][];commands?:()=>void;initialTarget?:StudyTarget;nav:Navigation;levelHidden:Set<string>;advanced:boolean;locks:string[];setLocks:(ids:string[])=>void;clockRef:ReturnType<typeof useStudy>['clockRef'];sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
+type Props=StudyProps&{optimizers?:()=>void;palette?:[string,()=>void][];commands?:()=>void;initialTarget?:StudyTarget;nav:Navigation;levelHidden:Set<string>;advanced:boolean;locks:string[];setLocks:(ids:string[])=>void;clockRef:ReturnType<typeof useStudy>['clockRef'];sceneKeys:React.MutableRefObject<((action:import('../shortcuts/keys').Action)=>void)|undefined>;featureEdits:ReturnType<typeof import('../cad/featureEdits').useFeatureEdits>;analysis:boolean;spacing:Spacing;step:number;message:(text:string)=>void;selected:string[];select:(ids:string[])=>void;change:(d:Drawing)=>boolean;switchView:(analysis:boolean)=>void};
 export function Geo({input:i,update,zone}:Pick<StudyProps,'input'|'update'|'zone'>){
   const valid=validZone(i.timezone);
   return <div className="sun-pair">
@@ -418,6 +418,7 @@ export function SolarStudy(props:Props&{origin:string}){
       disabled={db.disabled} change={change} message={props.message} draft={draft??slide} preview={preview} hidden={hidden} wiring={wiring}
       cables={openRoutes} large={large} expand={()=>enlarge(!large)}/></Suspense>}
     <div ref={toolbar} className="sun-bar">
+      {props.optimizers&&<button onClick={props.optimizers}>Optimizers</button>}
       {advanced&&<>{!tree&&<button onClick={()=>openTree(true)}>Explorer</button>}
         <button aria-pressed={elevation} onClick={()=>openElevation(!elevation)}>Elevation</button></>}
       <button className="studio-launch" aria-pressed={!!studio.tab&&!folded} onClick={()=>{

@@ -13,7 +13,7 @@ export type Device = Point & { id: string; locked?: boolean };
 type Footprint={widthMm:number;heightMm:number};
 export type Panel = Device & { rotationDeg?:number; inclination?:import('../../../api/src/drawings/inclination').Inclination; variant?:Variant; layer?:string; footprint?:Footprint; landscape: boolean; flipped?:boolean; group?: string; structureId?: string };
 import type {Engineering,Connection} from '../../../api/src/drawings/topology';
-export type Circuit = Connection & { jumpers?:{from:string;to:string;points:Point[]}[]; id: string; name: string; panels: string[]; inverter: string | null; mppt: number; positive?:Point[]; negative?:Point[] };
+export type Circuit = Connection & { optimizers?:{standbyV?:number;model:string;groups:string[][]}; jumpers?:{from:string;to:string;points:Point[]}[]; id: string; name: string; panels: string[]; inverter: string | null; mppt: number; positive?:Point[]; negative?:Point[] };
 export const defaultRoof = { width: 1000, height: 800, setback: 50 };
 export type Structure = Point & {
   clearanceCm?:number;
